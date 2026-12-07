@@ -77,6 +77,23 @@ pub fn request_withdrawal(state_dir: &Path, id: &mini_objects::ObjectId) -> Resu
         }
         Ok(_) => false,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            // Ensure the parents exist, then create the leaf owner-only from the start
+            // (umask can only narrow 0700), then make the entry durable, so
+            // no window exists in which it is group/world-writable.
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                if let Some(parent) = dir.parent() {
+                    mini_durable::create_dir_all(parent)?;
+                }
+                match std::fs::DirBuilder::new().mode(0o700).create(&dir) {
+                    Ok(()) => {}
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                    Err(e) => return Err(e.into()),
+                }
+                mini_durable::sync_parent(&dir)?;
+            }
+            #[cfg(not(unix))]
             mini_durable::create_dir_all(&dir)?;
             true
         }
@@ -92,7 +109,10 @@ pub fn request_withdrawal(state_dir: &Path, id: &mini_objects::ObjectId) -> Resu
     {
         use std::os::unix::fs::PermissionsExt;
         if created {
-            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
+            // Already 0700 from creation; assert rather than chmod afterwards.
+            if meta.permissions().mode() & 0o077 != 0 {
+                return Err(AnonError::CapabilityDenied);
+            }
         } else if meta.permissions().mode() & 0o022 != 0 {
             return Err(AnonError::CapabilityDenied);
         }
