@@ -653,6 +653,90 @@ mod tests {
         std::fs::remove_dir_all(cleanup).unwrap();
     }
     #[test]
+    fn the_delivery_gate_challenges_a_busy_source_then_refuses_it_and_stores_nothing_extra() {
+        use mini_transport_security::{AdmissionMeter, AdmissionPolicy};
+        let (sender, sender_device) = identity(14);
+        let (receiver, receiver_device) = identity(34);
+        let bytes = post(&sender, &sender_device);
+        let expected_id = Object::from_bytes(&bytes).unwrap().id().clone();
+        // Free tier is 12 bits: base 8 + 1 per request means five free requests,
+        // two challenged ones (13, 14 bits), then the 14-bit ceiling refuses.
+        let meter = std::sync::Arc::new(std::sync::Mutex::new(AdmissionMeter::new(
+            AdmissionPolicy {
+                window_ms: 60_000,
+                base_bits: 8,
+                bits_per_request: 1,
+                max_bits: 14,
+                global_soft_limit: 1_000_000,
+                global_max_extra_bits: 0,
+                max_sources: 16,
+            },
+        )));
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let sender_root_kel = sender.kel();
+        let sender_device_kel = sender_device.kel();
+        let receiver_root_kel = receiver.kel();
+        let receiver_device_kel = receiver_device.kel();
+        let path = std::env::temp_dir().join(format!(
+            "mini-delivery-gate-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let cleanup = path.clone();
+        const ROUNDS: usize = 8;
+        let worker = thread::spawn(move || {
+            let mut store = Store::new(FsBackend::open(&path).unwrap());
+            let mut served = Vec::new();
+            for _ in 0..ROUNDS {
+                let (stream, source) = listener.accept().unwrap();
+                let gate = AdmissionGate::new(meter.clone(), source.ip());
+                served.push(
+                    receive(
+                        stream,
+                        local(&receiver, &receiver_device),
+                        &sender_root_kel,
+                        &sender_device_kel,
+                        &mut store,
+                        1000,
+                        Some(&gate),
+                        None,
+                        &DeliveryInterrupt::default(),
+                    )
+                    .is_ok(),
+                );
+            }
+            assert_eq!(store.all_ids().unwrap(), vec![expected_id]);
+            served
+        });
+        let mut sent = Vec::new();
+        for _ in 0..ROUNDS {
+            sent.push(
+                send(
+                    TcpStream::connect(address).unwrap(),
+                    local(&sender, &sender_device),
+                    &receiver_root_kel,
+                    &receiver_device_kel,
+                    &bytes,
+                    1000,
+                    &DeliveryInterrupt::default(),
+                )
+                .is_ok(),
+            );
+        }
+        let served = worker.join().unwrap();
+        // Five free and two challenged-and-solved deliveries succeed (each a
+        // re-send of the same object, which stays one stored copy); the eighth
+        // connection from the same source is refused on both ends.
+        let expected = vec![true, true, true, true, true, true, true, false];
+        assert_eq!(served, expected);
+        assert_eq!(sent, expected);
+        std::fs::remove_dir_all(cleanup).unwrap();
+    }
+    #[test]
     fn a_host_prices_arrivals_by_its_own_clock_not_the_authors_declared_times() {
         let (sender, sender_device) = identity(12);
         let (receiver, receiver_device) = identity(32);

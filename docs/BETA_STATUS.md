@@ -283,7 +283,7 @@ remaining substantive safety gates still have to be proven.
 ## Admission cost: more listeners
 
 - The handshake gate now lives in `mini-transport-security::AdmissionGate` (generic over any bearer; one wire format). It covers `mini service run`, `mini sync listen --repeat` (with the `sync connect` client solving challenges) and the desktop delivery listener in `mini-app-service` (a per-service shared meter; the delivery sender solves challenges, bounded by its 5 s session deadline, so a heavily throttled sender simply retries later through the outbox).
-- Still uncovered: single-accept one-shot servers (`sync serve-release`, the build worker) where a gate cannot help, and relay/DHT listeners. The delivery-listener gate has no dedicated integration test yet beyond the shared gate tests.
+- Still uncovered: single-accept one-shot servers (`sync serve-release`, the build worker) where a gate cannot help, and relay/DHT listeners. The delivery-listener gate now has a dedicated integration test (`the_delivery_gate_challenges_a_busy_source_then_refuses_it_and_stores_nothing_extra`): over real loopback TCP a source gets five free deliveries, two challenged-and-solved ones, and is then refused, with exactly one stored copy of the object.
 
 ## Storage warnings and automatic space-saving
 
