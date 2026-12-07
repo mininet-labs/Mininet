@@ -27,6 +27,20 @@ unparseable bytes or fail mid-exchange, reports a claim unavailable only once ev
 saves its pending set across restarts. `ClaimEvidencePoolV3::prune_except` is the retention primitive. Proven over
 real authenticated TCP with real V3 claims. **Not built:** peer discovery/selection, a BLE or narrow-bearer run,
 automatic retention policy (the host decides what to keep), and wiring into block validation. Unaudited.
+**Wallet payment lifecycle (D-0573, proposal W04/W07-wallet):** `mini-payment-intent` adds a
+durable `PaymentIntent` and a journaled state machine (Draft -> Approved -> Prepared ->
+Submitted -> Pending -> Settled | RejectedFinal | ExpiredFinal) that persists the
+approved intent, the exact claim bytes and the funding-note reservations *before*
+sending, so a restart rebroadcasts the same claim instead of creating a second
+payment. The journal is one sealed (ChaCha20-Poly1305) snapshot bound to a rollback
+anchor, so a restored old journal, a deleted one or a wiped anchor is refused.
+`prepared_from_v3` and `ChainOracle` connect it to real V3 claims and a chain
+finality view, proven end to end against the quorum-certified harness in
+`mini-shielded-verify`. Terminal states come only from the oracle, never a timeout
+or the local clock. **Not built:** claim expiry (V3 claims have no valid-until, so a
+prepared claim can never honestly be `ExpiredFinal`), a production finality view over
+node certificates, an externally backed anchor (a same-disk file anchor protects
+nothing), merchant receipts/API. Unaudited.
 
 **Shipped as code, not activated, unaudited:** `mini-shielded-verify` now has a V3
 evidence pool and `ClaimVerifier` behind the existing canonical execution boundary,

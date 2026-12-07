@@ -254,6 +254,9 @@ so, everywhere, on purpose.
   holders (`mini-replication-policy`, D-0372)
 - anonymous developer-bounty claims (`mini-bounty`); offline settlement
   protocol (`mini-settlement`)
+- durable wallet payment intents (`mini-payment-intent`, D-0573): one
+  authorized payment, one exact claim, restart-safe reconciliation; wallet
+  bookkeeping only, no claim construction
 - claim-evidence transport (`mini-claim-transport`, D-0575): authenticated,
   quota-bounded fetching of V3 claim bytes between peers over a dedicated
   `ClaimFetch` transport purpose, plus a scheduler that routes around

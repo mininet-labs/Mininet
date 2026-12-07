@@ -886,3 +886,173 @@ fn t09_swapped_memos_do_not_open_in_the_other_outputs_context() {
     }
     assert_ne!(swapped.claim_id(), claim.claim_id());
 }
+
+// ---- wallet payment journal against real finality (D-0573) ----
+
+mod wallet_journal {
+    use super::*;
+    use mini_payment_intent::{
+        prepared_from_v3, ChainOracle, FinalityView, FinalizedSpend, IntentJournal, JournalKey,
+        MemoryAnchor, PaymentIntent, Stage,
+    };
+
+    /// Finality as a wallet would read it: the chain's finalized-nullifier map,
+    /// plus the digest of the block header whose QC finalized each claim.
+    struct ChainView<'a> {
+        chain: &'a LedgerChain,
+        evidence: BTreeMap<[u8; 32], [u8; 32]>,
+    }
+    impl FinalityView for ChainView<'_> {
+        fn finalized_spend(&self, nullifier: &[u8]) -> Option<FinalizedSpend> {
+            let claim_id = self.chain.state().finalized_nullifier(nullifier)?;
+            Some(FinalizedSpend {
+                claim_id,
+                evidence: *self.evidence.get(&claim_id)?,
+            })
+        }
+    }
+
+    struct Dir(std::path::PathBuf);
+    impl Dir {
+        fn new(tag: &str) -> Self {
+            let p = std::env::temp_dir()
+                .join(format!("mini-wallet-journal-{}-{tag}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&p);
+            Self(p)
+        }
+    }
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn key() -> JournalKey {
+        JournalKey::from_bytes(&[0x11; 32]).unwrap()
+    }
+
+    fn intent(invoice: u8) -> PaymentIntent {
+        PaymentIntent {
+            chain_context: NETWORK,
+            asset_id: [0xAA; 32],
+            invoice_id: [invoice; 32],
+            recipient_descriptor: b"recipient".to_vec(),
+            amount_atoms: 10_000 - quote_fee_micro(&FEE_POLICY, 1, 1),
+            maximum_fee_atoms: quote_fee_micro(&FEE_POLICY, 1, 1),
+            expiry_ms: u64::MAX / 2,
+            encrypted_description: vec![],
+        }
+    }
+
+    #[test]
+    fn a_real_v3_payment_settles_from_real_finality_after_a_restart_and_a_rival_is_rejected() {
+        let fixture = Fixture::new();
+        let recipient = StealthKeypair::generate().unwrap();
+        let amount = 10_000 - quote_fee_micro(&FEE_POLICY, 1, 1);
+        let claim = payment(
+            &fixture.outputs,
+            vec![genesis_spend(&fixture, 0)],
+            &recipient,
+            amount,
+        );
+        let verified = verify_v3(&claim, &NETWORK).unwrap();
+        let dir = Dir::new("a");
+        let anchor = MemoryAnchor::new();
+        let note = [0u8; 32]; // wallet-local id of genesis output 0
+
+        // Wallet: approve, fix the exact claim, submit -- then crash.
+        let i = intent(1);
+        let id = {
+            let mut j = IntentJournal::open(&dir.0, key(), anchor.clone()).unwrap();
+            let id = j.create(i.clone()).unwrap();
+            j.approve(&id, 0).unwrap();
+            j.prepare(&id, prepared_from_v3(&i, &verified, vec![note]).unwrap())
+                .unwrap();
+            j.mark_submitted(&id).unwrap();
+            j.mark_pending(&id).unwrap();
+            id
+        };
+
+        // Restart: still pending against a chain that has not finalized it.
+        let mut chain = fixture.genesis.clone();
+        let mut j = IntentJournal::open(&dir.0, key(), anchor.clone()).unwrap();
+        assert_eq!(j.unresolved(), vec![id]);
+        assert_eq!(
+            j.get(&id).unwrap().claim_for_resubmission().unwrap(),
+            claim.encode().as_slice(),
+            "restart rebroadcasts the identical claim"
+        );
+        let view = ChainView {
+            chain: &chain,
+            evidence: BTreeMap::new(),
+        };
+        assert_eq!(
+            j.reconcile(&id, &ChainOracle(view)).unwrap(),
+            Stage::Pending
+        );
+
+        // A rival claim spends the SAME output to someone else; this one wins.
+        let rival = payment(
+            &fixture.outputs,
+            vec![genesis_spend(&fixture, 0)],
+            &fixture.owners[1],
+            amount,
+        );
+        assert_ne!(rival.claim_id(), claim.claim_id());
+        let block = fixture.finalized(&mut chain, &claim);
+        let mut evidence = BTreeMap::new();
+        evidence.insert(claim.claim_id(), block.header.hash());
+
+        // Ours settles, with the finalizing header as the recorded evidence.
+        let view = ChainView {
+            chain: &chain,
+            evidence: evidence.clone(),
+        };
+        assert_eq!(
+            j.reconcile(&id, &ChainOracle(view)).unwrap(),
+            Stage::Settled
+        );
+        assert_eq!(
+            j.get(&id).unwrap().resolution_evidence(),
+            Some(&block.header.hash())
+        );
+        drop(j);
+        let j = IntentJournal::open(&dir.0, key(), anchor).unwrap();
+        assert_eq!(j.get(&id).unwrap().stage(), Stage::Settled);
+
+        // Another wallet that prepared the rival learns it can never settle.
+        let dir2 = Dir::new("b");
+        let mut j2 = IntentJournal::open(&dir2.0, key(), MemoryAnchor::new()).unwrap();
+        let i2 = intent(2);
+        let v2 = verify_v3(&rival, &NETWORK).unwrap();
+        let id2 = j2.create(i2.clone()).unwrap();
+        j2.approve(&id2, 0).unwrap();
+        j2.prepare(&id2, prepared_from_v3(&i2, &v2, vec![note]).unwrap())
+            .unwrap();
+        j2.mark_submitted(&id2).unwrap();
+        let view = ChainView {
+            chain: &chain,
+            evidence,
+        };
+        assert_eq!(
+            j2.reconcile(&id2, &ChainOracle(view)).unwrap(),
+            Stage::RejectedFinal
+        );
+        assert!(j2.note_reserved_by(&note).is_none(), "its note is released");
+    }
+
+    #[test]
+    fn a_claim_for_another_network_is_not_accepted_as_the_intents_claim() {
+        let fixture = Fixture::new();
+        let claim = payment(
+            &fixture.outputs,
+            vec![genesis_spend(&fixture, 0)],
+            &fixture.owners[1],
+            10_000 - quote_fee_micro(&FEE_POLICY, 1, 1),
+        );
+        let verified = verify_v3(&claim, &NETWORK).unwrap();
+        let mut other = intent(1);
+        other.chain_context = [0xEE; 32];
+        assert!(prepared_from_v3(&other, &verified, vec![[0; 32]]).is_err());
+    }
+}

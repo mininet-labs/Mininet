@@ -272,6 +272,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         },
     ),
     (
+        "mini-payment-intent",
+        Coverage::Gap {
+            reason: "wallet payment journal: needs a real V3 claim and a finality view to drive; covered by its own tests and an end-to-end test against the quorum-certified chain harness, not by a user-run diagnostic",
+        },
+    ),
+    (
         "mini-bounty",
         Coverage::Gap {
             reason: "an anonymous bounty claim needs a funded pool and an approved-contributor set; the ring-signature primitives under it are not yet exercised",
