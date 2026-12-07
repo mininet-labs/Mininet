@@ -87,7 +87,7 @@ firewall should block anything not routed through Tor, which is exactly why the
 node does not start its own Tor.
 
 ```
-tar xzf mininet-anon-beta-*.tar.gz && cd mininet-anon-beta-*
+tar xzf mininet-anon-beta-*.tar.gz && cd mininet-anon-beta-*/   # trailing slash: the directory, not the tarball
 sha256sum -c SHA256SUMS
 ./run-anon-node-tails.sh check            # only probes the two loopback ports
 export MININET_NETWORK_ID=<your 64 hex>

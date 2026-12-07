@@ -49,7 +49,7 @@ use mini_anon::{
     OnionV3Endpoint, PersonaLabel, ReadBudget, TorConfig, TorControl, TorProcess, TorProvider,
     MAX_BUNDLE_BYTES, MAX_RETIREMENT_BUNDLE_BYTES,
 };
-use mini_anon::{wait_for_system_socks, ControlAuth};
+use mini_anon::{wait_for_system_socks, ControlAuth, ControlCloser};
 use mini_diag::{
     Bucket, ErrorClass, Event, LossCause, NodeMode, StopReason, Subsystem, TorBackend,
 };
@@ -369,8 +369,9 @@ fn start_external(args: &Args, service_port: u16) -> Result<(TorControl, OnionV3
 #[derive(Default)]
 struct Cleanup {
     tor: Option<Arc<Mutex<TorProcess>>>,
-    /// The control connection to a system Tor; closing it removes our onion service.
-    control: Option<Arc<Mutex<TorControl>>>,
+    /// Closes the control connection to a system Tor (removing our onion
+    /// service) without taking the lock a round trip in progress may hold.
+    control: Option<ControlCloser>,
     shutdown: Arc<AtomicBool>,
     threads: Vec<std::thread::JoinHandle<()>>,
 }
@@ -383,9 +384,7 @@ impl Drop for Cleanup {
             }
         }
         if let Some(control) = self.control.take() {
-            if let Ok(mut c) = control.lock() {
-                c.close();
-            }
+            control.close();
         }
         self.shutdown.store(true, Ordering::SeqCst);
         for t in self.threads.drain(..) {
@@ -536,10 +535,10 @@ fn run(args: Args) -> Result<(), String> {
         let mut service_endpoint: Option<OnionV3Endpoint> = None;
         let backend = if args.external_tor {
             let (control, endpoint) = start_external(&args, service_port)?;
-            let control = Arc::new(Mutex::new(control));
             // Owned by the cleanup guard from this moment: any later failure
             // closes the connection, which removes the onion service.
-            cleanup.control = Some(control.clone());
+            cleanup.control = Some(control.closer().map_err(|e| e.to_string())?);
+            let control = Arc::new(Mutex::new(control));
             service_endpoint = Some(endpoint);
             Backend::External(control)
         } else {

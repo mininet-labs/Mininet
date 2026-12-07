@@ -3,7 +3,7 @@
     "crates": 103,
     "files": 1454,
     "headings": 4636,
-    "rust_symbols": 18004
+    "rust_symbols": 18012
   },
   "crates": {
     "askama_derive": {
@@ -8594,7 +8594,7 @@
       "title": "use crate::{AnonError, Result};"
     },
     {
-      "bytes": 42031,
+      "bytes": 42070,
       "group": "crate:mini-anon",
       "headings": [],
       "keywords": [
@@ -8623,9 +8623,9 @@
         "locator",
         "posts"
       ],
-      "lines": 958,
+      "lines": 957,
       "path": "crates/mini-anon/src/bin/mini-anon-node.rs",
-      "sha256": "fe82cfb5f6c2fb89403b479e6334c02e3bf82d52865858b633d916d1065c9b39",
+      "sha256": "e81aa44bddac2d1117d4d390f92644f3b876bf1395277702a2206c38d8b9ee5b",
       "symbols": [
         {
           "kind": "const",
@@ -8704,32 +8704,32 @@
         },
         {
           "kind": "impl",
-          "line": 378,
+          "line": 379,
           "name": "Drop"
         },
         {
           "kind": "fn",
-          "line": 379,
+          "line": 380,
           "name": "drop"
         },
         {
           "kind": "fn",
-          "line": 397,
+          "line": 396,
           "name": "run"
         },
         {
           "kind": "fn",
-          "line": 871,
+          "line": 870,
           "name": "install_diagnostics"
         },
         {
           "kind": "fn",
-          "line": 895,
+          "line": 894,
           "name": "diagnostics_command"
         },
         {
           "kind": "fn",
-          "line": 922,
+          "line": 921,
           "name": "main"
         }
       ],
@@ -9588,7 +9588,7 @@
       "title": "mod tests {"
     },
     {
-      "bytes": 5192,
+      "bytes": 5207,
       "group": "crate:mini-anon",
       "headings": [],
       "keywords": [
@@ -9619,7 +9619,7 @@
       ],
       "lines": 121,
       "path": "crates/mini-anon/src/lib.rs",
-      "sha256": "baf4a2c5ae6885eb55dcd15b101cd262aa53965f04ccb6c13f718f090570ecad",
+      "sha256": "07e7e808578a8c41ffa6818d66651456a5e1ee4a79a32371083364f166a04e2a",
       "symbols": [
         {
           "kind": "mod",
@@ -13536,232 +13536,272 @@
       "title": "use std::fs;"
     },
     {
-      "bytes": 18971,
+      "bytes": 24097,
       "group": "crate:mini-anon",
       "headings": [],
       "keywords": [
-        "cookie",
         "std",
         "tor",
-        "controlauth",
         "fmt",
+        "cookie",
+        "controlauth",
         "control",
         "torcontrol",
         "service",
-        "map_err",
-        "bytes",
         "self",
+        "bytes",
+        "connection",
         "cookie_len",
-        "port",
-        "anonerror",
-        "result",
-        "stream",
-        "debug",
-        "reply",
-        "else",
+        "close",
         "one",
         "onion",
-        "loopback",
-        "line",
-        "authenticate"
+        "port",
+        "tcpstream",
+        "anonerror",
+        "result",
+        "debug",
+        "reply",
+        "controlcloser",
+        "else",
+        "loopback"
       ],
-      "lines": 490,
+      "lines": 623,
       "path": "crates/mini-anon/src/torcontrol.rs",
-      "sha256": "f8b7bc63e2f4c71fb27e87de6418f7629e4306c2b120613e2d5a937e08086474",
+      "sha256": "daf379e1ce70f274935fd97d85e5f4c918b39734f7f3561ae231b8d5e8066845",
       "symbols": [
         {
           "kind": "const",
-          "line": 41,
+          "line": 42,
           "name": "MAX_LINE"
         },
         {
           "kind": "const",
-          "line": 43,
+          "line": 44,
           "name": "MAX_REPLY_LINES"
         },
         {
           "kind": "const",
-          "line": 45,
+          "line": 46,
           "name": "COOKIE_LEN"
         },
         {
           "kind": "fn",
-          "line": 47,
+          "line": 48,
           "name": "io"
         },
         {
           "kind": "enum",
-          "line": 53,
+          "line": 54,
           "name": "ControlAuth"
         },
         {
           "kind": "impl",
-          "line": 60,
+          "line": 61,
           "name": "std::fmt::Debug"
         },
         {
           "kind": "fn",
-          "line": 61,
+          "line": 62,
           "name": "fmt"
         },
         {
           "kind": "impl",
-          "line": 70,
+          "line": 71,
           "name": "ControlAuth"
         },
         {
           "kind": "fn",
-          "line": 73,
+          "line": 74,
           "name": "cookie_from_file"
         },
         {
           "kind": "struct",
-          "line": 85,
+          "line": 86,
           "name": "Reply"
         },
         {
           "kind": "struct",
-          "line": 92,
+          "line": 93,
           "name": "TorControl"
         },
         {
+          "kind": "struct",
+          "line": 105,
+          "name": "ControlCloser"
+        },
+        {
           "kind": "impl",
-          "line": 98,
+          "line": 107,
+          "name": "ControlCloser"
+        },
+        {
+          "kind": "fn",
+          "line": 109,
+          "name": "close"
+        },
+        {
+          "kind": "impl",
+          "line": 114,
           "name": "std::fmt::Debug"
         },
         {
           "kind": "fn",
-          "line": 99,
+          "line": 115,
           "name": "fmt"
         },
         {
           "kind": "impl",
-          "line": 104,
+          "line": 120,
           "name": "TorControl"
         },
         {
           "kind": "fn",
-          "line": 106,
+          "line": 122,
           "name": "connect"
         },
         {
           "kind": "fn",
-          "line": 131,
+          "line": 148,
+          "name": "closer"
+        },
+        {
+          "kind": "fn",
+          "line": 153,
           "name": "ping"
         },
         {
           "kind": "fn",
-          "line": 141,
+          "line": 163,
           "name": "bootstrap_progress"
         },
         {
           "kind": "fn",
-          "line": 157,
+          "line": 179,
           "name": "add_onion"
         },
         {
           "kind": "fn",
-          "line": 186,
+          "line": 208,
           "name": "close"
         },
         {
           "kind": "fn",
-          "line": 190,
+          "line": 212,
           "name": "expect_ok"
         },
         {
           "kind": "fn",
-          "line": 202,
+          "line": 224,
           "name": "round_trip"
         },
         {
           "kind": "fn",
-          "line": 208,
+          "line": 235,
+          "name": "read_line"
+        },
+        {
+          "kind": "fn",
+          "line": 274,
           "name": "read_reply"
         },
         {
           "kind": "impl",
-          "line": 254,
+          "line": 318,
           "name": "Drop"
         },
         {
           "kind": "fn",
-          "line": 255,
+          "line": 319,
           "name": "drop"
         },
         {
           "kind": "fn",
-          "line": 262,
+          "line": 326,
           "name": "parse_progress"
         },
         {
           "kind": "mod",
-          "line": 275,
+          "line": 339,
           "name": "tests"
         },
         {
           "kind": "const",
-          "line": 280,
+          "line": 344,
           "name": "T"
         },
         {
           "kind": "fn",
-          "line": 282,
+          "line": 346,
           "name": "service_id"
         },
         {
           "kind": "fn",
-          "line": 292,
+          "line": 356,
           "name": "fake"
         },
         {
           "kind": "fn",
-          "line": 314,
+          "line": 378,
           "name": "ok"
         },
         {
           "kind": "fn",
-          "line": 319,
+          "line": 383,
           "name": "authenticates_reports_bootstrap_and_creates_one_ephemeral_service"
         },
         {
           "kind": "fn",
-          "line": 356,
+          "line": 420,
           "name": "a_cookie_is_sent_hex_encoded_and_never_printed"
         },
         {
           "kind": "fn",
-          "line": 367,
+          "line": 431,
           "name": "cookie_files_must_be_exactly_32_bytes"
         },
         {
           "kind": "fn",
-          "line": 387,
+          "line": 451,
           "name": "a_non_loopback_control_address_is_refused_before_any_socket"
         },
         {
           "kind": "fn",
-          "line": 396,
+          "line": 460,
           "name": "a_refused_authentication_is_an_error"
         },
         {
           "kind": "fn",
-          "line": 406,
+          "line": 470,
           "name": "hostile_replies_are_refused_not_interpreted"
         },
         {
           "kind": "fn",
-          "line": 438,
+          "line": 502,
           "name": "oversized_lines_and_replies_are_bounded"
         },
         {
           "kind": "fn",
-          "line": 458,
+          "line": 522,
+          "name": "a_multibyte_reply_header_is_malformed_not_a_panic"
+        },
+        {
+          "kind": "fn",
+          "line": 542,
+          "name": "a_dribbled_reply_hits_the_absolute_deadline"
+        },
+        {
+          "kind": "fn",
+          "line": 572,
+          "name": "the_closer_interrupts_a_round_trip_in_progress_without_the_lock"
+        },
+        {
+          "kind": "fn",
+          "line": 591,
           "name": "a_closed_connection_fails_the_next_ping"
         },
         {
           "kind": "fn",
-          "line": 466,
+          "line": 599,
           "name": "bootstrap_progress_parsing_is_strict"
         }
       ],
@@ -53126,7 +53166,7 @@
       "title": "No dependencies, on purpose: a leaf crate adds no edge between any other crates"
     },
     {
-      "bytes": 11679,
+      "bytes": 11769,
       "group": "crate:mini-diag",
       "headings": [],
       "keywords": [
@@ -53155,9 +53195,9 @@
         "readoutcome",
         "losscause"
       ],
-      "lines": 372,
+      "lines": 373,
       "path": "crates/mini-diag/src/lib.rs",
-      "sha256": "8cc8f44cffea7f7493436bd05c9d0943f052d417f6f0ab1b5c255c2a69471b43",
+      "sha256": "46463e0f431cbc6265c3fe60a3d3e5e7e4b907874617686cef89fda65956d716",
       "symbols": [
         {
           "kind": "enum",
@@ -148885,7 +148925,7 @@
       "title": "Running a Mininet node \u2014 the operator's guide"
     },
     {
-      "bytes": 9615,
+      "bytes": 9667,
       "group": "docs",
       "headings": [
         {
@@ -148942,9 +148982,9 @@
         "port",
         "signer",
         "built",
-        "persona",
         "run",
         "what",
+        "persona",
         "offline",
         "socks",
         "onion",
@@ -148962,7 +149002,7 @@
       ],
       "lines": 189,
       "path": "docs/guides/tails-beta-testing.md",
-      "sha256": "3d5876902f365de17db0c26cd4af01046622dea5cf3615fec521a9ab7914265f",
+      "sha256": "7274f676abef4991fdef9c693da5d806456a3c3a396ee54f2e3bea22243f011a",
       "symbols": [],
       "title": "Beta testing the anonymous node on Linux and Tails"
     },
