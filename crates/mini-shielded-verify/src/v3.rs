@@ -168,6 +168,19 @@ impl ClaimEvidencePoolV3 {
             .total_bytes
     }
 
+    /// The ids of every retained claim, ascending. A snapshot: the pool may
+    /// change right after, so a caller that prunes by it must tolerate a claim
+    /// being inserted or fetched in between (prune only ids it chose itself).
+    pub fn ids(&self) -> Vec<[u8; 32]> {
+        self.state
+            .read()
+            .expect("claim evidence pool lock poisoned")
+            .claims
+            .keys()
+            .copied()
+            .collect()
+    }
+
     /// Drop every retained claim whose id is not in `keep`, and report what was
     /// freed. This is the retention primitive: the pool cannot know which claims
     /// a block still needs or which a syncing peer may ask for, so the host

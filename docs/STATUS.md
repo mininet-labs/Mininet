@@ -19,6 +19,8 @@ explicitly founder-reviewed only, pending external audit) · **design-only**
 ## V3 validator path and read-only chain observer (D-0550)
 
 **Claim transport (D-0575, proposal W02):** `mini-claim-transport` carries V3 claim evidence between peers: one
+
+**Claim-evidence retention (D-0576):** `mini-claim-transport::RetentionLedger` drops a *finalized* claim's evidence once the finalized tip is `depth` blocks past it, and never touches claims it was not told were finalized (local policy; a pruned claim can be re-fetched). Library only: not wired into a node, ledger not persisted, no default depth chosen.
 bounded fetch exchange per `AuthenticatedConnection` authenticated for the new typed `TransportPurpose::ClaimFetch`
 (a proof disclosed for any other purpose cannot fetch or serve claims), a per-peer `ServeQuota` (requests, ids,
 bytes per window, bounded tracked peers), and a `ClaimFetchScheduler` that leases claims to one peer at a time,
