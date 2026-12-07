@@ -27018,11 +27018,11 @@ retirement; fuzz targets; a multiprocess partition test.
 **Supersedes / superseded by:** extends D-0570; supersedes nothing.
 
 
-### D-0572 — Reviewed wasmtime 48.0.10 → 48.0.11 patch bump for the isolated build runner  ·  *Accepted (security advisory remediation); not audited*
+### D-0572 — Reviewed advisory patch bumps: wasmtime 48.0.10 → 48.0.11 and serde_json 1.0.151 → 1.0.157  ·  *Accepted (security advisory remediation); not audited*
 
-**Decision:** `mini-build-runner-wasmtime` moves its exact pins on `wasmtime` and `wasmtime-wasi` from `=48.0.10` to `=48.0.11`; `Cargo.lock` moves only the wasmtime family (`wasmtime`, `-environ`, `-wasi`, `-wasi-io`, `wasmtime-internal-*`) and nothing else. This is the reviewed, non-autopilot bump required by D-0069's dependency-governance rule, made inside the same 48.x line (no major-version change, no WASI API change).
+**Decision:** `mini-build-runner-wasmtime` moves its exact pins on `wasmtime` and `wasmtime-wasi` from `=48.0.10` to `=48.0.11`; `Cargo.lock` moves only the wasmtime family (`wasmtime`, `-environ`, `-wasi`, `-wasi-io`, `wasmtime-internal-*`) and nothing else. This is the reviewed, non-autopilot bump required by D-0069's dependency-governance rule, made inside the same 48.x line (no major-version change, no WASI API change). The same change also moves `serde_json` 1.0.151 → 1.0.157 (lockfile only, no manifest change), which clears RUSTSEC-2026-0649 (RawValue deserialized from a Map skips validation) and RUSTSEC-2026-0650 (RawValue bypasses the nesting-depth limit), advisories published while this PR was open.
 
-**Reason:** `cargo deny` (`dependency-deny`, `--all-features`) began failing on `main` and on every open PR because 48.0.10 is covered by RUSTSEC-2026-0633 through RUSTSEC-2026-0648; 48.0.11 is the first patched release. No advisory ignore was added: ignoring advisories against the one crate that enforces the build sandbox would defeat its purpose.
+**Reason:** `cargo deny` (`dependency-deny`, `--all-features`) began failing on `main` and on every open PR because 48.0.10 is covered by RUSTSEC-2026-0633 through RUSTSEC-2026-0648; 48.0.11 is the first patched release; serde_json 1.0.157 is the first release patched for 0649/0650. No advisory ignore was added: ignoring advisories against the one crate that enforces the build sandbox would defeat its purpose.
 
 **Constitutional impact:** Directive 14 (simplicity is security); preserves the D-0069 isolation boundary. No Tier-F row touched, no new dependency edge, no voice/value edge, no new cryptography.
 
