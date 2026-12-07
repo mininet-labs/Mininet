@@ -84,7 +84,10 @@ impl RetentionLedger {
     ) -> Result<usize, RetentionError> {
         let mut added = 0;
         for id in ids {
-            if self.finalized_at.contains_key(&id) {
+            if let Some(existing) = self.finalized_at.get_mut(&id) {
+                // The earliest height wins whatever order notifications
+                // arrive in, so a replay can shorten but never extend retention.
+                *existing = (*existing).min(height);
                 continue;
             }
             if self.finalized_at.len() >= self.max_tracked {
@@ -114,13 +117,9 @@ impl RetentionLedger {
         if expired.is_empty() {
             return PruneReport::default();
         }
-        // Keep everything in the pool except the expired ids.
-        let keep: std::collections::BTreeSet<[u8; 32]> = pool
-            .ids()
-            .into_iter()
-            .filter(|id| !expired.contains(id))
-            .collect();
-        let report = pool.prune_except(&keep);
+        // Remove exactly the expired ids under one lock: no snapshot of the
+        // rest of the pool, so a claim fetched meanwhile cannot be swept away.
+        let report = pool.remove_ids(&expired);
         for id in &expired {
             self.finalized_at.remove(id);
         }
@@ -156,6 +155,15 @@ mod tests {
         assert_eq!(l.record_finalized([id(1)], 100).unwrap(), 1);
         assert_eq!(l.record_finalized([id(1)], 500).unwrap(), 0);
         assert_eq!(l.expired(110), vec![id(1)]);
+    }
+
+    #[test]
+    fn an_out_of_order_earlier_height_shortens_retention() {
+        let mut l = RetentionLedger::new(RetentionPolicy::new(10).unwrap(), 100);
+        l.record_finalized([id(1)], 500).unwrap();
+        l.record_finalized([id(1)], 100).unwrap();
+        assert_eq!(l.expired(110), vec![id(1)]);
+        assert_eq!(l.tracked_len(), 1);
     }
 
     #[test]
