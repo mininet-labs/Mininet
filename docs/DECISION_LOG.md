@@ -27083,7 +27083,7 @@ retirement; fuzz targets; a multiprocess partition test.
 
 **Supersedes / superseded by:** extends D-0069; supersedes nothing.
 
-### D-0576 — Claim-evidence retention tied to finality depth: `RetentionLedger` over `ClaimEvidencePoolV3`  ·  *Accepted for implementation; local policy only; not audited*
+### D-0577 — Claim-evidence retention tied to finality depth: `RetentionLedger` over `ClaimEvidencePoolV3`  ·  *Accepted for implementation; local policy only; not audited*
 
 **Decision:** Add `RetentionPolicy` / `RetentionLedger` to `mini-claim-transport`, plus a read-only `ClaimEvidencePoolV3::ids()` accessor. A host tells the ledger which claims were finalized at which height; `prune(pool, finalized_tip)` drops a claim's evidence once the finalized tip is at least `depth` blocks past that height and forgets it. (1) Only claims the ledger was explicitly told are finalized can ever be dropped; evidence for unfinalized, in-flight or merely fetched claims is always kept. (2) The earliest recorded height wins, so a replayed notification cannot extend retention. (3) A zero depth is refused. (4) The ledger is bounded (`max_tracked`); when full it refuses new entries and nothing is lost, the claim just is not prunable yet. (5) Retention is local and does not change validity: a pruned claim is missing again and can be re-fetched from a peer that kept it, so a node that prunes early costs itself a fetch, not the network a fork.
 
