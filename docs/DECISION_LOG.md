@@ -27098,3 +27098,18 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** Run `docs/guides/tails-beta-testing.md` on real Tails and record the results; decide whether a stable-address mode (Tor-generated key stored owner-only) is worth its on-disk secret; `mini-desktop` and the `mini` CLI do not use `mini-anon` at all and need an integration decision; external review of the anonymity design before any claim.
 
 **Supersedes / superseded by:** extends D-0568 (supervised Tor) and D-0570 (node wiring); supersedes nothing.
+### D-0576 — `mini-durable`: no default stale-temporary sweep; interrupted-write temporaries are preserved and cleanup belongs to the owning writer (PR #438)  ·  *Accepted for implementation; not audited*
+
+**Decision:** `mini-durable`'s free-space guard no longer registers a built-in reclaimer, and `housekeep` no longer runs a generic sweep, that deleted any `<name>.<pid>-<seq>.tmp` file older than ten minutes under a directory tree. A temporary file left by a crashed writer is now preserved: a filename pattern and a modification time cannot establish who owns the file, that its writer is gone, or that it is not the only copy of recovery data. `atomic_replace` also no longer returns the error when its first temporary name already exists (for example after a restart that reuses a PID, as a container's PID 1 does): it keeps the colliding file untouched and retries with a fresh sequence number, at most 64 times, before returning `AlreadyExists`. Domain-specific cleanup remains possible through `register_reclaimer` and `register_housekeeper`, which the owning subsystem must call under its own coordination.
+
+**Reason:** The generic sweep could delete staged data that recovery still needed, and nothing proved abandonment. Review of PR #438 found that preserving collisions without retrying turned a PID-reuse restart into a permanent startup failure, and that removing the sweep was an undocumented behaviour change.
+
+**Constitutional impact:** Directive 14 (simplicity is security) and Directive 16 (honesty over polish: the changed disk-full behaviour is stated here and in STATUS). No Tier-F row touched, no new dependency edge, no voice/value edge, no new cryptography.
+
+**Implementation status:** Implemented in `crates/mini-durable`, with unit and separate-process tests that pre-create colliding temporary names, assert they survive and the write still succeeds, and assert bounded failure when every name is taken. Today only `mini-cli`'s storage housekeeping registers a housekeeper (for regenerable seed data); no subsystem yet registers a cleaner for crashed-writer temporaries.
+
+**Failure point:** Crashed-writer temporaries now accumulate on disk until their owning subsystem cleans them up, and no owner does so yet, so a long-lived device with repeated crashes can lose space to them; the low-space guard will still fail with `StorageFull` rather than reclaim them. Retry exhaustion (64 fresh names) still returns an error.
+
+**Required follow-up:** Each subsystem that writes through `atomic_replace` and can establish ownership and abandonment under its own lock registers a reclaimer for its own temporaries; until then operators may need to remove leftover `*.tmp` files by hand, only when no Mininet process is running.
+
+**Supersedes / superseded by:** narrows the generic stale-temporary sweep introduced with the `mini-durable` free-space guard; supersedes nothing else.
