@@ -1,0 +1,19 @@
+[package]
+name = "mini-payment-intent"
+version = "0.0.1"
+description = "Durable payment intents: one authorized payment, one exact claim, honest outcome states, restart-safe reconciliation. Wallet-side bookkeeping only; builds no claim and moves no money."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+# Value side only: no edge to mini-forge / mini-chain / mini-execution (P1,
+# Directive 16). Claim bytes stay opaque to the journal; only the V3 adapter
+# names mini-private-payment. Finality is learned only
+# through the caller-supplied `SettlementOracle`.
+mini-crypto = { path = "../mini-crypto" }
+mini-durable = { path = "../mini-durable" }
+mini-private-payment = { path = "../mini-private-payment" }

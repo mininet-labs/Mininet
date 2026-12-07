@@ -18,6 +18,38 @@ explicitly founder-reviewed only, pending external audit) · **design-only**
 
 ## V3 validator path and read-only chain observer (D-0550)
 
+**Claim transport (D-0575, proposal W02):** `mini-claim-transport` carries V3 claim evidence between peers: one
+bounded fetch exchange per `AuthenticatedConnection` authenticated for the new typed `TransportPurpose::ClaimFetch`
+(a proof disclosed for any other purpose cannot fetch or serve claims), a per-peer `ServeQuota` (requests, ids,
+bytes per window, bounded tracked peers), and a `ClaimFetchScheduler` that leases claims to one peer at a time,
+remembers which peers withheld which claim, strikes and temporarily sets aside peers that send unsolicited or
+unparseable bytes or fail mid-exchange, reports a claim unavailable only once every reachable peer was tried, and
+saves its pending set across restarts. `ClaimEvidencePoolV3::prune_except` is the retention primitive. Proven over
+real authenticated TCP with real V3 claims. **Not built:** peer discovery/selection, a BLE or narrow-bearer run,
+automatic retention policy (the host decides what to keep), and wiring into block validation. Unaudited.
+**Fee registry (D-0574, proposal W03):** `mini-fee-policy` makes the V3 `fee_policy_id` mean something: the id is
+the hash of a genesis fee table, a schedule accepts each policy from its activation epoch through a grace window
+after its successor, and a registry-backed `ShieldedClaimVerifierV3` (pinned per inclusion epoch) charges the table
+fee and refuses unknown, not-yet-active, retired and legacy-priced claims, proven on the real quorum-certified chain.
+**Not built / not safe to activate:** `ClaimVerifier` carries no inclusion epoch and `mini-consensus` does not build
+a verifier per block, so a registry cannot yet run on a live network (a consensus-parameter change); no table is
+calibrated (needs weak-device measurements); the registry digest is not committed in genesis; the legacy
+placeholder fee path still exists. Unaudited.
+**Wallet payment lifecycle (D-0573, proposal W04/W07-wallet):** `mini-payment-intent` adds a
+durable `PaymentIntent` and a journaled state machine (Draft -> Approved -> Prepared ->
+Submitted -> Pending -> Settled | RejectedFinal | ExpiredFinal) that persists the
+approved intent, the exact claim bytes and the funding-note reservations *before*
+sending, so a restart rebroadcasts the same claim instead of creating a second
+payment. The journal is one sealed (ChaCha20-Poly1305) snapshot bound to a rollback
+anchor, so a restored old journal, a deleted one or a wiped anchor is refused.
+`prepared_from_v3` and `ChainOracle` connect it to real V3 claims and a chain
+finality view, proven end to end against the quorum-certified harness in
+`mini-shielded-verify`. Terminal states come only from the oracle, never a timeout
+or the local clock. **Not built:** claim expiry (V3 claims have no valid-until, so a
+prepared claim can never honestly be `ExpiredFinal`), a production finality view over
+node certificates, an externally backed anchor (a same-disk file anchor protects
+nothing), merchant receipts/API. Unaudited.
+
 **Shipped as code, not activated, unaudited:** `mini-shielded-verify` now has a V3
 evidence pool and `ClaimVerifier` behind the existing canonical execution boundary,
 proven through real quorum certificates, replay and snapshot restore
@@ -3331,3 +3363,123 @@ restart-safe receipts and feed events. All desktop follow call sites use this
 path rather than renderer unlocking/sequencing. New signatures require explicit
 core unlock; duplicate receipts remain readable while locked. Other social/media
 mutators still need migration; this is not a whole-product readiness claim.
+
+### `mini-anon` Tor provider (D-0568)
+
+Adds a loopback SOCKS5 domain-CONNECT client (onion name never resolved locally,
+username/password carries only a random isolation token), a fixed-shape torrc
+generator, a shell-free supervised `tor` process with a pinned BLAKE3 binary
+digest and a private state directory, the only `AnonymousConnector` (re-checks
+the broker and the grant/locator match before dialing), public-read framing over
+`mini-bearer`, and a test-time egress inventory guard. 79 `mini-anon` tests, all
+against an in-process fake SOCKS proxy. **No live Tor test was run**; OS egress
+rules, per-OS vaults/URI handlers and the browser adapter are not built; no
+anonymity is claimed and nothing is audited.
+
+### `mini-anon` local browser adapter (D-0569)
+
+Loopback-only HTTP adapter over three typed commands (`status`, `read <link>`,
+`stop`): Host/Origin/Sec-Fetch-Site checks, a single-use launch token exchanged
+for an `HttpOnly; SameSite=Strict` session, per-session CSRF header, strict
+request parsing with hard limits, a deny-everything CSP and a bundled page that
+only uses `textContent`. 74 `mini-anon` tests (11 for the adapter, one over a
+real loopback socket). **Not done:** real-browser and fuzz testing, a wired node
+binary, per-OS URI handlers and vaults. Does not defend against other processes
+running as the same OS user. No anonymity is claimed; unaudited.
+
+### `mini-anon` node wiring (D-0570)
+
+`AnonNode` composes broker, durable locator pins, contacts, the published view
+and a connector; `serve_public` is the loopback accept loop the hidden service
+forwards to; the `mini-anon-node` binary wires a supervised Tor process, the
+public service and the browser adapter, starts offline, prints a single-use
+launch URL and shuts down (killing Tor) when the owner presses Stop. While
+offline it starts nothing; enabling starts Tor, waits for its port, and stops the
+node with an error if Tor dies. 165 library, 6 mutation and 18 binary tests that drive
+the real binary against **stand-in `tor` scripts**. **No live Tor test**; the node holds only publisher-level signing keys (`--signer`), the persona root
+is used only by the offline `mini-anon-owner` tool, approved posts are durable
+with a withdrawal tombstone, and locator sequences come from a durable counter
+(plaintext seed files, not a vault), tested with the real binaries over a
+stand-in SOCKS path; revoked-publisher content needs a root-signed manifest;
+contacts load from files at start; no OS egress
+rules, vaults or URI handlers; supervision is Unix-only. No anonymity is
+claimed; unaudited.
+
+
+### `mini-anon` beta operations (D-0571; draft PR #448)
+
+An opt-in `--inbox DIR` allows the running reader to import bounded, strictly
+verified `.contact` locator files and `.retirement` proof bundles through the
+same node authorization/persistence rules used at startup. The browser remains
+limited to `status`, `read`, and `stop`; no remote discovery or direct
+network dialing is introduced. Scans are bounded, malformed/stale inputs
+refused, and an unavailable directory stops the node rather than pretending
+the contact import mechanism is healthy. Deleting a file does not revoke a
+previously verified contact: a fresher signed key history or locator is needed.
+
+An anonymous publisher refreshes the durable owner-approved public export
+every 12 hours, before the 24-hour view expires. If the owner opted into
+`--write-locator` and supplied a publisher-only signer, the same cadence
+atomically renews the signed locator with a durable monotonic sequence;
+operators must still deliver the new file to readers. A zero-object publication
+unpublishes instead of claiming an empty approved view. The publication
+journal rejects torn records, and a live owner holds an exclusive filesystem
+lock to prevent concurrent writers from overwriting withdrawals.
+
+**Open work for the anonymous node, in order (chief-engineer list):**
+
+1. **Real-Tor two-host run** (P0, *the rehearsal is written but has never been
+   run: the authoring sandbox has no `tor` package and no route to the Tor
+   network*). `--require-bootstrap` now makes the node wait for Tor's own
+   `Bootstrapped 100%` (tested with stand-in scripts), and the ignored test
+   `real_tor_two_nodes_publish_and_read_across_the_actual_network` publishes a
+   signed post from one node and reads and verifies it from another across the
+   real network. **To run it** on a machine with Tor installed and outbound
+   access: `MININET_REAL_TOR_BIN=/path/to/tor cargo test -p mini-anon --test
+   node_binary real_tor -- --ignored --nocapture` (it can take several minutes
+   for the onion descriptor to propagate). Still open: loss and restoration of
+   connectivity, and results from real runs.
+2. **OS-level egress enforcement** (P0). *Partly evidenced:* the real binaries
+   under `strace -f` make no call beyond loopback and no resolver, netlink or
+   UDP call, offline or anonymous with owner flows, and a control run proves the
+   checker catches a leak. *Still open:* an enforced sandbox (firewall or
+   namespace) and a packet capture against a real Tor client.
+3. **Independent review and fuzzing** (P0). *Partly evidenced:* a deterministic
+   mutation suite over every untrusted decoder and the HTTP parser. *Still
+   open:* coverage-guided fuzzing, fault injection, and independent review of
+   the final head.
+4. **Typed integration with the existing `mini-app-service` Core and a real
+   vault or hardware-backed signer** (P1): one application authority, no
+   plaintext development key files.
+5. **Delivery of locators, key histories and retirement proofs** (P1).
+   *Partly done:* a publisher serves its own latest signed locator and the
+   root's retirement endorsements, and a reader opening its persona page folds
+   them in through the normal verification (publisher replacement and renewed
+   locators now reach readers with no file copying, and no central directory).
+   *Still open:* it only works while the reader's stored onion address still
+   answers (no way to find a publisher that moved), nothing is served while no
+   object is published, and there is no third-party or witnessed distribution.
+6. ~~Runtime withdrawal~~ **Done:** `mini-anon-owner withdraw` withdraws an
+   object from a running node (see D-0571). Replacing a publisher no longer needs a restart: the running node follows
+   its signer file, adopts the replacement, re-signs the locator and refuses a
+   replayed older file. *Still open:* a guided recovery UX, and noticing a
+   compromise in the first place.
+7. **`mininet://` URI handling, installer and onboarding** (P1).
+8. **Physical-device and multi-hop acceptance matrix** (P2; Android beta, #196,
+   #335).
+
+**Trust checkpoint for the signer file (#450).** Next to the signer file the node
+keeps `SIGNER.trusted-kel`, the public key histories it last trusted. A signer
+file is accepted only if it extends that history exactly (a longer but *forked*
+root history, or an older device history, is refused), including after a
+restart. **Deliberately resetting trust** (for example after restoring the
+persona root from a backup following real device loss): stop the node, review
+the new signer file, delete `SIGNER.trusted-kel`, and start it again; the new
+file is then pinned. This is a rollback checkpoint, not a vault: anyone who can
+replace both files can reset it.
+
+**Draft status only:** PR #448 requires full workspace fmt, clippy, tests,
+repository index regeneration, CI and independent review. This is **not**
+a live-Tor, anonymity, ordinary-browser-resolution, vault-security, or
+multi-device beta release claim. See D-0571 and PR #448 for the complete
+follow-up and operational limits.

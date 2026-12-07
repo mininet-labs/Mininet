@@ -1,0 +1,24 @@
+[package]
+name = "mini-claim-transport"
+version = "0.0.1"
+description = "Authenticated, quota-bounded fetching of V3 private-payment claim evidence between peers, plus a scheduler that tracks which claims are still missing and which peers withheld them. Moves bytes; decides nothing about validity."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+# The evidence pool and the request/response codec this crate carries over a
+# real connection; the typed ClaimFetch purpose and AuthenticatedConnection it
+# is gated on; the bearer abstraction both are generic over.
+mini-shielded-verify = { path = "../mini-shielded-verify" }
+mini-transport-security = { path = "../mini-transport-security" }
+mini-bearer = { path = "../mini-bearer" }
+
+[dev-dependencies]
+did-mini = { path = "../did-mini" }
+mini-crypto = { path = "../mini-crypto" }
+mini-private-payment = { path = "../mini-private-payment" }
+mini-value = { path = "../mini-value" }

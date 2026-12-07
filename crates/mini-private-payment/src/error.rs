@@ -93,6 +93,10 @@ pub enum PrivatePaymentError {
     /// committed outputs plus the declared fee. Refused outright — a claim
     /// that fails this is a claim that creates money from nothing.
     UnbalancedAmounts,
+    /// The claim's signed `fee_policy_id` is not accepted by the fee source
+    /// in force (unknown, not yet active, retired, or the claim's shape is
+    /// outside the policy's table).
+    FeePolicyRejected,
     /// An input's spend proof does not verify: either no ring member
     /// authorized this exact claim, or the pseudo-commitment does not hide
     /// the same value as the member that did.
@@ -203,6 +207,9 @@ impl core::fmt::Display for PrivatePaymentError {
             }
             PrivatePaymentError::UnbalancedAmounts => {
                 write!(f, "inputs do not equal outputs plus fee")
+            }
+            PrivatePaymentError::FeePolicyRejected => {
+                write!(f, "fee policy not accepted for this claim")
             }
             PrivatePaymentError::BadSpendProof => {
                 write!(f, "no ring member authorized this claim at this value")

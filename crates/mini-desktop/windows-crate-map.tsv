@@ -33,6 +33,8 @@ mini-treasury	none	wallet-service	Wallet administration	W5	External audit and mu
 mini-custody	none	wallet-service	Wallet administration	W5	Multi-custodian ceremony and transport evidence required
 mini-value	none	wallet-service	Wallet	W5	Separate process from Forge/governance; external audit before real-value activation
 mini-private-payment	none	wallet-service	Wallet	W5	Funded testnet fixture and cryptographic review required before production claims
+mini-fee-policy	none	shared-protocol	Wallet	W5	Pure hashing-only fee tables and epoch schedule shared by wallet and validator; no calibrated table exists and the consensus epoch wiring is open before any real fee claim
+mini-payment-intent	none	wallet-service	Wallet	W5	Single wallet-service owner of the sealed payment journal and its rollback anchor; anchor must be external to backups and finality must come from a verified chain view before production claims
 mini-bounty	none	wallet-service	Forge and Wallet	W5	Funded pool plus approved-contributor semantics; payment must never buy review or governance
 mini-settlement	none	wallet-service	Wallet	W5	UI must preserve pending accepted finalized distinction; canonical chain decides conflicts
 mini-dtn	none	node-service	Connections	W2	Needs multi-device disruption tests before store-carry-forward UX is enabled
@@ -96,3 +98,5 @@ mini-resident	direct	core-service	Resident AI	W3	Owner-granted context and revie
 mini-seed	none	node-service	Storage and Node	W2	Owner-controlled public-object seeding with explicit quotas; payment claims stay owner-supplied and unaudited until the value gates close
 mini-chain-observer	none	node-service	Wallet	W6	Read-only XRPL/Monero observation at a replaceable edge: holds no keys and mints nothing; needs independently operated sources, current chain finality rules and external review before any credit decision relies on it
 mini-bootstrap-state	none	core-service	Forge	W4	One-way Forge-canonical/Go-Live state log (governance pause section 10): pure logic that cannot decide who may append; nothing consults it yet and it activates nothing
+mini-anon	none	core-service	Connections	W5	Anonymous public-node foundation is unaudited and has had no live Tor test; owner-enabled only, default Offline; no anonymity wording until measured evidence and independent review (D-0567)
+mini-claim-transport	none	node-service	Node and Wallet	W6	Carries V3 claim evidence between peers over an authenticated connection; needs a live peer and is not wired to consensus

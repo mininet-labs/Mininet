@@ -55,7 +55,9 @@ to a test or states the gap.
 
 ## Known limits the reviewer should not have to discover
 
-- The fee function is a placeholder; `fee_policy_id` is signed but not interpreted.
+- The default fee function is still a placeholder (`fee_policy_id` ignored). D-0574 adds a genesis fee
+  registry and a registry-backed verifier that interprets it, but no table is calibrated, the verifier must be
+  built per inclusion epoch by the consensus layer (not yet done), and the registry digest is not in genesis.
 - Evidence admission is structural; verification is separate and mandatory.
 - No claim-evidence gossip or durable retention exists.
 - No fuzz harness is set up.

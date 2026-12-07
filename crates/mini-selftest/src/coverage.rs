@@ -272,6 +272,18 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         },
     ),
     (
+        "mini-fee-policy",
+        Coverage::Gap {
+            reason: "fee tables and epoch schedule are pure data with no calibrated production table; covered by its own tests and an end-to-end test against the quorum-certified chain harness, not by a user-run diagnostic",
+        },
+    ),
+    (
+        "mini-payment-intent",
+        Coverage::Gap {
+            reason: "wallet payment journal: needs a real V3 claim and a finality view to drive; covered by its own tests and an end-to-end test against the quorum-certified chain harness, not by a user-run diagnostic",
+        },
+    ),
+    (
         "mini-bounty",
         Coverage::Gap {
             reason: "an anonymous bounty claim needs a funded pool and an approved-contributor set; the ring-signature primitives under it are not yet exercised",
@@ -353,6 +365,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         "mini-transport-policy",
         Coverage::Gap {
             reason: "routes a privacy request to mechanisms that do not exist yet as running transports; the cost schedule it routes on is covered by the policy area",
+        },
+    ),
+    (
+        "mini-anon",
+        Coverage::Gap {
+            reason: "anonymous public-node foundation is owner-enabled and default-offline; meaningful checks need a live Tor client and real onion service, which a self-test must not start",
         },
     ),
     (
@@ -557,6 +575,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         "mini-search-federation-net",
         Coverage::Gap {
             reason: "needs a second live party on a real transport; a single-process check would prove only that the types compile",
+        },
+    ),
+    (
+        "mini-claim-transport",
+        Coverage::Gap {
+            reason: "needs a second live peer on a real transport; a single-process check would prove only that the types compile",
         },
     ),
     (

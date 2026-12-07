@@ -17,9 +17,15 @@
 //!   by different bytes, unlike the V2 pool's transcript digest.
 //! - Admission requires canonical encoding: bytes that decode but do not
 //!   re-encode to themselves are refused before anything is stored.
-//! - The fee in the returned effects is the deterministic
-//!   [`mini_private_payment::quote_fee_micro`] value the proof balanced
-//!   against, not a number the claim carries.
+//! - The fee in the returned effects is the deterministic value the proof
+//!   balanced against, not a number the claim carries. With
+//!   [`ShieldedClaimVerifierV3::with_fee_registry`] it comes from the network's
+//!   genesis [`mini_fee_policy::FeeRegistry`] as resolved at one inclusion
+//!   epoch: an unknown, not-yet-active or retired `fee_policy_id` is refused,
+//!   and a claim that balanced to any other fee fails verification. The plain
+//!   [`ShieldedClaimVerifierV3::new`] keeps the legacy placeholder
+//!   ([`mini_private_payment::quote_fee_micro`], every policy id accepted) and
+//!   must not be used by a network that has activated a registry.
 //!
 //! Admission is still only structural; verification (range proofs, every MLSAG,
 //! balance including the fee, repeated key images) happens in
@@ -27,8 +33,11 @@
 //! images and atomic application are `mini-execution`'s job. Missing evidence
 //! is a failure, never a pass.
 //!
-//! Honest limits: unaudited (Gate #72/#93 still open); the fee function is the
-//! placeholder `quote_fee_micro` documents; there is no gossip or durable
+//! Honest limits: unaudited (Gate #72/#93 still open); no fee table has been
+//! calibrated (D-0574); `ClaimVerifier::verify_claim` carries no inclusion
+//! epoch, so a registry-backed verifier is *pinned* to one epoch and the caller
+//! must build one per block ([`ShieldedClaimVerifierV3::at_epoch`]); the
+//! consensus node does not yet do that; there is no gossip or durable
 //! retention of evidence here (host responsibility, as for V2).
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -37,9 +46,20 @@ use std::sync::{Arc, RwLock};
 use mini_execution::{
     ClaimVerifier, NullifierRecord, ShieldedClaimEffects, ShieldedGenesisAllocation, ShieldedOutput,
 };
-use mini_private_payment::{quote_fee_micro, verify_v3, PrivatePaymentClaimV3, MAX_CLAIM_V3_BYTES};
+use mini_fee_policy::{FeeError, FeeRegistry};
+use mini_private_payment::{
+    quote_fee_micro, verify_v3, verify_v3_with_fees, PrivatePaymentClaimV3, RegistryFees,
+    MAX_CLAIM_V3_BYTES,
+};
 
 use crate::{EvidenceError, EvidenceLimits, MalformedClaim};
+
+/// What [`ClaimEvidencePoolV3::prune_except`] removed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PruneReport {
+    pub removed: usize,
+    pub freed_bytes: usize,
+}
 
 #[derive(Debug, Default)]
 struct EvidenceState {
@@ -148,6 +168,36 @@ impl ClaimEvidencePoolV3 {
             .total_bytes
     }
 
+    /// Drop every retained claim whose id is not in `keep`, and report what was
+    /// freed. This is the retention primitive: the pool cannot know which claims
+    /// a block still needs or which a syncing peer may ask for, so the host
+    /// decides (typically: claims in recent blocks and in-flight proposals) and
+    /// calls this. A pruned claim is simply missing again -- a validator asked
+    /// to vote on a block that names it must fetch it first, and `serve` stops
+    /// offering it. Call [`ClaimEvidencePoolV3::save`] afterwards to make the
+    /// pruning durable.
+    pub fn prune_except(&self, keep: &BTreeSet<[u8; 32]>) -> PruneReport {
+        let mut state = self
+            .state
+            .write()
+            .expect("claim evidence pool lock poisoned");
+        let mut report = PruneReport::default();
+        let drop: Vec<[u8; 32]> = state
+            .claims
+            .keys()
+            .filter(|id| !keep.contains(*id))
+            .copied()
+            .collect();
+        for id in drop {
+            if let Some(bytes) = state.claims.remove(&id) {
+                state.total_bytes -= bytes.len();
+                report.removed += 1;
+                report.freed_bytes += bytes.len();
+            }
+        }
+        report
+    }
+
     /// Whether no evidence is retained.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
@@ -241,6 +291,8 @@ const DURABLE_MAGIC: &[u8] = b"mininet/claim-evidence/v3\n";
 pub struct ShieldedClaimVerifierV3 {
     network_id: [u8; 32],
     evidence: Arc<ClaimEvidencePoolV3>,
+    /// `Some((registry, inclusion_epoch))` once a fee registry is activated.
+    fees: Option<(Arc<FeeRegistry>, u64)>,
 }
 
 impl ShieldedClaimVerifierV3 {
@@ -249,6 +301,72 @@ impl ShieldedClaimVerifierV3 {
         Self {
             network_id,
             evidence,
+            fees: None,
+        }
+    }
+
+    /// Verify claims for `network_id`, pricing them from `registry` as a
+    /// validator at inclusion epoch `epoch` resolves it. The registry must be
+    /// the one for this network.
+    pub fn with_fee_registry(
+        network_id: [u8; 32],
+        evidence: Arc<ClaimEvidencePoolV3>,
+        registry: Arc<FeeRegistry>,
+        epoch: u64,
+    ) -> Result<Self, FeeError> {
+        if registry.network_id() != &network_id {
+            return Err(FeeError::Invalid("registry is for another network"));
+        }
+        Ok(Self {
+            network_id,
+            evidence,
+            fees: Some((registry, epoch)),
+        })
+    }
+
+    /// The same verifier pinned to a different inclusion epoch (sharing the
+    /// evidence pool and registry). The consensus layer builds one per block
+    /// from `registry.epoch_of(header.height)`; `None` for a verifier with no
+    /// registry, which has no epoch to change.
+    pub fn at_epoch(&self, epoch: u64) -> Option<Self> {
+        let (registry, _) = self.fees.as_ref()?;
+        Some(Self {
+            network_id: self.network_id,
+            evidence: self.evidence.clone(),
+            fees: Some((registry.clone(), epoch)),
+        })
+    }
+
+    /// The registry this verifier prices from, if one is activated.
+    pub fn fee_registry(&self) -> Option<&Arc<FeeRegistry>> {
+        self.fees.as_ref().map(|(r, _)| r)
+    }
+
+    fn verify_priced(
+        &self,
+        claim: &PrivatePaymentClaimV3,
+    ) -> Option<mini_private_payment::VerifiedPrivateClaimV3> {
+        match &self.fees {
+            Some((registry, epoch)) => verify_v3_with_fees(
+                claim,
+                &self.network_id,
+                &RegistryFees {
+                    registry,
+                    epoch: *epoch,
+                },
+            ),
+            None => verify_v3(claim, &self.network_id),
+        }
+        .ok()
+    }
+
+    fn fee_for(&self, claim: &PrivatePaymentClaimV3) -> Option<u64> {
+        let (inputs, outputs) = (claim.inputs.len(), claim.outputs.len());
+        match &self.fees {
+            Some((registry, epoch)) => registry
+                .fee_micro(&claim.fee_policy_id, *epoch, inputs, outputs)
+                .ok(),
+            None => Some(quote_fee_micro(&claim.fee_policy_id, inputs, outputs)),
         }
     }
 }
@@ -270,7 +388,7 @@ impl ClaimVerifier for ShieldedClaimVerifierV3 {
         if claim.encode() != bytes || &claim.claim_id() != digest {
             return None;
         }
-        let verified = verify_v3(&claim, &self.network_id).ok()?;
+        let verified = self.verify_priced(&claim)?;
         if verified.claim_id() != digest {
             return None;
         }
@@ -315,11 +433,7 @@ impl ClaimVerifier for ShieldedClaimVerifierV3 {
                     amount_commitment: output.amount_commitment.clone(),
                 })
                 .collect(),
-            fee_micro: quote_fee_micro(
-                &claim.fee_policy_id,
-                claim.inputs.len(),
-                claim.outputs.len(),
-            ),
+            fee_micro: self.fee_for(&claim)?,
         })
     }
 

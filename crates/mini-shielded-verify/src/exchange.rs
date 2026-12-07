@@ -207,8 +207,15 @@ pub struct IngestReport {
     pub still_missing: Vec<[u8; 32]>,
     /// Claims offered that were not asked for; ignored, never stored.
     pub unsolicited: usize,
-    /// Requested claims the pool refused (malformed, full, over a limit).
+    /// Requested claims the peer sent that the pool refused as malformed or
+    /// over the per-claim size limit -- the peer's fault.
     pub refused: usize,
+    /// Requested claims the peer delivered correctly but the LOCAL pool could
+    /// not admit (claim-count or total-byte budget full). Not the peer's
+    /// fault: they are neither `stored` nor `still_missing`, so a caller must
+    /// not treat the sender as withholding. Free space (see
+    /// [`ClaimEvidencePoolV3::prune_except`]) and ask again.
+    pub local_full: Vec<[u8; 32]>,
 }
 
 /// Feed a response into `pool`, keeping only what `request` asked for.
@@ -239,10 +246,20 @@ pub fn ingest(
             Ok(stored) if stored == id => {
                 delivered.insert(id);
             }
+            Err(crate::EvidenceError::ClaimCountLimit | crate::EvidenceError::TotalBytesLimit) => {
+                if !report.local_full.contains(&id) {
+                    report.local_full.push(id);
+                }
+            }
             _ => report.refused += 1,
         }
     }
+    report.local_full.sort();
     report.stored = delivered.iter().copied().collect();
-    report.still_missing = wanted.difference(&delivered).copied().collect();
+    report.still_missing = wanted
+        .difference(&delivered)
+        .filter(|id| !report.local_full.contains(id))
+        .copied()
+        .collect();
     report
 }

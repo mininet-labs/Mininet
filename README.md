@@ -254,6 +254,16 @@ so, everywhere, on purpose.
   holders (`mini-replication-policy`, D-0372)
 - anonymous developer-bounty claims (`mini-bounty`); offline settlement
   protocol (`mini-settlement`)
+- durable wallet payment intents (`mini-payment-intent`, D-0573): one
+  authorized payment, one exact claim, restart-safe reconciliation; wallet
+  bookkeeping only, no claim construction
+- genesis fee tables with epoch activation windows (`mini-fee-policy`,
+  D-0574): the V3 `fee_policy_id` as a commitment to a table, with a
+  registry-backed verifier; no table calibrated, consensus epoch wiring open
+- claim-evidence transport (`mini-claim-transport`, D-0575): authenticated,
+  quota-bounded fetching of V3 claim bytes between peers over a dedicated
+  `ClaimFetch` transport purpose, plus a scheduler that routes around
+  withholding peers; moves bytes only, no peer discovery, not wired to consensus
 - the shielded settlement path (`mini-private-payment`, D-0447): the
   composition that was missing, since `mini-value`'s three privacy
   primitives existed but nothing assembled them into a payment. A
@@ -457,7 +467,7 @@ to people who will never meet them:
 2. [`docs/INVARIANTS.md`](docs/INVARIANTS.md) — *what can never be broken*,
    each row traced Directive → Invariant → Source → enforcing code + test.
 3. [`docs/DECISION_LOG.md`](docs/DECISION_LOG.md) — *why each choice was made,
-   and when it was superseded* (append-only; main sequence `D-0001`–`D-0566`
+   and when it was superseded* (append-only; main sequence `D-0001`–`D-0575`
    (`D-0513`–`D-0516`: adopting external Gate #28 DTN/satellite and Gate #98
    Wi-Fi bearer design-report architectures on engineering merit (new
    `mini-dtn` crate scaffold, `mini-settlement::PaymentClaimV2`
