@@ -566,6 +566,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         },
     ),
     (
+        "mini-claim-transport",
+        Coverage::Gap {
+            reason: "needs a second live peer on a real transport; a single-process check would prove only that the types compile",
+        },
+    ),
+    (
         "mini-storage-fraud",
         Coverage::Gap {
             reason: "cross-identity fraud detection needs several holders claiming the same replica, which means several real storage parties",

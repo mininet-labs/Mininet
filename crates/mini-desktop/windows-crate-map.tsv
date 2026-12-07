@@ -97,3 +97,4 @@ mini-seed	none	node-service	Storage and Node	W2	Owner-controlled public-object s
 mini-chain-observer	none	node-service	Wallet	W6	Read-only XRPL/Monero observation at a replaceable edge: holds no keys and mints nothing; needs independently operated sources, current chain finality rules and external review before any credit decision relies on it
 mini-bootstrap-state	none	core-service	Forge	W4	One-way Forge-canonical/Go-Live state log (governance pause section 10): pure logic that cannot decide who may append; nothing consults it yet and it activates nothing
 mini-anon	none	core-service	Connections	W5	Anonymous public-node foundation is unaudited and has had no live Tor test; owner-enabled only, default Offline; no anonymity wording until measured evidence and independent review (D-0567)
+mini-claim-transport	none	node-service	Node and Wallet	W6	Carries V3 claim evidence between peers over an authenticated connection; needs a live peer and is not wired to consensus

@@ -27016,3 +27016,20 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** End-to-end live-Tor two-host/OS egress-leak harness; witnessed/retrievable key-history, locator and retirement-proof distribution; independent security review of the final code; reproducible owner recovery and encrypted vault; durable contact provenance and operator trust UX; typed integration into one existing `mini-app-service` Core; per-OS `mininet://` handling, installer, and real-browser tests; metrics and bounded overload/fault-injection tests. No real-value path or user-facing anonymity language before those gates.
 
 **Supersedes / superseded by:** extends D-0570; supersedes nothing.
+
+
+### D-0575 — Claim transport: authenticated, quota-bounded V3 claim fetching with a withholding-aware scheduler (proposal W02)  ·  *Accepted for implementation (Founder direction 2026-12-07)*
+
+**Decision:** (1) Add `TransportPurpose::ClaimFetch` (tag 7, `Capabilities::SIGN`) so claim fetching is a distinct, typed transport purpose; (2) add `ClaimEvidencePoolV3::prune_except` as the retention primitive; (3) add crate `mini-claim-transport` with `serve_claims`/`fetch_claims` (one bounded exchange over an `AuthenticatedConnection`, purpose-checked, fixed AAD), `ServeQuota` (per-peer requests/ids/bytes per fixed window, bounded tracked peers, injected clock) and `ClaimFetchScheduler` (leases, per-claim withheld-by memory, strikes and bans, "unavailable only when every reachable peer was tried", restart-safe pending set).
+
+**Reason:** D-0560-series work gave validators an evidence pool and a request/response codec but no way for the bytes to move between machines, so a validator could be asked to vote on a block naming a claim it never received. A claim's id is the hash of its bytes, so a hostile peer can withhold but not forge; the real risks are withholding, resource exhaustion and a stalled fetch, which are what the quota and scheduler address.
+
+**Constitutional impact:** No Tier-F row touched; no value/governance dependency edge (`mini-claim-transport` depends only on `mini-shielded-verify`, `mini-transport-security` and `mini-bearer`); no new cryptography; typed-domain rule respected (a distinct `ClaimFetch` purpose, no generic send-bytes authority). Directive 14 (simplicity): reuses the existing codec and connection runtime rather than a second protocol.
+
+**Implementation status:** crate with 8 tests, three of them over real authenticated TCP with real V3 claims (exact-fetch, quota refusal, wrong-purpose refusal) and the rest covering quota windows, withholding, lease expiry, bans, restart encoding and prune-then-refetch; `mini-transport-security` and `mini-shielded-verify` suites unchanged and passing.
+
+**Failure point:** Nothing selects or discovers peers, so a node with no known peer fetches nothing. Quota keys are authenticated endpoints, so one operator with many endpoints multiplies its allowance (the Sybil gap this project documents). Quota bytes are charged after serving, so one response can exceed the byte budget by at most the codec's 4 MiB cap. "Unavailable" is a local, time-bounded observation, not proof a claim does not exist. Never run over BLE or another narrow bearer. Retention is host-driven: nothing yet decides which claims a block still needs.
+
+**Required follow-up:** peer selection/discovery feeding the scheduler; a narrow-bearer run; a consensus hook that fetches claims named by a proposal before voting; an automatic retention policy tied to finality depth; external review with the rest of the V3 path.
+
+**Supersedes / superseded by:** extends D-0474/D-0550 (evidence pool and verifier); supersedes nothing.
