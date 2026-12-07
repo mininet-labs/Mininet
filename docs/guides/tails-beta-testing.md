@@ -147,7 +147,40 @@ anything you would not want public.
 - **Amnesia**: reboot Tails without persistence; expect no state, no keys left
   outside the persistent directory you chose.
 
-## 7. Reporting
+## 7. Diagnostics (beta builds only, opt-in, local)
+
+The beta bundle is built with diagnostics available; **a production build
+contains no log writer at all** (a CI check fails if a default build could).
+Nothing is written unless you pass `--diagnostics-dir DIR`, e.g. on Tails:
+
+```
+./run-anon-node-tails.sh run --diagnostics-dir ~/Persistent/mininet-diag ...
+```
+
+What is recorded is a **closed vocabulary** of coarse events: node started
+(offline or anonymous), which Tor backend, Tor bootstrap in tenths, onion
+service created, locator issued or renewed, the outcome *class* of each public
+read (served / not available / bad request / unavailable), withdrawals applied
+(bucketed 0, 1, 2-9, 10+), Tor lost (process exit or control-connection loss),
+node stopped (owner or failure), and a coarse error class. It **cannot**
+contain addresses, onion names, personas, links, object ids, post text, IPs,
+paths or error strings, because the event type has nowhere to put them. Times
+are seconds since that run started, not wall-clock. One file per run, 256 KiB
+cap, at most 8 runs kept, files older than 7 days deleted at the next start,
+owner-only permissions.
+
+```
+./mini-anon-node --print-diagnostics ~/Persistent/mininet-diag   # read it before sharing
+./mini-anon-node --clear-diagnostics ~/Persistent/mininet-diag   # delete it
+```
+
+Event counts and timing still say something about what a machine did, which is
+why this is beta-only and opt-in. Share a report only if you choose to. On
+Tails, keep the directory in the persistent volume only if you want it to
+survive a reboot; otherwise use a path in the amnesic filesystem and it is gone
+at shutdown.
+
+## 8. Reporting
 
 Use a public issue only for findings that do not endanger anyone. A finding
 that could unmask a user or break the node should go through the private

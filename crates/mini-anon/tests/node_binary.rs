@@ -1822,3 +1822,169 @@ fn external_tor_mode_rejects_contradictory_options() {
     assert_eq!(code, Some(2), "{err}");
     let _ = std::fs::remove_dir_all(&a.dir);
 }
+
+/// A production build (no `beta-diagnostics`) must refuse the flag and create
+/// nothing, so a flag alone can never turn logging on in production.
+#[cfg(not(feature = "beta-diagnostics"))]
+#[test]
+fn a_production_build_refuses_diagnostics_and_writes_nothing() {
+    let _serial = serial();
+    let a = setup("diag-prod", "#!/bin/sh\nexit 1\n");
+    let diag = a.dir.join("diag");
+    let out = Command::new(env!("CARGO_BIN_EXE_mini-anon-node"))
+        .args([
+            "--state-dir",
+            a.dir.join("state").to_str().unwrap(),
+            "--external-tor",
+            "--network-id",
+            &hex(&[7u8; 32]),
+            "--socks-port",
+            "1",
+            "--service-port",
+            "0",
+            "--ui-port",
+            "0",
+            "--diagnostics-dir",
+            diag.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("production build"));
+    assert!(
+        !diag.exists(),
+        "a production build must not create a diagnostics directory"
+    );
+    for flag in ["--print-diagnostics", "--clear-diagnostics"] {
+        let out = Command::new(env!("CARGO_BIN_EXE_mini-anon-node"))
+            .args([flag, diag.to_str().unwrap()])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(2));
+    }
+    let _ = std::fs::remove_dir_all(&a.dir);
+}
+
+/// A beta build records only the closed vocabulary: nothing identifying (the
+/// onion address, the persona or post links, the post text, ports, paths) may
+/// appear in the diagnostics file or the report.
+#[cfg(feature = "beta-diagnostics")]
+#[test]
+fn a_beta_build_records_coarse_events_and_nothing_identifying() {
+    let _serial = serial();
+    let a = setup("diag-beta", "#!/bin/sh\nexit 1\n");
+    let (root, signer) = (
+        a.dir.join("cold/root.secret"),
+        a.dir.join("hot/signer.secret"),
+    );
+    owner_tool(&[
+        "create",
+        "--root",
+        root.to_str().unwrap(),
+        "--signer",
+        signer.to_str().unwrap(),
+    ]);
+    let locator = a.dir.join("locator.bin");
+    let diag = a.dir.join("diag");
+    let control = fake_control([4; 32], None);
+    let post_text = "a very identifying post text";
+    let mut node = spawn_external(
+        &a,
+        control.port,
+        &[
+            "--signer",
+            signer.to_str().unwrap(),
+            "--post",
+            post_text,
+            "--write-locator",
+            locator.to_str().unwrap(),
+            "--diagnostics-dir",
+            diag.to_str().unwrap(),
+        ],
+    );
+    let session = login(&mut node);
+    let service_port = session.service.unwrap();
+    assert!((session.command)("op=stop").contains("\"stopped\":true"));
+    assert!(wait_exit(&mut node).success());
+    let err = stderr_of(&mut node);
+    assert!(err.contains("BETA diagnostics ON"), "{err}");
+    let _ = control.handle.join();
+
+    let report = owner_free_report(&diag);
+    for expected in [
+        "node_started: 1",
+        "tor_backend: 1",
+        "tor_bootstrap: 1",
+        "onion_service_created: 1",
+        "locator_issued: 1",
+        "node_stopped: 1",
+    ] {
+        assert!(
+            report.contains(expected),
+            "{expected} missing from:\n{report}"
+        );
+    }
+
+    // Everything on disk, not just the report, is free of identifying values.
+    let onion = mini_anon::OnionV3Endpoint::from_public_key([4; 32], 80)
+        .unwrap()
+        .hostname();
+    let mut forbidden = vec![
+        onion.clone(),
+        onion.trim_end_matches(".onion").to_string(),
+        post_text.to_string(),
+        "did:".to_string(),
+        "mininet://".to_string(),
+        a.dir.to_string_lossy().to_string(),
+        service_port.to_string(),
+        control.port.to_string(),
+    ];
+    for (k, v) in &session.info {
+        if k == "persona" || k == "post" {
+            forbidden.push(v.clone());
+        }
+    }
+    let mut files = 0;
+    for entry in std::fs::read_dir(&diag).unwrap() {
+        let path = entry.unwrap().path();
+        let raw = std::fs::read_to_string(&path).unwrap();
+        files += 1;
+        for f in &forbidden {
+            assert!(!raw.contains(f.as_str()), "{f:?} leaked into {raw}");
+        }
+        assert!(
+            raw.lines().filter(|l| !l.starts_with('#')).all(|l| l
+                .bytes()
+                .all(|b| b.is_ascii_lowercase()
+                    || b.is_ascii_digit()
+                    || matches!(b, b'_' | b'=' | b' '))),
+            "{raw}"
+        );
+    }
+    assert_eq!(files, 1);
+    for f in &forbidden {
+        assert!(!report.contains(f.as_str()), "{f:?} leaked into the report");
+    }
+    // The tester can clear it.
+    let out = Command::new(env!("CARGO_BIN_EXE_mini-anon-node"))
+        .args(["--clear-diagnostics", diag.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    assert_eq!(std::fs::read_dir(&diag).unwrap().count(), 0);
+    let _ = std::fs::remove_dir_all(&a.dir);
+}
+
+#[cfg(feature = "beta-diagnostics")]
+fn owner_free_report(diag: &std::path::Path) -> String {
+    let out = Command::new(env!("CARGO_BIN_EXE_mini-anon-node"))
+        .args(["--print-diagnostics", diag.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).unwrap()
+}

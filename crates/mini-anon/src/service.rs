@@ -136,6 +136,23 @@ pub fn serve_one_with<B: Bearer>(
     if reply.len() > MAX_RESPONSE_BYTES {
         reply = PublicReadResponse::Refused(Refusal::BadRequest).to_bytes()?;
     }
+    // Beta diagnostics: the outcome class only, never who asked or what for.
+    // Skipped entirely unless a beta build installed a recorder.
+    if mini_diag::enabled() {
+        let outcome = match PublicReadResponse::from_bytes(&reply) {
+            Ok(PublicReadResponse::Refused(Refusal::NotAvailable)) => {
+                mini_diag::ReadOutcome::NotAvailable
+            }
+            Ok(PublicReadResponse::Refused(Refusal::BadRequest)) | Err(_) => {
+                mini_diag::ReadOutcome::BadRequest
+            }
+            Ok(PublicReadResponse::Refused(Refusal::Unavailable)) => {
+                mini_diag::ReadOutcome::Unavailable
+            }
+            Ok(_) => mini_diag::ReadOutcome::Served,
+        };
+        mini_diag::record(mini_diag::Event::PublicRead { outcome });
+    }
     bearer.send(&reply).map_err(bearer_err)
 }
 

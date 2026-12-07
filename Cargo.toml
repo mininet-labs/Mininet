@@ -9,6 +9,7 @@ resolver = "2"
 exclude = ["vendor/askama_derive"]
 members = [
     "crates/mini-durable",
+    "crates/mini-diag",
     "crates/mini-resident",
     "crates/mini-seed",
     "crates/mini-crypto",

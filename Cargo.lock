@@ -2684,6 +2684,7 @@ dependencies = [
  "did-mini",
  "mini-bearer",
  "mini-crypto",
+ "mini-diag",
  "mini-durable",
  "mini-objects",
  "mini-store",
@@ -3030,6 +3031,10 @@ dependencies = [
  "symphonia",
  "zeroize",
 ]
+
+[[package]]
+name = "mini-diag"
+version = "0.0.1"
 
 [[package]]
 name = "mini-dtn"
