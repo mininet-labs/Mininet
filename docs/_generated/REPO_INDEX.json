@@ -97471,38 +97471,38 @@
       "title": "use crate::{Check, Outcome, Report};"
     },
     {
-      "bytes": 23696,
+      "bytes": 23994,
       "group": "crate:mini-selftest",
       "headings": [],
       "keywords": [
         "coverage",
         "self",
+        "str",
         "area",
         "exercised",
-        "str",
+        "checks",
         "static",
         "user",
-        "checks",
         "reason",
         "code",
         "transitive",
         "gap",
-        "cannot",
-        "means",
-        "check",
-        "separatebinary",
         "binary",
+        "cannot",
+        "check",
+        "own",
+        "separatebinary",
+        "run",
+        "diagnostics",
         "exercise",
         "covered",
+        "nothing",
         "what",
-        "one",
-        "own",
-        "run",
-        "process"
+        "one"
       ],
-      "lines": 672,
+      "lines": 678,
       "path": "crates/mini-selftest/src/coverage.rs",
-      "sha256": "4d5253bfc897e1d5e1877ca2bdc511516636de93cb5dfae5d574d31043d40c51",
+      "sha256": "525650dc7efbef224bc5b2b87c98fc26458d5324d1f943f4cf42efa41dd4336c",
       "symbols": [
         {
           "kind": "enum",
@@ -97541,17 +97541,17 @@
         },
         {
           "kind": "fn",
-          "line": 641,
+          "line": 647,
           "name": "runnable_count"
         },
         {
           "kind": "fn",
-          "line": 649,
+          "line": 655,
           "name": "gaps"
         },
         {
           "kind": "fn",
-          "line": 660,
+          "line": 666,
           "name": "summary"
         }
       ],
