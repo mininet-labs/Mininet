@@ -259,10 +259,7 @@ impl OnlineSigner {
         // merely verifying the new device's delegation would not enforce
         // the persona's single-publisher recovery invariant.
         self.root_kel.len() > other.root_kel.len()
-            && crate::persona::was_delegated_then_revoked(
-                &self.root_kel,
-                &other.publisher.kel(),
-            )
+            && crate::persona::was_delegated_then_revoked(&self.root_kel, &other.publisher.kel())
     }
 
     fn seq_path(&self, network_id: &[u8; 32]) -> PathBuf {
@@ -374,10 +371,7 @@ impl SignerHistoryPin {
                 .starts_with(self.publisher_kel.events())
         } else {
             signer.root_kel.len() > self.root_kel.len()
-                && crate::persona::was_delegated_then_revoked(
-                    &signer.root_kel,
-                    &self.publisher_kel,
-                )
+                && crate::persona::was_delegated_then_revoked(&signer.root_kel, &self.publisher_kel)
         }
     }
 
@@ -553,6 +547,8 @@ impl OwnerAuthority for SignerSlot {
 
 #[cfg(test)]
 mod tests {
+    use did_mini::Capabilities;
+
     use super::*;
 
     const NET: [u8; 32] = [5; 32];
@@ -750,12 +746,8 @@ mod tests {
     fn a_second_delegated_publisher_without_revoking_the_first_is_not_a_recovery() {
         let path = dir("double-delegate").join("hot/signer");
         let mut root = Controller::incept_single_from_seeds(&[61; 32], &[62; 32]).unwrap();
-        let a = Controller::incept_device_single_from_seeds(
-            &root.did(),
-            &[63; 32],
-            &[64; 32],
-        )
-        .unwrap();
+        let a =
+            Controller::incept_device_single_from_seeds(&root.did(), &[63; 32], &[64; 32]).unwrap();
         root.delegate_device(&a.did(), Capabilities::SIGN.with(Capabilities::POST))
             .unwrap();
         let (current_a, next_a) = a.export_current_and_next_keys_for_storage();
@@ -771,12 +763,8 @@ mod tests {
         // The root delegates B, but *does not revoke A*. Each KEL is
         // individually genuine and B's delegation is valid. Adopting B as a
         // recovery here would silently leave two live publisher authorities.
-        let b = Controller::incept_device_single_from_seeds(
-            &root.did(),
-            &[65; 32],
-            &[66; 32],
-        )
-        .unwrap();
+        let b =
+            Controller::incept_device_single_from_seeds(&root.did(), &[65; 32], &[66; 32]).unwrap();
         root.delegate_device(&b.did(), Capabilities::SIGN.with(Capabilities::POST))
             .unwrap();
         let (current_b, next_b) = b.export_current_and_next_keys_for_storage();
@@ -790,7 +778,10 @@ mod tests {
         let candidate =
             OnlineSigner::from_file_bytes(&path, &invalid_recovery.to_bytes().unwrap()).unwrap();
         assert_eq!(candidate.persona(), old.persona());
-        assert!(candidate.root_kel.events().starts_with(old.root_kel.events()));
+        assert!(candidate
+            .root_kel
+            .events()
+            .starts_with(old.root_kel.events()));
         assert!(candidate.root_kel.len() > old.root_kel.len());
         assert!(!candidate.at_least_as_recent_as(&old));
         assert!(!SignerHistoryPin::from_signer(&old).accepts(&candidate));
@@ -820,14 +811,15 @@ mod tests {
         newer_root_stale_device.publisher_kel = stale_device.publisher_kel;
         newer_root_stale_device.publisher_current = stale_device.publisher_current;
         newer_root_stale_device.publisher_next = stale_device.publisher_next;
-        let candidate = OnlineSigner::from_file_bytes(
-            &path,
-            &newer_root_stale_device.to_bytes().unwrap(),
-        )
-        .unwrap();
+        let candidate =
+            OnlineSigner::from_file_bytes(&path, &newer_root_stale_device.to_bytes().unwrap())
+                .unwrap();
         assert_eq!(candidate.publisher_did(), trusted.publisher_did());
         assert!(candidate.root_kel.len() > trusted.root_kel.len());
-        assert!(candidate.root_kel.events().starts_with(trusted.root_kel.events()));
+        assert!(candidate
+            .root_kel
+            .events()
+            .starts_with(trusted.root_kel.events()));
         assert!(!candidate.at_least_as_recent_as(&trusted));
         assert!(!SignerHistoryPin::from_signer(&trusted).accepts(&candidate));
         let _ = std::fs::remove_dir_all(d);
