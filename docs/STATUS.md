@@ -18,6 +18,16 @@ explicitly founder-reviewed only, pending external audit) · **design-only**
 
 ## V3 validator path and read-only chain observer (D-0550)
 
+**Wallet payment lifecycle (D-0573, proposal W04):** `mini-payment-intent` adds a durable
+`PaymentIntent` and a journaled state machine (Draft -> Approved -> Prepared ->
+Submitted -> Pending -> Settled | RejectedFinal | ExpiredFinal) that persists the
+approved intent, the exact claim bytes and the funding-note reservations *before*
+sending, so a restart rebroadcasts the same claim instead of creating a second
+payment. Terminal states come only from a caller-supplied `SettlementOracle`, never
+a timeout or the local clock. It is bookkeeping only: it builds no claim, is not yet
+wired to `mini-private-payment` or a real finality source, stores claim bytes
+unencrypted, and gives no whole-disk-rollback protection (W07). Unaudited.
+
 **Shipped as code, not activated, unaudited:** `mini-shielded-verify` now has a V3
 evidence pool and `ClaimVerifier` behind the existing canonical execution boundary,
 proven through real quorum certificates, replay and snapshot restore
