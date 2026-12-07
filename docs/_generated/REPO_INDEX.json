@@ -1,9 +1,9 @@
 {
   "counts": {
     "crates": 102,
-    "files": 1440,
-    "headings": 4592,
-    "rust_symbols": 17924
+    "files": 1441,
+    "headings": 4599,
+    "rust_symbols": 17918
   },
   "crates": {
     "askama_derive": {
@@ -28528,38 +28528,38 @@
       "title": "use std::collections::BTreeMap;"
     },
     {
-      "bytes": 11438,
+      "bytes": 6906,
       "group": "crate:mini-claim-transport",
       "headings": [],
       "keywords": [
         "self",
         "depth",
         "finalized",
-        "height",
         "claim",
-        "max_tracked",
+        "expired",
+        "height",
+        "pool",
         "finalized_at",
-        "retentionpolicy",
-        "policy",
-        "retention",
-        "new",
-        "retentionerror",
-        "usize",
-        "out",
-        "magic",
-        "evidence",
-        "claims",
-        "never",
         "u64",
+        "retention",
+        "retentionpolicy",
+        "new",
+        "evidence",
+        "policy",
+        "ids",
+        "claims",
+        "max_tracked",
+        "finalized_tip",
         "retentionledger",
+        "retentionerror",
+        "prune",
         "block",
-        "ledger",
         "what",
-        "order"
+        "never"
       ],
-      "lines": 298,
+      "lines": 188,
       "path": "crates/mini-claim-transport/src/retention.rs",
-      "sha256": "85152d8b98daee1f230021d54b480460ac6fbdca71ebc29b3374c3bfb35141b2",
+      "sha256": "4af0dd8792acb1fca8465c57c46d6cb1b96bff6fec533fc7dfd34fc332671d64",
       "symbols": [
         {
           "kind": "struct",
@@ -28592,103 +28592,73 @@
           "name": "RetentionError"
         },
         {
-          "kind": "const",
-          "line": 68,
-          "name": "MAGIC"
-        },
-        {
           "kind": "impl",
-          "line": 70,
+          "line": 64,
           "name": "RetentionLedger"
         },
         {
           "kind": "fn",
-          "line": 71,
+          "line": 65,
           "name": "new"
         },
         {
           "kind": "fn",
-          "line": 79,
+          "line": 73,
           "name": "tracked_len"
         },
         {
           "kind": "fn",
-          "line": 86,
+          "line": 80,
           "name": "record_finalized"
         },
         {
           "kind": "fn",
-          "line": 110,
-          "name": "encode"
-        },
-        {
-          "kind": "fn",
-          "line": 124,
-          "name": "decode"
-        },
-        {
-          "kind": "const",
-          "line": 129,
-          "name": "ENTRY"
-        },
-        {
-          "kind": "fn",
-          "line": 156,
+          "line": 103,
           "name": "expired"
         },
         {
           "kind": "fn",
-          "line": 167,
+          "line": 114,
           "name": "prune"
         },
         {
           "kind": "mod",
-          "line": 184,
+          "line": 131,
           "name": "tests"
         },
         {
           "kind": "fn",
-          "line": 187,
+          "line": 134,
           "name": "id"
         },
         {
           "kind": "fn",
-          "line": 192,
+          "line": 139,
           "name": "zero_depth_is_refused"
         },
         {
           "kind": "fn",
-          "line": 198,
+          "line": 145,
           "name": "a_claim_expires_exactly_depth_blocks_after_finalization"
         },
         {
           "kind": "fn",
-          "line": 206,
+          "line": 153,
           "name": "a_replayed_finalization_cannot_extend_retention"
         },
         {
           "kind": "fn",
-          "line": 214,
+          "line": 161,
           "name": "an_out_of_order_earlier_height_shortens_retention"
         },
         {
           "kind": "fn",
-          "line": 223,
+          "line": 170,
           "name": "the_ledger_is_bounded_and_refuses_when_full"
         },
         {
           "kind": "fn",
-          "line": 235,
-          "name": "a_saved_ledger_round_trips_and_keeps_its_retention"
-        },
-        {
-          "kind": "fn",
-          "line": 247,
-          "name": "damaged_or_oversized_saved_state_is_refused_not_truncated"
-        },
-        {
-          "kind": "fn",
-          "line": 292,
+          "line": 182,
           "name": "near_u64_max_heights_do_not_overflow"
         }
       ],
@@ -126680,6 +126650,78 @@
       "title": "Open Beta contributor guide"
     },
     {
+      "bytes": 24507,
+      "group": "docs",
+      "headings": [
+        {
+          "level": 1,
+          "line": 1,
+          "text": "Beta integration audit: what a tester can actually reach"
+        },
+        {
+          "level": 2,
+          "line": 8,
+          "text": "1. Method and limits"
+        },
+        {
+          "level": 2,
+          "line": 51,
+          "text": "2. Feature areas"
+        },
+        {
+          "level": 2,
+          "line": 86,
+          "text": "3. Open pull requests"
+        },
+        {
+          "level": 2,
+          "line": 94,
+          "text": "4. Overclaims and stale docs found"
+        },
+        {
+          "level": 2,
+          "line": 140,
+          "text": "5. Ranked wiring backlog"
+        },
+        {
+          "level": 2,
+          "line": 165,
+          "text": "6. Not claimed"
+        }
+      ],
+      "keywords": [
+        "binary",
+        "closure",
+        "mini-anon",
+        "what",
+        "code",
+        "status",
+        "does",
+        "mini-desktop",
+        "through",
+        "surface",
+        "library",
+        "audit",
+        "tester",
+        "reach",
+        "limits",
+        "feature",
+        "every",
+        "area",
+        "own",
+        "cargo",
+        "mini-cli",
+        "decision",
+        "means",
+        "mini-payment-intent"
+      ],
+      "lines": 177,
+      "path": "docs/BETA_INTEGRATION_AUDIT.md",
+      "sha256": "49f427beebd05e359af2891d31afb8c871c5b9fa656897edc080c8394f638223",
+      "symbols": [],
+      "title": "Beta integration audit: what a tester can actually reach"
+    },
+    {
       "bytes": 2045,
       "group": "docs",
       "headings": [
@@ -129178,7 +129220,7 @@
       "title": "Mininet social network product contract"
     },
     {
-      "bytes": 233685,
+      "bytes": 233510,
       "group": "docs",
       "headings": [
         {
@@ -129382,30 +129424,30 @@
         "real",
         "claims",
         "status",
+        "node",
         "code",
         "peers",
         "draft",
         "built",
         "per",
+        "file",
         "one",
-        "writes",
         "chain",
-        "node",
         "proposal",
         "local",
         "mini-anon",
         "policy",
-        "file",
-        "bounded",
         "its",
-        "bytes",
         "fee",
+        "anchor",
         "implementation",
-        "durable"
+        "durable",
+        "writes",
+        "temporaries"
       ],
       "lines": 3500,
       "path": "docs/STATUS.md",
-      "sha256": "3e51e9a4e9c5f3884ca0933eb94d7f58f4cd52c427d997ff2459870bd5d82a09",
+      "sha256": "06334150065c9dbf0a43d740b2761f22e403931338832b94e11c35efe82fd41b",
       "symbols": [],
       "title": "Implementation status"
     },
