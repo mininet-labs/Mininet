@@ -75,8 +75,14 @@ mini-pipeline-protocol = { path = "../mini-pipeline-protocol" }
 # (>=48.0.10, <49.0.0) is satisfied by this patch bump alone -- no WASI
 # Preview 2 API surface change. `url` 2.5.8 -> 2.5.9 rides in the same lock
 # update (RUSTSEC-2026-0592).
-wasmtime = { version = "=48.0.10", default-features = false, features = ["cranelift", "runtime", "std"] }
-wasmtime-wasi = { version = "=48.0.10", default-features = false }
+#
+# Bumped 48.0.10 -> 48.0.11 (2026-12-07, reviewed commit, re-ran the Batch
+# 2b.3 adversarial suite unchanged: 12 of 12 criteria pass): the
+# dependency-deny CI job flagged RUSTSEC-2026-0633 through -0648 against
+# 48.0.10. Patch bump within the 48.x line; no API change. Both pins and
+# `wasmtime-wasi-io` move together. A new major line is a Founder decision.
+wasmtime = { version = "=48.0.11", default-features = false, features = ["cranelift", "runtime", "std"] }
+wasmtime-wasi = { version = "=48.0.11", default-features = false }
 # `random.rs`'s `DeterministicRng` (for `random:deterministic` steps)
 # implements `rand_core::TryRng<Error = Infallible>`, which blanket-
 # implements the `Rng` trait `WasiCtxBuilder::secure_random`/

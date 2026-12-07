@@ -27016,3 +27016,21 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** End-to-end live-Tor two-host/OS egress-leak harness; witnessed/retrievable key-history, locator and retirement-proof distribution; independent security review of the final code; reproducible owner recovery and encrypted vault; durable contact provenance and operator trust UX; typed integration into one existing `mini-app-service` Core; per-OS `mininet://` handling, installer, and real-browser tests; metrics and bounded overload/fault-injection tests. No real-value path or user-facing anonymity language before those gates.
 
 **Supersedes / superseded by:** extends D-0570; supersedes nothing.
+
+---
+
+### D-0572 — Reviewed patch bump of the `mini-build-runner-wasmtime` pins, `wasmtime`/`wasmtime-wasi` 48.0.10 → 48.0.11 (builds on D-0069)  ·  *Accepted for implementation; adversarial suite re-run unchanged*
+
+**Decision:** Move the exact pins `wasmtime` and `wasmtime-wasi` in `crates/mini-build-runner-wasmtime/Cargo.toml` from `=48.0.10` to `=48.0.11`, with the lockfile updated only for `wasmtime`, `wasmtime-wasi`, `wasmtime-wasi-io` and their direct `wasmtime-*`/`cranelift-*`/`pulley-*` family. The trigger was the `dependency-deny` CI job reporting RUSTSEC-2026-0633 through -0648 against 48.0.10. No advisory is waived, ignored or allow-listed, and no test was weakened or skipped.
+
+**Reason:** D-0069 requires that this crate's Wasmtime pins move only in a reviewed commit that re-runs the Batch 2b.3 adversarial exit-criteria suite, because an unreviewed upgrade here is a security event for the sandbox boundary. The fixed release stays within the supported 48.x line, so no WASI Preview 2 API surface changes.
+
+**Constitutional impact:** Preserves the D-0069 deny-by-default capability sandbox and the rule that `native-tool` steps are never trusted-provenance-eligible. No Tier-F row is touched, no new cryptography, no voice/value dependency edge (P1, Directive 16). Wasmtime remains confined to this one crate.
+
+**Implementation status:** `cargo test -p mini-build-runner-wasmtime` passes 12 of 12 adversarial criteria unchanged. `cargo deny --all-features check` passes (advisories, bans, licenses, sources); `cargo clippy --all-targets --all-features --workspace -- -D warnings` is clean; the workspace test run passes except `mini-cli`'s `native_service::silent_source_cannot_consume_authenticated_session_capacity`, which fails identically on unmodified `main` in this container (5 s service-readiness wait) and is unrelated to this bump. Not an audit of Wasmtime itself.
+
+**Failure point:** A patch bump can still introduce a regression the 12-point suite does not exercise. Advisories published after this date will recur; a fix requiring a new major line (49+, or the 51.x line that needs a newer Rust) is not covered here.
+
+**Required follow-up:** If a later advisory's solution range excludes 48.x, escalate to the Founder rather than bumping the major line on autopilot.
+
+**Supersedes / superseded by:** extends D-0069; supersedes nothing.
