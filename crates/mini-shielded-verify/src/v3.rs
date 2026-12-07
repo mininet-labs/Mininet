@@ -168,6 +168,40 @@ impl ClaimEvidencePoolV3 {
             .total_bytes
     }
 
+    /// The ids of every retained claim, ascending. A snapshot: the pool may
+    /// change right after, so a caller that prunes by it must tolerate a claim
+    /// being inserted or fetched in between (prune only ids it chose itself).
+    pub fn ids(&self) -> Vec<[u8; 32]> {
+        self.state
+            .read()
+            .expect("claim evidence pool lock poisoned")
+            .claims
+            .keys()
+            .copied()
+            .collect()
+    }
+
+    /// Remove exactly the listed claims under one write lock, leaving every
+    /// other claim (including one inserted a moment ago) untouched. Unlike
+    /// [`ClaimEvidencePoolV3::prune_except`] this never computes a complement
+    /// from a snapshot, so a concurrent insert cannot be swept away. Ids not
+    /// present are ignored.
+    pub fn remove_ids(&self, ids: &BTreeSet<[u8; 32]>) -> PruneReport {
+        let mut state = self
+            .state
+            .write()
+            .expect("claim evidence pool lock poisoned");
+        let mut report = PruneReport::default();
+        for id in ids {
+            if let Some(bytes) = state.claims.remove(id) {
+                state.total_bytes -= bytes.len();
+                report.removed += 1;
+                report.freed_bytes += bytes.len();
+            }
+        }
+        report
+    }
+
     /// Drop every retained claim whose id is not in `keep`, and report what was
     /// freed. This is the retention primitive: the pool cannot know which claims
     /// a block still needs or which a syncing peer may ask for, so the host
