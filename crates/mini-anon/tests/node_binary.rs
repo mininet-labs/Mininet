@@ -1360,8 +1360,9 @@ fn a_running_node_adopts_a_replaced_publisher_and_refuses_a_replayed_signer_file
     assert_eq!(delegate_of(), second, "a replayed signer file was adopted");
     assert!((session.command)("op=status").contains("profile=anonymous-only"));
     assert!((session.command)("op=stop").contains("\"stopped\":true"));
-    assert!(wait_exit(&mut node).success());
+    let status = wait_exit(&mut node);
     let err = stderr_of(&mut node);
+    assert!(status.success(), "node exit {status:?}; stderr: {err}");
     assert!(err.contains("adopted a replaced signer"), "{err}");
     assert!(err.contains("signer file refused"), "{err}");
     let _ = std::fs::remove_dir_all(&a.dir);
