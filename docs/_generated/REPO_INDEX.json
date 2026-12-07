@@ -1,9 +1,9 @@
 {
   "counts": {
     "crates": 102,
-    "files": 1434,
-    "headings": 4589,
-    "rust_symbols": 17886
+    "files": 1443,
+    "headings": 4626,
+    "rust_symbols": 17935
   },
   "crates": {
     "askama_derive": {
@@ -2297,6 +2297,91 @@
       "sha256": "dd8523a50991b1587b5b20b06d6588568638212298b8663dc21aa43e814ffd2c",
       "symbols": [],
       "title": "The Mininet Whitepaper"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "checksums",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/9.5.0/checksums/checksums.lock",
+      "sha256": "eebd5db0a8d207dc5f66f503d3d72855f3bb5b4879a2c65fa4e183a8f12ddbca",
+      "symbols": [],
+      "title": "checksums.lock"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "filehashes",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/9.5.0/fileHashes/fileHashes.lock",
+      "sha256": "21ffdd520cf72af87a036a252b2cb605bd1c89e20d61a9d281b635ad1981802d",
+      "symbols": [],
+      "title": "fileHashes.lock"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "kotlin-dsl-plugin-entries",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/9.5.0/kotlin-dsl-plugin-entries/kotlin-dsl-plugin-entries.lock",
+      "sha256": "cc0baf0e8bc298edb744b955a4408c8d6318b4c00b70e2b83843bb83fe182814",
+      "symbols": [],
+      "title": "kotlin-dsl-plugin-entries.lock"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "signature-verification",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/9.5.0/signature-verification/signature-verification.lock",
+      "sha256": "d993ef7299d9b05b48e13f1931879b9a908aca5e6c4969e064ff20895557c93e",
+      "symbols": [],
+      "title": "signature-verification.lock"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "buildoutputcleanup",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/buildOutputCleanup/buildOutputCleanup.lock",
+      "sha256": "2c50c5a83ffb6e365031f317d89fad7b395b3e5e13a5c34ea3ec9e69216c2379",
+      "symbols": [],
+      "title": "buildOutputCleanup.lock"
     },
     {
       "bytes": 1162,
@@ -8417,7 +8502,7 @@
       "title": "use crate::{AnonError, Result};"
     },
     {
-      "bytes": 30941,
+      "bytes": 37002,
       "group": "crate:mini-anon",
       "headings": [],
       "keywords": [
@@ -8425,114 +8510,124 @@
         "std",
         "pathbuf",
         "tor",
-        "string",
-        "vec",
-        "file",
         "mini_anon",
+        "vec",
+        "option",
+        "string",
         "node",
         "service",
-        "result",
+        "file",
+        "runs",
         "offline",
         "signer",
-        "duration",
-        "u64",
-        "map_err",
-        "format",
-        "limit",
-        "bytes",
+        "result",
+        "u16",
         "absolute",
         "read_public_file",
-        "hidden",
         "adapter",
-        "starts"
+        "starts",
+        "nothing",
+        "one",
+        "process",
+        "never"
       ],
-      "lines": 700,
+      "lines": 830,
       "path": "crates/mini-anon/src/bin/mini-anon-node.rs",
-      "sha256": "932d6e09e3b7c9e154cacd25e46bf61b06eb5d77e58fc53767c90619c09006b4",
+      "sha256": "5415d441549a8db3eafa7af3e8d02155cb48916dc1691225055eba6860814149",
       "symbols": [
         {
           "kind": "const",
-          "line": 50,
+          "line": 55,
           "name": "PUBLISH_TTL_MS"
         },
         {
           "kind": "const",
-          "line": 52,
+          "line": 57,
           "name": "MAX_POSTS"
         },
         {
           "kind": "fn",
-          "line": 54,
+          "line": 59,
           "name": "now_ms"
         },
         {
           "kind": "fn",
-          "line": 60,
+          "line": 65,
           "name": "hex32"
         },
         {
           "kind": "struct",
-          "line": 71,
+          "line": 76,
           "name": "Args"
         },
         {
           "kind": "fn",
-          "line": 98,
+          "line": 108,
           "name": "absolute"
         },
         {
           "kind": "fn",
-          "line": 104,
+          "line": 114,
           "name": "read_bundle"
         },
         {
           "kind": "fn",
-          "line": 108,
+          "line": 118,
           "name": "read_public_file"
         },
         {
           "kind": "fn",
-          "line": 123,
+          "line": 133,
           "name": "wait_hostname"
         },
         {
           "kind": "fn",
-          "line": 137,
+          "line": 147,
           "name": "load_served"
         },
         {
           "kind": "fn",
-          "line": 147,
+          "line": 157,
           "name": "parse"
         },
         {
           "kind": "fn",
-          "line": 229,
+          "line": 274,
           "name": "bind_avoiding"
         },
         {
+          "kind": "enum",
+          "line": 291,
+          "name": "Backend"
+        },
+        {
+          "kind": "fn",
+          "line": 301,
+          "name": "start_external"
+        },
+        {
           "kind": "struct",
-          "line": 249,
+          "line": 347,
           "name": "Cleanup"
         },
         {
           "kind": "impl",
-          "line": 255,
+          "line": 355,
           "name": "Drop"
         },
         {
           "kind": "fn",
-          "line": 256,
+          "line": 356,
           "name": "drop"
         },
         {
           "kind": "fn",
-          "line": 269,
+          "line": 374,
           "name": "run"
         },
         {
           "kind": "fn",
-          "line": 681,
+          "line": 811,
           "name": "main"
         }
       ],
@@ -9279,7 +9374,7 @@
       "title": "use std::collections::BTreeMap;"
     },
     {
-      "bytes": 9781,
+      "bytes": 10174,
       "group": "crate:mini-anon",
       "headings": [],
       "keywords": [
@@ -9306,11 +9401,11 @@
         "item_end",
         "egress",
         "runtime",
-        "socket"
+        "client"
       ],
-      "lines": 267,
+      "lines": 274,
       "path": "crates/mini-anon/src/inventory.rs",
-      "sha256": "7aada3524e1a090087c5ff136c0da8c27bc656b4990dcca8ed169d6820bcc9c1",
+      "sha256": "f329bf8a8a0eeee1d91042ffd7292d6f77c0eddaeeebffed3881eec589d703bc",
       "symbols": [
         {
           "kind": "mod",
@@ -9360,28 +9455,28 @@
         {
           "kind": "fn",
           "line": 203,
-          "name": "only_the_socks_module_dials_a_socket"
+          "name": "only_the_socks_and_control_modules_dial_a_socket"
         },
         {
           "kind": "fn",
-          "line": 217,
+          "line": 224,
           "name": "only_the_tor_module_spawns_a_process_and_never_through_a_shell"
         },
         {
           "kind": "fn",
-          "line": 232,
+          "line": 239,
           "name": "no_network_runtime_or_alternate_transport_dependency_is_declared"
         },
         {
           "kind": "fn",
-          "line": 257,
+          "line": 264,
           "name": "route_constructors_stay_crate_private"
         }
       ],
       "title": "mod tests {"
     },
     {
-      "bytes": 5102,
+      "bytes": 5192,
       "group": "crate:mini-anon",
       "headings": [],
       "keywords": [
@@ -9410,9 +9505,9 @@
         "mini-anon",
         "base32"
       ],
-      "lines": 119,
+      "lines": 121,
       "path": "crates/mini-anon/src/lib.rs",
-      "sha256": "263a5b1cfed9e2e816b43eedbc62ce4489f357c1f7c1e51817740b3f1ea33c33",
+      "sha256": "baf4a2c5ae6885eb55dcd15b101cd262aa53965f04ccb6c13f718f090570ecad",
       "symbols": [
         {
           "kind": "mod",
@@ -9506,12 +9601,17 @@
         },
         {
           "kind": "mod",
-          "line": 73,
-          "name": "inventory"
+          "line": 72,
+          "name": "torcontrol"
         },
         {
           "kind": "mod",
           "line": 74,
+          "name": "inventory"
+        },
+        {
+          "kind": "mod",
+          "line": 75,
           "name": "socks5"
         }
       ],
@@ -13012,7 +13112,7 @@
       "title": "use std::io::{Read, Write};"
     },
     {
-      "bytes": 40739,
+      "bytes": 41869,
       "group": "crate:mini-anon",
       "headings": [],
       "keywords": [
@@ -13041,9 +13141,9 @@
         "private_dir",
         "drop"
       ],
-      "lines": 1075,
+      "lines": 1101,
       "path": "crates/mini-anon/src/tor.rs",
-      "sha256": "a982cadded390dc1f61887e61682d48da304f5bbd053d606a92d2f748b69e571",
+      "sha256": "af3b924b56c034d615f86dd7eeb2dc7590096299e9284ee3f84374113a8ee8ab",
       "symbols": [
         {
           "kind": "const",
@@ -13086,237 +13186,474 @@
           "name": "private_dir"
         },
         {
+          "kind": "fn",
+          "line": 149,
+          "name": "wait_for_system_socks"
+        },
+        {
           "kind": "impl",
-          "line": 141,
+          "line": 167,
           "name": "TorProcess"
         },
         {
           "kind": "fn",
-          "line": 143,
+          "line": 169,
           "name": "spawn"
         },
         {
           "kind": "fn",
-          "line": 181,
+          "line": 207,
           "name": "socks_addr"
         },
         {
           "kind": "fn",
-          "line": 186,
+          "line": 212,
           "name": "is_running"
         },
         {
           "kind": "fn",
-          "line": 194,
+          "line": 220,
           "name": "wait_ready"
         },
         {
           "kind": "fn",
-          "line": 229,
+          "line": 255,
           "name": "wait_bootstrapped"
         },
         {
           "kind": "fn",
-          "line": 253,
+          "line": 279,
           "name": "stop"
         },
         {
           "kind": "fn",
-          "line": 259,
+          "line": 285,
           "name": "provider"
         },
         {
           "kind": "fn",
-          "line": 266,
+          "line": 292,
           "name": "read_log_tail"
         },
         {
           "kind": "const",
-          "line": 268,
+          "line": 294,
           "name": "TAIL"
         },
         {
           "kind": "fn",
-          "line": 281,
+          "line": 307,
           "name": "bootstrap_progress"
         },
         {
           "kind": "impl",
-          "line": 299,
+          "line": 325,
           "name": "Drop"
         },
         {
           "kind": "fn",
-          "line": 300,
+          "line": 326,
           "name": "drop"
         },
         {
           "kind": "struct",
-          "line": 307,
+          "line": 333,
           "name": "TorProvider"
         },
         {
           "kind": "impl",
-          "line": 311,
+          "line": 337,
           "name": "TorProvider"
         },
         {
           "kind": "fn",
-          "line": 313,
+          "line": 339,
           "name": "new"
         },
         {
           "kind": "impl",
-          "line": 321,
+          "line": 347,
           "name": "AnonymousConnector"
         },
         {
           "kind": "fn",
-          "line": 322,
+          "line": 348,
           "name": "connect_public"
         },
         {
           "kind": "mod",
-          "line": 364,
+          "line": 390,
           "name": "tests"
         },
         {
           "kind": "const",
-          "line": 380,
+          "line": 406,
           "name": "NET"
         },
         {
           "kind": "const",
-          "line": 381,
+          "line": 407,
           "name": "NOW"
         },
         {
           "kind": "struct",
-          "line": 383,
+          "line": 409,
           "name": "One"
         },
         {
           "kind": "impl",
-          "line": 384,
+          "line": 410,
           "name": "ObjectRead"
         },
         {
           "kind": "fn",
-          "line": 385,
+          "line": 411,
           "name": "read_object"
         },
         {
           "kind": "struct",
-          "line": 390,
+          "line": 416,
           "name": "Fixture"
         },
         {
           "kind": "fn",
-          "line": 398,
+          "line": 424,
           "name": "fixture"
         },
         {
           "kind": "fn",
-          "line": 452,
+          "line": 478,
           "name": "budget"
         },
         {
           "kind": "fn",
-          "line": 462,
+          "line": 488,
           "name": "fake_tor"
         },
         {
           "kind": "fn",
-          "line": 482,
+          "line": 508,
           "name": "a_public_read_round_trips_through_a_socks_proxy_and_is_verified"
         },
         {
           "kind": "fn",
-          "line": 511,
+          "line": 537,
           "name": "listing_works_and_each_isolation_context_sends_a_different_credential"
         },
         {
           "kind": "fn",
-          "line": 538,
+          "line": 564,
           "name": "stop_profile_change_or_a_foreign_grant_prevents_any_connection"
         },
         {
           "kind": "fn",
-          "line": 577,
+          "line": 603,
           "name": "a_reply_with_extra_or_foreign_objects_is_rejected_by_the_reader"
         },
         {
           "kind": "fn",
-          "line": 615,
+          "line": 641,
           "name": "the_provider_only_accepts_loopback_proxies"
         },
         {
           "kind": "fn",
-          "line": 624,
+          "line": 650,
           "name": "cfg"
         },
         {
           "kind": "fn",
-          "line": 635,
+          "line": 661,
           "name": "the_torrc_is_fixed_shape_loopback_only_and_isolated"
         },
         {
           "kind": "fn",
-          "line": 660,
+          "line": 686,
           "name": "config_injection_and_bad_values_are_refused"
         },
         {
           "kind": "fn",
-          "line": 683,
+          "line": 709,
           "name": "a_restart_does_not_inherit_the_previous_process_bootstrap_log"
         },
         {
           "kind": "fn",
-          "line": 710,
+          "line": 736,
           "name": "spawn_checks_the_pinned_digest_runs_without_a_shell_and_kills_on_drop"
         },
         {
           "kind": "fn",
-          "line": 778,
+          "line": 804,
           "name": "an_open_session_stops_when_the_node_stops_or_the_profile_changes"
         },
         {
           "kind": "fn",
-          "line": 806,
+          "line": 832,
           "name": "a_declared_oversize_frame_is_refused_from_its_header_and_poisons_the_session"
         },
         {
           "kind": "fn",
-          "line": 858,
+          "line": 884,
           "name": "a_stalled_service_cannot_hold_the_session_past_the_operation_deadline"
         },
         {
           "kind": "fn",
-          "line": 898,
+          "line": 924,
           "name": "the_grants_byte_limit_binds_the_session_not_a_caller_supplied_budget"
         },
         {
           "kind": "fn",
-          "line": 924,
+          "line": 950,
           "name": "a_locator_that_expired_after_the_grant_was_minted_is_not_dialed"
         },
         {
           "kind": "fn",
-          "line": 951,
+          "line": 977,
           "name": "a_service_that_trickles_its_reply_cannot_outlast_the_operation_deadline"
         },
         {
           "kind": "fn",
-          "line": 1002,
+          "line": 1028,
           "name": "a_listing_larger_than_the_grants_object_limit_is_refused"
         },
         {
           "kind": "fn",
-          "line": 1048,
+          "line": 1074,
           "name": "bootstrap_progress_reads_only_genuine_tor_lines"
         }
       ],
       "title": "use std::fs;"
+    },
+    {
+      "bytes": 18971,
+      "group": "crate:mini-anon",
+      "headings": [],
+      "keywords": [
+        "cookie",
+        "std",
+        "tor",
+        "controlauth",
+        "fmt",
+        "control",
+        "torcontrol",
+        "service",
+        "map_err",
+        "bytes",
+        "self",
+        "cookie_len",
+        "port",
+        "anonerror",
+        "result",
+        "stream",
+        "debug",
+        "reply",
+        "else",
+        "one",
+        "onion",
+        "loopback",
+        "line",
+        "authenticate"
+      ],
+      "lines": 490,
+      "path": "crates/mini-anon/src/torcontrol.rs",
+      "sha256": "f8b7bc63e2f4c71fb27e87de6418f7629e4306c2b120613e2d5a937e08086474",
+      "symbols": [
+        {
+          "kind": "const",
+          "line": 41,
+          "name": "MAX_LINE"
+        },
+        {
+          "kind": "const",
+          "line": 43,
+          "name": "MAX_REPLY_LINES"
+        },
+        {
+          "kind": "const",
+          "line": 45,
+          "name": "COOKIE_LEN"
+        },
+        {
+          "kind": "fn",
+          "line": 47,
+          "name": "io"
+        },
+        {
+          "kind": "enum",
+          "line": 53,
+          "name": "ControlAuth"
+        },
+        {
+          "kind": "impl",
+          "line": 60,
+          "name": "std::fmt::Debug"
+        },
+        {
+          "kind": "fn",
+          "line": 61,
+          "name": "fmt"
+        },
+        {
+          "kind": "impl",
+          "line": 70,
+          "name": "ControlAuth"
+        },
+        {
+          "kind": "fn",
+          "line": 73,
+          "name": "cookie_from_file"
+        },
+        {
+          "kind": "struct",
+          "line": 85,
+          "name": "Reply"
+        },
+        {
+          "kind": "struct",
+          "line": 92,
+          "name": "TorControl"
+        },
+        {
+          "kind": "impl",
+          "line": 98,
+          "name": "std::fmt::Debug"
+        },
+        {
+          "kind": "fn",
+          "line": 99,
+          "name": "fmt"
+        },
+        {
+          "kind": "impl",
+          "line": 104,
+          "name": "TorControl"
+        },
+        {
+          "kind": "fn",
+          "line": 106,
+          "name": "connect"
+        },
+        {
+          "kind": "fn",
+          "line": 131,
+          "name": "ping"
+        },
+        {
+          "kind": "fn",
+          "line": 141,
+          "name": "bootstrap_progress"
+        },
+        {
+          "kind": "fn",
+          "line": 157,
+          "name": "add_onion"
+        },
+        {
+          "kind": "fn",
+          "line": 186,
+          "name": "close"
+        },
+        {
+          "kind": "fn",
+          "line": 190,
+          "name": "expect_ok"
+        },
+        {
+          "kind": "fn",
+          "line": 202,
+          "name": "round_trip"
+        },
+        {
+          "kind": "fn",
+          "line": 208,
+          "name": "read_reply"
+        },
+        {
+          "kind": "impl",
+          "line": 254,
+          "name": "Drop"
+        },
+        {
+          "kind": "fn",
+          "line": 255,
+          "name": "drop"
+        },
+        {
+          "kind": "fn",
+          "line": 262,
+          "name": "parse_progress"
+        },
+        {
+          "kind": "mod",
+          "line": 275,
+          "name": "tests"
+        },
+        {
+          "kind": "const",
+          "line": 280,
+          "name": "T"
+        },
+        {
+          "kind": "fn",
+          "line": 282,
+          "name": "service_id"
+        },
+        {
+          "kind": "fn",
+          "line": 292,
+          "name": "fake"
+        },
+        {
+          "kind": "fn",
+          "line": 314,
+          "name": "ok"
+        },
+        {
+          "kind": "fn",
+          "line": 319,
+          "name": "authenticates_reports_bootstrap_and_creates_one_ephemeral_service"
+        },
+        {
+          "kind": "fn",
+          "line": 356,
+          "name": "a_cookie_is_sent_hex_encoded_and_never_printed"
+        },
+        {
+          "kind": "fn",
+          "line": 367,
+          "name": "cookie_files_must_be_exactly_32_bytes"
+        },
+        {
+          "kind": "fn",
+          "line": 387,
+          "name": "a_non_loopback_control_address_is_refused_before_any_socket"
+        },
+        {
+          "kind": "fn",
+          "line": 396,
+          "name": "a_refused_authentication_is_an_error"
+        },
+        {
+          "kind": "fn",
+          "line": 406,
+          "name": "hostile_replies_are_refused_not_interpreted"
+        },
+        {
+          "kind": "fn",
+          "line": 438,
+          "name": "oversized_lines_and_replies_are_bounded"
+        },
+        {
+          "kind": "fn",
+          "line": 458,
+          "name": "a_closed_connection_fails_the_next_ping"
+        },
+        {
+          "kind": "fn",
+          "line": 466,
+          "name": "bootstrap_progress_parsing_is_strict"
+        }
+      ],
+      "title": "use std::io::{BufRead, BufReader, Read, Write};"
     },
     {
       "bytes": 15374,
@@ -13436,7 +13773,7 @@
       "title": "use std::time::{Duration, Instant};"
     },
     {
-      "bytes": 57845,
+      "bytes": 66012,
       "group": "crate:mini-anon",
       "headings": [],
       "keywords": [
@@ -13465,9 +13802,9 @@
         "digest",
         "extra"
       ],
-      "lines": 1606,
+      "lines": 1825,
       "path": "crates/mini-anon/tests/node_binary.rs",
-      "sha256": "c88dd1bdff5ae846a204074fec76e303497208f032e89f6d846a8fefe413b531",
+      "sha256": "72e6d2a94d498e5512d8bd73c38d3edc61ba74af48aa26f6db9c2c45772edff4",
       "symbols": [
         {
           "kind": "fn",
@@ -13683,6 +14020,36 @@
           "kind": "fn",
           "line": 1492,
           "name": "real_tor_two_nodes_publish_and_read_across_the_actual_network"
+        },
+        {
+          "kind": "struct",
+          "line": 1610,
+          "name": "FakeControl"
+        },
+        {
+          "kind": "fn",
+          "line": 1615,
+          "name": "fake_control"
+        },
+        {
+          "kind": "fn",
+          "line": 1665,
+          "name": "spawn_external"
+        },
+        {
+          "kind": "fn",
+          "line": 1692,
+          "name": "external_tor_mode_uses_the_system_tor_creates_an_ephemeral_service_and_removes_it_on_exit"
+        },
+        {
+          "kind": "fn",
+          "line": 1762,
+          "name": "external_tor_mode_stops_the_node_when_the_control_connection_dies"
+        },
+        {
+          "kind": "fn",
+          "line": 1776,
+          "name": "external_tor_mode_rejects_contradictory_options"
         }
       ],
       "title": "use std::io::{BufRead, BufReader, Read, Write};"
@@ -126912,7 +127279,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1722227,
+      "bytes": 1726528,
       "group": "docs",
       "headings": [
         {
@@ -127342,9 +127709,9 @@
         "log",
         "roadmap"
       ],
-      "lines": 27085,
+      "lines": 27101,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "e666c0f093d5d0afc9a70a83f2b0c40b1e331e2a1c888fef1b6d6d0cf0c4da80",
+      "sha256": "4d04d72a361c128d29bde1a81e33c89b530f5501b303b5fc3706ced073d5c9f0",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -128757,7 +129124,7 @@
       "title": "Mininet social network product contract"
     },
     {
-      "bytes": 232421,
+      "bytes": 233434,
       "group": "docs",
       "headings": [
         {
@@ -128948,6 +129315,11 @@
         {
           "level": 3,
           "line": 3409,
+          "text": "`mini-anon-node` on the system Tor \u2014 Tails / Linux beta kit (D-0578)"
+        },
+        {
+          "level": 3,
+          "line": 3413,
           "text": "`mini-anon` beta operations (D-0571; draft PR #448)"
         }
       ],
@@ -128977,9 +129349,9 @@
         "implementation",
         "path"
       ],
-      "lines": 3486,
+      "lines": 3490,
       "path": "docs/STATUS.md",
-      "sha256": "dda7eadda87bb98a069124b176d17ea24f2f5f32cc5f983de541fe2bc723fe89",
+      "sha256": "cc88ab94d616f686404734a090cab84f845c5e34123d7d1a701265f175141a36",
       "symbols": [],
       "title": "Implementation status"
     },
@@ -147787,6 +148159,83 @@
       "title": "Running a Mininet node \u2014 the operator's guide"
     },
     {
+      "bytes": 7957,
+      "group": "docs",
+      "headings": [
+        {
+          "level": 1,
+          "line": 1,
+          "text": "Beta testing the anonymous node on Linux and Tails"
+        },
+        {
+          "level": 2,
+          "line": 14,
+          "text": "1. What is built and what is not"
+        },
+        {
+          "level": 2,
+          "line": 51,
+          "text": "2. Prerequisites"
+        },
+        {
+          "level": 2,
+          "line": 62,
+          "text": "3. One-time setup (persona)"
+        },
+        {
+          "level": 2,
+          "line": 80,
+          "text": "4. Run on Tails"
+        },
+        {
+          "level": 2,
+          "line": 107,
+          "text": "5. Two-machine test (publisher and reader)"
+        },
+        {
+          "level": 2,
+          "line": 125,
+          "text": "6. What to try to break (and record)"
+        },
+        {
+          "level": 2,
+          "line": 150,
+          "text": "7. Reporting"
+        }
+      ],
+      "keywords": [
+        "tails",
+        "tor",
+        "node",
+        "control",
+        "port",
+        "signer",
+        "built",
+        "persona",
+        "run",
+        "what",
+        "offline",
+        "socks",
+        "onion",
+        "loopback",
+        "root",
+        "machine",
+        "secret",
+        "linux",
+        "key",
+        "your",
+        "new",
+        "beta",
+        "anonymous",
+        "out"
+      ],
+      "lines": 156,
+      "path": "docs/guides/tails-beta-testing.md",
+      "sha256": "6f6b22b84d300237fe0ab1b46122c437548858852abf7008ee2b15ed476deb45",
+      "symbols": [],
+      "title": "Beta testing the anonymous node on Linux and Tails"
+    },
+    {
       "bytes": 5733,
       "group": "docs",
       "headings": [
@@ -160763,6 +161212,220 @@
       "title": "{\"kind\":\"f5-phase2-model\",\"model_version\":1,\"thresholds\":{\"audit_attack_claim_count\":60,\"max_abstract_verification_ops\":"
     },
     {
+      "bytes": 2279,
+      "group": "tools",
+      "headings": [
+        {
+          "level": 1,
+          "line": 2,
+          "text": "Build a self-contained Linux bundle of the anonymous node for beta testing"
+        },
+        {
+          "level": 1,
+          "line": 3,
+          "text": "(including on Tails): the node, the offline owner tool, the launcher, the"
+        },
+        {
+          "level": 1,
+          "line": 4,
+          "text": "runbook, and a SHA-256 manifest."
+        },
+        {
+          "level": 1,
+          "line": 6,
+          "text": "tools/linux/build-anon-beta-bundle.sh            # cargo build --release, then package"
+        },
+        {
+          "level": 1,
+          "line": 7,
+          "text": "BIN_DIR=target/debug tools/linux/build-anon-beta-bundle.sh   # package existing binaries"
+        },
+        {
+          "level": 1,
+          "line": 9,
+          "text": "Output: dist/mininet-anon-beta-<git-sha>.tar.gz (+ .sha256 beside it)."
+        },
+        {
+          "level": 1,
+          "line": 11,
+          "text": "Honest limits: this packages what was built on THIS machine. It is not a"
+        },
+        {
+          "level": 1,
+          "line": 12,
+          "text": "reproducible-build proof (see the reproducibility workflow for that), the"
+        },
+        {
+          "level": 1,
+          "line": 13,
+          "text": "bundle is unsigned, and testers must compare the printed digest against one"
+        },
+        {
+          "level": 1,
+          "line": 14,
+          "text": "obtained from a second source before running anything."
+        }
+      ],
+      "keywords": [
+        "stage",
+        "bin_dir",
+        "linux",
+        "echo",
+        "dist",
+        "tar",
+        "name",
+        "tools",
+        "bundle",
+        "dirty",
+        "build-anon-beta-bundle",
+        "build",
+        "mini-anon-node",
+        "mini-anon-owner",
+        "node",
+        "release",
+        "package",
+        "cargo",
+        "target",
+        "mininet-anon-beta",
+        "sha256",
+        "built",
+        "unsigned",
+        "compare"
+      ],
+      "lines": 54,
+      "path": "tools/linux/build-anon-beta-bundle.sh",
+      "sha256": "90725556fdc46ca2d2dfddf69af1dcb635784be20f0246b2da962464bfbad76e",
+      "symbols": [],
+      "title": "Build a self-contained Linux bundle of the anonymous node for beta testing"
+    },
+    {
+      "bytes": 2881,
+      "group": "tools",
+      "headings": [
+        {
+          "level": 1,
+          "line": 2,
+          "text": "Launch mini-anon-node against the Tor that Tails (or any system) already runs."
+        },
+        {
+          "level": 1,
+          "line": 4,
+          "text": "Usage:"
+        },
+        {
+          "level": 1,
+          "line": 5,
+          "text": "run-anon-node-tails.sh check"
+        },
+        {
+          "level": 1,
+          "line": 6,
+          "text": "Only verify that the system Tor's SOCKS and control ports answer on"
+        },
+        {
+          "level": 1,
+          "line": 7,
+          "text": "loopback. Starts nothing."
+        },
+        {
+          "level": 1,
+          "line": 8,
+          "text": "run-anon-node-tails.sh run [extra mini-anon-node options...]"
+        },
+        {
+          "level": 1,
+          "line": 9,
+          "text": "Start the node with --external-tor --enable-anonymous --require-bootstrap."
+        },
+        {
+          "level": 1,
+          "line": 11,
+          "text": "Environment (all optional):"
+        },
+        {
+          "level": 1,
+          "line": 12,
+          "text": "MININET_STATE_DIR   node state; default ~/Persistent/mininet-anon on Tails"
+        },
+        {
+          "level": 1,
+          "line": 13,
+          "text": "if that directory exists, otherwise ~/.mininet-anon."
+        },
+        {
+          "level": 1,
+          "line": 14,
+          "text": "MININET_NETWORK_ID  64 hex chars shared by every tester in a cohort"
+        },
+        {
+          "level": 1,
+          "line": 15,
+          "text": "(required for `run`)."
+        },
+        {
+          "level": 1,
+          "line": 16,
+          "text": "TOR_SOCKS_PORT      default 9050."
+        },
+        {
+          "level": 1,
+          "line": 17,
+          "text": "TOR_CONTROL_PORT    default 9051."
+        },
+        {
+          "level": 1,
+          "line": 18,
+          "text": "TOR_CONTROL_COOKIE  path to a Tor control cookie, if the control port needs one."
+        },
+        {
+          "level": 1,
+          "line": 20,
+          "text": "What this does NOT do: it does not start or configure Tor, it does not prove"
+        },
+        {
+          "level": 1,
+          "line": 21,
+          "text": "the Tor it reaches is the one that owns your network, and it makes no"
+        },
+        {
+          "level": 1,
+          "line": 22,
+          "text": "anonymity claim. See docs/guides/tails-beta-testing.md."
+        }
+      ],
+      "keywords": [
+        "tor",
+        "control",
+        "state",
+        "socks",
+        "node",
+        "echo",
+        "mini-anon-node",
+        "check",
+        "default",
+        "mininet-anon",
+        "does",
+        "run-anon-node-tails",
+        "run",
+        "mininet_network_id",
+        "tails",
+        "system",
+        "nothing",
+        "start",
+        "mininet_state_dir",
+        "persistent",
+        "tor_control_cookie",
+        "port",
+        "one",
+        "probe"
+      ],
+      "lines": 87,
+      "path": "tools/linux/run-anon-node-tails.sh",
+      "sha256": "ce0a6b2fae8d8bb705b44b1b8a0c36a36c385cc11c9c7d7cee73673571fb0e1f",
+      "symbols": [],
+      "title": "Launch mini-anon-node against the Tor that Tails (or any system) already runs."
+    },
+    {
       "bytes": 16945,
       "group": "tools",
       "headings": [],
@@ -165429,6 +166092,11 @@
     "README.md",
     "SECURITY.md",
     "WHITEPAPER.md",
+    "app/android/.gradle/9.5.0/checksums/checksums.lock",
+    "app/android/.gradle/9.5.0/fileHashes/fileHashes.lock",
+    "app/android/.gradle/9.5.0/kotlin-dsl-plugin-entries/kotlin-dsl-plugin-entries.lock",
+    "app/android/.gradle/9.5.0/signature-verification/signature-verification.lock",
+    "app/android/.gradle/buildOutputCleanup/buildOutputCleanup.lock",
     "app/android/gradle/libs.versions.toml",
     "app/android/scripts/build-rust.sh",
     "deny.toml",

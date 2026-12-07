@@ -18,3 +18,6 @@ __pycache__/
 .resident-patch*
 # Explicitly saved Resident staged edits and their private publication files
 .resident-draft*
+
+# Linux beta bundles built by tools/linux/build-anon-beta-bundle.sh
+/dist/

@@ -69,6 +69,7 @@ pub mod proto;
 pub mod publication;
 pub mod service;
 pub mod tor;
+pub mod torcontrol;
 
 mod inventory;
 mod socks5;
@@ -113,6 +114,7 @@ pub use service::{
     serve_connection, serve_one, PublicStream,
 };
 pub use tor::{
-    bootstrap_progress, render_torrc, HiddenServicePorts, TorConfig, TorProcess, TorProvider,
-    MAX_CONNECT_TIMEOUT,
+    bootstrap_progress, render_torrc, wait_for_system_socks, HiddenServicePorts, TorConfig,
+    TorProcess, TorProvider, MAX_CONNECT_TIMEOUT,
 };
+pub use torcontrol::{ControlAuth, TorControl};
