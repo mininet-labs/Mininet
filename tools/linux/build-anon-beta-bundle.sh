@@ -38,9 +38,9 @@ stage="dist/$name"
 rm -rf "$stage"
 mkdir -p "$stage"
 cp "$bin_dir/mini-anon-node" "$bin_dir/mini-anon-owner" "$stage/"
-cp tools/linux/run-anon-node-tails.sh "$stage/"
+cp tools/linux/run-anon-node-tails.sh tools/linux/egress_check.py "$stage/"
 cp docs/guides/tails-beta-testing.md "$stage/README-tails-beta.md"
-chmod 0755 "$stage/mini-anon-node" "$stage/mini-anon-owner" "$stage/run-anon-node-tails.sh"
+chmod 0755 "$stage/mini-anon-node" "$stage/mini-anon-owner" "$stage/run-anon-node-tails.sh" "$stage/egress_check.py"
 {
   echo "git: $sha$dirty"
   echo "rustc: $(rustc --version 2>/dev/null || echo unknown)"
@@ -48,7 +48,7 @@ chmod 0755 "$stage/mini-anon-node" "$stage/mini-anon-owner" "$stage/run-anon-nod
   echo "features: beta-diagnostics (opt-in, local only, off unless --diagnostics-dir is given)"
   echo "note: unsigned; compare the tarball digest with one from a second source"
 } > "$stage/BUILD-INFO.txt"
-(cd "$stage" && sha256sum mini-anon-node mini-anon-owner run-anon-node-tails.sh README-tails-beta.md BUILD-INFO.txt > SHA256SUMS)
+(cd "$stage" && sha256sum mini-anon-node mini-anon-owner run-anon-node-tails.sh egress_check.py README-tails-beta.md BUILD-INFO.txt > SHA256SUMS)
 
 tar -C dist -czf "dist/$name.tar.gz" "$name"
 (cd dist && sha256sum "$name.tar.gz" | tee "$name.tar.gz.sha256")

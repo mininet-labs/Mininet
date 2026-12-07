@@ -128,8 +128,14 @@ For each, record Tails version, Tor Browser version, bundle git sha, whether it
 held, and a plain description. Do not record real names, locations, or
 anything you would not want public.
 
-- **Egress**: while the node runs, list its sockets (`ss -tnp | grep
-  mini-anon`). Expect only loopback. Any non-loopback socket is a bug.
+- **Egress**: while the node runs (and again while you read, post, withdraw and
+  stop it), run `python3 egress_check.py $(pgrep -f mini-anon-node)`. It lists
+  every network socket the process holds and exits non-zero if any is not
+  loopback: a listener on a non-loopback address, a connection (or connection
+  attempt) to a non-loopback peer, or a UDP socket that is not loopback-only.
+  It is a point-in-time snapshot of `/proc`, not a packet capture: it cannot
+  see a socket that opens and closes between runs and it does not replace
+  Tails' own firewall. Any problem it prints is a bug worth reporting.
 - **Offline really is offline**: start without `--enable-anonymous`; expect no
   sockets at all beyond loopback listeners.
 - **Fail closed**: stop Tor (or disconnect Tails from the network) while the
