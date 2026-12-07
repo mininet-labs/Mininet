@@ -27098,6 +27098,21 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** Run `docs/guides/tails-beta-testing.md` on real Tails and record the results; decide whether a stable-address mode (Tor-generated key stored owner-only) is worth its on-disk secret; `mini-desktop` and the `mini` CLI do not use `mini-anon` at all and need an integration decision; external review of the anonymity design before any claim.
 
 **Supersedes / superseded by:** extends D-0568 (supervised Tor) and D-0570 (node wiring); supersedes nothing.
+### D-0577 — Claim-evidence retention tied to finality depth: `RetentionLedger` over `ClaimEvidencePoolV3`  ·  *Accepted for implementation; local policy only; not audited*
+
+**Decision:** Add `RetentionPolicy` / `RetentionLedger` to `mini-claim-transport`, plus a read-only `ClaimEvidencePoolV3::ids()` accessor. A host tells the ledger which claims were finalized at which height; `prune(pool, finalized_tip)` drops a claim's evidence once the finalized tip is at least `depth` blocks past that height and forgets it. (1) Only claims the ledger was explicitly told are finalized can ever be dropped; evidence for unfinalized, in-flight or merely fetched claims is always kept. (2) The earliest recorded height wins, so a replayed notification cannot extend retention. (3) A zero depth is refused. (4) The ledger is bounded (`max_tracked`); when full it refuses new entries and nothing is lost, the claim just is not prunable yet. (5) Retention is local and does not change validity: a pruned claim is missing again and can be re-fetched from a peer that kept it, so a node that prunes early costs itself a fetch, not the network a fork.
+
+**Reason:** D-0575 left "an automatic retention policy tied to finality depth" as follow-up; `prune_except` alone makes every host invent its own rule and an unbounded pool is a disk-exhaustion path for a long-lived node.
+
+**Constitutional impact:** Directive 14 (simplicity) and the bounded-resources discipline; no change to any Tier-F row. It adds no value or voice dependency edge (P1 unaffected) and creates no authority: pruning evidence cannot make an invalid claim valid or a valid one invalid.
+
+**Implementation status:** library code with unit tests and an integration test against the real pool. Not wired into any node or consensus hook; the ledger is in-memory and is not persisted across a restart (a restarted host re-reports finalized claims and tracking resumes; until then nothing is pruned, which is the safe direction).
+
+**Failure point:** A too-small `depth` makes a node unable to serve claims to a peer that is syncing from further back; a node that never reports finalization never prunes. The depth value is a host choice and is not set here.
+
+**Required follow-up:** A consensus/node hook that reports finalized claim ids to the ledger and calls `pool.save` after pruning; persistence of the ledger; a documented default depth once peer sync distance is measured; external review with the rest of the V3 path.
+
+**Supersedes / superseded by:** extends D-0575 (closes its retention follow-up in library form); supersedes nothing.
 ### D-0576 — `mini-durable`: no default stale-temporary sweep; interrupted-write temporaries are preserved and cleanup belongs to the owning writer (PR #438)  ·  *Accepted for implementation; not audited*
 
 **Decision:** `mini-durable`'s free-space guard no longer registers a built-in reclaimer, and `housekeep` no longer runs a generic sweep, that deleted any `<name>.<pid>-<seq>.tmp` file older than ten minutes under a directory tree. A temporary file left by a crashed writer is now preserved: a filename pattern and a modification time cannot establish who owns the file, that its writer is gone, or that it is not the only copy of recovery data. `atomic_replace` also no longer returns the error when its first temporary name already exists (for example after a restart that reuses a PID, as a container's PID 1 does): it keeps the colliding file untouched and retries with a fresh sequence number, at most 64 times, before returning `AlreadyExists`. Domain-specific cleanup remains possible through `register_reclaimer` and `register_housekeeper`, which the owning subsystem must call under its own coordination.

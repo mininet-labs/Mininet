@@ -1,9 +1,9 @@
 {
   "counts": {
     "crates": 103,
-    "files": 1454,
+    "files": 1455,
     "headings": 4636,
-    "rust_symbols": 18012
+    "rust_symbols": 18036
   },
   "crates": {
     "askama_derive": {
@@ -28872,19 +28872,20 @@
       "title": "The evidence pool and the request/response codec this crate carries over a"
     },
     {
-      "bytes": 1506,
+      "bytes": 1797,
       "group": "crate:mini-claim-transport",
       "headings": [],
       "keywords": [
+        "claim",
         "peer",
         "quota",
+        "retention",
         "scheduler",
         "session",
-        "claim",
+        "evidence",
         "does",
         "authenticatedconnection",
         "transportpurpose",
-        "evidence",
         "bounded",
         "pool",
         "nothing",
@@ -28898,26 +28899,30 @@
         "claimfetchscheduler",
         "claims",
         "peers",
-        "bytes",
-        "mini_transport_security"
+        "retentionledger"
       ],
-      "lines": 32,
+      "lines": 38,
       "path": "crates/mini-claim-transport/src/lib.rs",
-      "sha256": "1b42ffa0db3c5bcc50f0c26a9ead6c8303804da5181552ac2db660f1de430c7b",
+      "sha256": "5cf5ae884013ec4ad0ea6026df49d3e1ce7ff1045f45ba48002dc2d9694efb1b",
       "symbols": [
         {
           "kind": "mod",
-          "line": 25,
+          "line": 29,
           "name": "quota"
         },
         {
           "kind": "mod",
-          "line": 26,
+          "line": 30,
+          "name": "retention"
+        },
+        {
+          "kind": "mod",
+          "line": 31,
           "name": "scheduler"
         },
         {
           "kind": "mod",
-          "line": 27,
+          "line": 32,
           "name": "session"
         }
       ],
@@ -29016,6 +29021,143 @@
           "kind": "fn",
           "line": 114,
           "name": "charge_bytes"
+        }
+      ],
+      "title": "use std::collections::BTreeMap;"
+    },
+    {
+      "bytes": 6906,
+      "group": "crate:mini-claim-transport",
+      "headings": [],
+      "keywords": [
+        "self",
+        "depth",
+        "finalized",
+        "claim",
+        "expired",
+        "height",
+        "pool",
+        "finalized_at",
+        "u64",
+        "retention",
+        "retentionpolicy",
+        "new",
+        "evidence",
+        "policy",
+        "ids",
+        "claims",
+        "max_tracked",
+        "finalized_tip",
+        "retentionledger",
+        "retentionerror",
+        "prune",
+        "block",
+        "what",
+        "never"
+      ],
+      "lines": 188,
+      "path": "crates/mini-claim-transport/src/retention.rs",
+      "sha256": "4af0dd8792acb1fca8465c57c46d6cb1b96bff6fec533fc7dfd34fc332671d64",
+      "symbols": [
+        {
+          "kind": "struct",
+          "line": 27,
+          "name": "RetentionPolicy"
+        },
+        {
+          "kind": "impl",
+          "line": 34,
+          "name": "RetentionPolicy"
+        },
+        {
+          "kind": "fn",
+          "line": 36,
+          "name": "new"
+        },
+        {
+          "kind": "fn",
+          "line": 40,
+          "name": "depth"
+        },
+        {
+          "kind": "struct",
+          "line": 49,
+          "name": "RetentionLedger"
+        },
+        {
+          "kind": "enum",
+          "line": 57,
+          "name": "RetentionError"
+        },
+        {
+          "kind": "impl",
+          "line": 64,
+          "name": "RetentionLedger"
+        },
+        {
+          "kind": "fn",
+          "line": 65,
+          "name": "new"
+        },
+        {
+          "kind": "fn",
+          "line": 73,
+          "name": "tracked_len"
+        },
+        {
+          "kind": "fn",
+          "line": 80,
+          "name": "record_finalized"
+        },
+        {
+          "kind": "fn",
+          "line": 103,
+          "name": "expired"
+        },
+        {
+          "kind": "fn",
+          "line": 114,
+          "name": "prune"
+        },
+        {
+          "kind": "mod",
+          "line": 131,
+          "name": "tests"
+        },
+        {
+          "kind": "fn",
+          "line": 134,
+          "name": "id"
+        },
+        {
+          "kind": "fn",
+          "line": 139,
+          "name": "zero_depth_is_refused"
+        },
+        {
+          "kind": "fn",
+          "line": 145,
+          "name": "a_claim_expires_exactly_depth_blocks_after_finalization"
+        },
+        {
+          "kind": "fn",
+          "line": 153,
+          "name": "a_replayed_finalization_cannot_extend_retention"
+        },
+        {
+          "kind": "fn",
+          "line": 161,
+          "name": "an_out_of_order_earlier_height_shortens_retention"
+        },
+        {
+          "kind": "fn",
+          "line": 170,
+          "name": "the_ledger_is_bounded_and_refuses_when_full"
+        },
+        {
+          "kind": "fn",
+          "line": 182,
+          "name": "near_u64_max_heights_do_not_overflow"
         }
       ],
       "title": "use std::collections::BTreeMap;"
@@ -29280,7 +29422,7 @@
       "title": "use mini_bearer::Bearer;"
     },
     {
-      "bytes": 19601,
+      "bytes": 20777,
       "group": "crate:mini-claim-transport",
       "headings": [],
       "keywords": [
@@ -29300,18 +29442,18 @@
         "fee_policy",
         "claimevidencepoolv3",
         "did",
-        "address",
         "client",
-        "server",
         "network",
-        "advertisement",
         "claims",
         "run",
-        "tcpbearer"
+        "tcpbearer",
+        "mini_shielded_verify",
+        "localsessionidentity",
+        "stealthkeypair"
       ],
-      "lines": 574,
+      "lines": 603,
       "path": "crates/mini-claim-transport/tests/transport.rs",
-      "sha256": "a797b1a962995ad4b5230e1ae8742e445f78852c3c0b40a527de476ae780c887",
+      "sha256": "5bc6f5e4b90efdeb5f13526487fac5b72343ecc7df433b8b8c61902538b2f958",
       "symbols": [
         {
           "kind": "const",
@@ -29422,6 +29564,11 @@
           "kind": "fn",
           "line": 547,
           "name": "per_claim_withholding_history_stays_within_the_peer_bound"
+        },
+        {
+          "kind": "fn",
+          "line": 576,
+          "name": "retention_drops_only_finalized_claims_past_depth_and_keeps_everything_else"
         }
       ],
       "title": "use std::net::{SocketAddr, TcpListener};"
@@ -101270,7 +101417,7 @@
       "title": "use std::collections::{BTreeMap, BTreeSet};"
     },
     {
-      "bytes": 17987,
+      "bytes": 19306,
       "group": "crate:mini-shielded-verify",
       "headings": [],
       "keywords": [
@@ -101299,9 +101446,9 @@
         "with_limits",
         "verify_claim"
       ],
-      "lines": 453,
+      "lines": 487,
       "path": "crates/mini-shielded-verify/src/v3.rs",
-      "sha256": "63126ec5738f7fd081d62c82d2da3044e1d415b888f46065428412e4688e451d",
+      "sha256": "75f3156d272bdd4d357cab4812b9ff4bb79ab8bf8d228ed14542edcf677689d4",
       "symbols": [
         {
           "kind": "struct",
@@ -101370,82 +101517,92 @@
         },
         {
           "kind": "fn",
-          "line": 179,
+          "line": 174,
+          "name": "ids"
+        },
+        {
+          "kind": "fn",
+          "line": 189,
+          "name": "remove_ids"
+        },
+        {
+          "kind": "fn",
+          "line": 213,
           "name": "prune_except"
         },
         {
           "kind": "fn",
-          "line": 202,
+          "line": 236,
           "name": "is_empty"
         },
         {
           "kind": "fn",
-          "line": 209,
+          "line": 243,
           "name": "save"
         },
         {
           "kind": "fn",
-          "line": 232,
+          "line": 266,
           "name": "load"
         },
         {
           "kind": "const",
-          "line": 285,
+          "line": 319,
           "name": "DURABLE_MAGIC"
         },
         {
           "kind": "struct",
-          "line": 291,
+          "line": 325,
           "name": "ShieldedClaimVerifierV3"
         },
         {
           "kind": "impl",
-          "line": 298,
+          "line": 332,
           "name": "ShieldedClaimVerifierV3"
         },
         {
           "kind": "fn",
-          "line": 300,
+          "line": 334,
           "name": "new"
         },
         {
           "kind": "fn",
-          "line": 311,
+          "line": 345,
           "name": "with_fee_registry"
         },
         {
           "kind": "fn",
-          "line": 331,
+          "line": 365,
           "name": "at_epoch"
         },
         {
           "kind": "fn",
-          "line": 341,
+          "line": 375,
           "name": "fee_registry"
         },
         {
           "kind": "fn",
-          "line": 345,
+          "line": 379,
           "name": "verify_priced"
         },
         {
           "kind": "fn",
-          "line": 363,
+          "line": 397,
           "name": "fee_for"
         },
         {
           "kind": "impl",
-          "line": 374,
+          "line": 408,
           "name": "ClaimVerifier"
         },
         {
           "kind": "fn",
-          "line": 375,
+          "line": 409,
           "name": "verify_claim"
         },
         {
           "kind": "fn",
-          "line": 440,
+          "line": 474,
           "name": "verify_genesis_allocation"
         }
       ],
@@ -128035,7 +128192,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1733956,
+      "bytes": 1736552,
       "group": "docs",
       "headings": [
         {
@@ -128451,11 +128608,11 @@
         "beta",
         "gate",
         "slice",
-        "direction",
         "implementation",
+        "direction",
         "review",
-        "phase",
         "local",
+        "phase",
         "one",
         "batch",
         "signed",
@@ -128465,9 +128622,9 @@
         "log",
         "roadmap"
       ],
-      "lines": 27132,
+      "lines": 27147,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "1655f0240dec6ed2c6ba2f249ac9ddb6083c23d040fedcffcedbc696632e7a4a",
+      "sha256": "cb0b24c7c21951a910aed664410e1388865d8fc8bddef5a54c38be41d4a482a1",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -129880,7 +130037,7 @@
       "title": "Mininet social network product contract"
     },
     {
-      "bytes": 235072,
+      "bytes": 235430,
       "group": "docs",
       "headings": [
         {
@@ -129900,201 +130057,202 @@
         },
         {
           "level": 2,
-          "line": 76,
+          "line": 79,
           "text": "Proposed offline credit and account primitives (D-0529)"
         },
         {
           "level": 2,
-          "line": 86,
+          "line": 89,
           "text": "PR #332 audit correction (2026-09-09)"
         },
         {
           "level": 2,
-          "line": 90,
+          "line": 93,
           "text": "The road to release (D-0453)"
         },
         {
           "level": 2,
-          "line": 103,
+          "line": 106,
           "text": "Top development priority (2026-07-18 founder direction)"
         },
         {
           "level": 2,
-          "line": 159,
+          "line": 162,
           "text": "1. Voice / value"
         },
         {
           "level": 2,
-          "line": 266,
+          "line": 269,
           "text": "2. Personhood"
         },
         {
           "level": 2,
-          "line": 358,
+          "line": 361,
           "text": "3. Identity & key custody"
         },
         {
           "level": 2,
-          "line": 587,
+          "line": 590,
           "text": "4. Money & finality"
         },
         {
           "level": 2,
-          "line": 1121,
+          "line": 1124,
           "text": "5. Updates & forks"
         },
         {
           "level": 2,
-          "line": 1168,
+          "line": 1171,
           "text": "6. Privacy"
         },
         {
           "level": 2,
-          "line": 1401,
+          "line": 1404,
           "text": "7. Storage"
         },
         {
           "level": 2,
-          "line": 1628,
+          "line": 1631,
           "text": "8. Networking"
         },
         {
           "level": 2,
-          "line": 1753,
+          "line": 1756,
           "text": "9. AI & audit gates"
         },
         {
           "level": 2,
-          "line": 1783,
+          "line": 1786,
           "text": "10. Self-hosted forge spine (D-0066, tracking issue #102)"
         },
         {
           "level": 2,
-          "line": 2168,
+          "line": 2171,
           "text": "11. Discovery / search"
         },
         {
           "level": 2,
-          "line": 2703,
+          "line": 2706,
           "text": "Client coverage"
         },
         {
           "level": 2,
-          "line": 2843,
+          "line": 2846,
           "text": "12. Edge / provider layer (Founder Directive 18, D-0352)"
         },
         {
           "level": 2,
-          "line": 2923,
+          "line": 2926,
           "text": "13. Airdrop eligibility (D-0354)"
         },
         {
           "level": 2,
-          "line": 3023,
+          "line": 3026,
           "text": "Where to look for more detail"
         },
         {
           "level": 2,
-          "line": 3040,
+          "line": 3043,
           "text": "Privacy transport runtime convergence \u2014 D-0377 and proposed D-0438"
         },
         {
           "level": 2,
-          "line": 3076,
+          "line": 3079,
           "text": "Node deployment \u2014 Mininet Node Appliance (D-0446)"
         },
         {
           "level": 2,
-          "line": 3157,
+          "line": 3160,
           "text": "Day-0 release code hardening \u2014 D-0442/D-0443 proposal"
         },
         {
           "level": 2,
-          "line": 3193,
+          "line": 3196,
           "text": "Connected desktop beta \u2014 2026-09-15 (D-0523)"
         },
         {
           "level": 2,
-          "line": 3213,
+          "line": 3216,
           "text": "Service tickets and the seedable Library \u2014 2026-09-15 (D-0524)"
         },
         {
           "level": 2,
-          "line": 3224,
+          "line": 3227,
           "text": "Shorts, Watch and in-app playback \u2014 2026-09-15 (D-0525)"
         },
         {
           "level": 2,
-          "line": 3231,
+          "line": 3234,
           "text": "Limits closed \u2014 2026-09-15 (D-0526)"
         },
         {
           "level": 2,
-          "line": 3240,
+          "line": 3243,
           "text": "Search my peers \u2014 2026-09-15 (D-0527, D-0528)"
         },
         {
           "level": 2,
-          "line": 3248,
+          "line": 3251,
           "text": "Abuse handling: `mini-safety` \u2014 2026-09-21 (D-0533, issue #76)"
         },
         {
           "level": 3,
-          "line": 3267,
+          "line": 3270,
           "text": "Owner-controlled seed runtime (draft branch)"
         },
         {
           "level": 3,
-          "line": 3313,
+          "line": 3316,
           "text": "Resident desktop reviewed local edits (draft)"
         },
         {
           "level": 3,
-          "line": 3337,
+          "line": 3340,
           "text": "Native source snapshot review (draft)"
         },
         {
           "level": 2,
-          "line": 3360,
+          "line": 3363,
           "text": "Proposed integrated runtime delivery slice"
         },
         {
           "level": 3,
-          "line": 3378,
+          "line": 3381,
           "text": "`mini-anon` Tor provider (D-0568)"
         },
         {
           "level": 3,
-          "line": 3390,
+          "line": 3393,
           "text": "`mini-anon` local browser adapter (D-0569)"
         },
         {
           "level": 3,
-          "line": 3401,
+          "line": 3404,
           "text": "`mini-anon` node wiring (D-0570)"
         },
         {
           "level": 3,
-          "line": 3420,
+          "line": 3423,
           "text": "Beta-only diagnostics (D-0579)"
         },
         {
           "level": 3,
-          "line": 3424,
+          "line": 3427,
           "text": "`mini-anon-node` on the system Tor \u2014 Tails / Linux beta kit (D-0578)"
         },
         {
           "level": 3,
-          "line": 3428,
+          "line": 3431,
           "text": "`mini-anon` beta operations (D-0571; draft PR #448)"
         }
       ],
       "keywords": [
         "claim",
         "real",
-        "status",
-        "code",
         "claims",
+        "status",
+        "node",
+        "code",
         "peers",
         "draft",
         "built",
@@ -130102,12 +130260,11 @@
         "file",
         "one",
         "chain",
-        "node",
         "proposal",
+        "local",
         "mini-anon",
+        "policy",
         "its",
-        "proven",
-        "unaudited",
         "fee",
         "anchor",
         "implementation",
@@ -130115,9 +130272,9 @@
         "writes",
         "temporaries"
       ],
-      "lines": 3505,
+      "lines": 3508,
       "path": "docs/STATUS.md",
-      "sha256": "1e423fd312c7849bc8064a2142a233cb06b30d5c899290a4a8141c1dbc326b59",
+      "sha256": "b9ee172d6cf2671dcb2c535d9eb2c0f0ebc3103e0952b848386bedc9e04fc2df",
       "symbols": [],
       "title": "Implementation status"
     },
