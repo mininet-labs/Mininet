@@ -3,7 +3,7 @@
     "crates": 99,
     "files": 1416,
     "headings": 4576,
-    "rust_symbols": 17520
+    "rust_symbols": 17537
   },
   "crates": {
     "askama_derive": {
@@ -11151,7 +11151,7 @@
       "title": "use sha3::{Digest, Sha3_256};"
     },
     {
-      "bytes": 25686,
+      "bytes": 41683,
       "group": "crate:mini-anon",
       "headings": [],
       "keywords": [
@@ -11162,6 +11162,7 @@
         "file",
         "std",
         "ownerauthority",
+        "bytes",
         "sign",
         "u64",
         "max_secret_file_bytes",
@@ -11170,7 +11171,6 @@
         "post",
         "locator",
         "never",
-        "bytes",
         "authority",
         "request",
         "max_locator_lifetime_ms",
@@ -11180,288 +11180,373 @@
         "open",
         "onlinesigner"
       ],
-      "lines": 659,
+      "lines": 1017,
       "path": "crates/mini-anon/src/owner.rs",
-      "sha256": "17fac063505fe9de5dd8bec047d3f06ff78fcc59b26249f25e860d8308465c64",
+      "sha256": "cd3a1de6c6695371441d87ce1d7331a2223c651f108e7c231c98c66cba9790ee",
       "symbols": [
         {
           "kind": "const",
-          "line": 38,
+          "line": 40,
           "name": "MAX_POST_BYTES"
         },
         {
           "kind": "const",
-          "line": 40,
+          "line": 42,
           "name": "MAX_LOCATOR_LIFETIME_MS"
         },
         {
           "kind": "const",
-          "line": 42,
+          "line": 44,
           "name": "MAX_SECRET_FILE_BYTES"
         },
         {
           "kind": "struct",
-          "line": 48,
+          "line": 50,
           "name": "PublicLocatorRequest"
         },
         {
           "kind": "struct",
-          "line": 61,
+          "line": 63,
           "name": "PublicPostRequest"
         },
         {
           "kind": "trait",
-          "line": 69,
-          "name": "OwnerAuthority"
-        },
-        {
-          "kind": "fn",
           "line": 71,
-          "name": "persona"
+          "name": "OwnerAuthority"
         },
         {
           "kind": "fn",
           "line": 73,
-          "name": "issue_public_locator"
+          "name": "persona"
         },
         {
           "kind": "fn",
           "line": 75,
+          "name": "issue_public_locator"
+        },
+        {
+          "kind": "fn",
+          "line": 77,
           "name": "compose_public_post"
         },
         {
           "kind": "fn",
-          "line": 79,
+          "line": 81,
           "name": "private_dir"
         },
         {
           "kind": "fn",
-          "line": 88,
+          "line": 90,
           "name": "private_dir"
         },
         {
           "kind": "fn",
-          "line": 92,
+          "line": 94,
           "name": "prepare_parent"
         },
         {
           "kind": "fn",
-          "line": 101,
+          "line": 103,
           "name": "read_secret_file"
         },
         {
           "kind": "struct",
-          "line": 114,
+          "line": 116,
           "name": "RootCustody"
         },
         {
           "kind": "impl",
-          "line": 119,
+          "line": 121,
           "name": "RootCustody"
         },
         {
           "kind": "fn",
-          "line": 122,
+          "line": 124,
           "name": "create"
         },
         {
           "kind": "fn",
-          "line": 137,
+          "line": 139,
           "name": "open"
         },
         {
           "kind": "fn",
-          "line": 145,
+          "line": 147,
           "name": "lock"
         },
         {
           "kind": "fn",
-          "line": 150,
+          "line": 152,
           "name": "persona"
         },
         {
           "kind": "fn",
-          "line": 156,
+          "line": 158,
           "name": "export_signer"
         },
         {
           "kind": "fn",
-          "line": 166,
+          "line": 168,
           "name": "replace_publisher"
         },
         {
           "kind": "fn",
-          "line": 178,
+          "line": 180,
           "name": "retirement_bundle"
         },
         {
           "kind": "fn",
-          "line": 188,
+          "line": 190,
           "name": "retired_publishers"
         },
         {
           "kind": "struct",
-          "line": 198,
+          "line": 200,
           "name": "OnlineSigner"
         },
         {
           "kind": "impl",
-          "line": 207,
+          "line": 209,
           "name": "OnlineSigner"
         },
         {
           "kind": "fn",
-          "line": 211,
+          "line": 213,
           "name": "open"
         },
         {
           "kind": "fn",
-          "line": 215,
+          "line": 217,
           "name": "from_file_bytes"
         },
         {
           "kind": "fn",
-          "line": 227,
+          "line": 229,
           "name": "publisher_did"
         },
         {
           "kind": "fn",
-          "line": 235,
+          "line": 241,
           "name": "at_least_as_recent_as"
         },
         {
           "kind": "fn",
-          "line": 249,
+          "line": 265,
           "name": "seq_path"
         },
         {
           "kind": "fn",
-          "line": 263,
+          "line": 279,
           "name": "reserve_sequence"
         },
         {
           "kind": "impl",
-          "line": 283,
+          "line": 299,
           "name": "OwnerAuthority"
         },
         {
           "kind": "fn",
-          "line": 284,
+          "line": 300,
           "name": "persona"
         },
         {
           "kind": "fn",
-          "line": 288,
+          "line": 304,
           "name": "issue_public_locator"
         },
         {
           "kind": "fn",
-          "line": 309,
+          "line": 325,
           "name": "compose_public_post"
         },
         {
+          "kind": "const",
+          "line": 341,
+          "name": "SIGNER_PIN_MAGIC"
+        },
+        {
+          "kind": "const",
+          "line": 342,
+          "name": "MAX_TRUST_KEL_BYTES"
+        },
+        {
           "kind": "struct",
-          "line": 328,
+          "line": 345,
+          "name": "SignerHistoryPin"
+        },
+        {
+          "kind": "impl",
+          "line": 350,
+          "name": "SignerHistoryPin"
+        },
+        {
+          "kind": "fn",
+          "line": 351,
+          "name": "from_signer"
+        },
+        {
+          "kind": "fn",
+          "line": 358,
+          "name": "accepts"
+        },
+        {
+          "kind": "fn",
+          "line": 378,
+          "name": "bytes"
+        },
+        {
+          "kind": "fn",
+          "line": 386,
+          "name": "decode"
+        },
+        {
+          "kind": "fn",
+          "line": 407,
+          "name": "signer_pin_path"
+        },
+        {
+          "kind": "fn",
+          "line": 413,
+          "name": "load_signer_pin"
+        },
+        {
+          "kind": "fn",
+          "line": 428,
+          "name": "save_signer_pin"
+        },
+        {
+          "kind": "struct",
+          "line": 440,
           "name": "SignerSlot"
         },
         {
           "kind": "enum",
-          "line": 338,
+          "line": 450,
           "name": "SignerReload"
         },
         {
           "kind": "fn",
-          "line": 345,
+          "line": 457,
           "name": "digest"
         },
         {
           "kind": "impl",
-          "line": 353,
+          "line": 465,
           "name": "SignerSlot"
         },
         {
           "kind": "fn",
-          "line": 355,
+          "line": 467,
           "name": "open"
         },
         {
           "kind": "fn",
-          "line": 366,
+          "line": 494,
           "name": "current"
         },
         {
           "kind": "fn",
-          "line": 376,
+          "line": 504,
           "name": "reload_if_changed"
         },
         {
           "kind": "impl",
-          "line": 396,
+          "line": 536,
           "name": "OwnerAuthority"
         },
         {
           "kind": "fn",
-          "line": 397,
+          "line": 537,
           "name": "persona"
         },
         {
           "kind": "fn",
-          "line": 400,
+          "line": 540,
           "name": "issue_public_locator"
         },
         {
           "kind": "fn",
-          "line": 403,
+          "line": 543,
           "name": "compose_public_post"
         },
         {
           "kind": "mod",
-          "line": 409,
+          "line": 549,
           "name": "tests"
         },
         {
           "kind": "const",
-          "line": 412,
+          "line": 554,
           "name": "NET"
         },
         {
           "kind": "fn",
-          "line": 414,
+          "line": 556,
           "name": "dir"
         },
         {
           "kind": "fn",
-          "line": 420,
+          "line": 562,
           "name": "locator_req"
         },
         {
           "kind": "fn",
-          "line": 429,
+          "line": 571,
           "name": "setup"
         },
         {
           "kind": "fn",
-          "line": 438,
+          "line": 580,
           "name": "identity_creation_is_explicit_and_files_are_owner_only_and_bounded"
         },
         {
           "kind": "fn",
-          "line": 471,
+          "line": 613,
           "name": "the_online_signer_file_cannot_hold_a_root_secret_and_cannot_manage_the_persona"
         },
         {
           "kind": "fn",
-          "line": 507,
+          "line": 649,
           "name": "locator_sequences_are_durable_monotonic_and_independent_of_the_clock"
         },
         {
           "kind": "fn",
-          "line": 560,
+          "line": 702,
           "name": "a_compromised_publisher_is_replaced_offline_and_its_old_content_needs_an_endorsement"
         },
         {
           "kind": "fn",
-          "line": 604,
+          "line": 746,
+          "name": "a_second_delegated_publisher_without_revoking_the_first_is_not_a_recovery"
+        },
+        {
+          "kind": "fn",
+          "line": 791,
+          "name": "a_new_root_history_cannot_roll_back_the_same_publisher_device"
+        },
+        {
+          "kind": "fn",
+          "line": 829,
+          "name": "a_longer_but_forked_root_history_cannot_replace_the_trusted_signer"
+        },
+        {
+          "kind": "fn",
+          "line": 874,
+          "name": "a_failed_trust_checkpoint_is_retried_without_changing_signer"
+        },
+        {
+          "kind": "fn",
+          "line": 904,
+          "name": "a_signer_replaced_while_offline_advances_the_durable_pin_at_startup"
+        },
+        {
+          "kind": "fn",
+          "line": 931,
+          "name": "a_replayed_signer_file_remains_rejected_across_a_process_restart"
+        },
+        {
+          "kind": "fn",
+          "line": 962,
           "name": "a_followed_signer_adopts_a_replaced_publisher_and_refuses_replays_strangers_and_junk"
         }
       ],
@@ -126084,7 +126169,7 @@
       "title": "Mininet social network product contract"
     },
     {
-      "bytes": 228793,
+      "bytes": 229452,
       "group": "docs",
       "headings": [
         {
@@ -126304,9 +126389,9 @@
         "read-only",
         "top"
       ],
-      "lines": 3444,
+      "lines": 3454,
       "path": "docs/STATUS.md",
-      "sha256": "d9e7161a8c5ee53d82b9d465435d6c85e73a70d1f72393d6fa02a12dce8eff40",
+      "sha256": "07281288a89e59a7a3228a07dedb0d9e8141da8fd3fe4f2a5932436f15b76727",
       "symbols": [],
       "title": "Implementation status"
     },

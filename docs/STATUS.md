@@ -3436,6 +3436,16 @@ lock to prevent concurrent writers from overwriting withdrawals.
 8. **Physical-device and multi-hop acceptance matrix** (P2; Android beta, #196,
    #335).
 
+**Trust checkpoint for the signer file (#450).** Next to the signer file the node
+keeps `SIGNER.trusted-kel`, the public key histories it last trusted. A signer
+file is accepted only if it extends that history exactly (a longer but *forked*
+root history, or an older device history, is refused), including after a
+restart. **Deliberately resetting trust** (for example after restoring the
+persona root from a backup following real device loss): stop the node, review
+the new signer file, delete `SIGNER.trusted-kel`, and start it again; the new
+file is then pinned. This is a rollback checkpoint, not a vault: anyone who can
+replace both files can reset it.
+
 **Draft status only:** PR #448 requires full workspace fmt, clippy, tests,
 repository index regeneration, CI and independent review. This is **not**
 a live-Tor, anonymity, ordinary-browser-resolution, vault-security, or
