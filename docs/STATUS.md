@@ -39,7 +39,7 @@ saves its pending set across restarts. `ClaimEvidencePoolV3::prune_except` is th
 real authenticated TCP with real V3 claims. **Not built:** peer discovery/selection, a BLE or narrow-bearer run,
 automatic retention policy (the host decides what to keep), and wiring into block validation. Unaudited.
 
-**Claim-evidence retention (D-0577):** `mini-claim-transport::RetentionLedger` drops a *finalized* claim's evidence once the finalized tip is `depth` blocks past it, and never touches claims it was not told were finalized (local policy; a pruned claim can be re-fetched). Library only: not wired into a node, ledger not persisted, no default depth chosen.
+**Claim-evidence retention (D-0577):** `mini-claim-transport::RetentionLedger` drops a *finalized* claim's evidence once the finalized tip is `depth` blocks past it, and never touches claims it was not told were finalized (local policy; a pruned claim can be re-fetched). Library only: not wired into a node, no default depth chosen. The ledger has a bounded `encode`/`decode` (damaged or oversized saved state is refused, which only means nothing is pruned until finalization is reported again); the host writes the bytes itself.
 
 **Fee registry (D-0574, proposal W03):** `mini-fee-policy` makes the V3 `fee_policy_id` mean something: the id is
 the hash of a genesis fee table, a schedule accepts each policy from its activation epoch through a grace window
