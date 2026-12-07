@@ -108,6 +108,8 @@ pub fn render_torrc(config: &TorConfig) -> Result<String> {
 pub struct TorProcess {
     child: Child,
     socks: SocketAddr,
+    /// Tor's own log (notice level), which is where it reports bootstrap.
+    log_path: PathBuf,
 }
 
 #[cfg(unix)]
@@ -154,6 +156,9 @@ impl TorProcess {
         // listener) would silently become part of the effective configuration.
         let defaults_path = config.data_dir.join("torrc-defaults");
         fs::write(&defaults_path, "")?;
+        // Tor appends to its log. Drop any previous process's log so bootstrap
+        // evidence can only come from this invocation, never a stale 100%.
+        let _ = fs::remove_file(config.data_dir.join("tor.log"));
         // No shell, no inherited environment, no stdio: fixed arguments only.
         let child = Command::new(binary)
             .arg("-f")
@@ -168,6 +173,7 @@ impl TorProcess {
         Ok(Self {
             child,
             socks: SocketAddr::from((Ipv4Addr::LOCALHOST, config.socks_port)),
+            log_path: config.data_dir.join("tor.log"),
         })
     }
 
@@ -211,6 +217,38 @@ impl TorProcess {
         }
     }
 
+    /// Wait until Tor itself reports that it has **bootstrapped** (a consensus
+    /// and enough circuits to use the network). [`Self::wait_ready`] only shows
+    /// that something answers on the SOCKS port; this reads Tor's own log for
+    /// its `Bootstrapped 100%` line, so "ready" can mean the network is usable.
+    ///
+    /// A process that exits, or never reaches 100% in time, is an error that
+    /// names the last progress Tor reported. This is still not proof that a
+    /// *hosted onion service* is reachable: only a remote read over the real
+    /// network shows that (see the real-Tor rehearsal test).
+    pub fn wait_bootstrapped(&mut self, timeout: Duration) -> Result<()> {
+        let deadline = std::time::Instant::now() + timeout;
+        let mut last = None;
+        loop {
+            if !self.is_running() {
+                return Err(AnonError::Io("tor exited before it bootstrapped".into()));
+            }
+            if let Some(text) = read_log_tail(&self.log_path) {
+                last = bootstrap_progress(&text).or(last);
+                if last == Some(100) {
+                    return Ok(());
+                }
+            }
+            if std::time::Instant::now() >= deadline {
+                return Err(AnonError::Io(match last {
+                    Some(p) => format!("tor bootstrap stalled at {p}%"),
+                    None => "tor reported no bootstrap progress in time".into(),
+                }));
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
     /// Terminate the process.
     pub fn stop(&mut self) {
         let _ = self.child.kill();
@@ -221,6 +259,41 @@ impl TorProcess {
     pub fn provider(&self) -> Result<TorProvider> {
         TorProvider::new(self.socks)
     }
+}
+
+/// The last part of Tor's log, never more than 256 KiB (a hostile or runaway
+/// log cannot make a status check allocate without bound).
+fn read_log_tail(path: &Path) -> Option<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    const TAIL: u64 = 256 * 1024;
+    let mut f = fs::File::open(path).ok()?;
+    let len = f.metadata().ok()?.len();
+    f.seek(SeekFrom::Start(len.saturating_sub(TAIL))).ok()?;
+    let mut bytes = Vec::new();
+    f.take(TAIL).read_to_end(&mut bytes).ok()?;
+    Some(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// The highest `Bootstrapped N%` Tor has reported in `log`, if any. Tor logs
+/// `Bootstrapped 100% (done): Done` when it is ready. Only whole-line matches
+/// of that shape count, so unrelated text that merely mentions the phrase does
+/// not.
+pub fn bootstrap_progress(log: &str) -> Option<u8> {
+    log.lines()
+        .filter_map(|line| {
+            let rest = line.split("Bootstrapped ").nth(1)?;
+            let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+            let after = &rest[digits.len()..];
+            if digits.is_empty() || digits.len() > 3 || !after.starts_with('%') {
+                return None;
+            }
+            // The notice-level line is `<time> [notice] Bootstrapped N% ...`.
+            if !line.contains("[notice]") && !line.trim_start().starts_with("Bootstrapped") {
+                return None;
+            }
+            digits.parse::<u8>().ok().filter(|p| *p <= 100)
+        })
+        .max()
 }
 
 impl Drop for TorProcess {
@@ -607,6 +680,33 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn a_restart_does_not_inherit_the_previous_process_bootstrap_log() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("mini-anon-tor-stale-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("state")).unwrap();
+        // A previous run left a completed bootstrap behind.
+        fs::write(
+            dir.join("state/tor.log"),
+            "Dec 01 00:00:00.000 [notice] Bootstrapped 100% (done): Done\n",
+        )
+        .unwrap();
+        let bin = dir.join("fake-tor");
+        let script = "#!/bin/sh\nexec sleep 30\n";
+        fs::write(&bin, script).unwrap();
+        fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+        let mut c = cfg(&dir.join("state"));
+        c.tor_binary = bin;
+        c.tor_binary_blake3 = HashAlgorithm::Blake3.digest(script.as_bytes());
+        let mut p = TorProcess::spawn(&c).unwrap();
+        // The new process never logs anything: it must not count as bootstrapped.
+        assert!(p.wait_bootstrapped(Duration::from_millis(400)).is_err());
+        p.stop();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn spawn_checks_the_pinned_digest_runs_without_a_shell_and_kills_on_drop() {
         use std::os::unix::fs::PermissionsExt;
         let dir = std::env::temp_dir().join(format!("mini-anon-tor-{}", std::process::id()));
@@ -942,5 +1042,33 @@ mod tests {
             AnonError::LimitExceeded
         );
         server.join().unwrap();
+    }
+
+    #[test]
+    fn bootstrap_progress_reads_only_genuine_tor_lines() {
+        let real = "Dec 03 10:00:01.000 [notice] Bootstrapped 5% (conn): Connecting to a relay\n\
+                    Dec 03 10:00:09.000 [notice] Bootstrapped 80% (ap_conn): Connecting to a relay to build circuits\n";
+        assert_eq!(bootstrap_progress(real), Some(80));
+        let done = format!("{real}Dec 03 10:00:12.000 [notice] Bootstrapped 100% (done): Done\n");
+        assert_eq!(bootstrap_progress(&done), Some(100));
+        assert_eq!(bootstrap_progress(""), None);
+        assert_eq!(
+            bootstrap_progress("Bootstrapped 100% (done): Done"),
+            Some(100)
+        );
+        // Text that only mentions the phrase, or is out of range or malformed.
+        for noise in [
+            "[warn] the word Bootstrapped 100 without a percent sign",
+            "[warn] Bootstrapped 1000% (nonsense)",
+            "[warn] Bootstrapped 200% (nonsense)",
+            "[warn] Bootstrapped abc%",
+            "random line: Bootstrapped 100% (not from tor)",
+            "[notice] Bootstrapped -5%",
+        ] {
+            assert_eq!(bootstrap_progress(noise), None, "{noise}");
+        }
+        // A run of lines far past the cap is still cheap to scan.
+        let big = "[notice] Bootstrapped 10% x\n".repeat(20_000);
+        assert_eq!(bootstrap_progress(&big), Some(10));
     }
 }
