@@ -33,6 +33,7 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::time::Duration;
+use std::time::Instant;
 
 use crate::error::{AnonError, Result};
 use crate::onion::OnionV3Endpoint;
@@ -93,6 +94,21 @@ pub struct TorControl {
     reader: BufReader<TcpStream>,
     writer: TcpStream,
     onion_created: bool,
+    /// Absolute budget for one request/response round trip.
+    timeout: Duration,
+}
+
+/// A handle that can close the control connection **without** the lock that
+/// guards the [`TorControl`] itself, so a shutdown is never stuck behind a
+/// round trip in progress: closing the socket makes the outstanding read
+/// return at once, and Tor removes the onion service.
+pub struct ControlCloser(TcpStream);
+
+impl ControlCloser {
+    /// Close the connection now.
+    pub fn close(&self) {
+        let _ = self.0.shutdown(std::net::Shutdown::Both);
+    }
 }
 
 impl std::fmt::Debug for TorControl {
@@ -115,6 +131,7 @@ impl TorControl {
             reader: BufReader::new(stream),
             writer,
             onion_created: false,
+            timeout,
         };
         let command = match auth {
             ControlAuth::Null => "AUTHENTICATE\r\n".to_string(),
@@ -125,6 +142,11 @@ impl TorControl {
         };
         control.expect_ok(&command)?;
         Ok(control)
+    }
+
+    /// A lock-free handle for closing this connection (see [`ControlCloser`]).
+    pub fn closer(&self) -> Result<ControlCloser> {
+        Ok(ControlCloser(self.writer.try_clone().map_err(io)?))
     }
 
     /// Cheap liveness check on the connection and on Tor itself.
@@ -200,38 +222,77 @@ impl TorControl {
     }
 
     fn round_trip(&mut self, command: &str) -> Result<Reply> {
+        // One absolute deadline for the whole exchange: a peer that dribbles
+        // bytes just inside the per-read timeout cannot hold this open.
+        let deadline = Instant::now() + self.timeout;
         self.writer.write_all(command.as_bytes()).map_err(io)?;
         self.writer.flush().map_err(io)?;
-        self.read_reply()
+        self.read_reply(deadline)
     }
 
-    fn read_reply(&mut self) -> Result<Reply> {
+    /// Read one `\n`-terminated line of at most [`MAX_LINE`] bytes, giving up at
+    /// `deadline` however the bytes arrive.
+    fn read_line(&mut self, deadline: Instant) -> Result<Vec<u8>> {
+        let mut line = Vec::new();
+        loop {
+            let remaining = deadline
+                .checked_duration_since(Instant::now())
+                .filter(|d| !d.is_zero())
+                .ok_or_else(|| io("tor control reply timed out"))?;
+            self.reader
+                .get_ref()
+                .set_read_timeout(Some(remaining.max(Duration::from_millis(1))))
+                .map_err(io)?;
+            let available = match self.reader.fill_buf() {
+                Ok([]) => return Err(io("tor control connection closed")),
+                Ok(bytes) => bytes,
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) =>
+                {
+                    return Err(io("tor control reply timed out"));
+                }
+                Err(e) => return Err(io(e)),
+            };
+            let (take, done) = match available.iter().position(|b| *b == b'\n') {
+                Some(i) => (i + 1, true),
+                None => (available.len(), false),
+            };
+            line.extend_from_slice(&available[..take]);
+            self.reader.consume(take);
+            if line.len() > MAX_LINE {
+                return Err(AnonError::LimitExceeded);
+            }
+            if done {
+                return Ok(line);
+            }
+        }
+    }
+
+    fn read_reply(&mut self, deadline: Instant) -> Result<Reply> {
         let mut lines = Vec::new();
         let mut code = None;
         loop {
             if lines.len() >= MAX_REPLY_LINES {
                 return Err(AnonError::LimitExceeded);
             }
-            let mut buf = Vec::new();
-            let n = (&mut self.reader)
-                .take(MAX_LINE as u64 + 1)
-                .read_until(b'\n', &mut buf)
-                .map_err(io)?;
-            if n == 0 {
-                return Err(io("tor control connection closed"));
+            let raw = self.read_line(deadline)?;
+            let mut line: &[u8] = &raw;
+            while let [rest @ .., b'\r' | b'\n'] = line {
+                line = rest;
             }
-            if buf.len() > MAX_LINE {
-                return Err(AnonError::LimitExceeded);
-            }
-            let text = std::str::from_utf8(&buf)
-                .map_err(|_| AnonError::Malformed)?
-                .trim_end_matches(['\r', '\n']);
-            let (head, rest) = text.split_at_checked(4).ok_or(AnonError::Malformed)?;
-            let digits = &head[..3];
-            if !digits.bytes().all(|b| b.is_ascii_digit()) {
+            // The header is judged as bytes, so a multibyte character in the
+            // first four bytes is a malformed reply, never a slicing panic.
+            let [d0, d1, d2, sep, rest @ ..] = line else {
+                return Err(AnonError::Malformed);
+            };
+            if ![*d0, *d1, *d2].iter().all(u8::is_ascii_digit) {
                 return Err(AnonError::Malformed);
             }
-            let this: u16 = digits.parse().map_err(|_| AnonError::Malformed)?;
+            let this =
+                u16::from(d0 - b'0') * 100 + u16::from(d1 - b'0') * 10 + u16::from(d2 - b'0');
             // Asynchronous events are never subscribed to; refuse rather than
             // guess at them.
             if (600..700).contains(&this) {
@@ -240,8 +301,11 @@ impl TorControl {
             if *code.get_or_insert(this) != this {
                 return Err(AnonError::Malformed);
             }
-            lines.push(rest.to_string());
-            match head.as_bytes()[3] {
+            let rest = std::str::from_utf8(rest)
+                .map_err(|_| AnonError::Malformed)?
+                .to_string();
+            lines.push(rest);
+            match sep {
                 b' ' => return Ok(Reply { code: this, lines }),
                 b'-' => {}
                 // `+` introduces a data block, which no request here asks for.
@@ -452,6 +516,75 @@ mod tests {
         assert_eq!(control.ping().err(), Some(AnonError::LimitExceeded));
         drop(control);
         server.join().unwrap();
+    }
+
+    #[test]
+    fn a_multibyte_reply_header_is_malformed_not_a_panic() {
+        for reply in [
+            "25\u{e9}\r\n",
+            "\u{e9}50 OK\r\n",
+            "250\u{e9}OK\r\n",
+            "\r\n",
+            "25\r\n",
+        ] {
+            let (addr, server) = fake(vec![
+                ("AUTHENTICATE", ok()),
+                ("GETINFO version", reply.to_string()),
+            ]);
+            let mut control = TorControl::connect(addr, &ControlAuth::Null, T).unwrap();
+            assert!(control.ping().is_err(), "{reply:?}");
+            drop(control);
+            server.join().unwrap();
+        }
+    }
+
+    #[test]
+    fn a_dribbled_reply_hits_the_absolute_deadline() {
+        // Each byte arrives well inside the per-read budget, but the whole reply
+        // takes far longer than the round-trip budget.
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut line = String::new();
+            BufReader::new(stream.try_clone().unwrap())
+                .read_line(&mut line)
+                .unwrap();
+            for b in b"250 OK\r\n" {
+                if stream.write_all(&[*b]).is_err() {
+                    return;
+                }
+                thread::sleep(Duration::from_millis(60));
+            }
+        });
+        let started = Instant::now();
+        let result = TorControl::connect(addr, &ControlAuth::Null, Duration::from_millis(150));
+        assert!(result.is_err());
+        assert!(
+            started.elapsed() < Duration::from_millis(400),
+            "{:?}",
+            started.elapsed()
+        );
+        let _ = server.join();
+    }
+
+    #[test]
+    fn the_closer_interrupts_a_round_trip_in_progress_without_the_lock() {
+        let (addr, server) = fake(vec![("AUTHENTICATE", ok())]);
+        let mut control =
+            TorControl::connect(addr, &ControlAuth::Null, Duration::from_secs(30)).unwrap();
+        let closer = control.closer().unwrap();
+        server.join().unwrap(); // the fake never answers the ping below
+        let started = Instant::now();
+        let ping = thread::spawn(move || control.ping().is_err());
+        thread::sleep(Duration::from_millis(150));
+        closer.close();
+        assert!(ping.join().unwrap());
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "{:?}",
+            started.elapsed()
+        );
     }
 
     #[test]

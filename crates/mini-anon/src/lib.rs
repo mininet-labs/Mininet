@@ -117,4 +117,4 @@ pub use tor::{
     bootstrap_progress, render_torrc, wait_for_system_socks, HiddenServicePorts, TorConfig,
     TorProcess, TorProvider, MAX_CONNECT_TIMEOUT,
 };
-pub use torcontrol::{ControlAuth, TorControl};
+pub use torcontrol::{ControlAuth, ControlCloser, TorControl};
