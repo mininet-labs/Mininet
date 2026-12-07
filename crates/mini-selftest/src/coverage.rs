@@ -272,6 +272,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         },
     ),
     (
+        "mini-fee-policy",
+        Coverage::Gap {
+            reason: "fee tables and epoch schedule are pure data with no calibrated production table; covered by its own tests and an end-to-end test against the quorum-certified chain harness, not by a user-run diagnostic",
+        },
+    ),
+    (
         "mini-payment-intent",
         Coverage::Gap {
             reason: "wallet payment journal: needs a real V3 claim and a finality view to drive; covered by its own tests and an end-to-end test against the quorum-certified chain harness, not by a user-run diagnostic",

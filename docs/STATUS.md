@@ -18,6 +18,14 @@ explicitly founder-reviewed only, pending external audit) · **design-only**
 
 ## V3 validator path and read-only chain observer (D-0550)
 
+**Fee registry (D-0574, proposal W03):** `mini-fee-policy` makes the V3 `fee_policy_id` mean something: the id is
+the hash of a genesis fee table, a schedule accepts each policy from its activation epoch through a grace window
+after its successor, and a registry-backed `ShieldedClaimVerifierV3` (pinned per inclusion epoch) charges the table
+fee and refuses unknown, not-yet-active, retired and legacy-priced claims, proven on the real quorum-certified chain.
+**Not built / not safe to activate:** `ClaimVerifier` carries no inclusion epoch and `mini-consensus` does not build
+a verifier per block, so a registry cannot yet run on a live network (a consensus-parameter change); no table is
+calibrated (needs weak-device measurements); the registry digest is not committed in genesis; the legacy
+placeholder fee path still exists. Unaudited.
 **Wallet payment lifecycle (D-0573, proposal W04/W07-wallet):** `mini-payment-intent` adds a
 durable `PaymentIntent` and a journaled state machine (Draft -> Approved -> Prepared ->
 Submitted -> Pending -> Settled | RejectedFinal | ExpiredFinal) that persists the

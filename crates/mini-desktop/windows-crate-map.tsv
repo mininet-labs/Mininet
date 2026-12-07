@@ -33,6 +33,7 @@ mini-treasury	none	wallet-service	Wallet administration	W5	External audit and mu
 mini-custody	none	wallet-service	Wallet administration	W5	Multi-custodian ceremony and transport evidence required
 mini-value	none	wallet-service	Wallet	W5	Separate process from Forge/governance; external audit before real-value activation
 mini-private-payment	none	wallet-service	Wallet	W5	Funded testnet fixture and cryptographic review required before production claims
+mini-fee-policy	none	shared-protocol	Wallet	W5	Pure hashing-only fee tables and epoch schedule shared by wallet and validator; no calibrated table exists and the consensus epoch wiring is open before any real fee claim
 mini-payment-intent	none	wallet-service	Wallet	W5	Single wallet-service owner of the sealed payment journal and its rollback anchor; anchor must be external to backups and finality must come from a verified chain view before production claims
 mini-bounty	none	wallet-service	Forge and Wallet	W5	Funded pool plus approved-contributor semantics; payment must never buy review or governance
 mini-settlement	none	wallet-service	Wallet	W5	UI must preserve pending accepted finalized distinction; canonical chain decides conflicts
