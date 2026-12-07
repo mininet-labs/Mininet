@@ -3234,6 +3234,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mini-payment-intent"
+version = "0.0.1"
+dependencies = [
+ "mini-crypto",
+ "mini-durable",
+ "mini-private-payment",
+]
+
+[[package]]
 name = "mini-pipeline"
 version = "0.0.1"
 dependencies = [
@@ -3515,6 +3524,7 @@ dependencies = [
  "mini-durable",
  "mini-execution",
  "mini-fee-policy",
+ "mini-payment-intent",
  "mini-private-payment",
  "mini-value",
 ]

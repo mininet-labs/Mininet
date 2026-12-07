@@ -257,6 +257,9 @@ so, everywhere, on purpose.
 - genesis fee tables with epoch activation windows (`mini-fee-policy`,
   D-0574): the V3 `fee_policy_id` as a commitment to a table, with a
   registry-backed verifier; no table calibrated, consensus epoch wiring open
+- durable wallet payment intents (`mini-payment-intent`, D-0573): one
+  authorized payment, one exact claim, restart-safe reconciliation; wallet
+  bookkeeping only, no claim construction
 - the shielded settlement path (`mini-private-payment`, D-0447): the
   composition that was missing, since `mini-value`'s three privacy
   primitives existed but nothing assembled them into a payment. A

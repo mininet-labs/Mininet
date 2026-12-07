@@ -45,6 +45,7 @@ members = [
     "crates/mini-value",
     "crates/mini-private-payment",
     "crates/mini-fee-policy",
+    "crates/mini-payment-intent",
     "crates/mini-bounty",
     "crates/mini-settlement",
     "crates/mini-dtn",
