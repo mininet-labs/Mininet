@@ -5,7 +5,7 @@ use did_mini::{Capabilities, Controller, FreshnessPins};
 use mini_bearer::{Bearer, Responder, TcpBearer};
 use mini_claim_transport::{
     fetch_claims, serve_claims, ClaimFetchScheduler, ClaimTransportError, QuotaDenied, QuotaLimits,
-    SchedulerPolicy, ServeQuota,
+    RetentionLedger, RetentionPolicy, SchedulerPolicy, ServeQuota,
 };
 use mini_crypto::{AgreementPublicKey, AgreementSecretKey};
 use mini_private_payment::{
@@ -570,4 +570,33 @@ fn per_claim_withholding_history_stays_within_the_peer_bound() {
     // an evicted peer is asked afresh rather than being remembered forever.
     assert!(s.next_request([1; 32], 1_000, 8).is_some());
     assert!(s.next_request([40; 32], 1_000, 8).is_none());
+}
+
+#[test]
+fn retention_drops_only_finalized_claims_past_depth_and_keeps_everything_else() {
+    let all = claims();
+    let pool = ClaimEvidencePoolV3::new();
+    let ids: Vec<[u8; 32]> = all
+        .iter()
+        .map(|c| pool.insert(c.clone()).unwrap())
+        .collect();
+    let mut ledger = RetentionLedger::new(RetentionPolicy::new(10).unwrap(), 16);
+    // Only the first claim is known to be finalized (at height 100).
+    ledger.record_finalized([ids[0]], 100).unwrap();
+
+    // Too early: nothing is dropped.
+    assert_eq!(ledger.prune(&pool, 109).removed, 0);
+    assert_eq!(pool.len(), 3);
+
+    // Depth reached: exactly the finalized claim goes; the two claims never
+    // reported as finalized stay, however far the tip advances.
+    let report = ledger.prune(&pool, 10_000);
+    assert_eq!(report.removed, 1);
+    assert!(pool.get(&ids[0]).is_none());
+    assert!(pool.get(&ids[1]).is_some() && pool.get(&ids[2]).is_some());
+    assert_eq!(ledger.tracked_len(), 0);
+
+    // A pruned claim is simply missing again and can be re-admitted.
+    pool.insert(all[0].clone()).unwrap();
+    assert!(pool.get(&ids[0]).is_some());
 }
