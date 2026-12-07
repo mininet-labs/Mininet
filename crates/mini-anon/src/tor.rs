@@ -138,6 +138,32 @@ fn private_dir(_path: &Path) -> Result<()> {
     Err(AnonError::CapabilityDenied)
 }
 
+/// Wait until a **system-owned** Tor's SOCKS port accepts loopback connections.
+///
+/// For the external-Tor mode (Tails and similar), where this process does not
+/// start Tor and so cannot supervise it: this is only a liveness check on a
+/// loopback listener. It does not show circuits can be built (ask Tor's control
+/// port for bootstrap progress) and it cannot tell whose listener answered, so
+/// the caller must have been told the right port by the operator. A non-loopback
+/// address is refused.
+pub fn wait_for_system_socks(socks: SocketAddr, timeout: Duration) -> Result<()> {
+    if !socks.ip().is_loopback() {
+        return Err(AnonError::CapabilityDenied);
+    }
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        if crate::socks5::probe_loopback(socks, Duration::from_millis(200)) {
+            return Ok(());
+        }
+        if std::time::Instant::now() >= deadline {
+            return Err(AnonError::Io(
+                "the system Tor SOCKS port did not accept connections in time".into(),
+            ));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
 impl TorProcess {
     /// Verify the pinned binary, write the torrc, and spawn Tor.
     pub fn spawn(config: &TorConfig) -> Result<Self> {

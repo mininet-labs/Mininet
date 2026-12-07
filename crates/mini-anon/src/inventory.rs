@@ -2,7 +2,7 @@
 //!
 //! A test, not a runtime check: it fails the build if network-capable or
 //! process-spawning constructs appear anywhere in this crate except the two
-//! modules that are allowed to own them. It keeps "the only way out is the
+//! modules that are allowed to own them (the SOCKS client and the loopback-only Tor control client for a system Tor). It keeps "the only way out is the
 //! provider" true as the crate changes, by making a new socket constructor a
 //! visible, reviewed edit instead of a silent one.
 //!
@@ -200,7 +200,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_socks_module_dials_a_socket() {
+    fn only_the_socks_and_control_modules_dial_a_socket() {
         for n in [
             needle(&["TcpStream", "::connect"]),
             needle(&["TcpBearer", "::connect"]),
@@ -209,7 +209,14 @@ mod tests {
             needle(&["lookup", "_host"]),
             needle(&["get", "addrinfo"]),
         ] {
-            assert_eq!(offenders(&n, &["socks5.rs"]), Vec::<String>::new(), "{n}");
+            // `torcontrol.rs` dials only a loopback Tor control port (it refuses
+            // any other address before creating a socket); `socks5.rs` dials
+            // the loopback SOCKS proxy. Neither resolves names.
+            assert_eq!(
+                offenders(&n, &["socks5.rs", "torcontrol.rs"]),
+                Vec::<String>::new(),
+                "{n}"
+            );
         }
     }
 

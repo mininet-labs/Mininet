@@ -1603,3 +1603,222 @@ fn real_tor_two_nodes_publish_and_read_across_the_actual_network() {
     let _ = std::fs::remove_dir_all(&a.dir);
     let _ = std::fs::remove_dir_all(&b.dir);
 }
+
+/// A fake Tor control port for the external-Tor mode. It answers the four
+/// requests the node is allowed to make and records what it saw. `drop_after`
+/// closes the connection after that many commands (modelling Tor going away).
+struct FakeControl {
+    port: u16,
+    handle: std::thread::JoinHandle<(Vec<String>, bool)>,
+}
+
+fn fake_control(service_key: [u8; 32], drop_after: Option<usize>) -> FakeControl {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let id = {
+        let host = mini_anon::OnionV3Endpoint::from_public_key(service_key, 80)
+            .unwrap()
+            .hostname();
+        host.strip_suffix(".onion").unwrap_or(&host).to_string()
+    };
+    let handle = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut reader = std::io::BufReader::new(stream.try_clone().unwrap());
+        let mut writer = stream;
+        let mut seen = Vec::new();
+        let mut closed_by_node = false;
+        loop {
+            let mut line = String::new();
+            use std::io::BufRead;
+            match reader.read_line(&mut line) {
+                Ok(0) | Err(_) => {
+                    closed_by_node = true;
+                    break;
+                }
+                Ok(_) => {}
+            }
+            let line = line.trim_end().to_string();
+            let reply = if line.starts_with("AUTHENTICATE") {
+                "250 OK\r\n".to_string()
+            } else if line.starts_with("GETINFO status/bootstrap-phase") {
+                "250-status/bootstrap-phase=NOTICE BOOTSTRAP PROGRESS=100 TAG=done SUMMARY=\"Done\"\r\n250 OK\r\n".to_string()
+            } else if line.starts_with("GETINFO version") {
+                "250-version=0.4.8.0\r\n250 OK\r\n".to_string()
+            } else if line.starts_with("ADD_ONION") {
+                format!("250-ServiceID={id}\r\n250 OK\r\n")
+            } else {
+                "510 Unrecognized command\r\n".to_string()
+            };
+            seen.push(line);
+            if writer.write_all(reply.as_bytes()).is_err() {
+                break;
+            }
+            if drop_after.is_some_and(|n| seen.len() >= n) {
+                break;
+            }
+        }
+        (seen, closed_by_node)
+    });
+    FakeControl { port, handle }
+}
+
+fn spawn_external(s: &Setup, control_port: u16, extra: &[&str]) -> Child {
+    Command::new(env!("CARGO_BIN_EXE_mini-anon-node"))
+        .args([
+            "--state-dir",
+            s.dir.join("state").to_str().unwrap(),
+            "--external-tor",
+            "--tor-control-port",
+            &control_port.to_string(),
+            "--network-id",
+            &hex(&[7u8; 32]),
+            "--socks-port",
+            &s.socks.local_addr().unwrap().port().to_string(),
+            "--service-port",
+            "0",
+            "--ui-port",
+            "0",
+            "--enable-anonymous",
+            "--require-bootstrap",
+        ])
+        .args(extra)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap()
+}
+
+#[test]
+fn external_tor_mode_uses_the_system_tor_creates_an_ephemeral_service_and_removes_it_on_exit() {
+    let _serial = serial();
+    // No tor binary exists or is trusted in this mode: the fake "tor" script
+    // would fail loudly if anything tried to run it.
+    let a = setup("ext-tor", "#!/bin/sh\nexit 1\n");
+    let (root, signer) = (
+        a.dir.join("cold/root.secret"),
+        a.dir.join("hot/signer.secret"),
+    );
+    owner_tool(&[
+        "create",
+        "--root",
+        root.to_str().unwrap(),
+        "--signer",
+        signer.to_str().unwrap(),
+    ]);
+    let locator = a.dir.join("locator.bin");
+    let control = fake_control([4; 32], None);
+    let mut node = spawn_external(
+        &a,
+        control.port,
+        &[
+            "--signer",
+            signer.to_str().unwrap(),
+            "--post",
+            "hello from a system tor",
+            "--write-locator",
+            locator.to_str().unwrap(),
+        ],
+    );
+    let session = login(&mut node);
+    assert!(session
+        .info
+        .iter()
+        .any(|(k, v)| k == "tor" && v == "bootstrapped"));
+    assert!((session.command)("op=status").contains("profile=anonymous-only"));
+
+    // The locator names exactly the address Tor's control port returned.
+    let bytes = std::fs::read(&locator).unwrap();
+    let bundle = mini_anon::LocatorBundle::from_bytes(&bytes).unwrap();
+    let signed = mini_anon::locator::ServiceLocatorV1::from_bytes(&bundle.locator).unwrap();
+    let expected = mini_anon::OnionV3Endpoint::from_public_key([4; 32], 80).unwrap();
+    assert_eq!(signed.endpoint.hostname(), expected.hostname());
+
+    let service_port = session.service.expect("a service port was printed");
+    assert!((session.command)("op=stop").contains("\"stopped\":true"));
+    assert!(wait_exit(&mut node).success());
+    let (seen, closed_by_node) = control.handle.join().unwrap();
+    // Exactly the typed requests, in order, with an ephemeral, non-detached
+    // service forwarding to the node's own loopback listener.
+    assert_eq!(seen[0], "AUTHENTICATE");
+    assert!(seen
+        .iter()
+        .any(|l| l.starts_with("GETINFO status/bootstrap-phase")));
+    let add: Vec<_> = seen.iter().filter(|l| l.starts_with("ADD_ONION")).collect();
+    assert_eq!(add.len(), 1);
+    assert_eq!(
+        add[0],
+        &format!("ADD_ONION NEW:ED25519-V3 Flags=DiscardPK Port=80,127.0.0.1:{service_port}")
+    );
+    assert!(seen.iter().all(|l| l.starts_with("AUTHENTICATE")
+        || l.starts_with("GETINFO")
+        || l.starts_with("ADD_ONION")));
+    // The node closed the control connection on exit, which is what removes
+    // the onion service from the real Tor.
+    assert!(closed_by_node);
+    let _ = std::fs::remove_dir_all(&a.dir);
+}
+
+#[test]
+fn external_tor_mode_stops_the_node_when_the_control_connection_dies() {
+    let _serial = serial();
+    let a = setup("ext-tor-dies", "#!/bin/sh\nexit 1\n");
+    // AUTHENTICATE, bootstrap and ADD_ONION are answered; then Tor "goes away".
+    let control = fake_control([4; 32], Some(3));
+    let mut node = spawn_external(&a, control.port, &[]);
+    let status = wait_exit(&mut node);
+    assert!(!status.success());
+    assert!(stderr_of(&mut node).contains("tor exited"));
+    let _ = control.handle.join();
+    let _ = std::fs::remove_dir_all(&a.dir);
+}
+
+#[test]
+fn external_tor_mode_rejects_contradictory_options() {
+    let _serial = serial();
+    let a = setup("ext-tor-args", "#!/bin/sh\nexit 1\n");
+    let run = |extra: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_mini-anon-node"))
+            .args([
+                "--state-dir",
+                a.dir.join("state").to_str().unwrap(),
+                "--network-id",
+                &hex(&[7u8; 32]),
+                "--socks-port",
+                "1",
+                "--service-port",
+                "0",
+                "--ui-port",
+                "0",
+            ])
+            .args(extra)
+            .output()
+            .unwrap();
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    // A pinned binary and the system Tor are mutually exclusive.
+    let (code, err) = run(&["--external-tor", "--tor-bin", "/bin/true"]);
+    assert_eq!(code, Some(2), "{err}");
+    assert!(err.contains("--external-tor"), "{err}");
+    // Hosting needs the control port.
+    let (code, err) = run(&["--external-tor", "--enable-anonymous"]);
+    assert_eq!(code, Some(2), "{err}");
+    assert!(err.contains("--tor-control-port"), "{err}");
+    // Control options mean nothing without the external mode.
+    let (code, err) = run(&[
+        "--tor-bin",
+        "/bin/true",
+        "--tor-blake3",
+        &hex(&[0; 32]),
+        "--tor-control-port",
+        "9051",
+    ]);
+    assert_eq!(code, Some(2), "{err}");
+    assert!(err.contains("only apply with --external-tor"), "{err}");
+    // Neither a binary nor the external mode.
+    let (code, err) = run(&[]);
+    assert_eq!(code, Some(2), "{err}");
+    let _ = std::fs::remove_dir_all(&a.dir);
+}
