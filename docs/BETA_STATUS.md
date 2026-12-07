@@ -145,7 +145,7 @@ be silently linked merely to manufacture reputation continuity.
 - [ ] Exercise vendor/API-version diversity, permission denial/revocation,
   Bluetooth off/on, screen-off/background/process restart, churn, reconnect,
   slow peers, duplicate paths, resource pressure, and malformed input.
-- [ ] Record privacy-safe diagnostics and exact residual limitations.
+- [ ] Record privacy-safe diagnostics and exact residual limitations. *Partly done for the anonymous node only: `mini-diag` (D-0579) records a closed vocabulary of coarse events in beta builds, opt-in and local; production builds contain no writer. Other surfaces are not wired, and physical-device runs have not happened, so the box stays open.*
 
 ### Beta MINI product/durability work
 

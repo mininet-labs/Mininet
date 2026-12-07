@@ -134,3 +134,27 @@ impl From<std::io::Error> for AnonError {
         Self::Io(e.to_string())
     }
 }
+
+impl AnonError {
+    /// A coarse class for beta diagnostics. Never carries the error's text, so
+    /// nothing identifying can reach a diagnostics file through it.
+    pub fn diag_class(&self) -> mini_diag::ErrorClass {
+        use mini_diag::ErrorClass;
+        match self {
+            AnonError::Io(_) => ErrorClass::Io,
+            AnonError::Malformed
+            | AnonError::Truncated
+            | AnonError::TrailingBytes
+            | AnonError::UnsupportedVersion
+            | AnonError::BadOnion
+            | AnonError::BadLabel
+            | AnonError::BadLink => ErrorClass::Malformed,
+            AnonError::LimitExceeded => ErrorClass::LimitExceeded,
+            AnonError::CapabilityDenied | AnonError::ProfileDenied | AnonError::NotApproved => {
+                ErrorClass::Denied
+            }
+            AnonError::Expired | AnonError::NotYetValid => ErrorClass::Expired,
+            _ => ErrorClass::Other,
+        }
+    }
+}

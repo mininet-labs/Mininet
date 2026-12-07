@@ -13,9 +13,15 @@ publish = false
 did-mini = { path = "../did-mini" }
 mini-bearer = { path = "../mini-bearer" }
 mini-crypto = { path = "../mini-crypto" }
+# No-op unless the `beta-diagnostics` feature is on (never in a production build).
+mini-diag = { path = "../mini-diag" }
 mini-durable = { path = "../mini-durable" }
 mini-objects = { path = "../mini-objects" }
 mini-store = { path = "../mini-store" }
 # SHA3-256 for the Tor v3 onion-address checksum (rend-spec-v3). Already in the
 # dependency graph through bulletproofs; used here only for that checksum.
 sha3 = { version = "0.10", default-features = false }
+
+[features]
+# Beta-only, local, opt-in, privacy-safe diagnostics (D-0579). Not for production builds.
+beta-diagnostics = ["mini-diag/beta"]

@@ -22,7 +22,11 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then dirty="-dirty";
 
 bin_dir="${BIN_DIR:-}"
 if [ -z "$bin_dir" ]; then
-  cargo build --release --locked -p mini-anon --bin mini-anon-node --bin mini-anon-owner
+  # The beta bundle is built WITH opt-in local diagnostics (nothing is written
+  # unless the tester passes --diagnostics-dir). A production build must not
+  # use this feature: tools/check_no_prod_diagnostics.py guards the defaults.
+  cargo build --release --locked -p mini-anon --features beta-diagnostics \
+    --bin mini-anon-node --bin mini-anon-owner
   bin_dir="target/release"
 fi
 for b in mini-anon-node mini-anon-owner; do
@@ -41,6 +45,7 @@ chmod 0755 "$stage/mini-anon-node" "$stage/mini-anon-owner" "$stage/run-anon-nod
   echo "git: $sha$dirty"
   echo "rustc: $(rustc --version 2>/dev/null || echo unknown)"
   echo "built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "features: beta-diagnostics (opt-in, local only, off unless --diagnostics-dir is given)"
   echo "note: unsigned; compare the tarball digest with one from a second source"
 } > "$stage/BUILD-INFO.txt"
 (cd "$stage" && sha256sum mini-anon-node mini-anon-owner run-anon-node-tails.sh README-tails-beta.md BUILD-INFO.txt > SHA256SUMS)

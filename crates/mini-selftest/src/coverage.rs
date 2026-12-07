@@ -110,6 +110,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         Coverage::Transitive { via: "storage: every store-backed check commits through it" },
     ),
     (
+        "mini-diag",
+        Coverage::Gap {
+            reason: "beta-only, opt-in local diagnostics (D-0579): the writer is not compiled into a production build, so a production self-test has nothing to run; its checks live in its own tests and in the beta binary tests",
+        },
+    ),
+    (
         "mini-crypto",
         Coverage::Exercised { area: "crypto" },
     ),
