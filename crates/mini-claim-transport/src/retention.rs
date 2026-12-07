@@ -59,7 +59,13 @@ pub enum RetentionError {
     /// first. The claim stays in the pool (nothing is lost), it is simply not
     /// eligible for pruning until there is room.
     LedgerFull,
+    /// Saved bytes that do not parse as a ledger (wrong magic, length, order).
+    Malformed,
+    /// Saved state holds more entries than this host's `max_tracked`.
+    TooMany,
 }
+
+const MAGIC: &[u8] = b"MNRL1";
 
 impl RetentionLedger {
     pub fn new(policy: RetentionPolicy, max_tracked: usize) -> Self {
@@ -97,6 +103,53 @@ impl RetentionLedger {
             added += 1;
         }
         Ok(added)
+    }
+
+    /// Serialize the finalized-height records so retention survives a restart.
+    /// Ids are written in ascending order, which `decode` requires.
+    pub fn encode(&self) -> Vec<u8> {
+        let mut out = MAGIC.to_vec();
+        out.extend_from_slice(&(self.finalized_at.len() as u32).to_be_bytes());
+        for (id, height) in &self.finalized_at {
+            out.extend_from_slice(id);
+            out.extend_from_slice(&height.to_be_bytes());
+        }
+        out
+    }
+
+    /// Rebuild a ledger from [`Self::encode`] output under this host's policy
+    /// and bound. Refuses (never truncates) anything malformed, out of order
+    /// or over `max_tracked`: a damaged file means "nothing is pruned until
+    /// finalization is reported again", which is the safe direction.
+    pub fn decode(
+        bytes: &[u8],
+        policy: RetentionPolicy,
+        max_tracked: usize,
+    ) -> Result<Self, RetentionError> {
+        const ENTRY: usize = 32 + 8;
+        let rest = bytes.strip_prefix(MAGIC).ok_or(RetentionError::Malformed)?;
+        let (count, mut body) = rest.split_at_checked(4).ok_or(RetentionError::Malformed)?;
+        let count = u32::from_be_bytes(count.try_into().expect("4 bytes")) as usize;
+        if count > max_tracked {
+            return Err(RetentionError::TooMany);
+        }
+        if count.checked_mul(ENTRY) != Some(body.len()) {
+            return Err(RetentionError::Malformed);
+        }
+        let mut ledger = Self::new(policy, max_tracked);
+        let mut previous: Option<[u8; 32]> = None;
+        while !body.is_empty() {
+            let (entry, tail) = body.split_at(ENTRY);
+            let id: [u8; 32] = entry[..32].try_into().expect("32 bytes");
+            let height = u64::from_be_bytes(entry[32..].try_into().expect("8 bytes"));
+            if previous.is_some_and(|p| p >= id) {
+                return Err(RetentionError::Malformed);
+            }
+            previous = Some(id);
+            ledger.finalized_at.insert(id, height);
+            body = tail;
+        }
+        Ok(ledger)
     }
 
     /// Ids whose retention has run out at `finalized_tip`.
@@ -176,6 +229,63 @@ mod tests {
         );
         // An id already tracked is not a new entry even when full.
         assert_eq!(l.record_finalized([id(1)], 9).unwrap(), 0);
+    }
+
+    #[test]
+    fn a_saved_ledger_round_trips_and_keeps_its_retention() {
+        let policy = RetentionPolicy::new(10).unwrap();
+        let mut l = RetentionLedger::new(policy, 100);
+        l.record_finalized([id(3), id(1), id(2)], 100).unwrap();
+        l.record_finalized([id(9)], 7).unwrap();
+        let back = RetentionLedger::decode(&l.encode(), policy, 100).unwrap();
+        assert_eq!(back.tracked_len(), 4);
+        assert_eq!(back.expired(110), l.expired(110));
+        assert_eq!(back.expired(17), vec![id(9)]);
+    }
+
+    #[test]
+    fn damaged_or_oversized_saved_state_is_refused_not_truncated() {
+        let policy = RetentionPolicy::new(10).unwrap();
+        let mut l = RetentionLedger::new(policy, 100);
+        l.record_finalized([id(1), id(2)], 5).unwrap();
+        let good = l.encode();
+        // Wrong magic, truncation, trailing bytes.
+        let mut bad = good.clone();
+        bad[0] ^= 1;
+        assert_eq!(
+            RetentionLedger::decode(&bad, policy, 100).err(),
+            Some(RetentionError::Malformed)
+        );
+        assert_eq!(
+            RetentionLedger::decode(&good[..good.len() - 1], policy, 100).err(),
+            Some(RetentionError::Malformed)
+        );
+        let mut long = good.clone();
+        long.push(0);
+        assert_eq!(
+            RetentionLedger::decode(&long, policy, 100).err(),
+            Some(RetentionError::Malformed)
+        );
+        // More entries than this host allows.
+        assert_eq!(
+            RetentionLedger::decode(&good, policy, 1).err(),
+            Some(RetentionError::TooMany)
+        );
+        // A claimed count that would overflow the length check.
+        let mut huge = MAGIC.to_vec();
+        huge.extend_from_slice(&u32::MAX.to_be_bytes());
+        assert!(RetentionLedger::decode(&huge, policy, usize::MAX).is_err());
+        // Out-of-order ids are refused.
+        let mut swapped = MAGIC.to_vec();
+        swapped.extend_from_slice(&2u32.to_be_bytes());
+        for n in [2u8, 1u8] {
+            swapped.extend_from_slice(&[n; 32]);
+            swapped.extend_from_slice(&5u64.to_be_bytes());
+        }
+        assert_eq!(
+            RetentionLedger::decode(&swapped, policy, 100).err(),
+            Some(RetentionError::Malformed)
+        );
     }
 
     #[test]
