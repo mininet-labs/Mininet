@@ -18,6 +18,8 @@ mini-crypto = { path = "../mini-crypto" }
 # crate's reconcile returns mini-settlement's own SettlementState, so a
 # wallet cannot end up with two incompatible notions of "final".
 mini-settlement = { path = "../mini-settlement" }
+# Fee tables as genesis data (D-0574); hashing-only leaf, value side.
+mini-fee-policy = { path = "../mini-fee-policy" }
 # The opened note carries a blinding factor, which is spending material;
 # it is wiped on drop like every other secret in this tree.
 zeroize = "1"

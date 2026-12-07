@@ -886,3 +886,310 @@ fn t09_swapped_memos_do_not_open_in_the_other_outputs_context() {
     }
     assert_ne!(swapped.claim_id(), claim.claim_id());
 }
+
+// ---- fee registry at epoch boundaries (D-0574) ----
+//
+// The tables below are ILLUSTRATIVE and differ from the legacy placeholder
+// (1000 + 200/input + 100/output) on purpose, so a legacy-fee claim is
+// distinguishable. No fee table has been calibrated.
+
+mod fee_registry {
+    use super::*;
+    use mini_fee_policy::{FeeRegistry, FeeTable, ScheduledPolicy};
+    use mini_private_payment::{
+        build_v3_with_fees, PlaceholderFees, PrivatePaymentError, RegistryFees,
+    };
+
+    const BLOCKS_PER_EPOCH: u64 = 2;
+    const GRACE: u64 = 1;
+
+    fn table(base: u64) -> FeeTable {
+        FeeTable {
+            base_micro: base,
+            per_input_micro: 300,
+            per_output_micro: 150,
+            max_inputs: 4,
+            max_outputs: 4,
+        }
+    }
+
+    /// A: epoch 0.  B: epoch 2.  Grace 1 => A is accepted through epoch 2,
+    /// retired from epoch 3.  Epoch(height) = height / 2.
+    fn registry() -> Arc<FeeRegistry> {
+        Arc::new(
+            FeeRegistry::new(
+                NETWORK,
+                BLOCKS_PER_EPOCH,
+                GRACE,
+                vec![
+                    ScheduledPolicy {
+                        activation_epoch: 0,
+                        table: table(1_500),
+                    },
+                    ScheduledPolicy {
+                        activation_epoch: 2,
+                        table: table(2_500),
+                    },
+                ],
+            )
+            .unwrap(),
+        )
+    }
+
+    fn id(base: u64) -> [u8; 32] {
+        table(base).policy_id(&NETWORK)
+    }
+
+    struct Harness {
+        fixture: Fixture,
+        registry: Arc<FeeRegistry>,
+        base: ShieldedClaimVerifierV3,
+        chain: LedgerChain,
+    }
+
+    impl Harness {
+        fn new() -> Self {
+            let fixture = Fixture::new();
+            let registry = registry();
+            let base = ShieldedClaimVerifierV3::with_fee_registry(
+                NETWORK,
+                fixture.evidence.clone(),
+                registry.clone(),
+                0,
+            )
+            .unwrap();
+            let chain = fixture.genesis.clone();
+            Self {
+                fixture,
+                registry,
+                base,
+                chain,
+            }
+        }
+
+        /// The verifier consensus would build for the block at `height`.
+        fn verifier_for(&self, height: u64) -> ShieldedClaimVerifierV3 {
+            self.base.at_epoch(self.registry.epoch_of(height)).unwrap()
+        }
+
+        /// A claim spending genesis output `index`, priced and signed under
+        /// `policy`, with the fee resolved at `wallet_epoch`.
+        fn claim(
+            &self,
+            index: usize,
+            policy: [u8; 32],
+            wallet_epoch: u64,
+        ) -> PrivatePaymentClaimV3 {
+            let fee = self
+                .registry
+                .fee_micro(&policy, wallet_epoch, 1, 1)
+                .unwrap();
+            self.build(
+                index,
+                policy,
+                10_000 - fee,
+                &RegistryFees {
+                    registry: &self.registry,
+                    epoch: wallet_epoch,
+                },
+            )
+            .unwrap()
+        }
+
+        fn build(
+            &self,
+            index: usize,
+            policy: [u8; 32],
+            amount: u64,
+            fees: &impl mini_private_payment::FeeSource,
+        ) -> Result<PrivatePaymentClaimV3, PrivatePaymentError> {
+            let recipient = &self.fixture.owners[(index + 1) % self.fixture.owners.len()];
+            build_v3_with_fees(
+                &PaymentRequestV3 {
+                    network_id: NETWORK,
+                    fee_policy_id: policy,
+                    spends: vec![genesis_spend(&self.fixture, index)],
+                    recipients: vec![RecipientV3 {
+                        spend_public: recipient.spend_public_bytes().to_vec(),
+                        view_public: recipient.view_public_bytes().to_vec(),
+                        amount_micro: amount,
+                        purpose: PaymentPurpose::new(b"fee-registry-test".to_vec()),
+                    }],
+                },
+                &self.fixture.outputs,
+                fees,
+            )
+            .map(|(claim, _)| claim)
+        }
+
+        /// Would the validator for the *next* block accept this claim?
+        fn accepted_next(&self, claim: &PrivatePaymentClaimV3) -> bool {
+            self.fixture.evidence.insert(claim.encode()).unwrap();
+            let verifier = self.verifier_for(self.chain.height() + 1);
+            apply_block_with_verifier(self.chain.state(), &body(claim), Some(&verifier)).is_ok()
+        }
+
+        /// The fee the verifier reports for the claim at the next block.
+        fn effect_fee(&self, claim: &PrivatePaymentClaimV3) -> Option<u64> {
+            self.fixture.evidence.insert(claim.encode()).unwrap();
+            let verifier = self.verifier_for(self.chain.height() + 1);
+            let b = body(claim);
+            verifier
+                .verify_claim(&NETWORK, &claim.claim_id(), &b.nullifiers)
+                .map(|e| e.fee_micro)
+        }
+
+        /// Finalize `claim` in the next block with that block's verifier.
+        fn finalize(&mut self, claim: &PrivatePaymentClaimV3) {
+            self.fixture.evidence.insert(claim.encode()).unwrap();
+            let verifier = self.verifier_for(self.chain.height() + 1);
+            let b = body(claim);
+            let next = apply_block_with_verifier(self.chain.state(), &b, Some(&verifier)).unwrap();
+            let block = self.fixture.seal(&self.chain, b, next.commitment());
+            self.chain
+                .apply_finalized_block_with_verifier(
+                    &block.header,
+                    &block.body,
+                    &block.qc,
+                    &self.fixture.validators,
+                    &self.fixture.directory,
+                    Some(&verifier),
+                )
+                .unwrap();
+        }
+    }
+
+    use mini_execution::ClaimVerifier;
+
+    #[test]
+    fn the_registry_fee_not_the_placeholder_is_what_a_validator_charges() {
+        let mut h = Harness::new();
+        let a = id(1_500);
+        let claim = h.claim(0, a, 0);
+        let expected = 1_500 + 300 + 150;
+        assert_ne!(
+            expected,
+            quote_fee_micro(&a, 1, 1),
+            "tables differ from the placeholder"
+        );
+        assert_eq!(h.effect_fee(&claim), Some(expected));
+        h.finalize(&claim);
+        assert_eq!(h.chain.height(), 1);
+    }
+
+    #[test]
+    fn unknown_not_yet_active_and_legacy_priced_claims_are_refused() {
+        let h = Harness::new();
+        let (a, b) = (id(1_500), id(2_500));
+
+        // Unknown policy id: the honest wallet cannot even build it...
+        let unknown = [0x99u8; 32];
+        let regfees = RegistryFees {
+            registry: &h.registry,
+            epoch: 0,
+        };
+        assert!(matches!(
+            h.build(1, unknown, 5_000, &regfees),
+            Err(PrivatePaymentError::FeePolicyRejected)
+        ));
+        // ...and a claim forged under the legacy source is refused by the validator.
+        let forged = h
+            .build(
+                1,
+                unknown,
+                10_000 - quote_fee_micro(&unknown, 1, 1),
+                &PlaceholderFees,
+            )
+            .unwrap();
+        assert!(!h.accepted_next(&forged));
+
+        // B before its activation epoch: the wallet cannot build it at epoch 0,
+        // and a claim built as if from a later epoch is refused by the epoch-0 validator.
+        assert!(matches!(
+            h.build(2, b, 5_000, &regfees),
+            Err(PrivatePaymentError::FeePolicyRejected)
+        ));
+        let early = h.claim(2, b, 2);
+        assert!(
+            !h.accepted_next(&early),
+            "not yet active at the block's epoch"
+        );
+
+        // Production format isolation: a claim balanced to the LEGACY fee under
+        // a real policy id fails, because the fee is inside the balance equation.
+        let legacy_priced = h
+            .build(3, a, 10_000 - quote_fee_micro(&a, 1, 1), &PlaceholderFees)
+            .unwrap();
+        assert!(
+            !h.accepted_next(&legacy_priced),
+            "legacy-priced claim must not verify"
+        );
+
+        // The control: the same output, priced by the registry, is accepted.
+        assert!(h.accepted_next(&h.claim(3, a, 0)));
+    }
+
+    #[test]
+    fn a_claim_signed_before_a_boundary_is_included_in_grace_and_not_after() {
+        let mut h = Harness::new();
+        let (a, b) = (id(1_500), id(2_500));
+        // Heights 1..=3 are epochs 0,1,1. Finalize three A-priced claims.
+        for i in 0..3 {
+            let c = h.claim(i, a, h.registry.epoch_of(h.chain.height() + 1));
+            h.finalize(&c);
+        }
+        assert_eq!(h.chain.height(), 3);
+
+        // Height 4 is epoch 2: B is active, A is in its grace epoch.
+        assert_eq!(h.registry.epoch_of(4), 2);
+        let old_policy = h.claim(3, a, 1); // wallet signed it back in epoch 1
+        let fee_a = 1_500 + 300 + 150;
+        assert_eq!(
+            h.effect_fee(&old_policy),
+            Some(fee_a),
+            "fee follows the claim's own policy"
+        );
+        h.finalize(&old_policy);
+
+        // Height 5 (epoch 2): B accepted at its own fee.
+        let new_policy = h.claim(4, b, 2);
+        assert_eq!(h.effect_fee(&new_policy), Some(2_500 + 300 + 150));
+        h.finalize(&new_policy);
+        assert_eq!(h.chain.height(), 5);
+
+        // Height 6 is epoch 3: A has retired, B still accepted.
+        assert_eq!(h.registry.epoch_of(6), 3);
+        let stale = h.claim(5, a, 2);
+        assert!(
+            !h.accepted_next(&stale),
+            "retired policy refused after grace"
+        );
+        assert!(h.accepted_next(&h.claim(5, b, 3)));
+    }
+
+    #[test]
+    fn a_registry_for_another_network_is_refused_and_a_legacy_verifier_has_no_epoch() {
+        let fixture = Fixture::new();
+        let other = Arc::new(
+            FeeRegistry::new(
+                [0x60; 32],
+                2,
+                1,
+                vec![ScheduledPolicy {
+                    activation_epoch: 0,
+                    table: table(1_500),
+                }],
+            )
+            .unwrap(),
+        );
+        assert!(ShieldedClaimVerifierV3::with_fee_registry(
+            NETWORK,
+            fixture.evidence.clone(),
+            other,
+            0
+        )
+        .is_err());
+        assert!(fixture.verifier.at_epoch(3).is_none());
+        assert!(fixture.verifier.fee_registry().is_none());
+    }
+}

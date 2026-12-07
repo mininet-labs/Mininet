@@ -448,6 +448,46 @@ pub fn quote_fee_micro(_fee_policy_id: &[u8; 32], input_count: usize, output_cou
     BASE_FEE_MICRO + PER_INPUT_MICRO * input_count as u64 + PER_OUTPUT_MICRO * output_count as u64
 }
 
+/// Where a V3 claim's fee comes from.
+///
+/// `None` means "this source does not accept that policy for this shape" and
+/// is a refusal, never a default: an unknown policy id must not price a claim.
+pub trait FeeSource {
+    fn fee_micro(&self, fee_policy_id: &[u8; 32], inputs: usize, outputs: usize) -> Option<u64>;
+}
+
+/// The legacy placeholder: accepts **every** policy id and ignores it
+/// ([`quote_fee_micro`]). It exists so pre-registry claims and tests keep
+/// verifying; a network that has activated a fee registry must not use it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PlaceholderFees;
+
+impl FeeSource for PlaceholderFees {
+    fn fee_micro(&self, policy: &[u8; 32], inputs: usize, outputs: usize) -> Option<u64> {
+        Some(quote_fee_micro(policy, inputs, outputs))
+    }
+}
+
+/// Fees from a [`mini_fee_policy::FeeRegistry`] as a validator at inclusion
+/// epoch `epoch` resolves them: only policies acceptable at that epoch, only
+/// shapes within the table (and within this format's own limits).
+#[derive(Clone, Copy, Debug)]
+pub struct RegistryFees<'a> {
+    pub registry: &'a mini_fee_policy::FeeRegistry,
+    pub epoch: u64,
+}
+
+impl FeeSource for RegistryFees<'_> {
+    fn fee_micro(&self, policy: &[u8; 32], inputs: usize, outputs: usize) -> Option<u64> {
+        if inputs > MAX_INPUTS_V3 || outputs > MAX_OUTPUTS_V3 {
+            return None;
+        }
+        self.registry
+            .fee_micro(policy, self.epoch, inputs, outputs)
+            .ok()
+    }
+}
+
 /// An output this wallet controls and is about to spend.
 #[derive(Clone)]
 pub struct SpendableOutputV3 {
@@ -502,6 +542,16 @@ pub fn build_v3(
     request: &PaymentRequestV3,
     outputs: &impl OutputSet,
 ) -> Result<(PrivatePaymentClaimV3, Vec<BuiltOutputV3>)> {
+    build_v3_with_fees(request, outputs, &PlaceholderFees)
+}
+
+/// [`build_v3`] pricing the claim through `fees`. The request's
+/// `fee_policy_id` must be one `fees` knows; otherwise nothing is signed.
+pub fn build_v3_with_fees(
+    request: &PaymentRequestV3,
+    outputs: &impl OutputSet,
+    fees: &impl FeeSource,
+) -> Result<(PrivatePaymentClaimV3, Vec<BuiltOutputV3>)> {
     if request.spends.is_empty() || request.spends.len() > MAX_INPUTS_V3 {
         return Err(PrivatePaymentError::InputCountOutOfRange {
             got: request.spends.len(),
@@ -515,11 +565,13 @@ pub fn build_v3(
         });
     }
 
-    let fee_micro = quote_fee_micro(
-        &request.fee_policy_id,
-        request.spends.len(),
-        request.recipients.len(),
-    );
+    let fee_micro = fees
+        .fee_micro(
+            &request.fee_policy_id,
+            request.spends.len(),
+            request.recipients.len(),
+        )
+        .ok_or(PrivatePaymentError::FeePolicyRejected)?;
 
     let spent = request
         .spends
@@ -675,6 +727,18 @@ pub fn verify_v3(
     claim: &PrivatePaymentClaimV3,
     network_id: &[u8; 32],
 ) -> Result<VerifiedPrivateClaimV3> {
+    verify_v3_with_fees(claim, network_id, &PlaceholderFees)
+}
+
+/// [`verify_v3`] with the fee the proof must balance to resolved through
+/// `fees`. A claim whose signed `fee_policy_id` `fees` does not accept is
+/// refused before any proof is checked; a claim that balanced to a different
+/// fee fails the balance equation like any other forgery.
+pub fn verify_v3_with_fees(
+    claim: &PrivatePaymentClaimV3,
+    network_id: &[u8; 32],
+    fees: &impl FeeSource,
+) -> Result<VerifiedPrivateClaimV3> {
     if &claim.network_id != network_id {
         return Err(PrivatePaymentError::NetworkMismatch);
     }
@@ -722,11 +786,13 @@ pub fn verify_v3(
         }
     }
 
-    let fee_micro = quote_fee_micro(
-        &claim.fee_policy_id,
-        claim.inputs.len(),
-        claim.outputs.len(),
-    );
+    let fee_micro = fees
+        .fee_micro(
+            &claim.fee_policy_id,
+            claim.inputs.len(),
+            claim.outputs.len(),
+        )
+        .ok_or(PrivatePaymentError::FeePolicyRejected)?;
     let pseudo: Vec<Vec<u8>> = claim
         .inputs
         .iter()

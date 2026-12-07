@@ -272,6 +272,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         },
     ),
     (
+        "mini-fee-policy",
+        Coverage::Gap {
+            reason: "fee tables and epoch schedule are pure data with no calibrated production table; covered by its own tests and an end-to-end test against the quorum-certified chain harness, not by a user-run diagnostic",
+        },
+    ),
+    (
         "mini-bounty",
         Coverage::Gap {
             reason: "an anonymous bounty claim needs a funded pool and an approved-contributor set; the ring-signature primitives under it are not yet exercised",

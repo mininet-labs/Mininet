@@ -216,8 +216,9 @@ pub use claim::{
     MAX_RING_SIZE, MIN_RING_SIZE,
 };
 pub use claim_v3::{
-    build_v3, quote_fee_micro, recover_shared_secret_v3, verify_v3, BuiltOutputV3, ClaimInputV3,
-    ClaimOutputV3, PaymentRequestV3, PrivatePaymentClaimV3, RecipientV3, SpendableOutputV3,
+    build_v3, build_v3_with_fees, quote_fee_micro, recover_shared_secret_v3, verify_v3,
+    verify_v3_with_fees, BuiltOutputV3, ClaimInputV3, ClaimOutputV3, FeeSource, PaymentRequestV3,
+    PlaceholderFees, PrivatePaymentClaimV3, RecipientV3, RegistryFees, SpendableOutputV3,
     VerifiedPrivateClaimV3, CLAIM_V3_MAGIC, CLAIM_V3_VERSION, MAX_CLAIM_V3_BYTES, MAX_INPUTS_V3,
     MAX_OUTPUTS_V3, RING_SIZE_V3, SUITE_ID_V3,
 };
