@@ -1,9 +1,10 @@
 use mini_payment_intent::*;
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-struct TempDir(PathBuf);
+struct TempDir(PathBuf, MemoryAnchor);
 impl TempDir {
     fn new() -> Self {
         static N: AtomicU64 = AtomicU64::new(0);
@@ -13,13 +14,19 @@ impl TempDir {
             N.fetch_add(1, Ordering::Relaxed)
         ));
         let _ = std::fs::remove_dir_all(&p);
-        Self(p)
+        Self(p, MemoryAnchor::new())
     }
 }
 impl Drop for TempDir {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
     }
+}
+
+const KEY: [u8; 32] = [0x42; 32];
+
+fn open(t: &TempDir) -> Result<IntentJournal<MemoryAnchor>> {
+    IntentJournal::open(&t.0, JournalKey::from_bytes(&KEY).unwrap(), t.1.clone())
 }
 
 fn intent(invoice: u8) -> PaymentIntent {
@@ -37,15 +44,17 @@ fn intent(invoice: u8) -> PaymentIntent {
 
 fn claim(tag: u8, notes: &[u8]) -> PreparedClaim {
     PreparedClaim {
+        claim_id: [tag; 32],
         claim_bytes: vec![tag; 300],
         fee_atoms: 9_000,
         reserved_notes: notes.iter().map(|n| [*n; 32]).collect(),
+        spend_markers: notes.iter().map(|n| vec![0xA0, *n]).collect(),
     }
 }
 
 struct Oracle(Cell<OracleOutcome>);
 impl SettlementOracle for Oracle {
-    fn outcome(&self, _: &[u8; 32]) -> OracleOutcome {
+    fn outcome(&self, _: &PreparedClaim) -> OracleOutcome {
         self.0.get()
     }
 }
@@ -90,25 +99,16 @@ fn intent_validation_rejects_bad_amounts() {
 fn happy_path_survives_a_restart_at_every_step() {
     let t = TempDir::new();
     let id = {
-        let mut j = IntentJournal::open(&t.0).unwrap();
+        let mut j = open(&t).unwrap();
         j.create(intent(1)).unwrap()
     };
     // Each block drops the journal, i.e. a crash between steps.
-    IntentJournal::open(&t.0).unwrap().approve(&id, 10).unwrap();
-    IntentJournal::open(&t.0)
-        .unwrap()
-        .prepare(&id, claim(7, &[1, 2]))
-        .unwrap();
-    IntentJournal::open(&t.0)
-        .unwrap()
-        .mark_submitted(&id)
-        .unwrap();
-    IntentJournal::open(&t.0)
-        .unwrap()
-        .mark_pending(&id)
-        .unwrap();
+    open(&t).unwrap().approve(&id, 10).unwrap();
+    open(&t).unwrap().prepare(&id, claim(7, &[1, 2])).unwrap();
+    open(&t).unwrap().mark_submitted(&id).unwrap();
+    open(&t).unwrap().mark_pending(&id).unwrap();
 
-    let mut j = IntentJournal::open(&t.0).unwrap();
+    let mut j = open(&t).unwrap();
     assert_eq!(j.get(&id).unwrap().stage(), Stage::Pending);
     assert_eq!(j.unresolved(), vec![id]);
     // Restart rebroadcasts the *same* bytes, never a new claim.
@@ -122,7 +122,7 @@ fn happy_path_survives_a_restart_at_every_step() {
         vec![(id, Stage::Settled)]
     );
     drop(j);
-    let j = IntentJournal::open(&t.0).unwrap();
+    let j = open(&t).unwrap();
     let r = j.get(&id).unwrap();
     assert_eq!(r.stage(), Stage::Settled);
     assert_eq!(r.resolution_evidence(), Some(&[5; 32]));
@@ -133,7 +133,7 @@ fn happy_path_survives_a_restart_at_every_step() {
 #[test]
 fn unknown_outcome_never_changes_state_and_timeouts_are_not_final() {
     let t = TempDir::new();
-    let mut j = IntentJournal::open(&t.0).unwrap();
+    let mut j = open(&t).unwrap();
     let id = j.create(intent(1)).unwrap();
     j.approve(&id, 0).unwrap();
     j.prepare(&id, claim(7, &[1])).unwrap();
@@ -148,7 +148,7 @@ fn unknown_outcome_never_changes_state_and_timeouts_are_not_final() {
 #[test]
 fn terminal_states_are_immutable() {
     let t = TempDir::new();
-    let mut j = IntentJournal::open(&t.0).unwrap();
+    let mut j = open(&t).unwrap();
     let id = j.create(intent(1)).unwrap();
     j.approve(&id, 0).unwrap();
     j.prepare(&id, claim(7, &[1])).unwrap();
@@ -169,7 +169,7 @@ fn terminal_states_are_immutable() {
 #[test]
 fn transitions_must_follow_the_order() {
     let t = TempDir::new();
-    let mut j = IntentJournal::open(&t.0).unwrap();
+    let mut j = open(&t).unwrap();
     let id = j.create(intent(1)).unwrap();
     assert!(
         j.prepare(&id, claim(7, &[1])).is_err(),
@@ -186,7 +186,7 @@ fn transitions_must_follow_the_order() {
 #[test]
 fn approval_after_expiry_is_refused_and_unprepared_expiry_is_local() {
     let t = TempDir::new();
-    let mut j = IntentJournal::open(&t.0).unwrap();
+    let mut j = open(&t).unwrap();
     let id = j.create(intent(1)).unwrap();
     assert!(matches!(
         j.approve(&id, 1_000_000),
@@ -204,7 +204,7 @@ fn approval_after_expiry_is_refused_and_unprepared_expiry_is_local() {
 #[test]
 fn fee_above_cap_and_bad_claims_are_refused() {
     let t = TempDir::new();
-    let mut j = IntentJournal::open(&t.0).unwrap();
+    let mut j = open(&t).unwrap();
     let id = j.create(intent(1)).unwrap();
     j.approve(&id, 0).unwrap();
     let mut c = claim(7, &[1]);
@@ -225,7 +225,7 @@ fn fee_above_cap_and_bad_claims_are_refused() {
 #[test]
 fn a_note_cannot_fund_two_live_intents_until_the_first_ends_unsettled() {
     let t = TempDir::new();
-    let mut j = IntentJournal::open(&t.0).unwrap();
+    let mut j = open(&t).unwrap();
     let a = j.create(intent(1)).unwrap();
     let b = j.create(intent(2)).unwrap();
     j.approve(&a, 0).unwrap();
@@ -252,7 +252,7 @@ fn a_note_cannot_fund_two_live_intents_until_the_first_ends_unsettled() {
 #[test]
 fn the_same_invoice_cannot_be_paid_twice() {
     let t = TempDir::new();
-    let mut j = IntentJournal::open(&t.0).unwrap();
+    let mut j = open(&t).unwrap();
     let a = j.create(intent(1)).unwrap();
     assert_eq!(
         j.create(intent(1)).unwrap(),
@@ -283,7 +283,7 @@ fn the_same_invoice_cannot_be_paid_twice() {
 fn reservations_and_invoices_are_rebuilt_on_reopen() {
     let t = TempDir::new();
     let (a, b) = {
-        let mut j = IntentJournal::open(&t.0).unwrap();
+        let mut j = open(&t).unwrap();
         let a = j.create(intent(1)).unwrap();
         let b = j.create(intent(2)).unwrap();
         j.approve(&a, 0).unwrap();
@@ -291,7 +291,7 @@ fn reservations_and_invoices_are_rebuilt_on_reopen() {
         j.prepare(&a, claim(7, &[1])).unwrap();
         (a, b)
     };
-    let mut j = IntentJournal::open(&t.0).unwrap();
+    let mut j = open(&t).unwrap();
     assert_eq!(j.note_reserved_by(&[1; 32]), Some(a));
     assert!(matches!(
         j.prepare(&b, claim(8, &[1])),
@@ -310,45 +310,8 @@ fn reservations_and_invoices_are_rebuilt_on_reopen() {
 #[test]
 fn a_second_instance_is_locked_out() {
     let t = TempDir::new();
-    let _first = IntentJournal::open(&t.0).unwrap();
-    assert!(matches!(
-        IntentJournal::open(&t.0),
-        Err(IntentError::Locked)
-    ));
-}
-
-#[test]
-fn corrupt_or_inconsistent_journal_files_are_refused_not_repaired() {
-    let t = TempDir::new();
-    let id = {
-        let mut j = IntentJournal::open(&t.0).unwrap();
-        let id = j.create(intent(1)).unwrap();
-        j.approve(&id, 0).unwrap();
-        id
-    };
-    let path = t.0.join(format!("{}.intent", id.to_hex()));
-    let good = std::fs::read(&path).unwrap();
-    // Truncation and every single-byte flip must be refused or decode to
-    // something that still re-encodes identically -- never panic.
-    for cut in 0..good.len() {
-        std::fs::write(&path, &good[..cut]).unwrap();
-        assert!(IntentJournal::open(&t.0).is_err(), "truncated at {cut}");
-    }
-    for i in 0..good.len() {
-        let mut bad = good.clone();
-        bad[i] ^= 0x01;
-        std::fs::write(&path, &bad).unwrap();
-        if let Ok(j) = IntentJournal::open(&t.0) {
-            // A flip that still opens must have decoded to the identical
-            // record (e.g. none exist today, but tolerate canonical equality).
-            assert_eq!(j.get(&id).unwrap().encode().unwrap(), bad, "flip at {i}");
-        }
-    }
-    // File renamed to a different intent id.
-    std::fs::write(&path, &good).unwrap();
-    let wrong = t.0.join(format!("{}.intent", IntentId([9; 32]).to_hex()));
-    std::fs::rename(&path, &wrong).unwrap();
-    assert!(IntentJournal::open(&t.0).is_err());
+    let _first = open(&t).unwrap();
+    assert!(matches!(open(&t), Err(IntentError::Locked)));
 }
 
 #[test]
@@ -371,28 +334,22 @@ fn record_decode_rejects_inconsistent_stage_and_claim() {
 #[test]
 fn stale_tmp_files_from_an_interrupted_write_are_ignored() {
     let t = TempDir::new();
-    let id = {
-        let mut j = IntentJournal::open(&t.0).unwrap();
-        j.create(intent(1)).unwrap()
-    };
-    std::fs::write(
-        t.0.join(format!("{}.intent.1-0.tmp", id.to_hex())),
-        b"garbage",
-    )
-    .unwrap();
-    let j = IntentJournal::open(&t.0).unwrap();
-    assert_eq!(j.len(), 1);
+    {
+        open(&t).unwrap().create(intent(1)).unwrap();
+    }
+    std::fs::write(t.0.join("journal.mnpj.1-0.tmp"), b"garbage").unwrap();
+    assert_eq!(open(&t).unwrap().len(), 1);
 }
 
 #[test]
 fn a_failed_write_poisons_the_journal_and_reload_shows_the_truth() {
     let t = TempDir::new();
-    let mut j = IntentJournal::open(&t.0).unwrap();
+    let mut j = open(&t).unwrap();
     let id = j.create(intent(1)).unwrap();
-    let path = t.0.join(format!("{}.intent", id.to_hex()));
+    let path = t.0.join("journal.mnpj");
     let good = std::fs::read(&path).unwrap();
     // Inject a write fault that works for root too: a non-empty directory
-    // squatting on the record's name makes the atomic replace fail.
+    // squatting on the snapshot's name makes the atomic replace fail.
     std::fs::remove_file(&path).unwrap();
     std::fs::create_dir(&path).unwrap();
     std::fs::write(path.join("x"), b"x").unwrap();
@@ -407,7 +364,207 @@ fn a_failed_write_poisons_the_journal_and_reload_shows_the_truth() {
         "memory never ran ahead of disk"
     );
     drop(j);
-    let mut j = IntentJournal::open(&t.0).unwrap();
+    let mut j = open(&t).unwrap();
     assert_eq!(j.get(&id).unwrap().stage(), Stage::Draft);
     j.approve(&id, 0).unwrap();
+}
+
+// ---- sealing ----
+
+#[test]
+fn the_snapshot_is_ciphertext_and_needs_the_right_key() {
+    let t = TempDir::new();
+    {
+        let mut j = open(&t).unwrap();
+        let id = j.create(intent(1)).unwrap();
+        j.approve(&id, 0).unwrap();
+        j.prepare(&id, claim(0x5A, &[1])).unwrap();
+    }
+    let raw = std::fs::read(t.0.join("journal.mnpj")).unwrap();
+    assert!(
+        !raw.windows(16).any(|w| w == [0x5A; 16]),
+        "claim bytes visible on disk"
+    );
+    assert!(
+        !raw.windows(15).any(|w| w == b"bob-invoice-key"),
+        "recipient visible on disk"
+    );
+    let wrong = JournalKey::from_bytes(&[7; 32]).unwrap();
+    assert!(matches!(
+        IntentJournal::open(&t.0, wrong, t.1.clone()),
+        Err(IntentError::Unsealable)
+    ));
+}
+
+#[test]
+fn any_truncation_or_bit_flip_of_the_snapshot_is_refused() {
+    let t = TempDir::new();
+    {
+        let mut j = open(&t).unwrap();
+        let id = j.create(intent(1)).unwrap();
+        j.approve(&id, 0).unwrap();
+    }
+    let path = t.0.join("journal.mnpj");
+    let good = std::fs::read(&path).unwrap();
+    for cut in 0..good.len() {
+        std::fs::write(&path, &good[..cut]).unwrap();
+        assert!(open(&t).is_err(), "truncated at {cut}");
+    }
+    for i in 0..good.len() {
+        let mut bad = good.clone();
+        bad[i] ^= 0x01;
+        std::fs::write(&path, &bad).unwrap();
+        assert!(open(&t).is_err(), "flip at {i} accepted");
+    }
+    std::fs::write(&path, &good).unwrap();
+    assert!(open(&t).is_ok());
+}
+
+// ---- rollback ----
+
+#[test]
+fn restoring_an_old_journal_is_refused() {
+    let t = TempDir::new();
+    let path = t.0.join("journal.mnpj");
+    let id;
+    let old;
+    {
+        let mut j = open(&t).unwrap();
+        id = j.create(intent(1)).unwrap();
+        j.approve(&id, 0).unwrap();
+        old = std::fs::read(&path).unwrap(); // the "backup"
+        j.prepare(&id, claim(7, &[1])).unwrap();
+        j.mark_submitted(&id).unwrap();
+        assert_eq!(j.generation(), 4);
+    }
+    assert_eq!(t.1.current().unwrap(), 4, "anchor tracks every commit");
+    std::fs::write(&path, &old).unwrap();
+    match open(&t) {
+        Err(IntentError::RolledBack { disk: 2, anchor: 4 }) => {}
+        other => panic!("expected RolledBack, got {:?}", other.map(|_| ())),
+    }
+    // Deleting the snapshot is not a fresh start either.
+    std::fs::remove_file(&path).unwrap();
+    assert!(matches!(open(&t), Err(IntentError::StateLost)));
+}
+
+#[test]
+fn first_install_is_distinct_from_lost_state() {
+    let t = TempDir::new();
+    let j = open(&t).unwrap();
+    assert!(j.is_empty());
+    assert_eq!(j.generation(), 0);
+    assert_eq!(t.1.current().unwrap(), 0);
+}
+
+#[test]
+fn a_commit_interrupted_before_the_anchor_moved_is_completed_on_open() {
+    let t = TempDir::new();
+    {
+        let mut j = open(&t).unwrap();
+        let id = j.create(intent(1)).unwrap();
+        j.approve(&id, 0).unwrap();
+    }
+    // Simulate the crash window: snapshot at generation 2, anchor still at 1.
+    let behind = MemoryAnchor::new();
+    let mut b = behind.clone();
+    b.compare_and_advance(0).unwrap();
+    let j =
+        IntentJournal::open(&t.0, JournalKey::from_bytes(&KEY).unwrap(), behind.clone()).unwrap();
+    assert_eq!(j.generation(), 2);
+    assert_eq!(behind.current().unwrap(), 2, "open finished the commit");
+}
+
+#[test]
+fn an_anchor_far_behind_the_journal_is_refused() {
+    let t = TempDir::new();
+    {
+        let mut j = open(&t).unwrap();
+        let id = j.create(intent(1)).unwrap();
+        j.approve(&id, 0).unwrap();
+        j.prepare(&id, claim(7, &[1])).unwrap();
+    }
+    let reset = MemoryAnchor::new(); // anchor wiped: cannot vouch for anything
+    match IntentJournal::open(&t.0, JournalKey::from_bytes(&KEY).unwrap(), reset) {
+        Err(IntentError::AnchorBehind { disk: 3, anchor: 0 }) => {}
+        other => panic!("expected AnchorBehind, got {:?}", other.map(|_| ())),
+    }
+}
+
+// ---- chain oracle ----
+
+struct View(
+    HashMap<Vec<u8>, FinalizedSpend>,
+    HashMap<[u8; 32], [u8; 32]>,
+);
+impl FinalityView for View {
+    fn finalized_spend(&self, n: &[u8]) -> Option<FinalizedSpend> {
+        self.0.get(n).copied()
+    }
+    fn rejection(&self, c: &[u8; 32]) -> Option<[u8; 32]> {
+        self.1.get(c).copied()
+    }
+}
+fn spend(claim: u8, evidence: u8) -> FinalizedSpend {
+    FinalizedSpend {
+        claim_id: [claim; 32],
+        evidence: [evidence; 32],
+    }
+}
+
+#[test]
+fn chain_oracle_follows_canonical_nullifiers_and_never_guesses() {
+    let mine = claim(7, &[1, 2]); // markers [A0,1] [A0,2]
+    let m1 = vec![0xA0, 1];
+    let m2 = vec![0xA0, 2];
+    let o = |pairs: Vec<(&Vec<u8>, FinalizedSpend)>, rej: Option<[u8; 32]>| {
+        let mut rejected = HashMap::new();
+        if let Some(e) = rej {
+            rejected.insert([7; 32], e);
+        }
+        ChainOracle(View(
+            pairs.into_iter().map(|(k, v)| (k.clone(), v)).collect(),
+            rejected,
+        ))
+        .outcome(&mine)
+    };
+    assert_eq!(o(vec![], None), OracleOutcome::Unknown);
+    assert_eq!(
+        o(vec![(&m1, spend(7, 9))], None),
+        OracleOutcome::Unknown,
+        "partial group"
+    );
+    assert_eq!(
+        o(vec![(&m1, spend(7, 9)), (&m2, spend(7, 8))], None),
+        OracleOutcome::Unknown,
+        "disagreeing evidence"
+    );
+    assert_eq!(
+        o(vec![(&m1, spend(7, 9)), (&m2, spend(7, 9))], None),
+        OracleOutcome::Finalized { evidence: [9; 32] }
+    );
+    // Another claim won one of our inputs: we can never settle (M1).
+    assert_eq!(
+        o(vec![(&m2, spend(3, 6))], None),
+        OracleOutcome::Rejected { evidence: [6; 32] }
+    );
+    assert_eq!(
+        o(vec![], Some([5; 32])),
+        OracleOutcome::Rejected { evidence: [5; 32] }
+    );
+}
+
+#[test]
+fn a_conflicting_finalization_rejects_and_releases_notes() {
+    let t = TempDir::new();
+    let mut j = open(&t).unwrap();
+    let id = j.create(intent(1)).unwrap();
+    j.approve(&id, 0).unwrap();
+    j.prepare(&id, claim(7, &[1])).unwrap();
+    j.mark_submitted(&id).unwrap();
+    let mut finalized = HashMap::new();
+    finalized.insert(vec![0xA0, 1], spend(3, 6));
+    let oracle = ChainOracle(View(finalized, HashMap::new()));
+    assert_eq!(j.reconcile(&id, &oracle).unwrap(), Stage::RejectedFinal);
+    assert!(j.note_reserved_by(&[1; 32]).is_none());
 }

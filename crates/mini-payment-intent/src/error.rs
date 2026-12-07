@@ -25,6 +25,23 @@ pub enum IntentError {
     InvoiceConflict,
     /// The oracle reported evidence for a different claim.
     OracleMismatch,
+    /// The journal on disk is older than the rollback anchor: it was restored
+    /// from a backup or an old snapshot.
+    RolledBack {
+        disk: u64,
+        anchor: u64,
+    },
+    /// The anchor shows prior commits but the journal snapshot is missing.
+    StateLost,
+    /// The journal is ahead of the anchor by more than one interrupted commit.
+    AnchorBehind {
+        disk: u64,
+        anchor: u64,
+    },
+    /// The anchor itself failed.
+    Anchor(String),
+    /// Wrong key, or the journal snapshot was altered.
+    Unsealable,
     /// No such intent in the journal.
     UnknownIntent,
     /// Journal directory is in use by another process/instance.
@@ -48,6 +65,16 @@ impl fmt::Display for IntentError {
             Self::NoteReserved => write!(f, "a note is already reserved by another intent"),
             Self::InvoiceConflict => write!(f, "invoice already has a different payment intent"),
             Self::OracleMismatch => write!(f, "oracle evidence names a different claim"),
+            Self::RolledBack { disk, anchor } => write!(
+                f,
+                "journal is older than its rollback anchor (disk {disk} < anchor {anchor}): restored from a backup?"
+            ),
+            Self::StateLost => write!(f, "rollback anchor shows prior payments but the journal is missing"),
+            Self::AnchorBehind { disk, anchor } => {
+                write!(f, "journal is ahead of its anchor (disk {disk}, anchor {anchor})")
+            }
+            Self::Anchor(e) => write!(f, "rollback anchor: {e}"),
+            Self::Unsealable => write!(f, "journal cannot be opened: wrong key or altered"),
             Self::UnknownIntent => write!(f, "unknown payment intent"),
             Self::Locked => write!(f, "intent journal is locked by another instance"),
             Self::Poisoned => write!(f, "journal failed mid-write; reopen before continuing"),

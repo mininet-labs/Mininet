@@ -1,10 +1,10 @@
 use crate::codec::{Reader, Writer};
 use crate::error::{IntentError, Result};
 use crate::intent::PaymentIntent;
-use mini_crypto::hash::blake3_256;
 
 pub const MAX_CLAIM_BYTES: usize = 1 << 20;
 pub const MAX_RESERVED_NOTES: usize = 64;
+pub const MAX_SPEND_MARKER_BYTES: usize = 256;
 const MAGIC: &[u8; 4] = b"MNPI";
 const RECORD_VERSION: u8 = 1;
 const MAX_INTENT_BYTES: usize = 8 * 1024;
@@ -63,19 +63,24 @@ impl Stage {
 }
 
 /// The exact claim the wallet authorized and will (re)broadcast, and what
-/// funds it. Built by the wallet from the intent; opaque here.
+/// funds it. Built by the wallet from the intent; the bytes are opaque here.
+///
+/// `claim_id` is the network-facing identity of the claim (for V3, its
+/// `claim_id`) and `spend_markers` are the nullifiers it consumes -- the keys
+/// a finality source is asked about. Use [`crate::prepared_from_v3`] so both
+/// are derived from the claim itself rather than supplied separately.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct PreparedClaim {
+    pub claim_id: [u8; 32],
     pub claim_bytes: Vec<u8>,
     pub fee_atoms: u64,
     pub reserved_notes: Vec<[u8; 32]>,
+    pub spend_markers: Vec<Vec<u8>>,
 }
 
 impl PreparedClaim {
     pub fn digest(&self) -> [u8; 32] {
-        let mut b = b"mininet/payment-intent/claim/v1".to_vec();
-        b.extend_from_slice(&self.claim_bytes);
-        blake3_256(&b)
+        self.claim_id
     }
     fn validate(&self) -> Result<()> {
         if self.claim_bytes.is_empty() {
@@ -95,6 +100,22 @@ impl PreparedClaim {
         sorted.dedup();
         if sorted.len() != self.reserved_notes.len() {
             return Err(IntentError::InvalidClaim("duplicate note"));
+        }
+        if self.spend_markers.is_empty() || self.spend_markers.len() > MAX_RESERVED_NOTES {
+            return Err(IntentError::InvalidClaim("bad spend marker count"));
+        }
+        if self
+            .spend_markers
+            .iter()
+            .any(|m| m.is_empty() || m.len() > MAX_SPEND_MARKER_BYTES)
+        {
+            return Err(IntentError::InvalidClaim("bad spend marker"));
+        }
+        let mut markers = self.spend_markers.clone();
+        markers.sort_unstable();
+        markers.dedup();
+        if markers.len() != self.spend_markers.len() {
+            return Err(IntentError::InvalidClaim("duplicate spend marker"));
         }
         Ok(())
     }
@@ -125,7 +146,7 @@ pub enum OracleOutcome {
 /// verified finality evidence only -- not from a peer's say-so, a timeout or
 /// the local clock.
 pub trait SettlementOracle {
-    fn outcome(&self, claim_digest: &[u8; 32]) -> OracleOutcome;
+    fn outcome(&self, claim: &PreparedClaim) -> OracleOutcome;
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -245,12 +266,8 @@ impl PaymentRecord {
         if !self.stage.is_unresolved_with_claim() {
             return self.illegal("reconcile");
         }
-        let digest = self
-            .prepared
-            .as_ref()
-            .expect("prepared stage has a claim")
-            .digest();
-        let (stage, evidence) = match oracle.outcome(&digest) {
+        let claim = self.prepared.as_ref().expect("prepared stage has a claim");
+        let (stage, evidence) = match oracle.outcome(claim) {
             OracleOutcome::Unknown => return Ok(false),
             OracleOutcome::Finalized { evidence } => (Stage::Settled, evidence),
             OracleOutcome::Rejected { evidence } => (Stage::RejectedFinal, evidence),
@@ -273,11 +290,16 @@ impl PaymentRecord {
             None => w.u8(0),
             Some(c) => {
                 w.u8(1);
+                w.raw(&c.claim_id);
                 w.u64(c.fee_atoms);
                 w.bytes(&c.claim_bytes);
                 w.u32(c.reserved_notes.len() as u32);
                 for n in &c.reserved_notes {
                     w.raw(n);
+                }
+                w.u32(c.spend_markers.len() as u32);
+                for m in &c.spend_markers {
+                    w.bytes(m);
                 }
             }
         }
@@ -303,6 +325,7 @@ impl PaymentRecord {
         let prepared = match r.u8()? {
             0 => None,
             1 => {
+                let claim_id = r.arr32()?;
                 let fee_atoms = r.u64()?;
                 let claim_bytes = r.bytes(MAX_CLAIM_BYTES)?.to_vec();
                 let n = r.u32()? as usize;
@@ -313,10 +336,20 @@ impl PaymentRecord {
                 for _ in 0..n {
                     reserved_notes.push(r.arr32()?);
                 }
+                let m = r.u32()? as usize;
+                if m > MAX_RESERVED_NOTES {
+                    return Err(IntentError::Malformed("too many spend markers"));
+                }
+                let mut spend_markers = Vec::with_capacity(m);
+                for _ in 0..m {
+                    spend_markers.push(r.bytes(MAX_SPEND_MARKER_BYTES)?.to_vec());
+                }
                 Some(PreparedClaim {
+                    claim_id,
                     claim_bytes,
                     fee_atoms,
                     reserved_notes,
+                    spend_markers,
                 })
             }
             _ => return Err(IntentError::Malformed("bad prepared flag")),

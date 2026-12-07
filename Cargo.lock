@@ -3232,6 +3232,7 @@ version = "0.0.1"
 dependencies = [
  "mini-crypto",
  "mini-durable",
+ "mini-private-payment",
 ]
 
 [[package]]
@@ -3514,6 +3515,7 @@ dependencies = [
  "mini-crypto",
  "mini-durable",
  "mini-execution",
+ "mini-payment-intent",
  "mini-private-payment",
  "mini-value",
 ]

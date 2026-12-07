@@ -3,22 +3,68 @@ use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 
+use mini_crypto::aead::{AeadKey, AeadNonce, AeadSuite};
+
+use crate::anchor::RollbackAnchor;
+use crate::codec::{Reader, Writer};
 use crate::error::{IntentError, Result};
 use crate::intent::{IntentId, PaymentIntent};
-use crate::record::{PaymentRecord, PreparedClaim, SettlementOracle, Stage};
+use crate::record::{PaymentRecord, PreparedClaim, SettlementOracle, Stage, MAX_CLAIM_BYTES};
 
-const EXT: &str = "intent";
+const FILE: &str = "journal.mnpj";
+const MAGIC: &[u8; 4] = b"MNPJ";
+const VERSION: u8 = 1;
+const MAX_RECORDS: usize = 100_000;
+const MAX_RECORD_BYTES: usize = MAX_CLAIM_BYTES + 64 * 1024;
 
-/// A directory of payment records, one atomically replaced file per intent,
-/// guarded by an exclusive lock so two instances cannot interleave writes.
+/// The 256-bit key that seals the journal. Held by the wallet (device
+/// keystore / vault); this crate never stores it.
+pub struct JournalKey(AeadKey);
+
+impl JournalKey {
+    pub fn from_bytes(bytes: &[u8; 32]) -> Result<Self> {
+        AeadKey::from_suite_bytes(AeadSuite::DEFAULT, bytes)
+            .map(Self)
+            .map_err(|_| IntentError::Unsealable)
+    }
+}
+
+impl std::fmt::Debug for JournalKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("JournalKey(..)")
+    }
+}
+
+/// Every payment record in **one** sealed file, bound to a rollback anchor.
+///
+/// *Sealed:* the whole snapshot (intents, exact claim bytes, reservations,
+/// evidence digests) is ChaCha20-Poly1305 ciphertext under the wallet's
+/// [`JournalKey`]; alteration or a wrong key is `Unsealable`.
+///
+/// *One file* because rollback detection needs one commit point: a per-intent
+/// directory lets an attacker delete or revert a single record without moving
+/// any generation number. Cost: each commit rewrites the snapshot, which is
+/// fine for a wallet's payment count and wrong for a merchant's ledger.
+///
+/// *Rollback:* each commit writes snapshot generation `g+1`, **then** advances
+/// the [`RollbackAnchor`] from `g` to `g+1`. On open, disk `== anchor` is
+/// normal; disk `== anchor + 1` is a commit interrupted before the anchor
+/// moved, and is completed; disk `< anchor` is a restored old journal and is
+/// refused ([`IntentError::RolledBack`]); a missing snapshot with a non-zero
+/// anchor is lost state, never a fresh start ([`IntentError::StateLost`]).
+/// This is only as strong as the anchor's medium: restore the anchor too and
+/// the journal verifies.
 ///
 /// Every mutation is persisted *before* it is visible in memory. If a write
 /// fails (it may nevertheless have committed) the journal poisons itself and
-/// refuses further work: the caller must reopen and reload rather than retry
-/// from a memory image that may disagree with disk.
-pub struct IntentJournal {
+/// refuses further work: reopen and reload rather than retry from a memory
+/// image that may disagree with disk.
+pub struct IntentJournal<A: RollbackAnchor> {
     dir: PathBuf,
     _lock: File,
+    key: JournalKey,
+    anchor: A,
+    generation: u64,
     records: BTreeMap<IntentId, PaymentRecord>,
     /// Funding note -> the one live intent that reserved it.
     reservations: HashMap<[u8; 32], IntentId>,
@@ -33,8 +79,12 @@ fn holds_resources(stage: Stage) -> bool {
     !matches!(stage, Stage::RejectedFinal | Stage::ExpiredFinal)
 }
 
-impl IntentJournal {
-    pub fn open(dir: &Path) -> Result<Self> {
+fn aad() -> [u8; 5] {
+    [MAGIC[0], MAGIC[1], MAGIC[2], MAGIC[3], VERSION]
+}
+
+impl<A: RollbackAnchor> IntentJournal<A> {
+    pub fn open(dir: &Path, key: JournalKey, mut anchor: A) -> Result<Self> {
         mini_durable::create_dir_all(dir)?;
         let lock = mini_durable::try_lock_exclusive(&dir.join("LOCK")).map_err(|e| {
             if e.kind() == io::ErrorKind::WouldBlock {
@@ -43,36 +93,94 @@ impl IntentJournal {
                 IntentError::Io(e)
             }
         })?;
+        let anchored = anchor.current()?;
+        let (generation, loaded) = match fs::read(dir.join(FILE)) {
+            Ok(bytes) => Self::unseal(&key, &bytes)?,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                if anchored != 0 {
+                    return Err(IntentError::StateLost);
+                }
+                (0, Vec::new())
+            }
+            Err(e) => return Err(e.into()),
+        };
+        if generation < anchored {
+            return Err(IntentError::RolledBack {
+                disk: generation,
+                anchor: anchored,
+            });
+        }
+        if generation > anchored + 1 {
+            return Err(IntentError::AnchorBehind {
+                disk: generation,
+                anchor: anchored,
+            });
+        }
+        if generation == anchored + 1 {
+            anchor.compare_and_advance(anchored)?; // finish the interrupted commit
+        }
         let mut journal = Self {
             dir: dir.to_path_buf(),
             _lock: lock,
+            key,
+            anchor,
+            generation,
             records: BTreeMap::new(),
             reservations: HashMap::new(),
             invoices: HashMap::new(),
             poisoned: false,
         };
-        for entry in fs::read_dir(dir)? {
-            let path = entry?.path();
-            if path.extension().and_then(|e| e.to_str()) != Some(EXT) {
-                continue; // LOCK, and `.tmp` leftovers of an interrupted replace
-            }
-            let id = path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .and_then(IntentId::from_hex)
-                .ok_or(IntentError::Malformed("journal file name"))?;
-            let rec = PaymentRecord::decode(&fs::read(&path)?)?;
-            if rec.intent().id()? != id {
-                return Err(IntentError::Malformed("file name does not match intent"));
-            }
+        for rec in loaded {
+            let id = rec.intent().id()?;
             journal.index_insert(id, &rec)?;
-            journal.records.insert(id, rec);
+            if journal.records.insert(id, rec).is_some() {
+                return Err(IntentError::Malformed("duplicate record"));
+            }
         }
         Ok(journal)
     }
 
-    fn path_of(&self, id: &IntentId) -> PathBuf {
-        self.dir.join(format!("{}.{EXT}", id.to_hex()))
+    fn seal(&self, generation: u64, records: &[&PaymentRecord]) -> Result<Vec<u8>> {
+        let mut w = Writer::default();
+        w.u64(generation);
+        w.u32(records.len() as u32);
+        for r in records {
+            w.bytes(&r.encode()?);
+        }
+        let nonce = AeadNonce::generate().map_err(|_| IntentError::Unsealable)?;
+        let ct = self
+            .key
+            .0
+            .encrypt(&nonce, &w.0, &aad())
+            .map_err(|_| IntentError::Unsealable)?;
+        let mut out = Vec::with_capacity(5 + 12 + ct.len());
+        out.extend_from_slice(&aad());
+        out.extend_from_slice(nonce.as_bytes());
+        out.extend_from_slice(&ct);
+        Ok(out)
+    }
+
+    fn unseal(key: &JournalKey, bytes: &[u8]) -> Result<(u64, Vec<PaymentRecord>)> {
+        if bytes.len() < 5 + 12 || bytes[..5] != aad() {
+            return Err(IntentError::Malformed("journal header"));
+        }
+        let nonce = AeadNonce::from_bytes(&bytes[5..17]).map_err(|_| IntentError::Unsealable)?;
+        let plain = key
+            .0
+            .decrypt(&nonce, &bytes[17..], &aad())
+            .map_err(|_| IntentError::Unsealable)?;
+        let mut r = Reader::new(&plain);
+        let generation = r.u64()?;
+        let n = r.u32()? as usize;
+        if n > MAX_RECORDS {
+            return Err(IntentError::Malformed("too many records"));
+        }
+        let mut out = Vec::new();
+        for _ in 0..n {
+            out.push(PaymentRecord::decode(r.bytes(MAX_RECORD_BYTES)?)?);
+        }
+        r.finish()?;
+        Ok((generation, out))
     }
 
     /// Claim the indexes for a live record; an inconsistent journal (two live
@@ -106,12 +214,29 @@ impl IntentJournal {
         }
     }
 
-    fn persist(&mut self, id: &IntentId, rec: &PaymentRecord) -> Result<()> {
-        let bytes = rec.encode()?;
-        if let Err(e) = mini_durable::atomic_replace(&self.path_of(id), &bytes) {
-            self.poisoned = true;
-            return Err(e.into());
+    /// Commit the snapshot with `rec` in place of (or in addition to) `id`'s
+    /// current record: write generation g+1, then advance the anchor.
+    fn commit(&mut self, id: &IntentId, rec: &PaymentRecord) -> Result<()> {
+        let next = self
+            .generation
+            .checked_add(1)
+            .ok_or_else(|| IntentError::Anchor("generation exhausted".into()))?;
+        let mut all: Vec<&PaymentRecord> = self
+            .records
+            .iter()
+            .filter(|(k, _)| *k != id)
+            .map(|(_, v)| v)
+            .collect();
+        all.push(rec);
+        let bytes = self.seal(next, &all)?;
+        let result = mini_durable::atomic_replace(&self.dir.join(FILE), &bytes)
+            .map_err(IntentError::from)
+            .and_then(|()| self.anchor.compare_and_advance(self.generation));
+        if let Err(e) = result {
+            self.poisoned = true; // the write may have committed
+            return Err(e);
         }
+        self.generation = next;
         Ok(())
     }
 
@@ -128,7 +253,7 @@ impl IntentJournal {
             .ok_or(IntentError::UnknownIntent)?
             .clone();
         let out = f(&mut rec)?;
-        self.persist(id, &rec)?;
+        self.commit(id, &rec)?;
         self.reservations.retain(|_, v| v != id);
         self.invoices.retain(|_, v| v != id);
         self.index_insert(*id, &rec)
@@ -150,7 +275,7 @@ impl IntentJournal {
             return Err(IntentError::InvoiceConflict);
         }
         let rec = PaymentRecord::new(intent)?;
-        self.persist(&id, &rec)?;
+        self.commit(&id, &rec)?;
         self.index_insert(id, &rec)?;
         self.records.insert(id, rec);
         Ok(id)
@@ -208,6 +333,11 @@ impl IntentJournal {
             out.push((id, self.reconcile(&id, oracle)?));
         }
         Ok(out)
+    }
+
+    /// The number of commits so far; equals the anchor value after each.
+    pub fn generation(&self) -> u64 {
+        self.generation
     }
 
     pub fn get(&self, id: &IntentId) -> Option<&PaymentRecord> {
