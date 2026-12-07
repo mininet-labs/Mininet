@@ -156,6 +156,9 @@ impl TorProcess {
         // listener) would silently become part of the effective configuration.
         let defaults_path = config.data_dir.join("torrc-defaults");
         fs::write(&defaults_path, "")?;
+        // Tor appends to its log. Drop any previous process's log so bootstrap
+        // evidence can only come from this invocation, never a stale 100%.
+        let _ = fs::remove_file(config.data_dir.join("tor.log"));
         // No shell, no inherited environment, no stdio: fixed arguments only.
         let child = Command::new(binary)
             .arg("-f")
@@ -673,6 +676,33 @@ mod tests {
             local_port: 1,
         });
         assert!(render_torrc(&c).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_restart_does_not_inherit_the_previous_process_bootstrap_log() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("mini-anon-tor-stale-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("state")).unwrap();
+        // A previous run left a completed bootstrap behind.
+        fs::write(
+            dir.join("state/tor.log"),
+            "Dec 01 00:00:00.000 [notice] Bootstrapped 100% (done): Done\n",
+        )
+        .unwrap();
+        let bin = dir.join("fake-tor");
+        let script = "#!/bin/sh\nexec sleep 30\n";
+        fs::write(&bin, script).unwrap();
+        fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+        let mut c = cfg(&dir.join("state"));
+        c.tor_binary = bin;
+        c.tor_binary_blake3 = HashAlgorithm::Blake3.digest(script.as_bytes());
+        let mut p = TorProcess::spawn(&c).unwrap();
+        // The new process never logs anything: it must not count as bootstrapped.
+        assert!(p.wait_bootstrapped(Duration::from_millis(400)).is_err());
+        p.stop();
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[cfg(unix)]

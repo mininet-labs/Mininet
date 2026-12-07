@@ -28,12 +28,18 @@ fn serial() -> MutexGuard<'static, ()> {
 }
 
 fn http(port: u16, raw: &str) -> String {
-    let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
-    s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
-    s.write_all(raw.as_bytes()).unwrap();
+    http_with_timeout(port, raw, Duration::from_secs(10)).unwrap()
+}
+
+/// Like [`http`], but with a caller-chosen read timeout and transport errors
+/// returned instead of unwrapped, for operations that can legitimately be slow.
+fn http_with_timeout(port: u16, raw: &str, timeout: Duration) -> Option<String> {
+    let mut s = TcpStream::connect(("127.0.0.1", port)).ok()?;
+    s.set_read_timeout(Some(timeout)).ok()?;
+    s.write_all(raw.as_bytes()).ok()?;
     let mut out = String::new();
-    s.read_to_string(&mut out).unwrap();
-    out
+    s.read_to_string(&mut out).ok()?;
+    Some(out)
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -92,12 +98,18 @@ fn spawn_with_socks(s: &Setup, socks: u16, extra: &[&str]) -> Child {
         .unwrap()
 }
 
+type MaybeCommand = Box<dyn Fn(&str) -> Option<String>>;
+type RawRequest = std::rc::Rc<dyn Fn(&str) -> String>;
+
 struct Session {
     ui: u16,
     service: Option<u16>,
     /// `persona:`, `post:` and `locator:` lines printed at startup.
     info: Vec<(String, String)>,
     command: Box<dyn Fn(&str) -> String>,
+    /// Same command, but waits up to 60 s (longer than the node's 30 s public
+    /// read deadline) and reports a transport failure as `None`.
+    slow_command: MaybeCommand,
 }
 
 /// Read the `service:`/`launch:` lines from stdout, bootstrap, and return a
@@ -181,20 +193,24 @@ fn login(child: &mut Child) -> Session {
         .next()
         .unwrap()
         .to_string();
+    let raw: RawRequest = std::rc::Rc::new(move |body: &str| {
+        format!(
+            "POST /api/command HTTP/1.1\r\nHost: 127.0.0.1:{ui}\r\nOrigin: http://127.0.0.1:{ui}\r\n\
+             Cookie: {cookie}\r\nX-Capability: {capability}\r\nX-CSRF-Token: {csrf}\r\n\
+             Content-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        )
+    });
     Session {
         ui,
         service,
         info,
-        command: Box::new(move |body: &str| {
-            http(
-                ui,
-                &format!(
-                    "POST /api/command HTTP/1.1\r\nHost: 127.0.0.1:{ui}\r\nOrigin: http://127.0.0.1:{ui}\r\n\
-                     Cookie: {cookie}\r\nX-Capability: {capability}\r\nX-CSRF-Token: {csrf}\r\n\
-                     Content-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\n\r\n{body}",
-                    body.len()
-                ),
-            )
+        command: Box::new({
+            let raw = raw.clone();
+            move |body: &str| http(ui, &raw(body))
+        }),
+        slow_command: Box::new(move |body: &str| {
+            http_with_timeout(ui, &raw(body), Duration::from_secs(60))
         }),
     }
 }
@@ -1567,7 +1583,8 @@ fn real_tor_two_nodes_publish_and_read_across_the_actual_network() {
     let mut last = String::new();
     let mut ok = false;
     while std::time::Instant::now() < deadline {
-        last = (rd.command)(&format!("op=read&link={}", encode_component(&post_link)));
+        last = (rd.slow_command)(&format!("op=read&link={}", encode_component(&post_link)))
+            .unwrap_or_else(|| "transport error or timeout".into());
         if last.starts_with("HTTP/1.1 200") && last.contains("hello across the real network") {
             ok = true;
             break;
