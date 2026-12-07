@@ -1318,7 +1318,14 @@ fn a_journaled_but_uncommitted_policy_or_grant_is_recovered_not_duplicated() {
     core.handle(Command::UnlockIdentity).unwrap();
     let account = register(&mut core, EPOCH);
     let campaign = own_campaign(&mut core);
-    let spec = PolicySpec::standard(&core);
+    let mut spec = PolicySpec::standard(&core);
+    // This test signs the policy by hand after unlocking, reserving a sequence
+    // and fetching the signing identity, and a policy stamped *after* its own
+    // valid_from is correctly refused. The standard 250 ms margin is not enough
+    // on a loaded CI runner (this failed on a Windows runner that took 107 s for
+    // the whole suite), so give this one test a generous margin; it waits it out
+    // before the grant below.
+    spec.valid_from_ms = now_ms() + 5_000;
     let campaign_id = ObjectId::parse(&campaign).unwrap();
 
     // Crash window 1: the signed policy is journaled but never committed.
