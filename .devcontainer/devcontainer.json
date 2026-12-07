@@ -6,7 +6,7 @@
   },
   "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
   "remoteUser": "vscode",
-  "updateRemoteUserUID": false,
+  "updateRemoteUserUID": true,
   "containerEnv": {
     "CARGO_HOME": "/home/vscode/.cargo",
     "CARGO_TARGET_DIR": "/home/vscode/.cache/mininet-target/${localWorkspaceFolderBasename}",
@@ -24,6 +24,6 @@
       ]
     }
   },
-  "postCreateCommand": "rustup show active-toolchain && cargo metadata --locked --no-deps --format-version 1 > /dev/null",
+  "postCreateCommand": "git config --global --add safe.directory \"${containerWorkspaceFolder}\" && rustup show active-toolchain && cargo metadata --locked --no-deps --format-version 1 > /dev/null",
   "shutdownAction": "stopContainer"
 }

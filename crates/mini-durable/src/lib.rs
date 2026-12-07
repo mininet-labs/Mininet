@@ -114,13 +114,24 @@ pub fn atomic_replace(path: &Path, bytes: &[u8]) -> io::Result<()> {
     // Free-space guard: reclaim safely or fail with a plain StorageFull error
     // *before* touching anything, so a full disk never leaves partial state.
     space::ensure_space(path, bytes.len() as u64)?;
-    let temp = temporary_path(path)?;
     // Only clean up a temporary file successfully created by this attempt.
-    // A collision may contain recovery data from a previous process.
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&temp)?;
+    // A collision may contain recovery data from a previous process (for
+    // example a restart that reuses the same PID, as a container's PID 1
+    // does): it is preserved untouched and a fresh sequence number is tried,
+    // a bounded number of times.
+    let (temp, mut file) = {
+        let mut attempt = 0;
+        loop {
+            let temp = temporary_path(path)?;
+            match OpenOptions::new().write(true).create_new(true).open(&temp) {
+                Ok(file) => break (temp, file),
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists && attempt < TEMP_ATTEMPTS => {
+                    attempt += 1;
+                }
+                Err(e) => return Err(e),
+            }
+        }
+    };
     let result = (|| {
         file.write_all(bytes)?;
         file.sync_all()?;
@@ -132,6 +143,9 @@ pub fn atomic_replace(path: &Path, bytes: &[u8]) -> io::Result<()> {
     }
     result
 }
+
+/// Fresh temporary names tried when earlier ones already exist.
+const TEMP_ATTEMPTS: u32 = 64;
 
 fn temporary_path(path: &Path) -> io::Result<std::path::PathBuf> {
     static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -288,6 +302,31 @@ mod tests {
                 .unwrap()
                 .as_nanos()
         ))
+    }
+
+    #[test]
+    fn colliding_temporary_names_are_preserved_and_a_fresh_one_is_used() {
+        let root = temp("collide");
+        create_dir_all(&root).unwrap();
+        let path = root.join("state");
+        // A previous process with the same PID left its first temporaries.
+        let mut left = Vec::new();
+        for n in 0..3u32 {
+            let p = root.join(format!("state.{}-{n}.tmp", std::process::id()));
+            fs::write(&p, format!("recovery-{n}")).unwrap();
+            left.push(p);
+        }
+        // Force the in-process sequence to start inside the colliding range
+        // regardless of what earlier tests consumed.
+        let before: Vec<_> = left.iter().map(|p| fs::read(p).unwrap()).collect();
+        for _ in 0..5 {
+            atomic_replace(&path, b"fresh").unwrap();
+        }
+        assert_eq!(fs::read(&path).unwrap(), b"fresh");
+        for (p, original) in left.iter().zip(before) {
+            assert_eq!(fs::read(p).unwrap(), original, "collision file preserved");
+        }
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

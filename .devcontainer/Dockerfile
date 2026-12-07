@@ -45,7 +45,5 @@ ENV CARGO_HOME=/home/vscode/.cargo \
     CARGO_TARGET_DIR=/home/vscode/.cache/mininet-target \
     PATH=/usr/local/cargo/bin:${PATH}
 
-RUN git config --system --add safe.directory /workspaces/Mininet
-
 USER ${USERNAME}
 WORKDIR /workspaces/Mininet

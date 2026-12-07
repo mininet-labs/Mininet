@@ -343,7 +343,13 @@ impl Installer {
         release_id: &ObjectId,
     ) -> Result<PreflightPassed, InstallerError> {
         let last = self.last_event_for(release_id)?;
-        if last.kind != InstallEventKind::AwaitingOwnerApproval {
+        // `OwnerApproved` means an earlier activation attempt recorded approval
+        // but did not finish; `activate` can resume it (and still needs a
+        // fresh `OwnerApproval`).
+        if !matches!(
+            last.kind,
+            InstallEventKind::AwaitingOwnerApproval | InstallEventKind::OwnerApproved
+        ) {
             return Err(InstallerError::WrongState {
                 release_id: release_id.clone(),
                 expected: InstallEventKind::AwaitingOwnerApproval,
@@ -564,7 +570,36 @@ impl Installer {
         // the bytes being activated to the recorded preflight digest again,
         // before recording approval or changing either installation pointer.
         // The log supplies integrity evidence, never owner authorization.
-        let preflight = self.last_event_for(&passed.release_id)?;
+        //
+        // A previous attempt may have recorded `OwnerApproved` and then failed
+        // before the pointer moved (for example a transient filesystem error
+        // in `swap_current`). The same release can then resume from that
+        // state: the preflight evidence is the `AwaitingOwnerApproval` event
+        // just before it, a fresh `OwnerApproval` naming this exact release is
+        // still required (checked above), and no second `OwnerApproved` is
+        // appended, so the log stays a valid single lineage.
+        let release_events: Vec<InstallEvent> = self
+            .event_log()?
+            .into_iter()
+            .filter(|e| e.release_id == passed.release_id)
+            .collect();
+        let last = release_events
+            .last()
+            .ok_or_else(|| InstallerError::NoSuchRelease(passed.release_id.clone()))?;
+        let resuming = last.kind == InstallEventKind::OwnerApproved;
+        let preflight = if resuming {
+            let before = release_events
+                .len()
+                .checked_sub(2)
+                .and_then(|i| release_events.get(i))
+                .ok_or(InstallerError::CorruptCurrentLink)?;
+            if before.kind != InstallEventKind::AwaitingOwnerApproval {
+                return Err(InstallerError::CorruptCurrentLink);
+            }
+            before
+        } else {
+            last
+        };
         if preflight.kind != InstallEventKind::AwaitingOwnerApproval {
             return Err(InstallerError::WrongState {
                 release_id: passed.release_id.clone(),
@@ -608,15 +643,17 @@ impl Installer {
             Err(e) => return Err(e.into()),
         }
 
-        self.append_event(
-            InstallEventKind::OwnerApproved,
-            passed.release_id.clone(),
-            None,
-            from_version.clone(),
-            Some(passed.version.clone()),
-            None,
-            approval.approved_at_ms,
-        )?;
+        if !resuming {
+            self.append_event(
+                InstallEventKind::OwnerApproved,
+                passed.release_id.clone(),
+                None,
+                from_version.clone(),
+                Some(passed.version.clone()),
+                None,
+                approval.approved_at_ms,
+            )?;
+        }
 
         self.swap_current(&target)?;
         match &previous {

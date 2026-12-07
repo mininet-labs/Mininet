@@ -515,6 +515,43 @@ fn pointer_swap_failure_preserves_the_prior_rollback_marker() {
 
 #[cfg(unix)]
 #[test]
+fn activation_resumes_after_a_failed_pointer_swap_with_the_same_approval() {
+    let dir = tempdir("resume-after-swap-failure");
+    let installer = Installer::new(&dir).unwrap();
+    let mut store = Store::new(MemoryBackend::new());
+    let release = a_verified_release(&mut store, 180, b"new binary", "1.0.0");
+    let staged = installer.stage(&store, &release, 100).unwrap();
+    let passed = installer.preflight(&staged, 200).unwrap();
+    let collision = dir.join(format!("current.tmp.{}", std::process::id()));
+    fs::create_dir(&collision).unwrap();
+    let approval = OwnerApproval::new(release.id.clone(), 300);
+    assert!(installer.activate(&passed, &approval).is_err());
+    assert_eq!(installer.current().unwrap(), None);
+
+    // The failure is cleared; the same release resumes from OwnerApproved,
+    // also when reconstructed in a later process.
+    fs::remove_dir(&collision).unwrap();
+    let again = installer.preflight_passed(&release.id).unwrap();
+    let active = installer.activate(&again, &approval).unwrap();
+    assert_eq!(active.release_id, release.id);
+    installer.health_check(active, || true, 400).unwrap();
+
+    let events = installer.event_log().unwrap();
+    mini_installer::verify_install_event_log(&events).unwrap();
+    let approved = events
+        .iter()
+        .filter(|e| e.kind == mini_installer::InstallEventKind::OwnerApproved)
+        .count();
+    assert_eq!(approved, 1, "approval is recorded once");
+
+    // Typed approval is still required: another release's approval is refused.
+    let other = OwnerApproval::new(a_verified_release(&mut store, 181, b"x", "1.0.1").id, 500);
+    assert!(installer.activate(&passed, &other).is_err());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
 fn activation_directory_write_failure_preserves_current_and_existing_marker() {
     use std::os::unix::fs::PermissionsExt;
     let dir = tempdir("marker-write-denied");
