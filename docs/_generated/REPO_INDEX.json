@@ -1,8 +1,8 @@
 {
   "counts": {
     "crates": 102,
-    "files": 1434,
-    "headings": 4589,
+    "files": 1435,
+    "headings": 4596,
     "rust_symbols": 17886
   },
   "crates": {
@@ -126257,6 +126257,78 @@
       "sha256": "3a8b3a5d4f09e67031a6c1f96995aad5f92d67dbd026e1abeccbd075ce070476",
       "symbols": [],
       "title": "Open Beta contributor guide"
+    },
+    {
+      "bytes": 24507,
+      "group": "docs",
+      "headings": [
+        {
+          "level": 1,
+          "line": 1,
+          "text": "Beta integration audit: what a tester can actually reach"
+        },
+        {
+          "level": 2,
+          "line": 8,
+          "text": "1. Method and limits"
+        },
+        {
+          "level": 2,
+          "line": 51,
+          "text": "2. Feature areas"
+        },
+        {
+          "level": 2,
+          "line": 86,
+          "text": "3. Open pull requests"
+        },
+        {
+          "level": 2,
+          "line": 94,
+          "text": "4. Overclaims and stale docs found"
+        },
+        {
+          "level": 2,
+          "line": 140,
+          "text": "5. Ranked wiring backlog"
+        },
+        {
+          "level": 2,
+          "line": 165,
+          "text": "6. Not claimed"
+        }
+      ],
+      "keywords": [
+        "binary",
+        "closure",
+        "mini-anon",
+        "what",
+        "code",
+        "status",
+        "does",
+        "mini-desktop",
+        "through",
+        "surface",
+        "library",
+        "audit",
+        "tester",
+        "reach",
+        "limits",
+        "feature",
+        "every",
+        "area",
+        "own",
+        "cargo",
+        "mini-cli",
+        "decision",
+        "means",
+        "mini-payment-intent"
+      ],
+      "lines": 177,
+      "path": "docs/BETA_INTEGRATION_AUDIT.md",
+      "sha256": "49f427beebd05e359af2891d31afb8c871c5b9fa656897edc080c8394f638223",
+      "symbols": [],
+      "title": "Beta integration audit: what a tester can actually reach"
     },
     {
       "bytes": 2045,
