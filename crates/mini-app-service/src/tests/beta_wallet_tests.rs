@@ -946,6 +946,10 @@ fn own_campaign(core: &mut Core<MemoryVault>) -> String {
     .to_string()
 }
 
+/// How far ahead of "now" a test policy becomes valid; tests that issue grants
+/// wait this out, so it trades a short wait for robustness on slow runners.
+const POLICY_VALID_FROM_MARGIN_MS: u64 = 3_000;
+
 struct PolicySpec {
     members: Vec<String>,
     testing_threshold: u16,
@@ -969,8 +973,12 @@ impl PolicySpec {
             testing_amount: 100,
             bands: vec![25, 50, 100],
             // Policy timestamp (now) must not exceed valid_from, and grants
-            // must not predate valid_from: tests wait out this margin.
-            valid_from_ms: now_ms() + 250,
+            // must not predate valid_from: tests wait out this margin. It must
+            // outlast the gap between building this spec and the service
+            // stamping the policy, which on a loaded CI runner (a Windows run
+            // took over two minutes for this suite) exceeded the former 250 ms
+            // and failed intermittently with "grant or policy is not valid".
+            valid_from_ms: now_ms() + POLICY_VALID_FROM_MARGIN_MS,
         }
     }
 }
