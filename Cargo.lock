@@ -2843,6 +2843,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "mini-claim-transport"
+version = "0.0.1"
+dependencies = [
+ "did-mini",
+ "mini-bearer",
+ "mini-crypto",
+ "mini-private-payment",
+ "mini-shielded-verify",
+ "mini-transport-security",
+ "mini-value",
+]
+
+[[package]]
 name = "mini-cli"
 version = "0.0.1"
 dependencies = [

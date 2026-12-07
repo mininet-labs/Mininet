@@ -18,6 +18,15 @@ explicitly founder-reviewed only, pending external audit) · **design-only**
 
 ## V3 validator path and read-only chain observer (D-0550)
 
+**Claim transport (D-0575, proposal W02):** `mini-claim-transport` carries V3 claim evidence between peers: one
+bounded fetch exchange per `AuthenticatedConnection` authenticated for the new typed `TransportPurpose::ClaimFetch`
+(a proof disclosed for any other purpose cannot fetch or serve claims), a per-peer `ServeQuota` (requests, ids,
+bytes per window, bounded tracked peers), and a `ClaimFetchScheduler` that leases claims to one peer at a time,
+remembers which peers withheld which claim, strikes and temporarily sets aside peers that send unsolicited or
+unparseable bytes or fail mid-exchange, reports a claim unavailable only once every reachable peer was tried, and
+saves its pending set across restarts. `ClaimEvidencePoolV3::prune_except` is the retention primitive. Proven over
+real authenticated TCP with real V3 claims. **Not built:** peer discovery/selection, a BLE or narrow-bearer run,
+automatic retention policy (the host decides what to keep), and wiring into block validation. Unaudited.
 **Fee registry (D-0574, proposal W03):** `mini-fee-policy` makes the V3 `fee_policy_id` mean something: the id is
 the hash of a genesis fee table, a schedule accepts each policy from its activation epoch through a grace window
 after its successor, and a registry-backed `ShieldedClaimVerifierV3` (pinned per inclusion epoch) charges the table

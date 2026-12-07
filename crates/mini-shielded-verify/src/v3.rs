@@ -54,6 +54,13 @@ use mini_private_payment::{
 
 use crate::{EvidenceError, EvidenceLimits, MalformedClaim};
 
+/// What [`ClaimEvidencePoolV3::prune_except`] removed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PruneReport {
+    pub removed: usize,
+    pub freed_bytes: usize,
+}
+
 #[derive(Debug, Default)]
 struct EvidenceState {
     claims: BTreeMap<[u8; 32], Vec<u8>>,
@@ -159,6 +166,36 @@ impl ClaimEvidencePoolV3 {
             .read()
             .expect("claim evidence pool lock poisoned")
             .total_bytes
+    }
+
+    /// Drop every retained claim whose id is not in `keep`, and report what was
+    /// freed. This is the retention primitive: the pool cannot know which claims
+    /// a block still needs or which a syncing peer may ask for, so the host
+    /// decides (typically: claims in recent blocks and in-flight proposals) and
+    /// calls this. A pruned claim is simply missing again -- a validator asked
+    /// to vote on a block that names it must fetch it first, and `serve` stops
+    /// offering it. Call [`ClaimEvidencePoolV3::save`] afterwards to make the
+    /// pruning durable.
+    pub fn prune_except(&self, keep: &BTreeSet<[u8; 32]>) -> PruneReport {
+        let mut state = self
+            .state
+            .write()
+            .expect("claim evidence pool lock poisoned");
+        let mut report = PruneReport::default();
+        let drop: Vec<[u8; 32]> = state
+            .claims
+            .keys()
+            .filter(|id| !keep.contains(*id))
+            .copied()
+            .collect();
+        for id in drop {
+            if let Some(bytes) = state.claims.remove(&id) {
+                state.total_bytes -= bytes.len();
+                report.removed += 1;
+                report.freed_bytes += bytes.len();
+            }
+        }
+        report
     }
 
     /// Whether no evidence is retained.

@@ -62,6 +62,10 @@ pub enum TransportPurpose {
     /// distinct so a proof disclosed for generic peer exchange cannot be
     /// replayed as authenticated search-provider provenance.
     SearchQuery,
+    /// One live V3 claim-evidence fetch (D-0575). Distinct so a proof
+    /// disclosed for state sync or peer exchange cannot be replayed as
+    /// authority to pull, or to be served, claim evidence.
+    ClaimFetch,
 }
 
 impl TransportPurpose {
@@ -73,6 +77,7 @@ impl TransportPurpose {
             Self::StateSync => 4,
             Self::Consensus => 5,
             Self::SearchQuery => 6,
+            Self::ClaimFetch => 7,
         }
     }
 
@@ -84,6 +89,7 @@ impl TransportPurpose {
             4 => Ok(Self::StateSync),
             5 => Ok(Self::Consensus),
             6 => Ok(Self::SearchQuery),
+            7 => Ok(Self::ClaimFetch),
             _ => Err(TransportSecurityError::Malformed),
         }
     }
@@ -94,7 +100,8 @@ impl TransportPurpose {
             | Self::Relay
             | Self::Messaging
             | Self::StateSync
-            | Self::SearchQuery => Capabilities::SIGN,
+            | Self::SearchQuery
+            | Self::ClaimFetch => Capabilities::SIGN,
             Self::Consensus => Capabilities::VOTE,
         }
     }
