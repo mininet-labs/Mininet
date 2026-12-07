@@ -16,6 +16,17 @@ for part of the claim, gap documented) · **prototype** (real code, but
 explicitly founder-reviewed only, pending external audit) · **design-only**
 (written design exists, no code yet) · **not started**.
 
+## Durable writes: temporaries and disk-full recovery (D-0576)
+
+`mini-durable::atomic_replace` preserves a pre-existing temporary file and retries with a
+fresh name (bounded at 64 attempts). The free-space guard no longer deletes stale
+`<name>.<pid>-<seq>.tmp` files by default: temporaries left by crashed writers now accumulate
+until the owning subsystem cleans them up, and no subsystem currently registers such a
+cleaner. The owner of that cleanup is the subsystem that writes the file, under its own
+coordination, via `register_reclaimer` / `register_housekeeper`. Not built: any such
+per-subsystem cleaner. Operators who run short of space may need to delete leftover `*.tmp`
+files by hand, with no Mininet process running.
+
 ## V3 validator path and read-only chain observer (D-0550)
 
 **Claim transport (D-0575, proposal W02):** `mini-claim-transport` carries V3 claim evidence between peers: one

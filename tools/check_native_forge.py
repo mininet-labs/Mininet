@@ -38,7 +38,9 @@ def main() -> None:
     if cargo is None or shutil.which("git") is None:
         parser.error("Rust/Cargo and Git must be installed")
     env = os.environ.copy()
-    env["CARGO_TARGET_DIR"] = str(root / "target")
+    # Keep a caller-provided target directory (the devcontainer mounts a cache
+    # volume there); fall back to the workspace default only when unset.
+    env.setdefault("CARGO_TARGET_DIR", str(root / "target"))
     network = ["--offline"] if args.offline else []
 
     def run(command: list[str]) -> None:
