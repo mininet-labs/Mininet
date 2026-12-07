@@ -158,6 +158,11 @@ impl ClaimFetchScheduler {
                 .map(|(k, _)| *k)
             {
                 self.peers.remove(&oldest);
+                // Forget it everywhere, so per-claim history stays within the
+                // `max_peers` bound however many endpoints come and go.
+                for want in self.pending.values_mut() {
+                    want.tried.remove(&oldest);
+                }
             }
         }
         self.peers.entry(peer).or_default().last_seen_ms = now_ms;
@@ -186,6 +191,13 @@ impl ClaimFetchScheduler {
         for id in &report.stored {
             self.pending.remove(id);
         }
+        // Tracked before it is written into any claim's history, so the
+        // history only ever names tracked peers (see `touch_peer`).
+        self.touch_peer(peer, now_ms);
+        // `report.local_full` ids are deliberately left alone: the peer
+        // delivered them and only our own pool was full, so they are neither
+        // withheld nor a strike. Their lease is released below and they are
+        // asked for again once the host has freed space.
         for id in &report.still_missing {
             if let Some(want) = self.pending.get_mut(id) {
                 want.tried.insert(peer);

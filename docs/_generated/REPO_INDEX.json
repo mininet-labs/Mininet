@@ -3,7 +3,7 @@
     "crates": 102,
     "files": 1434,
     "headings": 4589,
-    "rust_symbols": 17884
+    "rust_symbols": 17886
   },
   "crates": {
     "askama_derive": {
@@ -28445,7 +28445,7 @@
       "title": "use std::collections::BTreeMap;"
     },
     {
-      "bytes": 9470,
+      "bytes": 10211,
       "group": "crate:mini-claim-transport",
       "headings": [],
       "keywords": [
@@ -28474,9 +28474,9 @@
         "max_pending",
         "lease"
       ],
-      "lines": 282,
+      "lines": 294,
       "path": "crates/mini-claim-transport/src/scheduler.rs",
-      "sha256": "129a9ebfa771c6b343a1efaf8bb57cf9bbf05001819b88efc8abd3a340d792b7",
+      "sha256": "5a5703401611d09157260280204a71fb5d1ba446763259753f6e04d18417f7e6",
       "symbols": [
         {
           "kind": "const",
@@ -28565,37 +28565,37 @@
         },
         {
           "kind": "fn",
-          "line": 166,
+          "line": 171,
           "name": "strike"
         },
         {
           "kind": "fn",
-          "line": 179,
+          "line": 184,
           "name": "record_report"
         },
         {
           "kind": "fn",
-          "line": 212,
+          "line": 224,
           "name": "record_failure"
         },
         {
           "kind": "fn",
-          "line": 226,
+          "line": 238,
           "name": "unavailable"
         },
         {
           "kind": "fn",
-          "line": 239,
+          "line": 251,
           "name": "reset_tried"
         },
         {
           "kind": "fn",
-          "line": 248,
+          "line": 260,
           "name": "encode"
         },
         {
           "kind": "fn",
-          "line": 257,
+          "line": 269,
           "name": "decode"
         }
       ],
@@ -28704,7 +28704,7 @@
       "title": "use mini_bearer::Bearer;"
     },
     {
-      "bytes": 16781,
+      "bytes": 19601,
       "group": "crate:mini-claim-transport",
       "headings": [],
       "keywords": [
@@ -28733,9 +28733,9 @@
         "run",
         "tcpbearer"
       ],
-      "lines": 502,
+      "lines": 574,
       "path": "crates/mini-claim-transport/tests/transport.rs",
-      "sha256": "9c4a63d8ebffde13261d9406cddb99d293c064e615f4606831fbaf499bd56f88",
+      "sha256": "a797b1a962995ad4b5230e1ae8742e445f78852c3c0b40a527de476ae780c887",
       "symbols": [
         {
           "kind": "const",
@@ -28836,6 +28836,16 @@
           "kind": "fn",
           "line": 472,
           "name": "pruned_evidence_is_missing_again_and_can_be_fetched_back"
+        },
+        {
+          "kind": "fn",
+          "line": 504,
+          "name": "a_full_local_pool_is_not_blamed_on_the_peer_that_delivered"
+        },
+        {
+          "kind": "fn",
+          "line": 547,
+          "name": "per_claim_withholding_history_stays_within_the_peer_bound"
         }
       ],
       "title": "use std::net::{SocketAddr, TcpListener};"
@@ -99798,7 +99808,7 @@
       "title": "The two halves R8's own design note says must never meet inside"
     },
     {
-      "bytes": 9815,
+      "bytes": 10611,
       "group": "crate:mini-shielded-verify",
       "headings": [],
       "keywords": [
@@ -99827,9 +99837,9 @@
         "one",
         "usize"
       ],
-      "lines": 249,
+      "lines": 266,
       "path": "crates/mini-shielded-verify/src/exchange.rs",
-      "sha256": "627d576d8b55d05273b39ddefa82df08bc4f597abbe2e596499335912656987c",
+      "sha256": "33a5dcf18693b993b5eb318cdd8d7cb8693a4cdd458005c77133c3bf8a57a1e3",
       "symbols": [
         {
           "kind": "const",
@@ -99928,7 +99938,7 @@
         },
         {
           "kind": "fn",
-          "line": 215,
+          "line": 222,
           "name": "ingest"
         }
       ],
@@ -126902,7 +126912,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1721895,
+      "bytes": 1722227,
       "group": "docs",
       "headings": [
         {
@@ -127334,7 +127344,7 @@
       ],
       "lines": 27085,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "e744dc6dfec1862523a6b5b9fc220238f4dbbb92b1637d69fb4168cb3d773e78",
+      "sha256": "e666c0f093d5d0afc9a70a83f2b0c40b1e331e2a1c888fef1b6d6d0cf0c4da80",
       "symbols": [],
       "title": "Decision Log"
     },

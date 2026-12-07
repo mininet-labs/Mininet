@@ -499,3 +499,75 @@ fn pruned_evidence_is_missing_again_and_can_be_fetched_back() {
     assert_eq!(s.pending_len(), 0);
     assert_eq!(pool.len(), 3);
 }
+
+#[test]
+fn a_full_local_pool_is_not_blamed_on_the_peer_that_delivered() {
+    use mini_shielded_verify::exchange::{ingest, serve};
+    use mini_shielded_verify::EvidenceLimits;
+    use std::collections::BTreeSet;
+    let all = claims();
+    let ids: Vec<_> = all.iter().map(|c| id_of(c)).collect();
+    let peer_pool = ClaimEvidencePoolV3::new();
+    for c in &all {
+        peer_pool.insert(c.clone()).unwrap();
+    }
+    // Room for one claim only.
+    let mine = ClaimEvidencePoolV3::with_limits(EvidenceLimits {
+        max_claims: 1,
+        ..EvidenceLimits::default()
+    });
+    let peer = [0xA; 32];
+    let mut s = ClaimFetchScheduler::new(SchedulerPolicy {
+        max_strikes: 1,
+        ..SchedulerPolicy::default()
+    });
+    s.want([ids[0], ids[1]]);
+    let request = s.next_request(peer, 0, 8).unwrap();
+    let report = ingest(&mine, &request, &serve(&peer_pool, &request));
+    assert_eq!(report.stored.len(), 1);
+    assert_eq!(report.local_full.len(), 1, "delivered, but we had no room");
+    assert!(report.still_missing.is_empty(), "not the peer withholding");
+    assert_eq!(report.refused, 0, "not the peer sending bad bytes");
+    s.record_report(peer, &request, &report, 1);
+
+    // The honest peer is neither banned (max_strikes is 1) nor marked as
+    // withholding, and the claim we could not store is still wanted.
+    assert!(!s.is_banned(&peer, 2));
+    assert_eq!(s.pending_len(), 1);
+    assert!(s.unavailable(&[peer]).is_empty());
+    // After the host frees space the same peer is asked again and delivers.
+    mine.prune_except(&BTreeSet::new());
+    let again = s.next_request(peer, 3, 8).expect("peer is retried");
+    let report = ingest(&mine, &again, &serve(&peer_pool, &again));
+    s.record_report(peer, &again, &report, 4);
+    assert_eq!(s.pending_len(), 0);
+}
+
+#[test]
+fn per_claim_withholding_history_stays_within_the_peer_bound() {
+    use mini_shielded_verify::exchange::IngestReport;
+    let id = [5; 32];
+    let mut s = ClaimFetchScheduler::new(SchedulerPolicy {
+        max_peers: 3,
+        ..SchedulerPolicy::default()
+    });
+    s.want([id]);
+    // Far more distinct peers than the bound, each withholding the claim.
+    for i in 0..40u8 {
+        let peer = [i + 1; 32];
+        let request = s.next_request(peer, i as u64 * 10, 8).unwrap();
+        s.record_report(
+            peer,
+            &request,
+            &IngestReport {
+                still_missing: vec![id],
+                ..IngestReport::default()
+            },
+            i as u64 * 10 + 1,
+        );
+    }
+    // Only the last `max_peers` peers can still be remembered as withholding:
+    // an evicted peer is asked afresh rather than being remembered forever.
+    assert!(s.next_request([1; 32], 1_000, 8).is_some());
+    assert!(s.next_request([40; 32], 1_000, 8).is_none());
+}
