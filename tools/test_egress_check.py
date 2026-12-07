@@ -2,6 +2,7 @@ import os
 import pathlib
 import socket
 import subprocess
+import tempfile
 import sys
 import textwrap
 import unittest
@@ -51,6 +52,72 @@ class Classify(unittest.TestCase):
         self.assertEqual(ec.classify("udp", self.LO, self.ANY, "07"), [])
         self.assertTrue(ec.classify("udp", ("0.0.0.0", 5353), self.ANY, "07"))
         self.assertTrue(ec.classify("udp", self.LO, self.OUT, "01"))
+
+
+class FakeProc(unittest.TestCase):
+    """Synthetic /proc trees: inspection failures must never read as a clean pass."""
+
+    HEADER = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
+    LISTEN_LO = "   0: 0100007F:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 4242 1 0 0\n"
+
+    def make(self, tables):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = pathlib.Path(tmp.name)
+        (root / "7" / "fd").mkdir(parents=True)
+        os.symlink("socket:[4242]", root / "7" / "fd" / "3")
+        (root / "7" / "net").mkdir()
+        for name, content in tables.items():
+            path = root / "7" / "net" / name
+            if content is None:
+                path.mkdir()  # reading a directory fails like an unreadable table
+            else:
+                path.write_text(content)
+        return str(root)
+
+    def ok_tables(self):
+        return {"tcp": self.HEADER + self.LISTEN_LO, "udp": self.HEADER}
+
+    def test_a_clean_tree_passes_and_missing_ipv6_tables_are_fine(self):
+        rows, problems = ec.check_pid(7, self.make(self.ok_tables()))
+        self.assertEqual((len(rows), problems), (1, []))
+
+    def test_a_missing_required_table_is_an_inspection_failure(self):
+        tables = self.ok_tables()
+        del tables["udp"]
+        with self.assertRaises(ec.InspectionError):
+            ec.check_pid(7, self.make(tables))
+
+    def test_an_unreadable_required_table_is_an_inspection_failure(self):
+        tables = self.ok_tables()
+        tables["tcp"] = None
+        with self.assertRaises(ec.InspectionError):
+            ec.check_pid(7, self.make(tables))
+
+    def test_an_unreadable_optional_table_is_also_a_failure(self):
+        tables = self.ok_tables()
+        tables["tcp6"] = None  # present but unreadable is not the same as absent
+        with self.assertRaises(ec.InspectionError):
+            ec.check_pid(7, self.make(tables))
+
+    def test_an_unlistable_fd_directory_is_an_inspection_failure(self):
+        root = self.make(self.ok_tables())
+        with self.assertRaises(ec.InspectionError):
+            ec.check_pid(8, root)  # no such process
+
+    def test_a_process_that_vanishes_mid_check_is_not_a_pass(self):
+        root = self.make(self.ok_tables())
+        real = ec.parse_table
+
+        def vanish(text, proto):
+            import shutil
+            shutil.rmtree(os.path.join(root, "7"), ignore_errors=True)
+            return real(text, proto)
+
+        ec.parse_table = vanish
+        self.addCleanup(setattr, ec, "parse_table", real)
+        with self.assertRaises(ec.InspectionError):
+            ec.check_pid(7, root)
 
 
 @unittest.skipUnless(LINUX, "needs Linux /proc")

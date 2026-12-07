@@ -96,34 +96,56 @@ def classify(proto, local, remote, state):
     return problems
 
 
-def process_inodes(pid: int):
+class InspectionError(Exception):
+    """The process's sockets could not be inspected. Never treated as 'no sockets'."""
+
+
+def process_inodes(pid: int, proc: str = "/proc"):
     inodes = set()
-    fd_dir = f"/proc/{pid}/fd"
-    for name in os.listdir(fd_dir):
+    fd_dir = f"{proc}/{pid}/fd"
+    try:
+        names = os.listdir(fd_dir)
+    except OSError as e:
+        raise InspectionError(f"cannot list {fd_dir}: {e.__class__.__name__}") from e
+    for name in names:
         try:
             target = os.readlink(os.path.join(fd_dir, name))
-        except OSError:
-            continue
+        except FileNotFoundError:
+            continue  # that descriptor was closed while we listed: a normal race
+        except OSError as e:
+            raise InspectionError(f"cannot read {fd_dir}/{name}: {e.__class__.__name__}") from e
         if target.startswith("socket:[") and target.endswith("]"):
             inodes.add(target[len("socket:["):-1])
     return inodes
 
 
-def check_pid(pid: int):
-    inodes = process_inodes(pid)
+# IPv4 tables must be readable. The IPv6 tables may be absent when the kernel has IPv6 disabled.
+REQUIRED_TABLES = ("tcp", "udp")
+OPTIONAL_TABLES = ("tcp6", "udp6")
+
+
+def check_pid(pid: int, proc: str = "/proc"):
+    inodes = process_inodes(pid, proc)
     rows, problems = [], []
-    for proto in ("tcp", "tcp6", "udp", "udp6"):
-        path = f"/proc/{pid}/net/{proto}"
+    for proto in REQUIRED_TABLES + OPTIONAL_TABLES:
+        path = f"{proc}/{pid}/net/{proto}"
         try:
             with open(path, encoding="ascii") as f:
                 text = f.read()
-        except OSError:
-            continue
+        except FileNotFoundError:
+            if proto in REQUIRED_TABLES:
+                raise InspectionError(f"{path} is missing (did the process exit?)")
+            continue  # IPv6 tables legitimately absent
+        except OSError as e:
+            raise InspectionError(f"cannot read {path}: {e.__class__.__name__}") from e
         for p, local, remote, state, inode in parse_table(text, proto):
             if inode not in inodes:
                 continue
             rows.append((p, local, remote, state))
             problems += classify(p, local, remote, state)
+    # A process that exited mid-check must not look like a clean pass.
+    if not os.path.isdir(f"{proc}/{pid}"):
+        raise InspectionError(f"process {pid} exited while it was being inspected")
     return rows, problems
 
 
@@ -137,8 +159,9 @@ def main(argv):
         pid = int(arg)
         try:
             rows, problems = check_pid(pid)
-        except (FileNotFoundError, PermissionError) as e:
-            print(f"pid {pid}: cannot inspect ({e.__class__.__name__}); is it running and yours?")
+        except InspectionError as e:
+            print(f"pid {pid}: NOT INSPECTED: {e}", file=sys.stderr)
+            print("FAIL: could not inspect (this is not a pass)", file=sys.stderr)
             return 2
         print(f"pid {pid}: {len(rows)} network socket(s)")
         for proto, (lip, lport), (rip, rport), state in rows:
