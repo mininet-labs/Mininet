@@ -29,6 +29,8 @@ mini-durable = { path = "../mini-durable" }
 # dependency of this crate — see Cargo.toml's own dependency list above,
 # unchanged by this.
 mini-crypto = { path = "../mini-crypto" }
+# Test-only: the wallet payment journal, driven against the real chain harness.
+mini-payment-intent = { path = "../mini-payment-intent" }
 
 mini-chain = { path = "../mini-chain" }
 mini-consensus = { path = "../mini-consensus" }
