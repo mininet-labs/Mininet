@@ -1,0 +1,18 @@
+[package]
+name = "mini-diag"
+version = "0.0.1"
+description = "Beta-only, privacy-safe, local diagnostics: a closed vocabulary of coarse events written to a bounded local file only in a beta build and only when the tester opts in. A production build contains no writer at all."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+# No dependencies, on purpose: a leaf crate adds no edge between any other crates
+# (the voice/value wall) and nothing here can pull in a network or log framework.
+[dependencies]
+
+[features]
+# The ONLY switch that compiles the file writer. Off in production builds.
+beta = []

@@ -3420,6 +3420,14 @@ rules, vaults or URI handlers; supervision is Unix-only. No anonymity is
 claimed; unaudited.
 
 
+### Beta-only diagnostics (D-0579)
+
+`crates/mini-diag` is a dependency-free leaf crate: a **production build keeps no logs** (the writer exists only behind the opt-in `beta` feature; CI runs `tools/check_no_prod_diagnostics.py` on the default dependency graph). A beta build still writes nothing until the tester passes `--diagnostics-dir`; events are a closed enum of coarse values (no addresses, ids, links, text, paths or error strings; counts bucketed; times relative), one capped file per run, 8 runs, 7-day retention, owner-only, with `--print-diagnostics` and `--clear-diagnostics`. **Only `mini-anon-node` is wired** (lifecycle, Tor backend and bootstrap decile, onion service, locator issue/renewal, read outcome classes, withdrawals, Tor loss, stop); the desktop, `mini` CLI, delivery gates, storage guards and the beta wallet record nothing yet. Not tamper-evident; not an audit log; unaudited.
+
+### `mini-anon-node` on the system Tor — Tails / Linux beta kit (D-0578)
+
+`mini-anon-node --external-tor --tor-control-port N` uses a Tor the system already runs instead of spawning a pinned one: it waits for the SOCKS port, optionally for Tor's own `PROGRESS=100`, and asks the control port for one ephemeral, non-detached v3 onion service (`DiscardPK`), through a typed, loopback-only control client that sends only four fixed request kinds. The node stops itself if the control connection dies and closes it on every exit path. `tools/linux/build-anon-beta-bundle.sh` packages the node, the offline owner tool, a launcher and a runbook (`docs/guides/tails-beta-testing.md`) with a SHA-256 manifest. **Tested** with a fake control port and SOCKS listener; **not run** against a real Tails or Tor, the onion address is ephemeral per run (readers need the new locator), key files are plaintext seeds, the bundle is unsigned, `mininet-desktop` and `mini` do not use `mini-anon`, and no anonymity claim is made.
+
 ### `mini-anon` beta operations (D-0571; draft PR #448)
 
 An opt-in `--inbox DIR` allows the running reader to import bounded, strictly

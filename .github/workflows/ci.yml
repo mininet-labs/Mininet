@@ -44,6 +44,13 @@ jobs:
           "$RUNNER_TEMP/beta-payload-validator/bin/python" -m pip install -r tools/requirements-beta-interchange.txt
           "$RUNNER_TEMP/beta-payload-validator/bin/python" -m unittest discover -s tools -p test_check_beta_payload.py
 
+      # A production build keeps no logs (D-0579): beta diagnostics exist only
+      # behind the opt-in `beta` feature, and no default feature set may enable
+      # it. Checked on the resolved default dependency graph, not just the
+      # manifests.
+      - name: No beta diagnostics in a default (production) build
+        run: python3 tools/check_no_prod_diagnostics.py
+
       - name: Format
         run: cargo fmt --all -- --check
 

@@ -6,6 +6,10 @@
 //! is given, prints a single-use launch URL, and runs until the owner presses
 //! "Stop node" in the page.
 //!
+//! With `--external-tor` it supervises nothing: it uses the Tor the system
+//! already runs (Tails and similar), through a loopback-only control-port
+//! client, and asks it for one ephemeral onion service (D-0578).
+//!
 //! While offline it starts **nothing** that touches the network: no Tor, no
 //! hidden service, no public listener. Enabling anonymous networking starts
 //! Tor, waits for its SOCKS port, and stops the whole node if Tor later exits.
@@ -42,8 +46,12 @@ use mini_anon::RetirementBundle;
 use mini_anon::VerifiedInbox;
 use mini_anon::{
     serve_public, AnonNode, HiddenServicePorts, LocatorBundle, MininetLink, NetworkProfile,
-    OnionV3Endpoint, PersonaLabel, ReadBudget, TorConfig, TorProcess, TorProvider,
+    OnionV3Endpoint, PersonaLabel, ReadBudget, TorConfig, TorControl, TorProcess, TorProvider,
     MAX_BUNDLE_BYTES, MAX_RETIREMENT_BUNDLE_BYTES,
+};
+use mini_anon::{wait_for_system_socks, ControlAuth, ControlCloser};
+use mini_diag::{
+    Bucket, ErrorClass, Event, LossCause, NodeMode, StopReason, Subsystem, TorBackend,
 };
 
 /// How long a published export and a written locator stay valid.
@@ -70,8 +78,15 @@ fn hex32(s: &str) -> Result<[u8; 32], String> {
 
 struct Args {
     state_dir: PathBuf,
-    tor_bin: PathBuf,
-    tor_blake3: [u8; 32],
+    /// The pinned Tor binary this process supervises; absent with `--external-tor`.
+    tor_bin: Option<PathBuf>,
+    tor_blake3: Option<[u8; 32]>,
+    /// Use a Tor the system already runs (Tails and similar): nothing is spawned.
+    external_tor: bool,
+    /// Beta builds only: write coarse, closed-vocabulary diagnostics here.
+    diagnostics_dir: Option<PathBuf>,
+    control_port: Option<u16>,
+    control_cookie: Option<PathBuf>,
     network_id: [u8; 32],
     socks_port: u16,
     service_port: u16,
@@ -150,6 +165,8 @@ fn parse(args: &[String]) -> Result<Args, String> {
     let mut contacts = Vec::new();
     let mut inbox = None;
     let mut enable = false;
+    let (mut external_tor, mut control_port, mut control_cookie) = (false, None, None);
+    let mut diagnostics_dir: Option<PathBuf> = None;
     let mut ready_ms = 60_000u64;
     let (mut require_bootstrap, mut bootstrap_ms) = (false, 180_000u64);
     let (mut signer, mut posts, mut write_locator) = (None, Vec::new(), None);
@@ -164,6 +181,12 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--state-dir" => state_dir = Some(absolute(&value()?)?),
             "--tor-bin" => tor_bin = Some(absolute(&value()?)?),
             "--tor-blake3" => tor_blake3 = Some(hex32(&value()?)?),
+            "--external-tor" => external_tor = true,
+            "--diagnostics-dir" => diagnostics_dir = Some(absolute(&value()?)?),
+            "--tor-control-port" => {
+                control_port = Some(value()?.parse::<u16>().map_err(|e| e.to_string())?)
+            }
+            "--tor-control-cookie" => control_cookie = Some(absolute(&value()?)?),
             "--network-id" => network_id = Some(hex32(&value()?)?),
             "--socks-port" => socks = Some(value()?.parse::<u16>().map_err(|e| e.to_string())?),
             "--service-port" => service = Some(value()?.parse::<u16>().map_err(|e| e.to_string())?),
@@ -196,13 +219,49 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--write-locator needs --enable-anonymous (the onion address comes from Tor)".into(),
         );
     }
+    if external_tor {
+        if tor_bin.is_some() || tor_blake3.is_some() {
+            return Err(
+                "--external-tor uses the system Tor: --tor-bin and --tor-blake3 do not apply"
+                    .into(),
+            );
+        }
+        if enable && control_port.is_none() {
+            return Err(
+                "--external-tor with --enable-anonymous needs --tor-control-port (the onion service is created through it)"
+                    .into(),
+            );
+        }
+    } else {
+        if control_port.is_some() || control_cookie.is_some() {
+            return Err(
+                "--tor-control-port and --tor-control-cookie only apply with --external-tor".into(),
+            );
+        }
+        if tor_bin.is_none() {
+            return Err(need("--tor-bin (or --external-tor)"));
+        }
+        if tor_blake3.is_none() {
+            return Err(need("--tor-blake3 (or --external-tor)"));
+        }
+    }
+    if diagnostics_dir.is_some() && !mini_diag::COMPILED_IN {
+        return Err(
+            "--diagnostics-dir: this is a production build with no diagnostics; use a beta build"
+                .into(),
+        );
+    }
     if posts.len() > MAX_POSTS {
         return Err("too many --post options".into());
     }
     Ok(Args {
         state_dir: state_dir.ok_or_else(|| need("--state-dir"))?,
-        tor_bin: tor_bin.ok_or_else(|| need("--tor-bin"))?,
-        tor_blake3: tor_blake3.ok_or_else(|| need("--tor-blake3"))?,
+        tor_bin,
+        tor_blake3,
+        external_tor,
+        diagnostics_dir,
+        control_port,
+        control_cookie,
         network_id: network_id.ok_or_else(|| need("--network-id"))?,
         socks_port: socks.ok_or_else(|| need("--socks-port"))?,
         service_port: service.ok_or_else(|| need("--service-port"))?,
@@ -242,12 +301,77 @@ fn bind_avoiding(port: u16, avoid: u16) -> Result<TcpListener, String> {
     Err("could not find a free port distinct from the SOCKS port".into())
 }
 
+/// What keeps the anonymous node alive, watched so a death stops the node.
+enum Backend {
+    Spawned(Arc<Mutex<TorProcess>>),
+    External(Arc<Mutex<TorControl>>),
+}
+
+/// Use the system's Tor: wait for its SOCKS port, authenticate to its control
+/// port, optionally wait for it to report a bootstrap, and create one ephemeral
+/// onion service forwarding to this node's loopback listener. Nothing is
+/// spawned and no Tor binary is trusted or pinned here: the operator is
+/// asserting that the loopback ports belong to the Tor that owns the network.
+fn start_external(args: &Args, service_port: u16) -> Result<(TorControl, OnionV3Endpoint), String> {
+    mini_diag::record(Event::TorBackend {
+        kind: TorBackend::External,
+    });
+    let socks = SocketAddr::from((Ipv4Addr::LOCALHOST, args.socks_port));
+    wait_for_system_socks(socks, args.ready_timeout)
+        .map_err(|e| format!("system tor is not usable: {e}"))?;
+    let port = args.control_port.ok_or("--tor-control-port is required")?;
+    let auth = match &args.control_cookie {
+        Some(path) => {
+            ControlAuth::cookie_from_file(path).map_err(|e| format!("{}: {e}", path.display()))?
+        }
+        None => ControlAuth::Null,
+    };
+    let mut control = TorControl::connect(
+        SocketAddr::from((Ipv4Addr::LOCALHOST, port)),
+        &auth,
+        Duration::from_secs(10),
+    )
+    .map_err(|e| format!("tor control port: {e}"))?;
+    if args.require_bootstrap {
+        let deadline = std::time::Instant::now() + args.bootstrap_timeout;
+        let mut last = 0u8;
+        let mut reported = u8::MAX;
+        loop {
+            last = control
+                .bootstrap_progress()
+                .map_err(|e| e.to_string())?
+                .max(last);
+            if last / 10 != reported {
+                reported = last / 10;
+                mini_diag::record(Event::TorBootstrap { decile: reported });
+            }
+            if last >= 100 {
+                break;
+            }
+            if std::time::Instant::now() >= deadline {
+                return Err(format!("tor is not ready: bootstrap stalled at {last}%"));
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        println!("tor: bootstrapped");
+    }
+    let endpoint = control
+        .add_onion(80, service_port)
+        .map_err(|e| format!("could not create the onion service: {e}"))?;
+    mini_diag::record(Event::OnionServiceCreated);
+    println!("tor: external (system) tor, ephemeral onion service");
+    Ok((control, endpoint))
+}
+
 /// One owner for everything that must be torn down: on *every* exit path,
 /// normal or error, Tor is stopped first (so nothing keeps the network open
 /// while workers wind down), then the workers are told to stop and joined.
 #[derive(Default)]
 struct Cleanup {
     tor: Option<Arc<Mutex<TorProcess>>>,
+    /// Closes the control connection to a system Tor (removing our onion
+    /// service) without taking the lock a round trip in progress may hold.
+    control: Option<ControlCloser>,
     shutdown: Arc<AtomicBool>,
     threads: Vec<std::thread::JoinHandle<()>>,
 }
@@ -259,6 +383,9 @@ impl Drop for Cleanup {
                 p.stop();
             }
         }
+        if let Some(control) = self.control.take() {
+            control.close();
+        }
         self.shutdown.store(true, Ordering::SeqCst);
         for t in self.threads.drain(..) {
             let _ = t.join();
@@ -267,6 +394,14 @@ impl Drop for Cleanup {
 }
 
 fn run(args: Args) -> Result<(), String> {
+    install_diagnostics(&args)?;
+    mini_diag::record(Event::NodeStarted {
+        mode: if args.enable_anonymous {
+            NodeMode::Anonymous
+        } else {
+            NodeMode::Offline
+        },
+    });
     // The provider only remembers a loopback address; nothing is dialed or
     // started until the broker grants a read, and offline it never does.
     let socks = SocketAddr::from((Ipv4Addr::LOCALHOST, args.socks_port));
@@ -394,49 +529,74 @@ fn run(args: Args) -> Result<(), String> {
         // the onion service can be published.
         let service = bind_avoiding(args.service_port, args.socks_port)?;
         let service_port = service.local_addr().map_err(|e| e.to_string())?.port();
-        let process = TorProcess::spawn(&TorConfig {
-            tor_binary: args.tor_bin.clone(),
-            tor_binary_blake3: args.tor_blake3,
-            data_dir: args.state_dir.join("tor"),
-            socks_port: args.socks_port,
-            hidden_service: Some(HiddenServicePorts {
-                virtual_port: 80,
-                local_port: service_port,
-            }),
-        })
-        .map_err(|e| format!("could not start tor: {e}"))?;
-        // Owned by the cleanup guard from this moment: any later failure
-        // stops it.
-        let process = Arc::new(Mutex::new(process));
-        cleanup.tor = Some(process.clone());
-        process
-            .lock()
-            .map_err(|_| "tor handle poisoned".to_string())?
-            .wait_ready(args.ready_timeout)
-            .map_err(|e| format!("tor is not usable: {e}"))?;
-        // A listening SOCKS port only shows Tor started. With
-        // `--require-bootstrap` the node also waits for Tor to report that it
-        // has bootstrapped, so "anonymous-only" is not announced before the
-        // network is usable. (A hosted onion service being *reachable* is only
-        // shown by a remote read; see the real-Tor rehearsal test.)
-        if args.require_bootstrap {
+        // Either supervise our own pinned Tor, or use the one the system
+        // already runs (`--external-tor`, e.g. Tails, where only Tor may reach
+        // the network and a second Tor cannot be started).
+        let mut service_endpoint: Option<OnionV3Endpoint> = None;
+        let backend = if args.external_tor {
+            let (control, endpoint) = start_external(&args, service_port)?;
+            // Owned by the cleanup guard from this moment: any later failure
+            // closes the connection, which removes the onion service.
+            cleanup.control = Some(control.closer().map_err(|e| e.to_string())?);
+            let control = Arc::new(Mutex::new(control));
+            service_endpoint = Some(endpoint);
+            Backend::External(control)
+        } else {
+            mini_diag::record(Event::TorBackend {
+                kind: TorBackend::Spawned,
+            });
+            let process = TorProcess::spawn(&TorConfig {
+                tor_binary: args.tor_bin.clone().expect("checked in parse"),
+                tor_binary_blake3: args.tor_blake3.expect("checked in parse"),
+                data_dir: args.state_dir.join("tor"),
+                socks_port: args.socks_port,
+                hidden_service: Some(HiddenServicePorts {
+                    virtual_port: 80,
+                    local_port: service_port,
+                }),
+            })
+            .map_err(|e| format!("could not start tor: {e}"))?;
+            // Owned by the cleanup guard from this moment: any later failure
+            // stops it.
+            let process = Arc::new(Mutex::new(process));
+            cleanup.tor = Some(process.clone());
             process
                 .lock()
                 .map_err(|_| "tor handle poisoned".to_string())?
-                .wait_bootstrapped(args.bootstrap_timeout)
-                .map_err(|e| format!("tor is not ready: {e}"))?;
-            println!("tor: bootstrapped");
-        }
-        // The onion address is whatever Tor created: read it from the helper,
-        // never from the command line, then let the owner's authority sign a
-        // locator for it.
+                .wait_ready(args.ready_timeout)
+                .map_err(|e| format!("tor is not usable: {e}"))?;
+            // A listening SOCKS port only shows Tor started. With
+            // `--require-bootstrap` the node also waits for Tor to report that
+            // it has bootstrapped, so "anonymous-only" is not announced before
+            // the network is usable. (A hosted onion service being *reachable*
+            // is only shown by a remote read; see the real-Tor rehearsal test.)
+            if args.require_bootstrap {
+                process
+                    .lock()
+                    .map_err(|_| "tor handle poisoned".to_string())?
+                    .wait_bootstrapped(args.bootstrap_timeout)
+                    .map_err(|e| format!("tor is not ready: {e}"))?;
+                mini_diag::record(Event::TorBootstrap { decile: 10 });
+                println!("tor: bootstrapped");
+            }
+            Backend::Spawned(process)
+        };
+        // The onion address is whatever Tor created: read it from Tor (the
+        // helper's hostname file, or the control port's reply), never from the
+        // command line, then let the owner's authority sign a locator for it.
         if let (Some(authority), Some(path)) = (&signer, &args.write_locator) {
-            let host = wait_hostname(
-                &args.state_dir.join("tor/hidden-service/hostname"),
-                args.ready_timeout,
-            )?;
-            let endpoint = OnionV3Endpoint::parse(host.trim(), 80)
-                .map_err(|e| format!("tor produced an unusable onion address: {e}"))?;
+            let endpoint = match service_endpoint.take() {
+                Some(endpoint) => endpoint,
+                None => {
+                    let host = wait_hostname(
+                        &args.state_dir.join("tor/hidden-service/hostname"),
+                        args.ready_timeout,
+                    )?;
+                    mini_diag::record(Event::OnionServiceCreated);
+                    OnionV3Endpoint::parse(host.trim(), 80)
+                        .map_err(|e| format!("tor produced an unusable onion address: {e}"))?
+                }
+            };
             let now = now_ms();
             let bundle = renew_locator(
                 authority.as_ref(),
@@ -458,6 +618,7 @@ fn run(args: Args) -> Result<(), String> {
                 }
             }
             renewal_endpoint = Some(endpoint);
+            mini_diag::record(Event::LocatorIssued { renewal: false });
             println!("locator: {}", path.display());
         }
         node.set_profile(NetworkProfile::AnonymousOnly);
@@ -484,19 +645,30 @@ fn run(args: Args) -> Result<(), String> {
             }));
         }
         // If Tor dies later the node stops rather than reporting a working
-        // anonymous profile it no longer has.
+        // anonymous profile it no longer has. For a system Tor the equivalent
+        // signal is the control connection: it is pinged, and if it fails the
+        // onion service is already gone.
         {
-            let (process, flag, failure, node) = (
-                process,
-                cleanup.shutdown.clone(),
-                failure.clone(),
-                node.clone(),
-            );
+            let (flag, failure, node) = (cleanup.shutdown.clone(), failure.clone(), node.clone());
             cleanup.threads.push(std::thread::spawn(move || {
                 while !flag.load(Ordering::SeqCst) {
-                    let alive = process.lock().map(|mut p| p.is_running()).unwrap_or(false);
+                    let alive = match &backend {
+                        Backend::Spawned(process) => {
+                            process.lock().map(|mut p| p.is_running()).unwrap_or(false)
+                        }
+                        Backend::External(control) => control
+                            .lock()
+                            .map(|mut c| c.ping().is_ok())
+                            .unwrap_or(false),
+                    };
                     if !alive {
-                        eprintln!("mini-anon-node: tor exited; stopping the node");
+                        mini_diag::record(Event::TorLost {
+                            cause: match &backend {
+                                Backend::Spawned(_) => LossCause::ProcessExited,
+                                Backend::External(_) => LossCause::ControlLost,
+                            },
+                        });
+                        eprintln!("mini-anon-node: tor is gone; stopping the node");
                         if let Ok(mut f) = failure.lock() {
                             f.get_or_insert("tor exited while the node was running".to_string());
                         }
@@ -524,12 +696,22 @@ fn run(args: Args) -> Result<(), String> {
         let (dir, persona) = (withdrawal_dir(&args.state_dir), persona.clone());
         cleanup.threads.push(std::thread::spawn(move || {
             while !shutdown.load(Ordering::SeqCst) && !node.is_stopped() {
-                if let Err(e) = apply_withdrawals(&dir, &node, &store, &persona, PUBLISH_TTL_MS) {
-                    if let Ok(mut slot) = failure.lock() {
-                        slot.get_or_insert(format!("withdrawal handling failed: {e}"));
+                match apply_withdrawals(&dir, &node, &store, &persona, PUBLISH_TTL_MS) {
+                    Ok(0) => {}
+                    Ok(n) => mini_diag::record(Event::WithdrawalsApplied {
+                        count: Bucket::of(n),
+                    }),
+                    Err(e) => {
+                        mini_diag::record(Event::Error {
+                            subsystem: Subsystem::Anon,
+                            class: e.diag_class(),
+                        });
+                        if let Ok(mut slot) = failure.lock() {
+                            slot.get_or_insert(format!("withdrawal handling failed: {e}"));
+                        }
+                        node.stop_all();
+                        return;
                     }
-                    node.stop_all();
-                    return;
                 }
                 std::thread::sleep(Duration::from_millis(250));
             }
@@ -612,11 +794,16 @@ fn run(args: Args) -> Result<(), String> {
                                     PUBLISH_TTL_MS,
                                 )?;
                                 node.set_evidence(&bundle, &served)?;
+                                mini_diag::record(Event::LocatorIssued { renewal: true });
                             }
                             refresh_approved(&node, &store, &persona, PUBLISH_TTL_MS)?;
                             Ok::<(), mini_anon::AnonError>(())
                         })();
                         if let Err(e) = outcome {
+                            mini_diag::record(Event::Error {
+                                subsystem: Subsystem::Anon,
+                                class: e.diag_class(),
+                            });
                             if let Ok(mut slot) = failure.lock() {
                                 slot.get_or_insert(format!("anonymous renewal failed: {e}"));
                             }
@@ -678,20 +865,90 @@ fn run(args: Args) -> Result<(), String> {
     result.map_err(|e| e.to_string())
 }
 
+/// Open and install the beta diagnostics recorder if asked to. A production
+/// build never gets here with a directory (parse refuses the flag).
+fn install_diagnostics(args: &Args) -> Result<(), String> {
+    let Some(dir) = &args.diagnostics_dir else {
+        return Ok(());
+    };
+    #[cfg(feature = "beta-diagnostics")]
+    {
+        let diag =
+            mini_diag::open_dir(dir).map_err(|e| format!("diagnostics {}: {e}", dir.display()))?;
+        mini_diag::install(diag);
+        eprintln!(
+            "mini-anon-node: BETA diagnostics ON: coarse events are stored locally in {} and never sent. \
+             Delete them with --clear-diagnostics.",
+            dir.display()
+        );
+        Ok(())
+    }
+    #[cfg(not(feature = "beta-diagnostics"))]
+    {
+        let _ = dir;
+        Err("this is a production build with no diagnostics".into())
+    }
+}
+
+/// `--print-diagnostics DIR` / `--clear-diagnostics DIR`: beta builds only.
+fn diagnostics_command(args: &[String]) -> Option<Result<(), String>> {
+    let [flag, dir] = args else { return None };
+    if flag != "--print-diagnostics" && flag != "--clear-diagnostics" {
+        return None;
+    }
+    #[cfg(feature = "beta-diagnostics")]
+    {
+        let dir = std::path::Path::new(dir);
+        Some(if flag == "--print-diagnostics" {
+            mini_diag::report(dir)
+                .map(|text| print!("{text}"))
+                .map_err(|e| e.to_string())
+        } else {
+            mini_diag::clear(dir)
+                .map(|n| println!("removed {n} diagnostics file(s)"))
+                .map_err(|e| e.to_string())
+        })
+    }
+    #[cfg(not(feature = "beta-diagnostics"))]
+    {
+        let _ = dir;
+        Some(Err(
+            "this is a production build with no diagnostics".to_string()
+        ))
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
-            "mini-anon-node --state-dir DIR --tor-bin PATH --tor-blake3 HEX64 --network-id HEX64 \
-             --socks-port N --service-port N --ui-port N [--contact FILE]... [--signer FILE [--post TEXT]... [--write-locator FILE]] [--withdraw ID]... [--retirement FILE]... [--serve-retirement FILE]... [--inbox DIR] [--enable-anonymous] [--require-bootstrap [--tor-bootstrap-timeout-ms N]] [--tor-ready-timeout-ms N]\n\
+            "mini-anon-node --state-dir DIR (--tor-bin PATH --tor-blake3 HEX64 | --external-tor [--tor-control-port N [--tor-control-cookie FILE]]) --network-id HEX64 \
+             --socks-port N --service-port N --ui-port N [--contact FILE]... [--signer FILE [--post TEXT]... [--write-locator FILE]] [--withdraw ID]... [--retirement FILE]... [--serve-retirement FILE]... [--inbox DIR] [--enable-anonymous] [--require-bootstrap [--tor-bootstrap-timeout-ms N]] [--tor-ready-timeout-ms N] [--diagnostics-dir DIR (beta builds only)]\n\
+             mini-anon-node --print-diagnostics DIR | --clear-diagnostics DIR (beta builds only)\n\
              Starts offline unless --enable-anonymous. Prints a single-use launch URL. No anonymity \
              is claimed; unaudited; no live-Tor test."
         );
         return;
     }
+    if let Some(result) = diagnostics_command(&args) {
+        if let Err(e) = result {
+            eprintln!("mini-anon-node: {e}");
+            std::process::exit(2);
+        }
+        return;
+    }
     match parse(&args).and_then(run) {
-        Ok(()) => {}
+        Ok(()) => mini_diag::record(Event::NodeStopped {
+            reason: StopReason::Owner,
+        }),
         Err(e) => {
+            mini_diag::record(Event::Error {
+                subsystem: Subsystem::Anon,
+                class: ErrorClass::Other,
+            });
+            mini_diag::record(Event::NodeStopped {
+                reason: StopReason::Failure,
+            });
             eprintln!("mini-anon-node: {e}");
             std::process::exit(2);
         }
