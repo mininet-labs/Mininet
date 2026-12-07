@@ -3101,6 +3101,13 @@ name = "mini-extract-protocol"
 version = "0.0.1"
 
 [[package]]
+name = "mini-fee-policy"
+version = "0.0.1"
+dependencies = [
+ "mini-crypto",
+]
+
+[[package]]
 name = "mini-ffi"
 version = "0.0.1"
 dependencies = [
@@ -3309,6 +3316,7 @@ version = "0.0.1"
 dependencies = [
  "did-mini",
  "mini-crypto",
+ "mini-fee-policy",
  "mini-objects",
  "mini-settlement",
  "mini-social",
@@ -3528,6 +3536,7 @@ dependencies = [
  "mini-crypto",
  "mini-durable",
  "mini-execution",
+ "mini-fee-policy",
  "mini-payment-intent",
  "mini-private-payment",
  "mini-value",

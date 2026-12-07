@@ -1,0 +1,17 @@
+[package]
+name = "mini-fee-policy"
+version = "0.0.1"
+description = "Genesis-data fee tables, content-derived policy ids and an epoch activation schedule with a grace window, so every validator resolves the same fee for the same claim at the same inclusion epoch."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+# LEAF, value side: hashing only. No mini-forge / mini-chain / mini-execution,
+# no voice, no balances (P1, Directive 16): a fee table says what a claim of a
+# given shape costs and says nothing about who may change it -- that is the
+# consensus-parameter process, outside this crate.
+mini-crypto = { path = "../mini-crypto" }

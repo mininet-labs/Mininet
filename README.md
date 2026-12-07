@@ -257,6 +257,9 @@ so, everywhere, on purpose.
 - durable wallet payment intents (`mini-payment-intent`, D-0573): one
   authorized payment, one exact claim, restart-safe reconciliation; wallet
   bookkeeping only, no claim construction
+- genesis fee tables with epoch activation windows (`mini-fee-policy`,
+  D-0574): the V3 `fee_policy_id` as a commitment to a table, with a
+  registry-backed verifier; no table calibrated, consensus epoch wiring open
 - claim-evidence transport (`mini-claim-transport`, D-0575): authenticated,
   quota-bounded fetching of V3 claim bytes between peers over a dedicated
   `ClaimFetch` transport purpose, plus a scheduler that routes around
