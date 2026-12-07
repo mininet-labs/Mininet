@@ -27016,3 +27016,20 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** End-to-end live-Tor two-host/OS egress-leak harness; witnessed/retrievable key-history, locator and retirement-proof distribution; independent security review of the final code; reproducible owner recovery and encrypted vault; durable contact provenance and operator trust UX; typed integration into one existing `mini-app-service` Core; per-OS `mininet://` handling, installer, and real-browser tests; metrics and bounded overload/fault-injection tests. No real-value path or user-facing anonymity language before those gates.
 
 **Supersedes / superseded by:** extends D-0570; supersedes nothing.
+
+
+### D-0576 — Lock bump serde_json 1.0.151 → 1.0.157 to clear two RustSec advisories  ·  *Accepted for implementation (Founder direction 2026-12-07)*
+
+**Decision:** Update only `serde_json` in `Cargo.lock` to 1.0.157 (lock-only; no `Cargo.toml` change, no other crate moved) to clear the advisories "Deserializing RawValue from Map skips JSON validation" and "Parsing Value from untrusted input can overflow stack", both fixed in `>=1.0.157`.
+
+**Reason:** `cargo deny check advisories` failed on these two (published after D-0572's wasmtime bump went green), keeping the `dependency-deny` gate red on every open PR independent of the wasmtime advisories.
+
+**Constitutional impact:** None. Dependency hygiene only; no invariant, voice/value edge or cryptographic design touched. Directive 14 (simplicity): smallest possible change.
+
+**Implementation status:** `Cargo.lock` only; both advisories no longer reported by `cargo deny check advisories`; workspace tests pass except the `mini-cli` `silent_source_cannot_consume_authenticated_session_capacity` test, which also fails on unmodified `main`.
+
+**Failure point:** A patch-level `serde_json` release could change serialization behavior; the workspace test suite is the only check. Advisories published later will turn the gate red again.
+
+**Required follow-up:** keep `dependency-deny` green by routine lock updates; wasmtime advisories are handled separately (D-0572).
+
+**Supersedes / superseded by:** extends D-0572; supersedes nothing.
