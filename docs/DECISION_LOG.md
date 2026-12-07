@@ -27016,3 +27016,20 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** End-to-end live-Tor two-host/OS egress-leak harness; witnessed/retrievable key-history, locator and retirement-proof distribution; independent security review of the final code; reproducible owner recovery and encrypted vault; durable contact provenance and operator trust UX; typed integration into one existing `mini-app-service` Core; per-OS `mininet://` handling, installer, and real-browser tests; metrics and bounded overload/fault-injection tests. No real-value path or user-facing anonymity language before those gates.
 
 **Supersedes / superseded by:** extends D-0570; supersedes nothing.
+
+
+### D-0572 — Reviewed wasmtime 48.0.10 → 48.0.11 patch bump for the isolated build runner  ·  *Accepted (security advisory remediation); not audited*
+
+**Decision:** `mini-build-runner-wasmtime` moves its exact pins on `wasmtime` and `wasmtime-wasi` from `=48.0.10` to `=48.0.11`; `Cargo.lock` moves only the wasmtime family (`wasmtime`, `-environ`, `-wasi`, `-wasi-io`, `wasmtime-internal-*`) and nothing else. This is the reviewed, non-autopilot bump required by D-0069's dependency-governance rule, made inside the same 48.x line (no major-version change, no WASI API change).
+
+**Reason:** `cargo deny` (`dependency-deny`, `--all-features`) began failing on `main` and on every open PR because 48.0.10 is covered by RUSTSEC-2026-0633 through RUSTSEC-2026-0648; 48.0.11 is the first patched release. No advisory ignore was added: ignoring advisories against the one crate that enforces the build sandbox would defeat its purpose.
+
+**Constitutional impact:** Directive 14 (simplicity is security); preserves the D-0069 isolation boundary. No Tier-F row touched, no new dependency edge, no voice/value edge, no new cryptography.
+
+**Implementation status:** Pins and lockfile updated. The 12-point adversarial exit-criteria suite (driving the real compiled binary), the crate's unit tests and `clippy -D warnings` pass on 48.0.11. `cargo deny` was not available in the authoring environment; the CI `dependency-deny` job is the verification for that gate.
+
+**Failure point:** A patched version is not a proof of absence of further wasmtime defects; the runner remains unaudited, and `native-tool` steps remain unsandboxed. Newer majors (51.x) require a newer Rust toolchain than the pinned 1.95.0 and are a separate decision.
+
+**Required follow-up:** Keep watching RustSec for the 48.x line; plan a reviewed move to a supported major with a toolchain bump; external review of the runner before any trusted-provenance use (D-0037/D-0047).
+
+**Supersedes / superseded by:** extends D-0069; supersedes nothing.
