@@ -2907,6 +2907,7 @@ dependencies = [
  "mini-sync",
  "mini-transport-security",
  "mini-windows-setup",
+ "mini-witness-service",
  "serde",
  "serde_json",
  "tempfile",

@@ -16,12 +16,18 @@
 //! remote witness service, external rollback anchor, or hardware fault proof is
 //! implied. See docs/audits/pr332-durability.md for recovery requirements.
 
+pub mod freshness;
+
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use did_mini::{Did, IdentityError, Kel, WitnessId, WitnessIdentityState};
+use did_mini::{
+    Did, FetchWitnessReceiptRequest, FetchWitnessReceiptResponse, IdentityError, Kel,
+    RejectionReason, SubmitEventForWitnessingRequest, SubmitEventForWitnessingResponse, WitnessId,
+    WitnessIdentityState,
+};
 use did_mini::{WitnessJournal, WitnessObservation, WitnessReceipt};
 use mini_crypto::{HashAlgorithm, SigningKey, VerifyingKey};
 
@@ -243,6 +249,55 @@ impl PersistentWitnessJournal {
         Ok(outcome)
     }
 
+    /// Serve one wire-level submission durably: the persistent counterpart of
+    /// `did_mini::handle_submit_for_witnessing`, with the same outcome
+    /// mapping. A storage failure is an `Err`, never a response: a receipt
+    /// is only ever released after it is durable, so a caller can never hold
+    /// a receipt this witness would forget after a restart.
+    pub fn handle_submit(
+        &mut self,
+        request: &SubmitEventForWitnessingRequest,
+        witness_id: WitnessId,
+        witness_key: &SigningKey,
+        observed_epoch: u64,
+    ) -> Result<SubmitEventForWitnessingResponse> {
+        use SubmitEventForWitnessingResponse as R;
+        match self.observe_declared(&request.kel, witness_id, witness_key, observed_epoch) {
+            Ok(WitnessObservation::Accepted(r)) => Ok(R::Accepted(r)),
+            Ok(WitnessObservation::AlreadyAccepted(r)) => Ok(R::AlreadyAccepted(r)),
+            Ok(WitnessObservation::Stale { accepted_sequence }) => {
+                Ok(R::Stale { accepted_sequence })
+            }
+            Ok(WitnessObservation::ControllerDuplicity(p)) => Ok(R::ControllerDuplicity(p)),
+            Err(WitnessServiceError::Identity(IdentityError::NoWitnessPolicyDeclared)) => {
+                Ok(R::Rejected(RejectionReason::NoWitnessPolicyDeclared))
+            }
+            Err(WitnessServiceError::Identity(IdentityError::WitnessNotInPolicy)) => {
+                Ok(R::Rejected(RejectionReason::WitnessNotInPolicy))
+            }
+            Err(WitnessServiceError::Identity(IdentityError::WitnessConflictingDescendant {
+                sequence,
+            })) => Ok(R::Rejected(RejectionReason::ConflictingDescendant {
+                sequence,
+            })),
+            Err(WitnessServiceError::Identity(_)) => Ok(R::Rejected(RejectionReason::ChainInvalid)),
+            Err(other) => Err(other),
+        }
+    }
+
+    /// Answer a receipt fetch from retained state only: nothing is signed.
+    pub fn handle_fetch(
+        &self,
+        request: &FetchWitnessReceiptRequest,
+    ) -> FetchWitnessReceiptResponse {
+        match self.state_for(&request.identity) {
+            Some(state) if state.accepted_sequence == request.sequence => {
+                FetchWitnessReceiptResponse::Found(state.issued_receipt().clone())
+            }
+            _ => FetchWitnessReceiptResponse::NotFound,
+        }
+    }
+
     /// Commit certification before exposing the signature. Identical retries
     /// return the original receipt including its original observation epoch.
     pub fn certify_policy_transition(
@@ -286,6 +341,10 @@ impl PersistentWitnessJournal {
     }
     pub fn tracked_identity_count(&self) -> usize {
         self.records.len()
+    }
+    /// Every identity this journal tracks, in no particular order.
+    pub fn tracked_identities(&self) -> Vec<Did> {
+        self.records.keys().cloned().collect()
     }
 
     fn persist(&mut self, identity: &Did, event: RecordEvent) -> Result<()> {

@@ -76,6 +76,7 @@ mod storage;
 pub mod store;
 mod sync;
 mod windows;
+mod witness;
 
 pub use cli::run;
 pub use error::{CliError, Result};

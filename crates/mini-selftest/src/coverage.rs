@@ -126,7 +126,7 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
     (
         "mini-witness-service",
         Coverage::Gap {
-            reason: "a durable witness journal for KEL receipts; exercising it means running a witness service, which is a node role rather than a client one",
+            reason: "a durable witness journal for KEL receipts; exercising it means running a witness service (`mini witness serve`, D-0680), which is a node role rather than a client one, so a production self-test has nothing to run; its checks live in the mini-cli witness_cli tests",
         },
     ),
     (

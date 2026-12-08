@@ -13,7 +13,7 @@ use crate::error::{CliError, Result};
 use crate::json::CommandResult;
 use crate::{
     beta, beta_grants, beta_wallet, build, coordination, git, identity, installer, intake,
-    keystone, pr, provenance, release, remote, repo, resident, seed, service, store, sync,
+    keystone, pr, provenance, release, remote, repo, resident, seed, service, store, sync, witness,
 };
 
 fn extract_flag(args: &mut Vec<String>, flag: &str) -> Option<String> {
@@ -175,6 +175,7 @@ fn dispatch(home: &Path, store_path: &Path, mut args: Vec<String>, json: bool) -
         "provenance" => dispatch_provenance(home, store_path, args, json),
         "installer" => dispatch_installer(home, store_path, args, json),
         "windows" => dispatch_windows(args, json),
+        "witness" => witness::dispatch(home, args, json),
         "selftest" => dispatch_selftest(args, json),
         other => Err(CliError::Usage(format!("unknown command: {other:?}"))),
     }
@@ -435,6 +436,7 @@ fn dispatch_kel(home: &Path, mut args: Vec<String>, json: bool) -> Result<String
             }
             store::cmd_trust_kel_result(home, &hex, confirm.as_deref())
         }
+        "freshness" => witness::cmd_freshness(home, args),
         other => Err(CliError::Usage(format!(
             "unknown `kel` subcommand: {other:?}"
         ))),

@@ -553,9 +553,32 @@ given time.
   D-0475), no real call site yet gates an authority decision on a
   `KelAssurance` level, requires old-policy certification before trusting
   a rotation, or feeds real proofs into `DuplicityRegistry`, no network
-  transport for Phase 4's protocol messages. Each remaining phase is its
-  own later PR, gated behind external review (D-0047) before any
-  high-value authority decision may depend on this layer.
+  transport for Phase 4's protocol messages inside the library crates.
+  Each remaining phase is its own later PR, gated behind external review
+  (D-0047) before any high-value authority decision may depend on this
+  layer.
+  **First witness process and KEL-freshness verdict shipped (D-0680,
+  backlog item 17):** `mini witness init|status|serve|trust|subject|
+  submit|fetch|import-receipt` and `mini kel freshness`, all with the
+  global `--json` envelope. `serve` runs the existing Phase 4 messages
+  over real TCP on `mini-bearer`'s anonymous encrypted channel, one
+  request/response per connection, bounded `--repeat` connections then
+  exit (no daemon), journaling through `mini-witness-service`'s
+  `PersistentWitnessJournal` (a restarted witness replays its original
+  receipt and epoch). `kel freshness` (pure logic in `mini_witness_service::
+  freshness`, over `assess_kel_assurance`) answers `fresh`, `stale`,
+  `unknown` or `duplicity_detected` and fails closed: missing,
+  below-threshold, wrong-head, wrong-identity, unpinned-witness, forged,
+  old, future-dated or equivocating evidence never yields `fresh`.
+  Tests drive the compiled binary across processes, including a hostile
+  in-test witness. **Not real:** not a decentralised or independent
+  witness network; no daemon, concurrency or gossip; witness DID-to-key
+  binding is a manual operator pin (`mini witness trust`), not resolved
+  from a witness KEL; the witnessed subject is a dedicated testing
+  identity because the CLI home identity cannot yet persist a
+  witness-appointing rotation; epoch is wall-clock hours (testing hooks
+  `--epoch`/`--now-epoch`); a witness only receipts the head shown, so a
+  subject must submit after each advance; unaudited.
 - **partial** — post-quantum migration path ([#15](../../issues/15),
   D-0095/D-0322): `mini-crypto::SignatureSuite::MlDsa65` (FIPS 204, wire
   tag `0x02`) is real — `VerifyingKey`/`Signature` parse and verify
