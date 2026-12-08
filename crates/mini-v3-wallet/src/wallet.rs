@@ -1,11 +1,11 @@
-//! Wallet state and every command except the two network exchanges.
+//! Wallet state and every command. Claims move as files only (no transport).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use did_mini::{Capabilities, Controller, Did, Kel};
+use did_mini::{Capabilities, Controller, Kel};
 use mini_crypto::hash::blake3_256;
-use mini_crypto::{random_32, AgreementPublicKey, AgreementSecretKey};
+use mini_crypto::random_32;
 use mini_fee_policy::{FeeRegistry, FeeTable, ScheduledPolicy};
 use mini_payment_intent::{
     prepared_from_v3, FileAnchor, IntentError, IntentId, IntentJournal, JournalKey, PaymentIntent,
@@ -14,15 +14,14 @@ use mini_payment_intent::{
 use mini_private_payment::{
     build_v3_with_fees, scan_one_v3, verify_v3_with_fees, InMemoryOutputSet, PaymentPurpose,
     PaymentRequestV3, PrivatePaymentClaimV3, PrivatePaymentError, RecipientV3, RegistryFees,
-    SpendableOutputV3, VerifiedPrivateClaimV3, MAX_INPUTS_V3, MAX_OUTPUTS_V3, RING_SIZE_V3,
+    SpendableOutputV3, VerifiedPrivateClaimV3, MAX_CLAIM_V3_BYTES, MAX_INPUTS_V3, MAX_OUTPUTS_V3,
+    RING_SIZE_V3,
 };
-use mini_shielded_verify::{ClaimEvidencePoolV3, EvidenceLimits};
 use mini_value::{pedersen_commitment_v2, random_scalar_bytes, StealthKeypair};
 use serde_json::{json, Value};
 
 use crate::{
-    hex, hex32, no_more, now_ms, require_flag, take_flag, take_flags, unhex, Out, Result,
-    WalletError,
+    hex, hex32, no_more, now_ms, require_flag, take_flag, unhex, Out, Result, WalletError,
 };
 
 const FILE_MAGIC: &str = "mini-v3-wallet/v1";
@@ -65,7 +64,6 @@ pub(crate) struct Wallet {
     pub dir: PathBuf,
     pub network: [u8; 32],
     seeds: [[u8; 32]; 4],
-    routing_seed: [u8; 32],
     journal_key: [u8; 32],
     pub spend_public: [u8; 32],
     view_secret: [u8; 32],
@@ -129,9 +127,8 @@ impl Wallet {
         let pair = StealthKeypair::generate()
             .map_err(|e| WalletError::new("keygen", format!("stealth keygen: {e}")))?;
         let text = format!(
-            "{FILE_MAGIC}\nnetwork={}\nseed0={}\nseed1={}\nseed2={}\nseed3={}\nrouting={}\njournal={}\nspend_secret={}\nspend_public={}\nview_secret={}\nview_public={}\n",
+            "{FILE_MAGIC}\nnetwork={}\nseed0={}\nseed1={}\nseed2={}\nseed3={}\njournal={}\nspend_secret={}\nspend_public={}\nview_secret={}\nview_public={}\n",
             hex(&network),
-            hex(&rnd()?),
             hex(&rnd()?),
             hex(&rnd()?),
             hex(&rnd()?),
@@ -187,7 +184,6 @@ impl Wallet {
                 key32(&map, "seed2")?,
                 key32(&map, "seed3")?,
             ],
-            routing_seed: key32(&map, "routing")?,
             journal_key: key32(&map, "journal")?,
             spend_public: key32(&map, "spend_public")?,
             view_secret: key32(&map, "view_secret")?,
@@ -214,10 +210,6 @@ impl Wallet {
         Ok((human, device))
     }
 
-    pub(crate) fn routing_key(&self) -> AgreementPublicKey {
-        AgreementSecretKey::from_seed(&self.routing_seed).public_key()
-    }
-
     pub(crate) fn address(&self) -> String {
         format!(
             "{ADDRESS_PREFIX}:{}:{}:{}",
@@ -236,54 +228,66 @@ impl Wallet {
         .map_err(intent_err)
     }
 
-    pub(crate) fn pool_path(&self, name: &str) -> PathBuf {
-        self.dir.join(format!("{name}.pool"))
+    fn claim_dir(&self, name: &str) -> PathBuf {
+        self.dir.join(name)
     }
 
-    pub(crate) fn load_pool(&self, name: &str) -> Result<ClaimEvidencePoolV3> {
-        ClaimEvidencePoolV3::load(&self.pool_path(name), EvidenceLimits::default())
-            .map_err(|e| WalletError::new("pool", format!("claim pool {name} is unreadable: {e}")))
+    /// Strictly decoded, canonically re-encoded claim id; `None` otherwise.
+    pub(crate) fn canonical_claim_id(bytes: &[u8]) -> Option<[u8; 32]> {
+        if bytes.len() > MAX_CLAIM_V3_BYTES {
+            return None;
+        }
+        let claim = PrivatePaymentClaimV3::decode(bytes).ok()?;
+        (claim.encode() == bytes).then(|| claim.claim_id())
+    }
+
+    /// Keep canonical claim bytes as `<claim_id>.claim` in `outbox` or `inbox`.
+    /// The id covers every byte, so an existing file can only be identical.
+    pub(crate) fn store_claim(&self, name: &str, bytes: &[u8]) -> Result<[u8; 32]> {
+        let id = Self::canonical_claim_id(bytes).ok_or_else(|| {
+            WalletError::new(
+                "claim_malformed",
+                "not a canonically encoded V3 claim (or over the size limit)",
+            )
+        })?;
+        let dir = self.claim_dir(name);
+        mini_durable::create_dir_all(&dir).map_err(WalletError::io)?;
+        let path = dir.join(format!("{}.claim", hex(&id)));
+        if read_small(&path)?.is_none() {
+            write_atomic(&path, bytes)?;
+        }
+        Ok(id)
+    }
+
+    pub(crate) fn get_claim(&self, name: &str, id: &[u8; 32]) -> Result<Option<Vec<u8>>> {
+        let path = self.claim_dir(name).join(format!("{}.claim", hex(id)));
+        match read_small(&path)? {
+            None => Ok(None),
+            Some(bytes) if Self::canonical_claim_id(&bytes) == Some(*id) => Ok(Some(bytes)),
+            Some(_) => Err(corrupt("stored claim does not match its name")),
+        }
+    }
+
+    /// Ids of every stored claim, ascending.
+    pub(crate) fn claim_ids(&self, name: &str) -> Result<Vec<[u8; 32]>> {
+        let mut ids = Vec::new();
+        if let Ok(entries) = fs::read_dir(self.claim_dir(name)) {
+            for entry in entries.flatten().take(10_000) {
+                let file = entry.file_name().to_string_lossy().into_owned();
+                if let Some(id) = file
+                    .strip_suffix(".claim")
+                    .and_then(|h| hex32(h, "claim").ok())
+                {
+                    ids.push(id);
+                }
+            }
+        }
+        ids.sort();
+        Ok(ids)
     }
 
     pub(crate) fn trusted_dir(&self) -> PathBuf {
         self.dir.join("trusted")
-    }
-
-    /// The pinned root and device logs for `peer`, or a clear refusal.
-    pub(crate) fn trusted_peer(&self, peer: &Did) -> Result<(Kel, Kel)> {
-        let mut kels = Vec::new();
-        if let Ok(entries) = fs::read_dir(self.trusted_dir()) {
-            for entry in entries.flatten().take(256) {
-                if let Some(bytes) = read_small(&entry.path())? {
-                    if let Ok(kel) = Kel::from_bytes(&bytes) {
-                        if kel.verify().is_ok() {
-                            kels.push(kel);
-                        }
-                    }
-                }
-            }
-        }
-        let root = kels
-            .iter()
-            .find(|k| &k.did() == peer)
-            .cloned()
-            .ok_or_else(|| {
-                WalletError::new(
-                    "peer_not_trusted",
-                    format!("peer {} is not trusted here -- import its bundle with `identity trust-kel`", peer.as_str()),
-                )
-            })?;
-        let device = kels
-            .iter()
-            .find(|k| k.did() != root.did() && did_mini::verify_delegation(&root, k).is_ok())
-            .cloned()
-            .ok_or_else(|| {
-                WalletError::new(
-                    "peer_not_trusted",
-                    "no trusted device log delegated by that peer",
-                )
-            })?;
-        Ok((root, device))
     }
 
     fn ledger(&self) -> Result<InMemoryOutputSet> {
@@ -556,7 +560,7 @@ fn with_op(
 pub(crate) fn dispatch(home: &Path, mut args: Vec<String>) -> Result<Out> {
     if args.is_empty() {
         return Err(WalletError::usage(
-            "commands: init | status | address | fees | fund | balance | intent create|approve|show|list | history | claim build|export|verify | submit | identity show|export-kel|trust-kel | serve | fetch | receive scan|list",
+            "commands: init | status | address | fees | fund | balance | intent create|approve|show|list | history | claim build|export|verify | submit | identity show|export-kel|trust-kel | receive import|scan|list",
         ));
     }
     let noun = args.remove(0);
@@ -576,13 +580,9 @@ pub(crate) fn dispatch(home: &Path, mut args: Vec<String>) -> Result<Out> {
         .with("address", w.address()));
     }
     let w = Wallet::load(home)?;
-    // One mutating command at a time per wallet; `serve` is long-running and
-    // takes no wallet lock (it reads the outbox once at startup).
-    let _lock = if noun == "serve" {
-        None
-    } else {
-        Some(mini_durable::lock_exclusive(&w.dir.join("WALLET.LOCK")).map_err(WalletError::io)?)
-    };
+    // One command at a time per wallet.
+    let _lock =
+        mini_durable::lock_exclusive(&w.dir.join("WALLET.LOCK")).map_err(WalletError::io)?;
     match noun.as_str() {
         "status" => status(&w, args),
         "address" => {
@@ -628,11 +628,10 @@ pub(crate) fn dispatch(home: &Path, mut args: Vec<String>) -> Result<Out> {
                 ))),
             }
         }
-        "serve" => crate::net::serve(&w, args),
-        "fetch" => crate::net::fetch(&w, args),
         "receive" => {
             let sub = sub(&mut args, "receive")?;
             match sub.as_str() {
+                "import" => receive_import(&w, args),
                 "scan" => receive_scan(&w, args),
                 "list" => receive_list(&w, args),
                 other => Err(WalletError::usage(format!(
@@ -1126,7 +1125,7 @@ fn claim_verify(w: &Wallet, mut args: Vec<String>) -> Result<Out> {
             let id = hex32(&id, "--claim-id")?;
             let mut found = None;
             for pool in ["outbox", "inbox"] {
-                if let Some(bytes) = w.load_pool(pool)?.get(&id) {
+                if let Some(bytes) = w.get_claim(pool, &id)? {
                     found = Some(bytes);
                     break;
                 }
@@ -1184,15 +1183,12 @@ fn submit(w: &Wallet, mut args: Vec<String>) -> Result<Out> {
         }
         // Publish the exact journaled bytes first; the journal only moves once
         // they are durable, so a crash re-publishes the same claim.
-        let pool = w.load_pool("outbox")?;
-        pool.insert(claim.claim_bytes.clone())
-            .map_err(|e| WalletError::new("pool", format!("outbox refused the claim: {e}")))?;
-        pool.save(&w.pool_path("outbox")).map_err(WalletError::io)?;
+        w.store_claim("outbox", &claim.claim_bytes)?;
         if stage == Stage::Prepared {
             journal.mark_submitted(&id).map_err(intent_err)?;
         }
         Ok(Out::new(format!(
-            "claim {} is in the outbox; the intent is Submitted\nA peer can now fetch it from `serve`. The intent stays Submitted: no finality oracle exists in this slice.",
+            "claim {} is in the outbox; the intent is Submitted\nHand the claim file to the recipient (`claim export`); nothing is sent by this wallet. The intent stays Submitted: no finality oracle exists in this slice.",
             hex(&claim.claim_id)
         ))
         .with("intent_id", id.to_hex())
@@ -1289,7 +1285,7 @@ fn identity_trust(w: &Wallet, mut args: Vec<String>) -> Result<Out> {
         }
     }
     Ok(Out::new(format!(
-        "now trusting {} for claim fetch",
+        "now recording {} as a trusted identity (no transport uses it in this slice)",
         root.did().as_str()
     ))
     .with("peer_did", root.did().as_str()))
@@ -1298,13 +1294,12 @@ fn identity_trust(w: &Wallet, mut args: Vec<String>) -> Result<Out> {
 fn receive_scan(w: &Wallet, mut args: Vec<String>) -> Result<Out> {
     let epoch = epoch_arg(&mut args)?;
     no_more(args, "receive scan")?;
-    let pool = w.load_pool("inbox")?;
     let mut known = w.received()?;
     let (mut added, mut unverifiable, mut unreadable) = (0u64, 0u64, 0u64);
-    let mut ids = pool.ids();
-    ids.sort();
-    for id in ids {
-        let Some(bytes) = pool.get(&id) else { continue };
+    for id in w.claim_ids("inbox")? {
+        let Some(bytes) = w.get_claim("inbox", &id)? else {
+            continue;
+        };
         let Ok(verified) = w.verify_claim_bytes(&bytes, epoch) else {
             unverifiable += 1;
             continue;
@@ -1377,28 +1372,20 @@ fn receive_list(w: &Wallet, args: Vec<String>) -> Result<Out> {
     Ok(Out::new(human).with("payments", Value::Array(rows)))
 }
 
-/// Used by the network module to give a fetched claim the same verification a
-/// local build gets, then drop it from the inbox if it fails.
-pub(crate) fn drop_unverifiable(
-    w: &Wallet,
-    pool: &ClaimEvidencePoolV3,
-    ids: &[[u8; 32]],
-    epoch: u64,
-) -> Vec<([u8; 32], String)> {
-    let mut rejected = Vec::new();
-    for id in ids {
-        let Some(bytes) = pool.get(id) else { continue };
-        if let Err(e) = w.verify_claim_bytes(&bytes, epoch) {
-            rejected.push((*id, e.message));
-        }
-    }
-    let drop: std::collections::BTreeSet<[u8; 32]> = rejected.iter().map(|(id, _)| *id).collect();
-    if !drop.is_empty() {
-        pool.remove_ids(&drop);
-    }
-    rejected
-}
-
-pub(crate) fn flags_all(args: &mut Vec<String>, flag: &str) -> Result<Vec<String>> {
-    take_flags(args, flag)
+fn receive_import(w: &Wallet, mut args: Vec<String>) -> Result<Out> {
+    let epoch = epoch_arg(&mut args)?;
+    let file = require_flag(&mut args, "--file", "receive import")?;
+    no_more(args, "receive import")?;
+    let bytes = read_small(Path::new(&file))?
+        .ok_or_else(|| WalletError::usage("claim file does not exist"))?;
+    // Same verification a local build gets; an unverifiable claim never lands
+    // in the inbox.
+    w.verify_claim_bytes(&bytes, epoch)?;
+    let id = w.store_claim("inbox", &bytes)?;
+    Ok(Out::new(format!(
+        "claim {} verified and stored in the inbox; run `receive scan` to look for payments to this wallet\n\
+         Verification does not check ring membership against any chain.",
+        hex(&id)
+    ))
+    .with("claim_id", hex(&id)))
 }

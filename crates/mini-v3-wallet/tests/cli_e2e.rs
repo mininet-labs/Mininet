@@ -3,7 +3,6 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
 
 use mini_private_payment::{
     build_v3, quote_fee_micro, InMemoryOutputSet, PaymentPurpose, PaymentRequestV3, RecipientV3,
@@ -66,27 +65,14 @@ fn s(value: &Value, key: &str) -> String {
 
 struct Party {
     home: Home,
-    did: String,
     address: String,
 }
 
 fn party() -> Party {
     let home = Home::new();
     ok(home.path(), &["init"]);
-    let id = ok(home.path(), &["identity", "show"]);
     let address = s(&ok(home.path(), &["address"]), "address");
-    Party {
-        did: s(&id, "root_did"),
-        address,
-        home,
-    }
-}
-
-fn trust_each_other(a: &Party, b: &Party) {
-    for (from, to) in [(a, b), (b, a)] {
-        let bundle = s(&ok(from.home.path(), &["identity", "export-kel"]), "bundle");
-        ok(to.home.path(), &["identity", "trust-kel", &bundle]);
-    }
+    Party { address, home }
 }
 
 fn fee_1x1(p: &Party) -> u64 {
@@ -128,55 +114,31 @@ fn pay(from: &Party, to: &Party, amount: u64, invoice: &str) -> (String, String)
     (intent, claim)
 }
 
-fn wait_for(path: &Path) -> String {
-    let deadline = Instant::now() + Duration::from_secs(30);
-    loop {
-        if let Ok(text) = std::fs::read_to_string(path) {
-            if !text.is_empty() {
-                return text;
-            }
-        }
-        assert!(Instant::now() < deadline, "serve never became ready");
-        std::thread::sleep(Duration::from_millis(20));
-    }
-}
-
-/// Start `serve` in `server`, returning (child, address).
-fn start_serve(server: &Party, peer: &Party, ready: &Path) -> (std::process::Child, String) {
-    let child = cmd(
-        server.home.path(),
+/// Export the claim of `intent` from `from` to a file and import it into `to`.
+fn send_file(from: &Party, intent: &str, to: &Party) -> (PathBuf, Value) {
+    let file = from.home.path().join(format!("claim-{}.bin", &intent[..8]));
+    ok(
+        from.home.path(),
         &[
-            "serve",
-            "--listen",
-            "127.0.0.1:0",
-            "--peer",
-            &peer.did,
-            "--ready-file",
-            ready.to_str().unwrap(),
-            "--max-connections",
-            "1",
-            "--timeout-secs",
-            "60",
+            "claim",
+            "export",
+            "--intent",
+            intent,
+            "--out",
+            file.to_str().unwrap(),
         ],
-    )
-    .spawn()
-    .unwrap();
-    let address = wait_for(ready);
-    (child, address)
-}
-
-fn finish(child: std::process::Child) -> Value {
-    let out = child.wait_with_output().unwrap();
-    assert!(out.status.success(), "serve failed");
-    parse(&out.stdout)
+    );
+    let imported = ok(
+        to.home.path(),
+        &["receive", "import", "--file", file.to_str().unwrap()],
+    );
+    (file, imported)
 }
 
 #[test]
 fn a_payment_travels_between_two_homes_and_only_the_recipient_reads_it() {
     let alice = party();
     let bob = party();
-    trust_each_other(&alice, &bob);
-
     let fee = fee_1x1(&alice);
     assert_eq!(
         fee,
@@ -190,18 +152,17 @@ fn a_payment_travels_between_two_homes_and_only_the_recipient_reads_it() {
     assert_eq!(shown["fee_micro"], fee, "journaled fee is the registry fee");
     assert_eq!(s(&shown, "claim_id"), claim);
 
-    let ready = alice.home.path().join("ready");
-    let (child, address) = start_serve(&alice, &bob, &ready);
-    let fetched = ok(
-        bob.home.path(),
-        &[
-            "fetch", "--from", &address, "--peer", &alice.did, "--claim", &claim,
-        ],
+    // The claim moves as a file; there is no transport.
+    let (file, imported) = send_file(&alice, &intent, &bob);
+    assert_eq!(s(&imported, "claim_id"), claim);
+    assert_eq!(
+        ok(
+            bob.home.path(),
+            &["receive", "import", "--file", file.to_str().unwrap()]
+        )["claim_id"],
+        claim.as_str(),
+        "importing the same file again is harmless"
     );
-    assert_eq!(fetched["stored"], serde_json::json!([claim]));
-    let served = finish(child);
-    assert_eq!(served["claims_sent"], 1);
-    assert_eq!(served["failures"], serde_json::json!([]));
 
     // Bob recognises the payment by view key; Alice (the sender) does not.
     let scanned = ok(bob.home.path(), &["receive", "scan"]);
@@ -442,6 +403,11 @@ fn negative_paths_are_refused_with_stable_codes() {
         &["claim", "verify", "--file", file.to_str().unwrap()],
         "wrong_network",
     );
+    fails(
+        other.path(),
+        &["receive", "import", "--file", file.to_str().unwrap()],
+        "wrong_network",
+    );
 
     // Tampered claim bytes never verify (and never silently pass).
     let mut bytes = std::fs::read(&file).unwrap();
@@ -539,51 +505,75 @@ fn hex_to_32(text: &str) -> [u8; 32] {
 }
 
 #[test]
-fn an_untrusted_peer_cannot_fetch_and_nothing_is_sent() {
+fn a_bad_claim_file_never_lands_and_a_bystander_recognises_nothing() {
     let alice = party();
     let bob = party();
     let mallory = party();
-    trust_each_other(&alice, &bob);
-    // Mallory trusts Alice (so she can dial), but Alice only trusts Bob.
-    let bundle = s(
-        &ok(alice.home.path(), &["identity", "export-kel"]),
-        "bundle",
-    );
-    ok(mallory.home.path(), &["identity", "trust-kel", &bundle]);
-    let (_, claim) = pay(&alice, &bob, 700, "invoice-m");
+    let (intent, claim) = pay(&alice, &bob, 700, "invoice-m");
 
-    let ready = alice.home.path().join("ready");
-    let (child, address) = start_serve(&alice, &bob, &ready);
-    let (success, value) = run(
-        mallory.home.path(),
+    // Garbage and tampered files are refused at import and stored nowhere.
+    let garbage = alice.home.path().join("garbage.bin");
+    std::fs::write(&garbage, b"not a claim").unwrap();
+    fails(
+        bob.home.path(),
+        &["receive", "import", "--file", garbage.to_str().unwrap()],
+        "claim_malformed",
+    );
+    let good = alice.home.path().join("good.bin");
+    ok(
+        alice.home.path(),
         &[
-            "fetch", "--from", &address, "--peer", &alice.did, "--claim", &claim,
+            "claim",
+            "export",
+            "--intent",
+            &intent,
+            "--out",
+            good.to_str().unwrap(),
         ],
     );
-    assert!(!success && value["error_code"] == "transport", "{value}");
-    let served = finish(child);
-    assert_eq!(served["claims_sent"], 0);
-    assert_eq!(served["failures"].as_array().unwrap().len(), 1);
+    let mut bytes = std::fs::read(&good).unwrap();
+    let mid = bytes.len() / 2;
+    bytes[mid] ^= 0x40;
+    let bad = alice.home.path().join("bad.bin");
+    std::fs::write(&bad, &bytes).unwrap();
+    let (success, value) = run(
+        bob.home.path(),
+        &["receive", "import", "--file", bad.to_str().unwrap()],
+    );
+    assert!(!success && value["ok"] == false, "{value}");
+    fails(
+        bob.home.path(),
+        &["receive", "import", "--file", "/nonexistent/claim.bin"],
+        "usage",
+    );
+    assert_eq!(ok(bob.home.path(), &["receive", "scan"])["recognised"], 0);
+
+    // A third wallet holding a copy of the file verifies it but cannot read
+    // the payment: only the view key of the addressed wallet can.
+    ok(
+        mallory.home.path(),
+        &["receive", "import", "--file", good.to_str().unwrap()],
+    );
     assert_eq!(
         ok(mallory.home.path(), &["receive", "scan"])["recognised"],
         0
     );
-
-    // A peer that was never imported cannot even be named.
-    let stranger = party();
-    fails(
-        stranger.home.path(),
-        &[
-            "fetch",
-            "--from",
-            "127.0.0.1:9",
-            "--peer",
-            &alice.did,
-            "--claim",
-            &claim,
-        ],
-        "peer_not_trusted",
+    assert_eq!(ok(bob.home.path(), &["receive", "scan"])["recognised"], 0);
+    ok(
+        bob.home.path(),
+        &["receive", "import", "--file", good.to_str().unwrap()],
     );
+    let scanned = ok(bob.home.path(), &["receive", "scan"]);
+    assert_eq!(scanned["new"], 1);
+    assert_eq!(
+        ok(bob.home.path(), &["claim", "verify", "--claim-id", &claim])["claim_id"],
+        claim.as_str()
+    );
+
+    // The network commands no longer exist: files only.
+    for name in ["serve", "fetch"] {
+        fails(alice.home.path(), &[name], "usage");
+    }
 }
 
 #[test]

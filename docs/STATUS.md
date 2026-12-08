@@ -30,17 +30,17 @@ files by hand, with no Mininet process running.
 ## V3 validator path and read-only chain observer (D-0550)
 
 **V3 test wallet binary (D-0620, beta-integration-audit backlog item 14):** `mini-v3-wallet` is the first binary that
-runs the V3 stack: `init`/`address`/`fees`/`fund`/`intent`/`claim build|export|verify`/`submit`/`serve`/`fetch`/
-`receive scan`/`status`/`history`, `--json` envelopes, journaled intents (`mini-payment-intent`), registry-priced
-claims (`mini-fee-policy`), authenticated `ClaimFetch` between two homes (`mini-claim-transport`), recipient scanning
-by view key. `mini v3 ...` launches it as a separate process (CI asserts `mini-cli` still has no path to the value
+runs the V3 stack: `init`/`address`/`fees`/`fund`/`intent`/`claim build|export|verify`/`submit`/
+`receive import|scan`/`status`/`history`, `--json` envelopes, journaled intents (`mini-payment-intent`), registry-priced
+claims (`mini-fee-policy`), claims exchanged between two homes as files (`claim export`, `receive import`), recipient
+scanning by view key. No transport, no chain edge, files only. `mini v3 ...` launches it as a separate process (CI asserts `mini-cli` still has no path to the value
 layer). Proven by process-level tests across two homes, including replayed/conflicting intents, insufficient fee cap,
-wrong network, tampered and registry-underpaid claims, an untrusted peer, and a restored or altered journal.
+wrong network, tampered and registry-underpaid claims, bad claim files refused at import, and a restored or altered journal.
 **Not built:** any chain, membership check, consensus or finality (intents stay `Submitted`; no `Settled`/
 `RejectedFinal`), a live-network fee registry (the local table is built in and uncalibrated), change outputs, spending
-received notes, claim expiry, peer discovery, anonymous transport, encrypted wallet secrets, a Windows/Linux package
-entry. The binary links the D-0474 two-halves bridge (`mini-value` and, via `mini-execution`, `mini-chain`) and never
-`mini-forge`; the founder is asked to confirm that is acceptable for a binary (see D-0620). Unaudited; no real value.
+received notes, claim expiry, any transport or peer discovery, anonymous transport, encrypted wallet secrets, a Windows/Linux
+package entry. The binary has no dependency path to `mini-chain`, `mini-execution`, `mini-consensus`, `mini-forge` or any
+transport crate (`cargo tree` and CI assert it; D-0620). Unaudited; no real value.
 
 **Claim transport (D-0575, proposal W02):** `mini-claim-transport` carries V3 claim evidence between peers: one
 bounded fetch exchange per `AuthenticatedConnection` authenticated for the new typed `TransportPurpose::ClaimFetch`

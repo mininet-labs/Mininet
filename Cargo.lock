@@ -3678,15 +3678,11 @@ name = "mini-v3-wallet"
 version = "0.0.1"
 dependencies = [
  "did-mini",
- "mini-bearer",
- "mini-claim-transport",
  "mini-crypto",
  "mini-durable",
  "mini-fee-policy",
  "mini-payment-intent",
  "mini-private-payment",
- "mini-shielded-verify",
- "mini-transport-security",
  "mini-value",
  "serde_json",
  "tempfile",

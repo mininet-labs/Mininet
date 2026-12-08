@@ -40,7 +40,7 @@ fn wallet_binary_path() -> PathBuf {
 pub fn dispatch(home: &Path, args: Vec<String>, json: bool) -> Result<String> {
     if args.is_empty() {
         return Err(CliError::Usage(
-            "v3 needs a command: init | status | address | fees | fund | balance | intent | claim | submit | identity | serve | fetch | receive | history (BETA test wallet, no real value)".into(),
+            "v3 needs a command: init | status | address | fees | fund | balance | intent | claim | submit | identity | receive | history (BETA test wallet, no real value)".into(),
         ));
     }
     let binary = wallet_binary_path();

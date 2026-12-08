@@ -17,10 +17,11 @@
 //!    priced by the local fee registry (`mini-fee-policy`), persists the exact
 //!    claim bytes and the funding-note reservation in the journal *before*
 //!    anything is sent, and returns the same claim on every repeat.
-//! 3. `submit` + `serve` / `fetch` -- the claim moves between two homes over a
-//!    mutually authenticated TCP session typed `ClaimFetch`
-//!    (`mini-claim-transport`); the fetcher re-verifies every claim it stores.
-//! 4. `receive scan` -- the recipient recognises its own payments by view key.
+//! 3. `submit` + `claim export` -- the claim moves between homes as a FILE.
+//!    There is no transport, no network code and no chain dependency in this
+//!    binary.
+//! 4. `receive import` verifies a claim file and stores it; `receive scan` --
+//!    the recipient recognises its own payments by view key.
 //! 5. `fees`, `status`, `intent show`, `history` -- inspection.
 //!
 //! # Honest limits (read these)
@@ -42,7 +43,7 @@
 //!   anchor is a file on the same disk, so it protects nothing against an
 //!   attacker who restores the directory.
 //! - **No claim expiry**: V3 claims carry no valid-until.
-//! - Peer discovery, relay selection, anonymity, BLE: not built.
+//! - No transport at all (files only), no peer discovery, no anonymity, no BLE.
 //!
 //! # The wall
 //!
@@ -52,7 +53,6 @@
 
 #![forbid(unsafe_code)]
 
-mod net;
 mod wallet;
 
 use std::fmt;
@@ -212,14 +212,6 @@ pub(crate) fn take_flag(args: &mut Vec<String>, flag: &str) -> Result<Option<Str
     }
     args.remove(at);
     Ok(Some(args.remove(at)))
-}
-
-pub(crate) fn take_flags(args: &mut Vec<String>, flag: &str) -> Result<Vec<String>> {
-    let mut all = Vec::new();
-    while let Some(value) = take_flag(args, flag)? {
-        all.push(value);
-    }
-    Ok(all)
 }
 
 pub(crate) fn require_flag(args: &mut Vec<String>, flag: &str, context: &str) -> Result<String> {

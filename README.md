@@ -265,9 +265,10 @@ so, everywhere, on purpose.
   `ClaimFetch` transport purpose, plus a scheduler that routes around
   withholding peers; moves bytes only, no peer discovery, not wired to consensus
 - V3 test wallet (`mini-v3-wallet`, `mini v3 ...`, D-0620): the first binary that
-  runs the V3 payment path (journaled intent, registry-priced claim, authenticated
-  claim fetch between two homes) on a simulated local ledger; test value only, no
-  chain or finality, unaudited; spawned by `mini`, never linked into it
+  runs the V3 payment path (journaled intent, registry-priced claim, claim files
+  exchanged between two homes) on a simulated local ledger; test value only, no
+  transport, no chain edge, no finality, unaudited; spawned by `mini`, never linked
+  into it
 - the shielded settlement path (`mini-private-payment`, D-0447): the
   composition that was missing, since `mini-value`'s three privacy
   primitives existed but nothing assembled them into a payment. A
