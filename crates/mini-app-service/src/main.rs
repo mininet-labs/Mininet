@@ -127,6 +127,29 @@ fn run_stdio() -> Result<(), String> {
     }
 }
 
+/// Beta builds only: if the tester set `MININET_BETA_DIAGNOSTICS_DIR`, record
+/// coarse local events there (D-0579). A production build does not even read the
+/// variable, and nothing is ever sent anywhere.
+#[cfg(feature = "beta-diagnostics")]
+fn install_beta_diagnostics() {
+    let Some(dir) = std::env::var_os("MININET_BETA_DIAGNOSTICS_DIR") else {
+        return;
+    };
+    match mini_diag::open_dir(std::path::Path::new(&dir)) {
+        Ok(diag) => {
+            mini_diag::install(diag);
+            eprintln!(
+                "mininet-app-service: BETA diagnostics ON: coarse events are stored locally and never sent."
+            );
+        }
+        Err(_) => eprintln!(
+            "mininet-app-service: beta diagnostics directory unusable; continuing without"
+        ),
+    }
+}
+#[cfg(not(feature = "beta-diagnostics"))]
+fn install_beta_diagnostics() {}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let mode = args.next();
@@ -134,6 +157,7 @@ fn main() {
         eprintln!("usage: mininet-app-service --stdio");
         std::process::exit(2);
     }
+    install_beta_diagnostics();
     if let Err(error) = run_stdio() {
         let fallback = ServiceError::new(ErrorCode::Internal, error);
         eprintln!("mininet application service stopped: {}", fallback.message);

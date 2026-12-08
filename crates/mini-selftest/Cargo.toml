@@ -20,7 +20,9 @@ publish = false
 # mini-treasury. That is why there is no shielded-payment check here, and why
 # adding one would be a wall violation rather than a missing feature.
 did-mini = { path = "../did-mini" }
+mini-anon = { path = "../mini-anon" }
 mini-bearer = { path = "../mini-bearer" }
+mini-diag = { path = "../mini-diag" }
 mini-crypto = { path = "../mini-crypto" }
 mini-erasure = { path = "../mini-erasure" }
 mini-chain = { path = "../mini-chain" }
