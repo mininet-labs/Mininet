@@ -2176,6 +2176,26 @@ MININET_NATIVE_INTAKE_PUBLIC_COMMONS_AND_OPEN_WEB_SEARCH_20260718.md`)
 naming forge/storage/search/social-network/governance/crypto-anonymity as
 the top development priority.
 
+- **partial** — `mini search` CLI over the MiniSearch library crates
+  (D-0660, backlog item 16 of `docs/BETA_INTEGRATION_AUDIT.md`): `mini search
+  index|query|status|verify|serve` in `mini-cli` indexes locally intaken
+  (`mini intake`) text/Markdown into a durable `<home>/search/index.v1`
+  (`mini-durable` atomic replace), answers queries through `mini-query` ->
+  `mini-lexical-index` -> `mini-ranker` with the per-signal explanation shown,
+  supports the global `--json` envelope, and can optionally ask ONE named
+  peer over real TCP (the F6 anonymous path, requires `--peer` plus the
+  explicit `--peer-sees-query` acknowledgement) and merge its answer as
+  `remote-unverified` claims. Every local hit is re-verified against the
+  intake store before display (a checksum-valid but poisoned entry fails the
+  query closed). **Not built:** crawling or web search (documents use a
+  synthetic `https://intake.local/<intake id>` locator; no link signal), a
+  daemon or background re-indexing (rebuild on demand, whole-index rewrite,
+  4096-document cap), incremental indexing, peer discovery, multi-peer
+  fan-out, private query retrieval (the peer sees the query text), the
+  authenticated named-peer path in the CLI, index sharing via signed
+  segments, desktop/UI integration, or any claim that indexed intake
+  material is true or reviewed. `mini search serve` answers one anonymous
+  query per invocation and only from `Accepted` material. Unaudited.
 - **partial** — MiniSearch, independent open-web search (D-0312):
   founder decision that Mininet builds and operates its own crawler/
   index/search stack — free public search as a commons entitlement

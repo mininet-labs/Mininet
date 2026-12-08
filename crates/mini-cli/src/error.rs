@@ -64,6 +64,9 @@ pub enum CliError {
     /// A `mini-intake`/`mini-intake-types`/`mini-intake-social` operation
     /// failed (`mini intake ...`).
     Intake(String),
+    /// A `mini search ...` operation failed (local index, query, or the
+    /// optional federated peer exchange).
+    Search(String),
     /// The command line itself was malformed (missing/unknown flag, wrong
     /// argument count).
     Usage(String),
@@ -100,6 +103,7 @@ impl fmt::Display for CliError {
             CliError::Build(e) => write!(f, "build error: {e}"),
             CliError::Keystone(e) => write!(f, "keystone demo error: {e}"),
             CliError::Intake(e) => write!(f, "intake error: {e}"),
+            CliError::Search(e) => write!(f, "search error: {e}"),
             CliError::Usage(e) => write!(f, "usage error: {e}"),
         }
     }
@@ -130,6 +134,7 @@ impl CliError {
             CliError::Build(_) => "build",
             CliError::Keystone(_) => "keystone",
             CliError::Intake(_) => "intake",
+            CliError::Search(_) => "search",
             CliError::Usage(_) => "usage",
         }
     }

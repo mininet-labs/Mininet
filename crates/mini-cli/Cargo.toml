@@ -52,6 +52,12 @@ mini-pipeline = { path = "../mini-pipeline" }
 mini-pipeline-protocol = { path = "../mini-pipeline-protocol" }
 mini-provenance = { path = "../mini-provenance" }
 mini-store = { path = "../mini-store" }
+mini-query = { path = "../mini-query" }
+mini-ranker = { path = "../mini-ranker" }
+mini-lexical-index = { path = "../mini-lexical-index" }
+mini-web-types = { path = "../mini-web-types" }
+mini-search-federation = { path = "../mini-search-federation" }
+mini-search-federation-net = { path = "../mini-search-federation-net" }
 mini-sync = { path = "../mini-sync" }
 
 [dev-dependencies]
