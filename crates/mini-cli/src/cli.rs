@@ -13,7 +13,8 @@ use crate::error::{CliError, Result};
 use crate::json::CommandResult;
 use crate::{
     beta, beta_grants, beta_wallet, build, coordination, git, identity, installer, intake,
-    keystone, pr, provenance, release, remote, repo, resident, seed, service, store, sync, witness,
+    keystone, pr, provenance, release, remote, repo, resident, search, seed, service, store, sync,
+    witness,
 };
 
 fn extract_flag(args: &mut Vec<String>, flag: &str) -> Option<String> {
@@ -170,6 +171,7 @@ fn dispatch(home: &Path, store_path: &Path, mut args: Vec<String>, json: bool) -
             reject_json(json, "intake")?;
             dispatch_intake(home, store_path, args)
         }
+        "search" => dispatch_search(home, args, json),
         "build" => dispatch_build(args, json),
         "release" => dispatch_release(home, store_path, args, json),
         "provenance" => dispatch_provenance(home, store_path, args, json),
@@ -408,6 +410,105 @@ fn dispatch_intake(home: &Path, store_path: &Path, mut args: Vec<String>) -> Res
             "unknown `intake` subcommand: {other:?}"
         ))),
     }
+}
+
+fn dispatch_search(home: &Path, mut args: Vec<String>, json: bool) -> Result<String> {
+    let noun = next(&mut args, "search")?;
+    let kind = format!("search.{noun}");
+    let result = match noun.as_str() {
+        "index" => {
+            let ids = extract_flag_multi(&mut args, "--intake");
+            if !args.is_empty() {
+                return Err(CliError::Usage(format!(
+                    "unexpected search index arguments: {args:?}"
+                )));
+            }
+            search::cmd_index(home, &ids)
+        }
+        "status" | "verify" => {
+            if !args.is_empty() {
+                return Err(CliError::Usage(format!(
+                    "unexpected search {noun} arguments: {args:?}"
+                )));
+            }
+            if noun == "status" {
+                search::cmd_status(home)
+            } else {
+                search::cmd_verify(home)
+            }
+        }
+        "query" => {
+            let max = extract_u32_flag(&mut args, "--max")?.unwrap_or(search::DEFAULT_RESULTS);
+            let now_ms =
+                extract_u64_flag(&mut args, "--now-ms")?.unwrap_or_else(crate::sequence::now_ms);
+            let peer = extract_flag(&mut args, "--peer");
+            let ack = extract_bool_flag(&mut args, "--peer-sees-query");
+            let unauth = extract_bool_flag(&mut args, "--peer-unauthenticated");
+            if peer.is_some() && ack && !unauth {
+                return Err(CliError::Usage(
+                    "--peer connects to an UNAUTHENTICATED responder: the peer's identity is not \
+                     verified, so an on-path attacker could receive your query text; pass \
+                     --peer-unauthenticated to acknowledge this"
+                        .to_string(),
+                ));
+            }
+            if peer.is_none() && unauth {
+                return Err(CliError::Usage(
+                    "--peer-unauthenticated requires --peer".to_string(),
+                ));
+            }
+            if peer.is_some() && !ack {
+                return Err(CliError::Usage(
+                    "--peer sends your exact query text to that peer (this is not private \
+                     retrieval); pass --peer-sees-query to confirm"
+                        .to_string(),
+                ));
+            }
+            if peer.is_none() && ack {
+                return Err(CliError::Usage(
+                    "--peer-sees-query requires --peer".to_string(),
+                ));
+            }
+            let query = next(&mut args, "search query")?;
+            if !args.is_empty() {
+                return Err(CliError::Usage(format!(
+                    "unexpected search query arguments: {args:?} (quote the query as one argument)"
+                )));
+            }
+            search::cmd_query(
+                home,
+                &search::QueryOptions {
+                    query: &query,
+                    max_results: max,
+                    now_ms,
+                    peer: peer.as_deref(),
+                },
+            )
+        }
+        "serve" => {
+            let addr = extract_flag(&mut args, "--addr")
+                .ok_or_else(|| CliError::Usage("--addr required".to_string()))?;
+            let now_ms =
+                extract_u64_flag(&mut args, "--now-ms")?.unwrap_or_else(crate::sequence::now_ms);
+            if !extract_bool_flag(&mut args, "--accept-anonymous-queries") {
+                return Err(CliError::Usage(
+                    "serving lets any anonymous peer read titles/snippets of your Accepted intake \
+                     material and see it ranked; pass --accept-anonymous-queries to confirm"
+                        .to_string(),
+                ));
+            }
+            if !args.is_empty() {
+                return Err(CliError::Usage(format!(
+                    "unexpected search serve arguments: {args:?}"
+                )));
+            }
+            search::cmd_serve(home, &addr, now_ms)
+        }
+        other => Err(CliError::Usage(format!(
+            "unknown `search` subcommand: {other:?}"
+        ))),
+    }?;
+    Ok(result.render(json, &kind))
 }
 
 fn dispatch_kel(home: &Path, mut args: Vec<String>, json: bool) -> Result<String> {

@@ -75,6 +75,9 @@ pub enum CliError {
         /// Human-readable message.
         message: String,
     },
+    /// A `mini search ...` operation failed (local index, query, or the
+    /// optional federated peer exchange).
+    Search(String),
     /// The command line itself was malformed (missing/unknown flag, wrong
     /// argument count).
     Usage(String),
@@ -112,6 +115,7 @@ impl fmt::Display for CliError {
             CliError::Keystone(e) => write!(f, "keystone demo error: {e}"),
             CliError::Intake(e) => write!(f, "intake error: {e}"),
             CliError::Witness { message, .. } => write!(f, "witness error: {message}"),
+            CliError::Search(e) => write!(f, "search error: {e}"),
             CliError::Usage(e) => write!(f, "usage error: {e}"),
         }
     }
@@ -143,6 +147,7 @@ impl CliError {
             CliError::Keystone(_) => "keystone",
             CliError::Intake(_) => "intake",
             CliError::Witness { code, .. } => code,
+            CliError::Search(_) => "search",
             CliError::Usage(_) => "usage",
         }
     }

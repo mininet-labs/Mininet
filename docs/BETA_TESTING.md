@@ -146,6 +146,39 @@ hits as "on X, reachable through Y"; fetching one asks Y, which pulls it
 from X first (you see "peer is fetching", then it arrives) and seeds it from
 then on. Reach is two hops, not the whole network.
 
+## 7a. Search your own notes (`mini search`, command line only)
+
+This is a local, command-line-only slice; the desktop app does not use it.
+It searches text and Markdown files you have put through `mini intake`. It
+does not crawl the web and says nothing about whether a note is true.
+
+1. `mini intake add notes.md` (repeat per file). Note the printed intake id.
+2. `mini search index` builds the index (stored under `<home>/search/`).
+   Material you `mini intake advance <id> rejected` is left out.
+3. `mini search query "ownership" --max 5` prints ranked hits with the
+   per-signal explanation (lexical, phrase, link, freshness, originality,
+   diversity, in basis points). Add the global `--json` for one JSON line.
+   Quotes make an exact phrase; `-word`, `site:`, `before:YYYY-MM-DD`,
+   `after:` and `type:` filters work too. Queries over 512 bytes are refused.
+4. `mini search verify` re-derives the index from intake; any mismatch
+   (edited index file, edited intake source) is reported and queries refuse
+   to show the affected entry. Fix with `mini search index`.
+5. Optional, two machines on a network you control: on B,
+   `mini intake advance <id> under-review` then `accepted` for what B is
+   willing to share, then `mini search serve --addr 0.0.0.0:7700
+   --accept-anonymous-queries` (answers one query then exits). On A,
+   `mini search query "word" --peer B-IP:7700 --peer-sees-query
+   --peer-unauthenticated`. The peer is an UNAUTHENTICATED responder: its
+   identity is not verified, so an on-path attacker could receive your
+   query text; the second flag acknowledges this.
+   **B sees your exact query text and A is not hidden** (no private
+   retrieval). B's hits are labelled `remote-unverified`. Use a numeric
+   address; no DNS lookup is done.
+
+Report: did hits match what you indexed, was the explanation understandable,
+did a tampered file get refused, and did a peer that is down or hostile leave
+your local results intact (it should print `FAILED` for the peer only).
+
 ## 8. Private messages
 
 1. **People → Message** on a profile (or **Messages → Create an invitation**
