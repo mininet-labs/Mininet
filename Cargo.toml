@@ -52,6 +52,7 @@ members = [
     "crates/mini-dtn",
     "crates/mini-execution",
     "crates/mini-consensus",
+    "crates/mini-chain-node",
     "crates/mini-porep",
     "crates/mini-erasure",
     "crates/mini-cli",

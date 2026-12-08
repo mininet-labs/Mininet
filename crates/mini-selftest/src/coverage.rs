@@ -212,6 +212,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         },
     ),
     (
+        "mini-chain-node",
+        Coverage::Gap {
+            reason: "a chain follower needs a second process serving finality-certified blocks over real TCP; covered by its own two-process integration tests (forged certificate, fork, stale peer, local rollback), not by the single-process selftest",
+        },
+    ),
+    (
         "mini-chain-observer",
         Coverage::Gap {
             reason: "read-only XRPL/Monero observation (research PR #429); covered by its own quorum, ambiguity and journal tests, not by the selftest",

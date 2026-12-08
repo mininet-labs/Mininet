@@ -27,6 +27,23 @@ coordination, via `register_reclaimer` / `register_housekeeper`. Not built: any 
 per-subsystem cleaner. Operators who run short of space may need to delete leftover `*.tmp`
 files by hand, with no Mininet process running.
 
+## Chain follower (D-0600)
+
+`mini-chain-node` is the first binary that links `mini-consensus`, `mini-chain` and
+`mini-execution`: `mini-chain-node follow` pulls finalized blocks (or a QC-bound snapshot
+plus suffix) from one named peer over the existing encrypted TCP state-sync transport,
+verifies every `>2/3` certificate against an operator-pinned validator set and re-executes
+every block, then persists the verified head durably (archive plus a head record; a
+restored-older archive fails closed). It is a **follower, not a validator**: it holds no
+validator key and signs nothing. Tested across separate processes, including forged
+certificate, same-key fork, stale peer and local-rollback cases, on a loopback devnet with
+public test seeds. **Not built:** a validator mode, validator-set changes, KEL freshness or
+revocation (the stale-KEL gap stands), multi-peer sourcing, discovery, service wrapper,
+Linux/Tails or Windows packaging, an external anchor for the head. A follower pointed only
+at a fork the pinned validators really signed will accept it. Unaudited; networked
+consensus is still not complete and real-value release stays NO-GO. Tester steps:
+[node operator guide](guides/node-operator-guide.md#chain-follower-experimental-d-0600).
+
 ## V3 validator path and read-only chain observer (D-0550)
 
 **Claim transport (D-0575, proposal W02):** `mini-claim-transport` carries V3 claim evidence between peers: one

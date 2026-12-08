@@ -2837,6 +2837,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "mini-chain-node"
+version = "0.0.1"
+dependencies = [
+ "did-mini",
+ "mini-bearer",
+ "mini-chain",
+ "mini-consensus",
+ "mini-crypto",
+ "mini-durable",
+ "mini-execution",
+ "mini-settlement",
+ "tempfile",
+]
+
+[[package]]
 name = "mini-chain-observer"
 version = "0.0.1"
 dependencies = [
