@@ -28,6 +28,13 @@
 //!
 //! ## Honest limits
 //!
+//! - **Slow peers.** `serve` enforces an ABSOLUTE per-connection handshake
+//!   deadline (default 5 s) and request deadline (default 15 s) by shutting
+//!   the socket down from a watchdog thread, so a peer dripping bytes cannot
+//!   hold the accept loop. Residual: the loop is still sequential, so a peer
+//!   can occupy it for up to the deadline per connection and a flood of such
+//!   peers still degrades availability (no per-source limits or backlog
+//!   shedding); a stall inside the durable journal write is not covered.
 //! - **One connection per `--repeat` slot, sequential, then exit.** No
 //!   daemon, no concurrency, no gossip (design Phase 5), no witness
 //!   rotation/recovery commands, no transparency log.
@@ -78,6 +85,11 @@ use crate::json::{CommandResult, JsonValue};
 pub const EPOCH_SECONDS: u64 = 3600;
 const DEFAULT_MAX_AGE_EPOCHS: u64 = 24;
 const IO_TIMEOUT: Duration = Duration::from_secs(30);
+/// Absolute per-connection deadlines for `serve` (tunable with
+/// `--handshake-secs` / `--request-secs`). Per-read timeouts alone let a peer
+/// drip bytes just under them forever.
+const DEFAULT_HANDSHAKE_SECS: u64 = 5;
+const DEFAULT_REQUEST_SECS: u64 = 15;
 const MAX_RECEIPTS: usize = 4096;
 const MAX_PROOFS: usize = 1024;
 const MAX_TRUST_ENTRIES: usize = 256;
@@ -434,6 +446,14 @@ enum Stored {
 /// Verify `receipt` under the PINNED key for its witness and keep it.
 /// Fails closed: an unpinned witness or a bad signature stores nothing.
 fn store_receipt(home: &Path, receipt: &WitnessReceipt) -> Result<Stored> {
+    store_receipt_capped(home, receipt, MAX_PROOFS)
+}
+
+fn store_receipt_capped(
+    home: &Path,
+    receipt: &WitnessReceipt,
+    max_proofs: usize,
+) -> Result<Stored> {
     let _guard = state_lock(home)?;
     let trust = load_trust(home)?;
     let key = resolver(trust)(&receipt.statement.witness_id).ok_or_else(|| {
@@ -461,9 +481,13 @@ fn store_receipt(home: &Path, receipt: &WitnessReceipt) -> Result<Stored> {
         return Err(refuse("witness_state_corrupt", "receipt store is full"));
     }
     let s = &receipt.statement;
+    // Only receipts that verify under the CURRENT pin can be an equivocation
+    // partner: after `trust --replace`, receipts signed by a retired key would
+    // produce a proof no current-pin verifier accepts.
     let conflicting = held.iter().find(|h| {
         let t = &h.statement;
-        t.witness_id == s.witness_id
+        h.verify(&key).is_ok()
+            && t.witness_id == s.witness_id
             && t.identity == s.identity
             && t.sequence == s.sequence
             && t.witness_policy_generation == s.witness_policy_generation
@@ -473,10 +497,25 @@ fn store_receipt(home: &Path, receipt: &WitnessReceipt) -> Result<Stored> {
         let proof = WitnessEquivocationProof::assemble(other.clone(), receipt.clone())
             .map_err(|e| CliError::Identity(e.to_string()))?;
         let encoded = proof.encode();
-        write_private(
-            &proofs_dir(home).join(format!("{}.proof", digest_hex(&encoded))),
-            &encoded,
-        )?;
+        let proof_path = proofs_dir(home).join(format!("{}.proof", digest_hex(&encoded)));
+        if !proof_path.exists() {
+            // Refuse BEFORE publishing anything: exceeding the cap would make
+            // every later load_proofs fail for every identity.
+            let held_proofs = fs::read_dir(proofs_dir(home))
+                .map(|d| {
+                    d.filter_map(|e| e.ok())
+                        .filter(|e| e.path().extension().and_then(|x| x.to_str()) == Some("proof"))
+                        .count()
+                })
+                .unwrap_or(0);
+            if held_proofs >= max_proofs {
+                return Err(refuse(
+                    "witness_state_full",
+                    "equivocation proof store is full; receipt not stored",
+                ));
+            }
+            write_private(&proof_path, &encoded)?;
+        }
         Stored::Equivocation
     } else {
         Stored::New
@@ -893,13 +932,53 @@ fn serve_one(
     wid: &WitnessId,
     key: &SigningKey,
     epoch: u64,
+    deadlines: (Duration, Duration),
 ) -> Result<&'static str> {
     stream
         .set_read_timeout(Some(IO_TIMEOUT))
         .and_then(|_| stream.set_write_timeout(Some(IO_TIMEOUT)))
         .map_err(io)?;
+    // Watchdog: shut the socket down when the handshake or the whole exchange
+    // exceeds its ABSOLUTE deadline, which unblocks any pending read/write.
+    let killer = stream.try_clone().map_err(io)?;
+    let (tx, rx) = std::sync::mpsc::channel::<bool>();
+    let (handshake_limit, total_limit) = deadlines;
+    let watchdog = std::thread::spawn(move || {
+        let started = std::time::Instant::now();
+        // First signal `true` = handshake done, `false` = whole exchange done.
+        match rx.recv_timeout(handshake_limit) {
+            Ok(false) | Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
+            Ok(true) => {}
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                let _ = killer.shutdown(std::net::Shutdown::Both);
+                return;
+            }
+        }
+        let remaining = total_limit.saturating_sub(started.elapsed());
+        if rx
+            .recv_timeout(remaining)
+            .is_err_and(|e| matches!(e, std::sync::mpsc::RecvTimeoutError::Timeout))
+        {
+            let _ = killer.shutdown(std::net::Shutdown::Both);
+        }
+    });
+    let outcome = serve_exchange(stream, journal, wid, key, epoch, &tx);
+    let _ = tx.send(false);
+    let _ = watchdog.join();
+    outcome
+}
+
+fn serve_exchange(
+    stream: TcpStream,
+    journal: &mut PersistentWitnessJournal,
+    wid: &WitnessId,
+    key: &SigningKey,
+    epoch: u64,
+    tx: &std::sync::mpsc::Sender<bool>,
+) -> Result<&'static str> {
     let bearer = TcpBearer::from_stream(stream).map_err(|e| CliError::Sync(e.to_string()))?;
     let mut link = EncryptedLink::accept(bearer).map_err(|e| CliError::Sync(e.to_string()))?;
+    let _ = tx.send(true);
     let message = link.recv().map_err(|e| CliError::Sync(e.to_string()))?;
     let (tag, payload) = message
         .split_first()
@@ -954,6 +1033,20 @@ fn cmd_serve(home: &Path, mut args: Vec<String>) -> Result<CommandResult> {
                 .map_err(|_| usage("--epoch must be a non-negative integer"))
         })
         .transpose()?;
+    let handshake_secs = flag(&mut args, "--handshake-secs")?
+        .map(|s| s.parse::<u64>().ok().filter(|n| *n > 0))
+        .map(|n| n.ok_or_else(|| usage("--handshake-secs must be a positive integer")))
+        .transpose()?
+        .unwrap_or(DEFAULT_HANDSHAKE_SECS);
+    let request_secs = flag(&mut args, "--request-secs")?
+        .map(|s| s.parse::<u64>().ok().filter(|n| *n > 0))
+        .map(|n| n.ok_or_else(|| usage("--request-secs must be a positive integer")))
+        .transpose()?
+        .unwrap_or(DEFAULT_REQUEST_SECS);
+    let deadlines = (
+        Duration::from_secs(handshake_secs),
+        Duration::from_secs(request_secs.max(handshake_secs)),
+    );
     no_more(&args, "witness serve")?;
     let wid = witness_id(home, true)?;
     let (key, _) = load_witness_key(home, true)?.ok_or_else(|| io("witness key unavailable"))?;
@@ -967,7 +1060,7 @@ fn cmd_serve(home: &Path, mut args: Vec<String>) -> Result<CommandResult> {
     for _ in 0..repeat {
         let (stream, peer) = listener.accept().map_err(io)?;
         let epoch = forced_epoch.unwrap_or_else(now_epoch);
-        let outcome = match serve_one(stream, &mut journal, &wid, &key, epoch) {
+        let outcome = match serve_one(stream, &mut journal, &wid, &key, epoch, deadlines) {
             Ok(label) => label.to_string(),
             // One bad peer must not take the witness down.
             Err(e) => format!("error: {e}"),
@@ -1379,6 +1472,48 @@ mod tests {
         assert_eq!(err.error_code(), "subject_kel_limit");
         let reloaded = load_subject(&home).unwrap().unwrap();
         assert_eq!(reloaded.kel().events().len(), 1024);
+    }
+
+    #[test]
+    fn a_full_proof_store_refuses_before_publishing_and_stays_readable() {
+        use did_mini::{sign_witness_receipt, WitnessReceiptStatement, WitnessReceiptVersion};
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().to_path_buf();
+        let wkey = SigningKey::generate().unwrap();
+        let wid = WitnessId(Controller::incept_single().unwrap().did());
+        save_trust(&home, &[(wid.clone(), wkey.verifying_key())]).unwrap();
+        let mut subject = Controller::incept_single().unwrap();
+        subject.appoint_witnesses(vec![wid.0.clone()], 1).unwrap();
+        let kel = subject.kel();
+        let event = &kel.events()[1];
+        let base = WitnessReceiptStatement {
+            version: WitnessReceiptVersion::V1,
+            identity: kel.did(),
+            sequence: event.sn,
+            event_digest: event.digest(),
+            prior_event_digest: Some(event.prior.clone()),
+            event_kind: (&event.kind).into(),
+            witness_policy_generation: 1,
+            witness_id: wid.clone(),
+            observed_epoch: 10,
+        };
+        let sign = |digest: Vec<u8>| {
+            let mut st = base.clone();
+            st.event_digest = digest;
+            sign_witness_receipt(st, &wkey)
+        };
+        let r0 = sign(event.digest());
+        let r1 = sign(vec![0x1e, 0x20, 1]);
+        let r2 = sign(vec![0x1e, 0x20, 2]);
+        assert_eq!(store_receipt_capped(&home, &r0, 1).unwrap(), Stored::New);
+        assert_eq!(
+            store_receipt_capped(&home, &r1, 1).unwrap(),
+            Stored::Equivocation
+        );
+        let err = store_receipt_capped(&home, &r2, 1).unwrap_err();
+        assert_eq!(err.error_code(), "witness_state_full");
+        assert_eq!(load_receipts(&home).unwrap().0.len(), 2, "r2 not stored");
+        assert_eq!(load_proofs(&home).unwrap().len(), 1, "still readable");
     }
 
     #[test]

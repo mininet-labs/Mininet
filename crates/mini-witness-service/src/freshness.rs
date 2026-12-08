@@ -234,7 +234,10 @@ pub fn evaluate_kel_freshness(
 
     // 3. A proven equivocation by an appointed witness overrides everything.
     for proof in inputs.equivocations {
-        if proof.receipt_a.statement.identity != identity || !policy.contains(&proof.witness_id) {
+        // Not restricted to this identity: a witness proven to equivocate on
+        // ANY identity is untrustworthy for every identity that appoints it
+        // (did-mini's DuplicityRegistry applies it the same way).
+        if !policy.contains(&proof.witness_id) {
             continue;
         }
         if let Some(key) = (inputs.resolve_witness_key)(&proof.witness_id) {
@@ -603,6 +606,35 @@ mod tests {
         assert_eq!(report.verdict, FreshnessVerdict::DuplicityDetected);
         assert_eq!(report.reason, FreshnessReason::WitnessEquivocation);
         let _ = &mut s;
+    }
+
+    #[test]
+    fn a_witness_equivocation_on_another_identity_still_disqualifies_that_witness() {
+        let a = witness();
+        let kel_b = subject(&[&a], 1).kel();
+        let kel_a = subject(&[&a], 1).kel();
+        let good_b = receipt(&kel_b, &a, 100);
+        let r1 = receipt(&kel_a, &a, 100);
+        let mut other = r1.clone();
+        other.statement.event_digest = vec![0x1e, 0x20, 4, 4, 4];
+        let r2 = sign_witness_receipt(other.statement, &a.key);
+        let proof = WitnessEquivocationProof::assemble(r1, r2).unwrap();
+        let table = [(a.id.clone(), a.key.verifying_key())];
+        let resolve =
+            move |id: &WitnessId| table.iter().find(|(i, _)| i == id).map(|(_, k)| k.clone());
+        let report = evaluate_kel_freshness(
+            &FreshnessInputs {
+                kel: &kel_b,
+                receipts: &[good_b],
+                equivocations: &[proof],
+                resolve_witness_key: &resolve,
+                now_epoch: 100,
+                max_epoch_age: 5,
+                known_controller_duplicity: false,
+            },
+            &mut FreshnessPins::new(),
+        );
+        assert_eq!(report.verdict, FreshnessVerdict::DuplicityDetected);
     }
 
     #[test]

@@ -82,6 +82,10 @@ struct Witness {
 
 impl Witness {
     fn spawn(home: &PathBuf, repeat: u32, epoch: u64) -> Witness {
+        Witness::spawn_with(home, repeat, epoch, &[])
+    }
+
+    fn spawn_with(home: &PathBuf, repeat: u32, epoch: u64, extra: &[&str]) -> Witness {
         let mut child = Command::new(env!("CARGO_BIN_EXE_mini"))
             .arg("--json")
             .arg("--home")
@@ -96,6 +100,7 @@ impl Witness {
                 "--epoch",
                 &epoch.to_string(),
             ])
+            .args(extra)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
@@ -776,4 +781,168 @@ fn a_truncated_equivocation_proof_fails_closed_instead_of_restoring_freshness() 
         &["kel", "freshness", "--now-epoch", "100", "--max-age", "5"],
     );
     assert_eq!(code, "witness_state_corrupt");
+}
+
+fn key_hex(key: &SigningKey) -> String {
+    let vk = key.verifying_key();
+    let mut bytes = vec![vk.suite().tag()];
+    bytes.extend_from_slice(&vk.to_bytes());
+    encode_hex(&bytes)
+}
+
+fn subject_kel(home: &PathBuf) -> Kel {
+    let hex = ok(home, &["witness", "subject", "show"])["kel_hex"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    Kel::from_bytes(&decode_hex(&hex)).unwrap()
+}
+
+fn conflicting(good: &WitnessReceipt, key: &SigningKey, tag: u8) -> WitnessReceipt {
+    let mut st = good.statement.clone();
+    st.event_digest = vec![0x1e, 0x20, tag, tag, tag];
+    sign_witness_receipt(st, key)
+}
+
+fn import(home: &PathBuf, r: &WitnessReceipt) -> Value {
+    ok(
+        home,
+        &[
+            "witness",
+            "import-receipt",
+            "--receipt",
+            &encode_hex(&r.encode()),
+        ],
+    )
+}
+
+#[test]
+fn receipts_from_a_retired_pin_cannot_be_an_equivocation_partner() {
+    let (id, old_key, id_text, old_hex) = pinned_fake_witness();
+    let new_key = SigningKey::generate().unwrap();
+    let home = tempdir("repin");
+    ok(
+        &home,
+        &["witness", "trust", "--witness", &id_text, "--key", &old_hex],
+    );
+    ok(
+        &home,
+        &[
+            "witness",
+            "subject",
+            "init",
+            "--witness",
+            &id_text,
+            "--threshold",
+            "1",
+        ],
+    );
+    let kel = subject_kel(&home);
+    let head = kel.events().len() - 1;
+    let head_receipt_new = receipt_for(&kel, head, &id, &new_key, 100);
+    // A stale conflicting receipt signed by the OLD key, imported while pinned.
+    let old_conflict = conflicting(&head_receipt_new, &old_key, 1);
+    assert_eq!(import(&home, &old_conflict)["outcome"], "stored");
+    ok(
+        &home,
+        &[
+            "witness",
+            "trust",
+            "--witness",
+            &id_text,
+            "--key",
+            &key_hex(&new_key),
+            "--replace",
+        ],
+    );
+    // Under the new pin, the old-key receipt must not pair with this one.
+    assert_eq!(import(&home, &head_receipt_new)["outcome"], "stored");
+    let c2 = conflicting(&head_receipt_new, &new_key, 2);
+    assert_eq!(
+        import(&home, &c2)["outcome"],
+        "witness_equivocation_detected"
+    );
+    let v = verdict(&home, 100, 5);
+    assert_eq!(v["verdict"], "duplicity_detected");
+    assert_eq!(v["reason"], "witness_equivocation");
+}
+
+#[test]
+fn equivocation_on_another_identity_disqualifies_the_witness_for_this_one() {
+    let (id, key, id_text, key_hex) = pinned_fake_witness();
+    let home = tempdir("crossid");
+    ok(
+        &home,
+        &["witness", "trust", "--witness", &id_text, "--key", &key_hex],
+    );
+    ok(
+        &home,
+        &[
+            "witness",
+            "subject",
+            "init",
+            "--witness",
+            &id_text,
+            "--threshold",
+            "1",
+        ],
+    );
+    let kel = subject_kel(&home);
+    let head = kel.events().len() - 1;
+    let good = receipt_for(&kel, head, &id, &key, 100);
+    assert_eq!(import(&home, &good)["outcome"], "stored");
+    assert_eq!(verdict(&home, 100, 5)["verdict"], "fresh");
+
+    let mut other = Controller::incept_single().unwrap();
+    other.appoint_witnesses(vec![id.0.clone()], 1).unwrap();
+    let r1 = receipt_for(&other.kel(), 1, &id, &key, 100);
+    let r2 = conflicting(&r1, &key, 3);
+    import(&home, &r1);
+    assert_eq!(
+        import(&home, &r2)["outcome"],
+        "witness_equivocation_detected"
+    );
+    assert_eq!(verdict(&home, 100, 5)["verdict"], "duplicity_detected");
+}
+
+#[test]
+fn a_peer_dripping_bytes_cannot_hold_the_witness_past_the_handshake_deadline() {
+    use std::io::Write;
+    let (whome, wid, wkey) = witness_home("drip-w");
+    let shome = subject_home("drip-s", &[(&wid, &wkey)], 1);
+    let w = Witness::spawn_with(
+        &whome,
+        2,
+        100,
+        &["--handshake-secs", "1", "--request-secs", "2"],
+    );
+    let addr = w.addr.clone();
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let flag = stop.clone();
+    let dripper = thread::spawn(move || {
+        let mut s = std::net::TcpStream::connect(&addr).unwrap();
+        // Never completes a frame; one byte every 200ms for up to 12 s.
+        for _ in 0..60 {
+            if flag.load(std::sync::atomic::Ordering::Relaxed) || s.write_all(&[0]).is_err() {
+                break;
+            }
+            thread::sleep(std::time::Duration::from_millis(200));
+        }
+    });
+    thread::sleep(std::time::Duration::from_millis(300));
+    let started = std::time::Instant::now();
+    let r = submit(&shome, &w.addr);
+    let elapsed = started.elapsed();
+    stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    dripper.join().unwrap();
+    assert_eq!(r["outcome"], "accepted");
+    assert!(
+        elapsed < std::time::Duration::from_secs(6),
+        "legitimate client starved for {elapsed:?}"
+    );
+    let served = w.finish();
+    assert!(served["connections"][0]["outcome"]
+        .as_str()
+        .unwrap()
+        .starts_with("error"));
 }
