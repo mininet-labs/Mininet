@@ -179,3 +179,20 @@ introduce a crash window that overwrites the older rollback slot before the
 pointer switches. A journaled transaction retaining both old and proposed state,
 with explicit recovery semantics and failure tests, remains required. The
 publication order is unchanged here; no full crash-recovery claim is made.
+
+An activation retry that finds its release already selected as `current`, but
+has not completed the recorded activation, returns
+`ActivationRecoveryRequired`. It leaves the surviving marker and log untouched
+rather than overwriting the rollback slot with the new release itself. The
+permission regression exercises a real marker-write failure after pointer
+publication, then retries with both the original and a reopened installer.
+Retries after a failure **before** the pointer changes remain supported and
+still require explicit matching owner approval.
+
+On `ActivationRecoveryRequired`, stop automatic retries and preserve the whole
+installation directory for inspection, including `current`, `previous`,
+`event_log.bin` and staged artifacts. The marker may still describe an older
+rollback slot, so do not treat it as proof of the interrupted transition's
+immediate predecessor. Do not clear the log or edit pointers merely to make a
+retry pass. This guard does not restore the prior release or finish activation;
+an exact-state recovery journal and recovery procedure remain unimplemented.

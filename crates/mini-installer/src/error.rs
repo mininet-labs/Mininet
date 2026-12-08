@@ -51,6 +51,11 @@ pub enum InstallerError {
     /// [`crate::Installer::health_check`] was given a release id that is
     /// not what `current` currently points at.
     NotCurrentlyActive(ObjectId),
+    /// An incomplete activation already selects this release as `current`.
+    /// Retrying would overwrite its prior-release recovery state with itself.
+    /// Preserve the installation directory for inspection; this error does
+    /// not imply that the original pointer/marker transaction was repaired.
+    ActivationRecoveryRequired(ObjectId),
 }
 
 impl From<std::io::Error> for InstallerError {
@@ -110,6 +115,11 @@ impl core::fmt::Display for InstallerError {
                     id.as_str()
                 )
             }
+            InstallerError::ActivationRecoveryRequired(id) => write!(
+                f,
+                "activation of release {} already changed current but is incomplete; preserve installation state for recovery inspection before retrying",
+                id.as_str()
+            ),
         }
     }
 }

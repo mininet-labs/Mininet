@@ -625,6 +625,17 @@ impl Installer {
         }
 
         let previous = self.current()?;
+        // An interrupted attempt can publish current and then fail before
+        // saving its rollback marker or final event. Retrying from the log's
+        // OwnerApproved state would then use the new release as its own
+        // predecessor and overwrite the remaining recovery information.
+        // There is no journal that can establish the original predecessor;
+        // preserve the ambiguous state for recovery instead of guessing.
+        if previous.as_ref() == Some(&passed.release_id) {
+            return Err(InstallerError::ActivationRecoveryRequired(
+                passed.release_id.clone(),
+            ));
+        }
         let from_version = match &previous {
             Some(prev) => self.version_of(prev)?,
             None => None,

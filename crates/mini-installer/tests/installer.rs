@@ -809,3 +809,56 @@ fn activation_directory_write_failure_preserves_current_and_existing_marker() {
     assert_eq!(fs::read(dir.join("previous")).unwrap(), marker);
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn activation_retry_after_pointer_publication_preserves_the_recovery_marker() {
+    use std::os::unix::fs::PermissionsExt;
+    for reopen in [false, true] {
+        let dir = tempdir("resume-after-marker-failure");
+        let mut installer = Installer::new(&dir).unwrap();
+        let mut store = Store::new(MemoryBackend::new());
+        for (seed, version) in [(201, "1.0.0"), (202, "2.0.0")] {
+            let release = a_verified_release(&mut store, seed, version.as_bytes(), version);
+            let staged = installer.stage(&store, &release, 100).unwrap();
+            let passed = installer.preflight(&staged, 200).unwrap();
+            installer
+                .activate(&passed, &OwnerApproval::new(release.id, 300))
+                .unwrap();
+        }
+        let release = a_verified_release(&mut store, 203, b"new binary", "3.0.0");
+        let staged = installer.stage(&store, &release, 400).unwrap();
+        let passed = installer.preflight(&staged, 500).unwrap();
+        let approval = OwnerApproval::new(release.id.clone(), 600);
+        let marker = dir.join("previous");
+        let marker_before = fs::read(&marker).unwrap();
+        fs::set_permissions(&marker, fs::Permissions::from_mode(0o400)).unwrap();
+        if fs::OpenOptions::new().write(true).open(&marker).is_ok() {
+            fs::set_permissions(&marker, fs::Permissions::from_mode(0o600)).unwrap();
+            fs::remove_dir_all(dir).unwrap();
+            eprintln!("post-publication permission fault requires an unprivileged user");
+            return;
+        }
+        let first = installer.activate(&passed, &approval);
+        fs::set_permissions(&marker, fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(
+            matches!(first, Err(InstallerError::Io(ref e)) if e.kind() == std::io::ErrorKind::PermissionDenied)
+        );
+        assert_eq!(installer.current().unwrap(), Some(release.id.clone()));
+        assert_eq!(fs::read(&marker).unwrap(), marker_before);
+        let log_before = fs::read(dir.join("event_log.bin")).unwrap();
+        if reopen {
+            installer = Installer::new(&dir).unwrap();
+        }
+        let resumed = installer.preflight_passed(&release.id).unwrap();
+        let retry = installer.activate(&resumed, &approval);
+        assert!(
+            matches!(&retry, Err(InstallerError::ActivationRecoveryRequired(id)) if id == &release.id),
+            "ambiguous retry must require recovery: {retry:?}"
+        );
+        assert_eq!(installer.current().unwrap(), Some(release.id));
+        assert_eq!(fs::read(&marker).unwrap(), marker_before);
+        assert_eq!(fs::read(dir.join("event_log.bin")).unwrap(), log_before);
+        fs::remove_dir_all(dir).unwrap();
+    }
+}
