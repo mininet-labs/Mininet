@@ -105539,7 +105539,7 @@
       "title": "mod book;"
     },
     {
-      "bytes": 18040,
+      "bytes": 18036,
       "group": "crate:mini-standing",
       "headings": [],
       "keywords": [
@@ -105570,7 +105570,7 @@
       ],
       "lines": 464,
       "path": "crates/mini-standing/src/store.rs",
-      "sha256": "e42e9cfd713d4ff0554efda3c271d25f09e861df6f59eead6a8e7a37395d9647",
+      "sha256": "68e3045535a6e2cbd729df2ba4c08423e9c62801427c1c9770d2211eef20e6d2",
       "symbols": [
         {
           "kind": "const",

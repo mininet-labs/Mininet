@@ -323,7 +323,7 @@ impl StandingStore {
                 .ok()
                 .and_then(|b| <[u8; 8]>::try_from(b.as_slice()).ok())
                 .map(u64::from_be_bytes);
-            let expired = issued.map_or(true, |at| now_ms.saturating_sub(at) > OFFER_TTL_MS);
+            let expired = issued.is_none_or(|at| now_ms.saturating_sub(at) > OFFER_TTL_MS);
             if expired {
                 let _ = mini_durable::remove_file(path);
             }
@@ -455,7 +455,7 @@ impl StandingStore {
             // A withdrawal counts only once its own timestamp has been reached:
             // a later withdrawal must not rewrite an earlier standing. A damaged
             // withdrawal file excludes the vouch outright (fail closed).
-            .filter(|v| !v.withdrawal_damaged && v.revoked_at_ms.map_or(true, |at| at > now_ms))
+            .filter(|v| !v.withdrawal_damaged && v.revoked_at_ms.is_none_or(|at| at > now_ms))
             .map(|v| v.verdict.clone())
             .collect();
         Ok(compute_book(&verdicts, &self.seeds()?, policy, now_ms))
