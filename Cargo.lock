@@ -2711,6 +2711,7 @@ dependencies = [
  "mini-beta-exec",
  "mini-beta-grants",
  "mini-crypto",
+ "mini-diag",
  "mini-durable",
  "mini-media",
  "mini-objects",
@@ -3489,10 +3490,12 @@ name = "mini-selftest"
 version = "0.0.1"
 dependencies = [
  "did-mini",
+ "mini-anon",
  "mini-bearer",
  "mini-chain",
  "mini-crdt",
  "mini-crypto",
+ "mini-diag",
  "mini-erasure",
  "mini-forge",
  "mini-lexical-index",
