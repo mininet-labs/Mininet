@@ -590,6 +590,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         },
     ),
     (
+        "mini-v3-wallet",
+        Coverage::Gap {
+            reason: "a value-side leaf binary the governance-side diagnostics must not link (P1); its own suite drives the shipped binary across process boundaries and homes",
+        },
+    ),
+    (
         "mini-storage-fraud",
         Coverage::Gap {
             reason: "cross-identity fraud detection needs several holders claiming the same replica, which means several real storage parties",

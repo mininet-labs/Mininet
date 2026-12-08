@@ -1,0 +1,43 @@
+[package]
+name = "mini-v3-wallet"
+version = "0.0.1"
+description = "BETA/testnet-style, unaudited, no-real-value wallet command for the V3 private-payment path: a journaled payment intent, a V3 claim built and verified against a locally simulated output set and the local fee registry, and authenticated claim fetch between two homes. A separate leaf binary so the `mini` developer CLI never links the value layer (P1, Directive 16)."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+name = "mini_v3_wallet"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mini-v3-wallet"
+path = "src/main.rs"
+
+# P1 / Directive 16, the voice/value wall. This is a LEAF binary on the value
+# side: it links the V3 value stack (mini-private-payment -> mini-value) and,
+# through mini-shielded-verify -> mini-execution, the same chain types that
+# crate already links (D-0474). It must NEVER depend on mini-forge, mini-cli,
+# mini-selftest or any governance/review crate, and nothing may depend on it:
+# `mini v3 ...` reaches it only by spawning this binary as a separate process,
+# exactly as `mini build run` spawns the Wasmtime runner. CI asserts both
+# directions (see the wall step in .github/workflows/ci.yml).
+[dependencies]
+did-mini = { path = "../did-mini" }
+mini-bearer = { path = "../mini-bearer" }
+mini-claim-transport = { path = "../mini-claim-transport" }
+mini-crypto = { path = "../mini-crypto" }
+mini-durable = { path = "../mini-durable" }
+mini-fee-policy = { path = "../mini-fee-policy" }
+mini-payment-intent = { path = "../mini-payment-intent" }
+mini-private-payment = { path = "../mini-private-payment" }
+mini-shielded-verify = { path = "../mini-shielded-verify" }
+mini-transport-security = { path = "../mini-transport-security" }
+mini-value = { path = "../mini-value" }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"

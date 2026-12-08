@@ -75,6 +75,7 @@ mod service;
 mod storage;
 pub mod store;
 mod sync;
+mod v3;
 mod windows;
 
 pub use cli::run;

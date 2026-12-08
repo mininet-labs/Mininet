@@ -394,6 +394,25 @@ jobs:
             echo 'mini-value-selftest reached the governance layer' >&2
             exit 1
           fi
+          # D-0620: the V3 test wallet is a value-side leaf. It links the same
+          # D-0474 bridge (mini-shielded-verify -> mini-execution -> mini-chain)
+          # that library already links, so it cannot be held to the
+          # mini-value-selftest rule above; what is asserted instead is that it
+          # never reaches the code-governance/review layer, and that nothing
+          # on the governance side reaches it or the V3 value stack: `mini v3`
+          # only spawns the binary as a separate process.
+          if cargo tree -p mini-v3-wallet --prefix none --no-dedupe \
+              | awk '{print $1}' | grep -qE '^(mini-forge|mini-cli|mini-selftest|mini-desktop|mini-treasury|mini-bounty)$'; then
+            echo 'mini-v3-wallet reached the governance/review layer' >&2
+            exit 1
+          fi
+          for crate in mini-cli mini-selftest mini-desktop mini-app-service; do
+            if cargo tree -p "$crate" --prefix none --no-dedupe \
+                | awk '{print $1}' | grep -qE '^(mini-v3-wallet|mini-private-payment|mini-shielded-verify|mini-claim-transport|mini-payment-intent)$'; then
+              echo "$crate links the V3 value stack; it must spawn mini-v3-wallet instead" >&2
+              exit 1
+            fi
+          done
 
       - name: Build a package and a self-contained installer
         run: packaging/windows/build-release.sh --host --out dist/ci
