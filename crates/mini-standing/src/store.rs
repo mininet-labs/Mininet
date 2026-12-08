@@ -47,6 +47,8 @@ pub const MAX_VOUCHES: usize = 2048;
 pub const MAX_SEEDS: usize = 256;
 /// Most unanswered offers a store remembers.
 pub const MAX_PENDING_OFFERS: usize = 64;
+/// How long an issued offer stays pending before a later offer may purge it.
+pub const OFFER_TTL_MS: u64 = 7 * 24 * 60 * 60 * 1000;
 /// How far past "now" a vouch's own timestamp may claim to be.
 pub const MAX_FUTURE_SKEW_MS: u64 = 24 * 60 * 60 * 1000;
 
@@ -75,6 +77,10 @@ pub struct StoredVouch {
     pub verdict: VouchVerdict,
     /// When it was withdrawn, if it was.
     pub revoked_at_ms: Option<u64>,
+    /// A withdrawal file exists for this vouch but is truncated, mis-named or
+    /// fails verification. Its content (and so its time) cannot be trusted, so
+    /// [`StandingStore::book`] fails closed and never counts this vouch.
+    pub withdrawal_damaged: bool,
 }
 
 /// Everything readable in a store.
@@ -221,6 +227,7 @@ impl StandingStore {
                     bundle,
                     verdict,
                     revoked_at_ms: None,
+                    withdrawal_damaged: false,
                 }),
                 Err(_) => loaded.unreadable += 1,
             }
@@ -230,15 +237,22 @@ impl StandingStore {
                 .and_then(|bytes| VouchRevocation::decode(&bytes))
                 .ok()
                 .filter(|r| r.vouch.to_hex() == stem);
-            let Some(revocation) = revocation else {
-                loaded.unreadable += 1;
-                continue;
-            };
-            match loaded.vouches.iter_mut().find(|v| v.id == revocation.vouch) {
-                Some(v) if revocation.verify_against(&v.bundle).is_ok() => {
-                    v.revoked_at_ms = Some(revocation.at_ms);
+            let mut good = false;
+            if let Some(revocation) = &revocation {
+                if let Some(v) = loaded.vouches.iter_mut().find(|v| v.id == revocation.vouch) {
+                    if revocation.verify_against(&v.bundle).is_ok() {
+                        v.revoked_at_ms = Some(revocation.at_ms);
+                        good = true;
+                    }
                 }
-                _ => loaded.unreadable += 1,
+            }
+            if !good {
+                loaded.unreadable += 1;
+                // Fail closed: damaged withdrawal evidence must never restore a
+                // vouch, so mark the vouch the file is named for.
+                if let Some(v) = loaded.vouches.iter_mut().find(|v| v.id.to_hex() == stem) {
+                    v.withdrawal_damaged = true;
+                }
             }
         }
         Ok((loaded, guard))
@@ -300,7 +314,21 @@ impl StandingStore {
     /// Remember an offer this device issued, so it will sign only for it later.
     pub fn record_offer(&self, offer: &VouchOffer, now_ms: u64) -> Result<()> {
         let _lock = self.lock()?;
-        let pending = names(&self.dir.join("offers"), "offer")?;
+        let mut pending = names(&self.dir.join("offers"), "offer")?;
+        // Purge expired (or unreadable) offers first so abandoned ones cannot
+        // fill the store forever. Purging only makes a late `finish` fail with
+        // UnknownOffer; it never grants anything.
+        pending.retain(|(_, path)| {
+            let issued = read_bounded(path)
+                .ok()
+                .and_then(|b| <[u8; 8]>::try_from(b.as_slice()).ok())
+                .map(u64::from_be_bytes);
+            let expired = issued.map_or(true, |at| now_ms.saturating_sub(at) > OFFER_TTL_MS);
+            if expired {
+                let _ = mini_durable::remove_file(path);
+            }
+            !expired
+        });
         if pending.len() >= MAX_PENDING_OFFERS {
             return Err(StandingError::StoreFull);
         }
@@ -319,6 +347,44 @@ impl StandingStore {
             return Err(StandingError::UnknownOffer);
         }
         mini_durable::remove_file(&self.offer_path(nonce)).map_err(io)
+    }
+
+    /// Drop every pending offer (explicit cancel). Returns how many were removed.
+    pub fn cancel_offers(&self) -> Result<usize> {
+        let _lock = self.lock()?;
+        let mut removed = 0;
+        for (_, path) in names(&self.dir.join("offers"), "offer")? {
+            mini_durable::remove_file(&path).map_err(io)?;
+            removed += 1;
+        }
+        Ok(removed)
+    }
+
+    /// The canonical bytes of a stored vouch, for re-export.
+    pub fn vouch_bytes(&self, id: &VouchId) -> Result<Vec<u8>> {
+        let loaded = self.load()?;
+        loaded
+            .vouches
+            .iter()
+            .find(|v| v.id == *id)
+            .map(|v| v.bundle.encode())
+            .ok_or(StandingError::UnknownVouch)
+    }
+
+    /// The canonical bytes of a stored, verified withdrawal, for re-export.
+    pub fn revocation_bytes(&self, id: &VouchId) -> Result<Vec<u8>> {
+        let loaded = self.load()?;
+        let stored = loaded
+            .vouches
+            .iter()
+            .find(|v| v.id == *id)
+            .ok_or(StandingError::UnknownVouch)?;
+        if stored.revoked_at_ms.is_none() {
+            return Err(StandingError::UnknownVouch);
+        }
+        let bytes = read_bounded(&self.rev_path(id))?;
+        VouchRevocation::decode(&bytes)?.verify_against(&stored.bundle)?;
+        Ok(bytes)
     }
 
     /// The device-local trust anchors.
@@ -386,7 +452,10 @@ impl StandingStore {
         let verdicts: Vec<VouchVerdict> = loaded
             .vouches
             .iter()
-            .filter(|v| v.revoked_at_ms.is_none())
+            // A withdrawal counts only once its own timestamp has been reached:
+            // a later withdrawal must not rewrite an earlier standing. A damaged
+            // withdrawal file excludes the vouch outright (fail closed).
+            .filter(|v| !v.withdrawal_damaged && v.revoked_at_ms.map_or(true, |at| at > now_ms))
             .map(|v| v.verdict.clone())
             .collect();
         Ok(compute_book(&verdicts, &self.seeds()?, policy, now_ms))

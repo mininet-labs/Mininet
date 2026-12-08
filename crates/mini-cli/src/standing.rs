@@ -69,6 +69,26 @@ fn read_artifact(path: &str) -> Result<Vec<u8>> {
     Ok(unarmor(&text)?)
 }
 
+/// Refuse an unusable `--out` before any state is mutated: an existing path or
+/// a destination whose directory is missing or read-only.
+fn check_out(out: &Option<String>) -> Result<()> {
+    let Some(out) = out else { return Ok(()) };
+    let path = Path::new(out);
+    if std::fs::symlink_metadata(path).is_ok() {
+        return Err(CliError::Usage(format!("{out} already exists")));
+    }
+    let parent = match path.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    };
+    match std::fs::metadata(parent) {
+        Ok(m) if m.is_dir() && !m.permissions().readonly() => Ok(()),
+        _ => Err(CliError::Usage(format!(
+            "{out}: destination directory is missing or not writable"
+        ))),
+    }
+}
+
 /// Write `bytes` as armored hex to `out` (refusing to overwrite) or just return it.
 fn emit(bytes: &[u8], out: Option<String>) -> Result<(String, Option<String>)> {
     let armored = armor(bytes);
@@ -131,6 +151,9 @@ pub fn dispatch_vouch(home: &Path, mut args: Vec<String>, json: bool) -> Result<
         "verify" => ("vouch.verify", verify(args)),
         "list" => ("vouch.list", list(&ctx, args)),
         "revoke" => ("vouch.revoke", revoke(home, &ctx, args)),
+        "cancel-offers" => ("vouch.cancel-offers", cancel_offers(&ctx, args)),
+        "export" => ("vouch.export", export(&ctx, args, false)),
+        "export-revocation" => ("vouch.export-revocation", export(&ctx, args, true)),
         "import-revocation" => ("vouch.import-revocation", import_revocation(&ctx, args)),
         other => (
             "vouch.unknown",
@@ -163,6 +186,7 @@ fn offer(home: &Path, ctx: &Ctx, mut args: Vec<String>) -> Result<CommandResult>
     const CTX: &str = "vouch offer";
     let out = extract_flag(&mut args, "--out");
     reject_remaining(args, CTX)?;
+    check_out(&out)?;
     let who = identity::load(home)?;
     let offer = VouchOffer::create(&who.human, &who.device)?;
     ctx.store.record_offer(&offer, sequence::now_ms())?;
@@ -186,6 +210,7 @@ fn accept(home: &Path, mut args: Vec<String>) -> Result<CommandResult> {
     let out = extract_flag(&mut args, "--out");
     let at_ms = now_or(&mut args)?;
     reject_remaining(args, CTX)?;
+    check_out(&out)?;
     let offer = VouchOffer::decode(&read_artifact(&offer_path)?)?;
     if offer.root_did() != peer {
         return Err(StandingError::PeerMismatch.into());
@@ -214,6 +239,7 @@ fn finish(home: &Path, ctx: &Ctx, mut args: Vec<String>) -> Result<CommandResult
     if partial.peer_root_did() != peer {
         return Err(StandingError::PeerMismatch.into());
     }
+    check_out(&out)?;
     // Sign only an offer this home issued and has not already answered.
     if !ctx.store.offer_is_pending(&partial.offer_nonce()) {
         return Err(StandingError::UnknownOffer.into());
@@ -336,6 +362,7 @@ fn revoke(home: &Path, ctx: &Ctx, mut args: Vec<String>) -> Result<CommandResult
     let out = extract_flag(&mut args, "--out");
     let at_ms = now_or(&mut args)?;
     reject_remaining(args, CTX)?;
+    check_out(&out)?;
     let who = identity::load(home)?;
     let revocation = VouchRevocation::create(id, &who.device, at_ms);
     ctx.store.import_revocation(&revocation.encode())?;
@@ -348,6 +375,38 @@ fn revoke(home: &Path, ctx: &Ctx, mut args: Vec<String>) -> Result<CommandResult
         armored,
         written,
         "revocation",
+    )
+    .field("vouch_id", JsonValue::str(id.to_hex())))
+}
+
+fn cancel_offers(ctx: &Ctx, args: Vec<String>) -> Result<CommandResult> {
+    reject_remaining(args, "vouch cancel-offers")?;
+    let removed = ctx.store.cancel_offers()?;
+    Ok(CommandResult::new(format!(
+        "cancelled {removed} pending offer(s); a partial answering one can no longer be finished"
+    ))
+    .field("cancelled", JsonValue::num(removed as u64)))
+}
+
+/// Re-export an already-stored vouch bundle or withdrawal (for example after a
+/// failed `--out`), without mutating any state.
+fn export(ctx: &Ctx, mut args: Vec<String>, revocation: bool) -> Result<CommandResult> {
+    const CTX: &str = "vouch export";
+    let id = VouchId::from_hex(&next(&mut args, CTX)?)?;
+    let out = extract_flag(&mut args, "--out");
+    reject_remaining(args, CTX)?;
+    check_out(&out)?;
+    let (bytes, kind) = if revocation {
+        (ctx.store.revocation_bytes(&id)?, "revocation")
+    } else {
+        (ctx.store.vouch_bytes(&id)?, "bundle")
+    };
+    let (armored, written) = emit(&bytes, out)?;
+    Ok(artifact_result(
+        format!("stored {kind} for vouch {}", id.to_hex()),
+        armored,
+        written,
+        kind,
     )
     .field("vouch_id", JsonValue::str(id.to_hex())))
 }

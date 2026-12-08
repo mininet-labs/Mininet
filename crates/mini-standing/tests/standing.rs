@@ -590,3 +590,75 @@ fn the_policy_digest_names_every_parameter() {
     assert_ne!(a.digest(), c.digest());
     assert_eq!(a.digest(), BetaStandingPolicy::beta().digest());
 }
+
+// ------------------------------------------------- fail-closed withdrawals ----
+
+#[test]
+fn a_damaged_withdrawal_never_reinstates_a_vouch() {
+    let (a, b) = (person(30, 1), person(30, 2));
+    let (_d, store) = store();
+    let bundle = vouch(&a, &b, NOW);
+    let id = store.import_vouch(&bundle.encode(), NOW).unwrap().id;
+    let rev = VouchRevocation::create(id, &b.device, NOW + 1);
+    store.import_revocation(&rev.encode()).unwrap();
+    let policy = BetaStandingPolicy::beta();
+    assert_eq!(store.book(&policy, NOW + 2).unwrap().edges, 0);
+
+    // Truncate the stored withdrawal: the vouch must stay excluded, even for a
+    // timestamp that precedes the (now unreadable) withdrawal time.
+    let path = store
+        .dir()
+        .join("revocations")
+        .join(format!("{}.rev", id.to_hex()));
+    let bytes = std::fs::read(&path).unwrap();
+    std::fs::write(&path, &bytes[..bytes.len() / 2]).unwrap();
+    let loaded = store.load().unwrap();
+    assert_eq!(loaded.unreadable, 1);
+    assert!(loaded.vouches[0].withdrawal_damaged);
+    assert_eq!(store.book(&policy, NOW + 2).unwrap().edges, 0);
+    assert_eq!(store.book(&policy, NOW).unwrap().edges, 0);
+}
+
+#[test]
+fn a_withdrawal_applies_only_from_its_own_timestamp() {
+    let (a, b) = (person(31, 1), person(31, 2));
+    let (_d, store) = store();
+    let id = store
+        .import_vouch(&vouch(&a, &b, NOW).encode(), NOW)
+        .unwrap()
+        .id;
+    store
+        .import_revocation(&VouchRevocation::create(id, &b.device, NOW + 10).encode())
+        .unwrap();
+    let policy = BetaStandingPolicy::beta();
+    assert_eq!(
+        store.book(&policy, NOW + 5).unwrap().edges,
+        1,
+        "a closed vote's standing is not rewritten by a later withdrawal"
+    );
+    assert_eq!(store.book(&policy, NOW + 10).unwrap().edges, 0);
+    assert_eq!(store.book(&policy, NOW + 11).unwrap().edges, 0);
+}
+
+#[test]
+fn abandoned_offers_expire_and_can_be_cancelled_so_the_store_never_stays_full() {
+    let a = person(32, 1);
+    let (_d, store) = store();
+    for _ in 0..mini_standing::MAX_PENDING_OFFERS {
+        let offer = VouchOffer::create(&a.root, &a.device).unwrap();
+        store.record_offer(&offer, NOW).unwrap();
+    }
+    let extra = VouchOffer::create(&a.root, &a.device).unwrap();
+    assert_eq!(
+        store.record_offer(&extra, NOW + 1).unwrap_err(),
+        StandingError::StoreFull
+    );
+    // After the TTL the abandoned ones are purged and a new offer is accepted.
+    store
+        .record_offer(&extra, NOW + mini_standing::OFFER_TTL_MS + 1)
+        .unwrap();
+    assert!(store.offer_is_pending(&extra.party.nonce));
+    // Explicit cancel clears whatever is pending.
+    assert_eq!(store.cancel_offers().unwrap(), 1);
+    assert!(!store.offer_is_pending(&extra.party.nonce));
+}

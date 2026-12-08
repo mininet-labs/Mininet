@@ -48,7 +48,7 @@ pub use book::{
 pub use error::{Result, StandingError};
 pub use store::{
     Imported, Loaded, StandingStore, StoredVouch, MAX_FUTURE_SKEW_MS, MAX_PENDING_OFFERS,
-    MAX_SEEDS, MAX_VOUCHES,
+    MAX_SEEDS, MAX_VOUCHES, OFFER_TTL_MS,
 };
 pub use vouch::{
     armor, unarmor, VouchBundle, VouchId, VouchOffer, VouchPartial, VouchRevocation,

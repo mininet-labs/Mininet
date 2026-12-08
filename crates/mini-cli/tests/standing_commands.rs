@@ -418,3 +418,67 @@ fn json_errors_use_the_shared_envelope() {
     assert_eq!(refused(&["--home", a.h(), "vouch", "nonsense"]), "usage");
     assert_eq!(refused(&["--home", a.h(), "standing", "nonsense"]), "usage");
 }
+
+#[test]
+fn a_bad_out_path_fails_before_state_changes_and_stored_artifacts_can_be_re_exported() {
+    let dir = tempfile::tempdir().unwrap();
+    let (a, b) = (Home::new(dir.path(), "a"), Home::new(dir.path(), "b"));
+    let (id, bundle) = exchange(dir.path(), &a, &b, "one");
+    json(&["--home", b.h(), "vouch", "import", "--bundle", &bundle]);
+
+    // --out names an existing file: refused up front, so nothing is withdrawn.
+    let existing = file(dir.path(), "bundle-one-exists.txt");
+    std::fs::write(&existing, "x").unwrap();
+    assert_eq!(
+        refused(&["--home", b.h(), "vouch", "revoke", &id, "--out", &existing]),
+        "usage"
+    );
+    let missing_dir = file(dir.path(), "no/such/dir/rev.txt");
+    assert_eq!(
+        refused(&[
+            "--home",
+            b.h(),
+            "vouch",
+            "revoke",
+            &id,
+            "--out",
+            &missing_dir
+        ]),
+        "usage"
+    );
+    assert_eq!(
+        json(&["--home", b.h(), "vouch", "list"])["vouches"][0]["status"],
+        "active",
+        "the failed export did not commit the withdrawal"
+    );
+
+    // A good retry works, and the stored withdrawal can be exported again.
+    let rev1 = file(dir.path(), "rev1.txt");
+    json(&["--home", b.h(), "vouch", "revoke", &id, "--out", &rev1]);
+    let rev2 = file(dir.path(), "rev2.txt");
+    json(&[
+        "--home",
+        b.h(),
+        "vouch",
+        "export-revocation",
+        &id,
+        "--out",
+        &rev2,
+    ]);
+    assert_eq!(
+        std::fs::read_to_string(&rev1).unwrap(),
+        std::fs::read_to_string(&rev2).unwrap()
+    );
+    // And the stored bundle can be re-exported; offers can be cancelled.
+    let again = file(dir.path(), "bundle-again.txt");
+    json(&["--home", a.h(), "vouch", "export", &id, "--out", &again]);
+    assert_eq!(
+        std::fs::read_to_string(&bundle).unwrap(),
+        std::fs::read_to_string(&again).unwrap()
+    );
+    json(&["--home", a.h(), "vouch", "offer"]);
+    assert_eq!(
+        json(&["--home", a.h(), "vouch", "cancel-offers"])["cancelled"],
+        1
+    );
+}
