@@ -716,3 +716,64 @@ fn human_output_says_unknown_plainly_and_help_errors_are_usage_errors() {
     let (code, _) = err_code(&home, &["witness", "bogus"]);
     assert_eq!(code, "usage");
 }
+
+#[test]
+fn a_truncated_equivocation_proof_fails_closed_instead_of_restoring_freshness() {
+    let (id, key, id_text, key_hex) = pinned_fake_witness();
+    let home = tempdir("badproof");
+    ok(
+        &home,
+        &["witness", "trust", "--witness", &id_text, "--key", &key_hex],
+    );
+    ok(
+        &home,
+        &[
+            "witness",
+            "subject",
+            "init",
+            "--witness",
+            &id_text,
+            "--threshold",
+            "1",
+        ],
+    );
+    let kel_hex = ok(&home, &["witness", "subject", "show"])["kel_hex"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let kel = Kel::from_bytes(&decode_hex(&kel_hex)).unwrap();
+    let head = kel.events().len() - 1;
+    let good = receipt_for(&kel, head, &id, &key, 100);
+    ok(
+        &home,
+        &[
+            "witness",
+            "import-receipt",
+            "--receipt",
+            &encode_hex(&good.encode()),
+        ],
+    );
+    let mut lie = good.statement.clone();
+    lie.event_digest = vec![0x1e, 0x20, 9, 9, 9, 9];
+    let conflicting = sign_witness_receipt(lie, &key);
+    ok(
+        &home,
+        &[
+            "witness",
+            "import-receipt",
+            "--receipt",
+            &encode_hex(&conflicting.encode()),
+        ],
+    );
+    assert_eq!(verdict(&home, 100, 5)["verdict"], "duplicity_detected");
+    for entry in std::fs::read_dir(home.join("witness").join("equivocation")).unwrap() {
+        let path = entry.unwrap().path();
+        let bytes = std::fs::read(&path).unwrap();
+        std::fs::write(&path, &bytes[..bytes.len() / 2]).unwrap();
+    }
+    let (code, _) = err_code(
+        &home,
+        &["kel", "freshness", "--now-epoch", "100", "--max-age", "5"],
+    );
+    assert_eq!(code, "witness_state_corrupt");
+}

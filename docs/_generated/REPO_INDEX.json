@@ -3,7 +3,7 @@
     "crates": 103,
     "files": 1456,
     "headings": 4644,
-    "rust_symbols": 18188
+    "rust_symbols": 18192
   },
   "crates": {
     "askama_derive": {
@@ -34949,7 +34949,7 @@
       "title": "use crate::error::{CliError, Result};"
     },
     {
-      "bytes": 52488,
+      "bytes": 55481,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
@@ -34978,9 +34978,9 @@
         "head",
         "per"
       ],
-      "lines": 1330,
+      "lines": 1401,
       "path": "crates/mini-cli/src/witness.rs",
-      "sha256": "5a44f4bd7144ad06fd015aa08b240b2fc30a11c54ca8a9d07788203440f5e9b7",
+      "sha256": "8751b556c382d86cc8799fd5e5d69bfccf9f2352ee6e1dc499e4c6bc7841c622",
       "symbols": [
         {
           "kind": "const",
@@ -35104,218 +35104,233 @@
         },
         {
           "kind": "fn",
-          "line": 237,
+          "line": 249,
           "name": "key_to_hex"
         },
         {
           "kind": "fn",
-          "line": 243,
+          "line": 255,
           "name": "key_from_hex"
         },
         {
           "kind": "fn",
-          "line": 254,
+          "line": 266,
           "name": "trust_path"
         },
         {
           "kind": "fn",
-          "line": 258,
+          "line": 270,
           "name": "load_trust"
         },
         {
           "kind": "fn",
-          "line": 288,
+          "line": 300,
           "name": "save_trust"
         },
         {
           "kind": "fn",
-          "line": 299,
+          "line": 311,
           "name": "resolver"
         },
         {
           "kind": "fn",
-          "line": 303,
+          "line": 315,
           "name": "cmd_trust"
         },
         {
           "kind": "fn",
-          "line": 351,
+          "line": 363,
           "name": "receipts_dir"
         },
         {
           "kind": "fn",
-          "line": 354,
+          "line": 366,
           "name": "proofs_dir"
         },
         {
           "kind": "fn",
-          "line": 358,
+          "line": 370,
           "name": "list_files"
         },
         {
           "kind": "fn",
-          "line": 385,
+          "line": 397,
           "name": "load_receipts"
         },
         {
           "kind": "fn",
-          "line": 397,
+          "line": 409,
           "name": "load_proofs"
         },
         {
           "kind": "enum",
-          "line": 408,
+          "line": 427,
           "name": "Stored"
         },
         {
           "kind": "fn",
-          "line": 417,
+          "line": 436,
           "name": "store_receipt"
         },
         {
           "kind": "fn",
-          "line": 469,
+          "line": 488,
           "name": "receipt_json"
         },
         {
           "kind": "fn",
-          "line": 485,
+          "line": 504,
           "name": "cmd_import_receipt"
         },
         {
           "kind": "fn",
-          "line": 512,
+          "line": 531,
           "name": "subject_path"
         },
         {
           "kind": "fn",
-          "line": 516,
+          "line": 535,
           "name": "save_subject"
         },
         {
           "kind": "fn",
-          "line": 531,
+          "line": 557,
           "name": "load_subject"
         },
         {
           "kind": "fn",
-          "line": 568,
+          "line": 594,
           "name": "require_subject"
         },
         {
           "kind": "fn",
-          "line": 577,
+          "line": 603,
           "name": "subject_result"
         },
         {
           "kind": "fn",
-          "line": 621,
+          "line": 647,
           "name": "stored_receipts_for"
         },
         {
           "kind": "fn",
-          "line": 629,
+          "line": 655,
           "name": "cmd_subject"
         },
         {
           "kind": "fn",
-          "line": 699,
+          "line": 725,
           "name": "dial"
         },
         {
           "kind": "fn",
-          "line": 715,
+          "line": 741,
           "name": "exchange"
         },
         {
           "kind": "fn",
-          "line": 724,
+          "line": 750,
           "name": "rejection_code"
         },
         {
           "kind": "fn",
-          "line": 737,
+          "line": 763,
           "name": "check_receipt_matches_request"
         },
         {
           "kind": "fn",
-          "line": 762,
+          "line": 788,
           "name": "cmd_submit"
         },
         {
           "kind": "fn",
-          "line": 816,
+          "line": 842,
           "name": "cmd_fetch"
         },
         {
           "kind": "fn",
-          "line": 864,
+          "line": 890,
           "name": "serve_one"
         },
         {
           "kind": "fn",
-          "line": 914,
+          "line": 940,
           "name": "cmd_serve"
         },
         {
           "kind": "fn",
-          "line": 981,
+          "line": 1007,
           "name": "cmd_init"
         },
         {
           "kind": "fn",
-          "line": 998,
+          "line": 1024,
           "name": "cmd_status"
         },
         {
           "kind": "fn",
-          "line": 1114,
+          "line": 1140,
           "name": "pin_path"
         },
         {
           "kind": "fn",
-          "line": 1122,
+          "line": 1148,
           "name": "load_pins"
         },
         {
           "kind": "fn",
-          "line": 1133,
+          "line": 1159,
           "name": "freshness_result"
         },
         {
           "kind": "fn",
-          "line": 1193,
+          "line": 1219,
           "name": "cmd_freshness"
         },
         {
           "kind": "fn",
-          "line": 1270,
+          "line": 1296,
           "name": "take_first"
         },
         {
           "kind": "fn",
-          "line": 1277,
+          "line": 1303,
           "name": "flag"
         },
         {
           "kind": "fn",
-          "line": 1288,
+          "line": 1314,
           "name": "flag_multi"
         },
         {
           "kind": "fn",
-          "line": 1296,
+          "line": 1322,
           "name": "bool_flag"
         },
         {
           "kind": "fn",
-          "line": 1306,
+          "line": 1332,
           "name": "no_more"
         },
         {
           "kind": "fn",
-          "line": 1315,
+          "line": 1341,
           "name": "dispatch"
+        },
+        {
+          "kind": "mod",
+          "line": 1358,
+          "name": "tests"
+        },
+        {
+          "kind": "fn",
+          "line": 1362,
+          "name": "an_over_limit_subject_advance_is_refused_and_persisted_state_is_unchanged"
+        },
+        {
+          "kind": "fn",
+          "line": 1385,
+          "name": "concurrent_first_run_key_creation_yields_one_key"
         }
       ],
       "title": "use std::fs::{self, OpenOptions};"
@@ -37954,7 +37969,7 @@
       "title": "use std::path::{Path, PathBuf};"
     },
     {
-      "bytes": 23265,
+      "bytes": 25052,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
@@ -37983,9 +37998,9 @@
         "threshold",
         "tempdir"
       ],
-      "lines": 719,
+      "lines": 780,
       "path": "crates/mini-cli/tests/witness_cli.rs",
-      "sha256": "8be70f040f05b34e6049e1a2fdbe84498a3f9eceb269efd9b7dc70d010b1256d",
+      "sha256": "6e5a5b7660c2485313780d57f442fdbd49d32303a90f37177e930b1060e1eba3",
       "symbols": [
         {
           "kind": "fn",
@@ -38181,6 +38196,11 @@
           "kind": "fn",
           "line": 698,
           "name": "human_output_says_unknown_plainly_and_help_errors_are_usage_errors"
+        },
+        {
+          "kind": "fn",
+          "line": 721,
+          "name": "a_truncated_equivocation_proof_fails_closed_instead_of_restoring_freshness"
         }
       ],
       "title": "use std::io::{BufRead, BufReader};"

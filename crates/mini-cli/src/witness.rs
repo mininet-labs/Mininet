@@ -227,6 +227,18 @@ fn load_witness_key(home: &Path, create: bool) -> Result<Option<(SigningKey, boo
     if !create {
         return Ok(None);
     }
+    // Serialize creation: two first-run processes must not each generate a
+    // key and overwrite one another (that would invalidate a pinned key).
+    let _guard = state_lock(home)?;
+    if let Some(bytes) = read_private(&key_path(home), 32)? {
+        let seed: [u8; 32] = bytes.as_slice().try_into().map_err(|_| {
+            refuse(
+                "witness_state_corrupt",
+                "witness signing seed has wrong length",
+            )
+        })?;
+        return Ok(Some((SigningKey::from_seed(&Zeroizing::new(seed)), false)));
+    }
     let key = SigningKey::generate().map_err(|e| CliError::Identity(e.to_string()))?;
     let seed = Zeroizing::new(key.to_seed_bytes());
     write_private(&key_path(home), seed.as_ref())?;
@@ -397,9 +409,16 @@ fn load_receipts(home: &Path) -> Result<(Vec<WitnessReceipt>, usize)> {
 fn load_proofs(home: &Path) -> Result<Vec<WitnessEquivocationProof>> {
     let mut proofs = Vec::new();
     for bytes in list_files(&proofs_dir(home), "proof", MAX_PROOFS)? {
-        if let Ok(p) = WitnessEquivocationProof::decode(&bytes) {
-            proofs.push(p);
-        }
+        // Fail closed: a proof that cannot be decoded must never silently
+        // discard detected equivocation (the conflicting receipts stay in
+        // the store, and the wrong-head one is ignored by the verdict).
+        let proof = WitnessEquivocationProof::decode(&bytes).map_err(|_| {
+            refuse(
+                "witness_state_corrupt",
+                "a stored equivocation proof is undecodable; refusing to evaluate freshness",
+            )
+        })?;
+        proofs.push(proof);
     }
     Ok(proofs)
 }
@@ -516,6 +535,13 @@ fn subject_path(home: &Path) -> PathBuf {
 fn save_subject(home: &Path, subject: &Controller) -> Result<()> {
     let (current, next) = subject.export_current_and_next_keys_for_storage();
     let kel = subject.kel().to_bytes();
+    // Never publish state this program cannot reload (did-mini bounds a KEL).
+    if Kel::from_bytes(&kel).is_err() {
+        return Err(refuse(
+            "subject_kel_limit",
+            "subject KEL would exceed the maximum event count; persisted state left unchanged",
+        ));
+    }
     let mut out = Zeroizing::new(SUBJECT_MAGIC.to_vec());
     out.extend_from_slice(&(kel.len() as u32).to_be_bytes());
     out.extend_from_slice(&kel);
@@ -1326,4 +1352,49 @@ pub fn dispatch(home: &Path, mut args: Vec<String>, json: bool) -> Result<String
         other => Err(usage(format!("unknown `witness` subcommand: {other:?}"))),
     }?;
     Ok(result.render(json, &format!("witness.{sub}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_over_limit_subject_advance_is_refused_and_persisted_state_is_unchanged() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().to_path_buf();
+        let mut subject = Controller::incept_single().unwrap();
+        subject
+            .appoint_witnesses(vec![Controller::incept_single().unwrap().did()], 1)
+            .unwrap();
+        // 2 events so far; fill to exactly the 1024-event bound.
+        for i in 0..1022u32 {
+            let mut anchor = [0u8; 32];
+            anchor[..4].copy_from_slice(&i.to_be_bytes());
+            subject.interact(vec![anchor]).unwrap();
+        }
+        assert_eq!(subject.kel().events().len(), 1024);
+        save_subject(&home, &subject).unwrap();
+        subject.interact(vec![[9u8; 32]]).unwrap();
+        let err = save_subject(&home, &subject).unwrap_err();
+        assert_eq!(err.error_code(), "subject_kel_limit");
+        let reloaded = load_subject(&home).unwrap().unwrap();
+        assert_eq!(reloaded.kel().events().len(), 1024);
+    }
+
+    #[test]
+    fn concurrent_first_run_key_creation_yields_one_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().to_path_buf();
+        let handles: Vec<_> = (0..8)
+            .map(|_| {
+                let h = home.clone();
+                std::thread::spawn(move || {
+                    let (k, _) = load_witness_key(&h, true).unwrap().unwrap();
+                    key_to_hex(&k.verifying_key())
+                })
+            })
+            .collect();
+        let keys: Vec<String> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+        assert!(keys.windows(2).all(|w| w[0] == w[1]), "{keys:?}");
+    }
 }
