@@ -106,6 +106,7 @@ members = [
     "crates/mini-search-federation-net",
     "crates/mini-storage-fraud",
     "crates/mini-claim-transport",
+    "crates/mini-v3-wallet",
     "crates/mini-shielded-verify",
     "crates/mini-mesh",
 ]

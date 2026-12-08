@@ -3699,6 +3699,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "mini-v3-wallet"
+version = "0.0.1"
+dependencies = [
+ "did-mini",
+ "mini-crypto",
+ "mini-durable",
+ "mini-fee-policy",
+ "mini-payment-intent",
+ "mini-private-payment",
+ "mini-value",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "mini-value"
 version = "0.0.1"
 dependencies = [

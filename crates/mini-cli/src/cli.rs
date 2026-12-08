@@ -178,6 +178,7 @@ fn dispatch(home: &Path, store_path: &Path, mut args: Vec<String>, json: bool) -
         "installer" => dispatch_installer(home, store_path, args, json),
         "windows" => dispatch_windows(args, json),
         "witness" => witness::dispatch(home, args, json),
+        "v3" => crate::v3::dispatch(home, args, json),
         "selftest" => dispatch_selftest(args, json),
         other => Err(CliError::Usage(format!("unknown command: {other:?}"))),
     }

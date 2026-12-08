@@ -157,7 +157,7 @@ Tor and blocks direct connections, so these make the one anonymous path real and
 | 11 | Fix the stale-doc list in section 4 (new superseding decision entries, STATUS corrections, `CLAUDE.md` refresh) so testers and future sessions start from true statements. | Section 4. | S |
 | 12 | Native Linux build and package of the desktop client, with UPnP and listen defaults off. | Windows-first source; only Windows packaging. | M |
 | 13 | A node binary for consensus/validation (follower first). | No binary links `mini-consensus`. | L |
-| 14 | Wallet command and service for the V3 path (intent journal, claim fetch, fee registry), after the audit gates. | Six V3 crates unreachable. | L |
+| 14 | Wallet command and service for the V3 path (intent journal, claim fetch, fee registry), after the audit gates. | Six V3 crates unreachable. **Partly done (D-0620):** `mini-v3-wallet` / `mini v3 ...` runs intent, claim, fee, claim-file import and scan on a simulated ledger (files only: no transport, no chain edge); no service, finality, live-network registry or change outputs yet. | L |
 | 15 | Personhood: an evidence store, vouch commands and a real `standing` for votes and airdrop. | Hard-coded `Standing::Full` at `crates/mini-app-service/src/lib.rs:338`. | L |
 | 16 | `mini search` over the existing query/ranker/federation crates. | Partial (D-0660): local index/query/explain and optional one-peer TCP query from the `mini` CLI over intake material; no crawler, daemon, discovery or UI. | L |
 | 17 | A process for `mini-witness-service` and KEL freshness exposure. | No binary. | M |

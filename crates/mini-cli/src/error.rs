@@ -78,6 +78,9 @@ pub enum CliError {
     /// A `mini search ...` operation failed (local index, query, or the
     /// optional federated peer exchange).
     Search(String),
+    /// The `mini-v3-wallet` process (BETA V3 test wallet, `mini v3 ...`)
+    /// failed; carries the wallet's own `code: message`.
+    V3Wallet(String),
     /// The command line itself was malformed (missing/unknown flag, wrong
     /// argument count).
     Usage(String),
@@ -116,6 +119,7 @@ impl fmt::Display for CliError {
             CliError::Intake(e) => write!(f, "intake error: {e}"),
             CliError::Witness { message, .. } => write!(f, "witness error: {message}"),
             CliError::Search(e) => write!(f, "search error: {e}"),
+            CliError::V3Wallet(e) => write!(f, "v3 wallet error: {e}"),
             CliError::Usage(e) => write!(f, "usage error: {e}"),
         }
     }
@@ -148,6 +152,7 @@ impl CliError {
             CliError::Intake(_) => "intake",
             CliError::Witness { code, .. } => code,
             CliError::Search(_) => "search",
+            CliError::V3Wallet(_) => "v3_wallet",
             CliError::Usage(_) => "usage",
         }
     }

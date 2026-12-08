@@ -97,6 +97,31 @@ conversion right into production MINI. It cannot buy governance/review/release/
 personhood authority through this crate because those dependencies and APIs do
 not exist here.
 
+### V3 private-payment test wallet — `mini v3` / `mini-v3-wallet` (D-0620)
+
+The V3 private-payment stack (`mini-private-payment`, `mini-payment-intent`,
+`mini-fee-policy`) was library-only
+until D-0620: no binary ran it. `mini v3 ...` (which launches the separate
+`mini-v3-wallet` binary; the `mini` CLI itself never links the value layer) now
+runs one real slice end to end, **on a simulated local ledger with test value
+only**:
+
+- journaled payment intents (sealed, rollback-anchored, crash-safe; idempotent
+  operation ids; a repeated or conflicting invoice cannot become a second payment);
+- build and verify a V3 claim priced by the local fee registry (`mini v3 fees`);
+- `submit`, then `claim export` to a file and `receive import --file` in the
+  recipient's home (the claim moves as a file; there is no transport and the
+  binary has no chain dependency); the recipient verifies the file and recognises
+  payments by view key; `status`, `intent show`, `history`.
+
+What it is **not**: there is no chain, membership check, consensus or finality, so
+an intent never leaves `Submitted`; the fee registry cannot run on a live network
+yet and the table here is uncalibrated and local; funding is exact-fit (no change
+output) and received notes are not re-spendable; wallet secrets are stored
+unencrypted and the rollback anchor is a same-disk file; it is not anonymous; it
+is not in the Windows package. It is unaudited and real-value use stays NO-GO
+(D-0037/D-0047, #72). Outputs are labelled accordingly.
+
 ## How to participate
 
 Use [`BETA_OPEN.md`](BETA_OPEN.md) for concrete one-phone, two-phone,
