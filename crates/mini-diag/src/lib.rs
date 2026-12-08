@@ -116,6 +116,35 @@ pub enum ErrorClass {
     Other,
 }
 
+/// Which way a public delivery went.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Direction {
+    Send,
+    Receive,
+}
+
+/// How a public delivery ended. Never who it was with or what it carried.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeliveryOutcome {
+    Delivered,
+    /// The peer, the admission gate or a price ceiling refused it.
+    Rejected,
+    /// The peer could not be reached or the exchange failed.
+    Unavailable,
+    /// A stop request ended it.
+    Interrupted,
+}
+
+/// Which beta-wallet operation committed or failed. Never amounts or accounts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WalletOp {
+    Register,
+    Policy,
+    Grant,
+    Approval,
+    Transfer,
+}
+
 /// Everything that can be recorded. Closed on purpose: adding a variant is a
 /// reviewed edit to this file, which is where the privacy review happens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -149,6 +178,14 @@ pub enum Event {
     Error {
         subsystem: Subsystem,
         class: ErrorClass,
+    },
+    Delivery {
+        direction: Direction,
+        outcome: DeliveryOutcome,
+    },
+    WalletCommit {
+        op: WalletOp,
+        ok: bool,
     },
 }
 
@@ -213,6 +250,32 @@ impl fmt::Display for Event {
                     StopReason::Owner => "owner",
                     StopReason::Failure => "failure",
                 }
+            ),
+            Event::Delivery { direction, outcome } => write!(
+                f,
+                "delivery direction={} outcome={}",
+                match direction {
+                    Direction::Send => "send",
+                    Direction::Receive => "receive",
+                },
+                match outcome {
+                    DeliveryOutcome::Delivered => "delivered",
+                    DeliveryOutcome::Rejected => "rejected",
+                    DeliveryOutcome::Unavailable => "unavailable",
+                    DeliveryOutcome::Interrupted => "interrupted",
+                }
+            ),
+            Event::WalletCommit { op, ok } => write!(
+                f,
+                "wallet_commit op={} ok={}",
+                match op {
+                    WalletOp::Register => "register",
+                    WalletOp::Policy => "policy",
+                    WalletOp::Grant => "grant",
+                    WalletOp::Approval => "approval",
+                    WalletOp::Transfer => "transfer",
+                },
+                u8::from(*ok)
             ),
             Event::Error { subsystem, class } => write!(
                 f,
@@ -312,6 +375,30 @@ mod tests {
         }
         for b in [Bucket::Zero, Bucket::One, Bucket::Few, Bucket::Many] {
             v.push(Event::WithdrawalsApplied { count: b });
+        }
+        for d in [Direction::Send, Direction::Receive] {
+            for o in [
+                DeliveryOutcome::Delivered,
+                DeliveryOutcome::Rejected,
+                DeliveryOutcome::Unavailable,
+                DeliveryOutcome::Interrupted,
+            ] {
+                v.push(Event::Delivery {
+                    direction: d,
+                    outcome: o,
+                });
+            }
+        }
+        for op in [
+            WalletOp::Register,
+            WalletOp::Policy,
+            WalletOp::Grant,
+            WalletOp::Approval,
+            WalletOp::Transfer,
+        ] {
+            for ok in [false, true] {
+                v.push(Event::WalletCommit { op, ok });
+            }
         }
         for c in [
             ErrorClass::Io,
