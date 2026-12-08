@@ -2184,7 +2184,9 @@ the top development priority.
   `mini-lexical-index` -> `mini-ranker` with the per-signal explanation shown,
   supports the global `--json` envelope, and can optionally ask ONE named
   peer over real TCP (the F6 anonymous path, requires `--peer` plus the
-  explicit `--peer-sees-query` acknowledgement) and merge its answer as
+  explicit `--peer-sees-query` and `--peer-unauthenticated` acknowledgements;
+  the responder is NOT authenticated, so an on-path attacker could receive the
+  query text) and merge its answer as
   `remote-unverified` claims. Every local hit is re-verified against the
   intake store before display (a checksum-valid but poisoned entry fails the
   query closed). **Not built:** crawling or web search (documents use a

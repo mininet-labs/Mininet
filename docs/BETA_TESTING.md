@@ -167,7 +167,10 @@ does not crawl the web and says nothing about whether a note is true.
    `mini intake advance <id> under-review` then `accepted` for what B is
    willing to share, then `mini search serve --addr 0.0.0.0:7700
    --accept-anonymous-queries` (answers one query then exits). On A,
-   `mini search query "word" --peer B-IP:7700 --peer-sees-query`.
+   `mini search query "word" --peer B-IP:7700 --peer-sees-query
+   --peer-unauthenticated`. The peer is an UNAUTHENTICATED responder: its
+   identity is not verified, so an on-path attacker could receive your
+   query text; the second flag acknowledges this.
    **B sees your exact query text and A is not hidden** (no private
    retrieval). B's hits are labelled `remote-unverified`. Use a numeric
    address; no DNS lookup is done.

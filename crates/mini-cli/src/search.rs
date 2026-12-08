@@ -74,6 +74,20 @@ use crate::json::{CommandResult, JsonValue};
 const MAGIC: &[u8] = b"MININET-SEARCH-INDEX\x01";
 /// Hard ceiling on the persisted index file read back into memory.
 const MAX_INDEX_FILE_BYTES: u64 = 64 * 1024 * 1024;
+
+/// The write-side size limit. Tests may lower it through
+/// `MINI_SEARCH_TEST_MAX_INDEX_BYTES` (debug builds only); it can only lower
+/// the limit, never raise it past what loading accepts.
+fn max_index_file_bytes() -> u64 {
+    #[cfg(debug_assertions)]
+    if let Some(v) = std::env::var("MINI_SEARCH_TEST_MAX_INDEX_BYTES")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+    {
+        return v.min(MAX_INDEX_FILE_BYTES);
+    }
+    MAX_INDEX_FILE_BYTES
+}
 /// At most this many documents are indexed; more is refused, not truncated.
 pub(crate) const MAX_DOCUMENTS: usize = 4096;
 /// Per-document ceiling on source bytes tokenized; the rest is not indexed
@@ -295,13 +309,21 @@ impl Built {
     }
 }
 
-fn build_from_derived(mut docs: Vec<Derived>) -> Result<Built> {
+fn build_from_derived(docs: Vec<Derived>) -> Result<Built> {
     if docs.len() > MAX_DOCUMENTS {
         return Err(serr(format!(
             "refusing to index more than {MAX_DOCUMENTS} documents"
         )));
     }
-    docs.sort_by_key(|d| d.entry.intake_id.to_bytes());
+    // IndexBuilder::build() orders documents by URL-ID bytes and
+    // decode_index() requires entries to match that order positionally.
+    let mut keyed = Vec::with_capacity(docs.len());
+    for d in docs {
+        let id = url_id(&locator(&d.entry.intake_id)?);
+        keyed.push((id.0.to_bytes(), d));
+    }
+    keyed.sort_by(|a, b| a.0.cmp(&b.0));
+    let docs: Vec<Derived> = keyed.into_iter().map(|(_, d)| d).collect();
     let mut builder = IndexBuilder::new();
     let mut entries = Vec::with_capacity(docs.len());
     for d in docs {
@@ -590,7 +612,16 @@ pub fn cmd_index(home: &Path, ids: &[String]) -> Result<CommandResult> {
     let (docs, skipped_state, skipped_unreadable) = derive_all(&backend, envelopes, indexable)?;
     let truncated = docs.iter().filter(|d| d.entry.truncated).count();
     let built = build_from_derived(docs)?;
-    mini_durable::atomic_replace(&index_path(home), &encode_index(&built))
+    let encoded = encode_index(&built);
+    if encoded.len() as u64 > max_index_file_bytes() {
+        return Err(serr(format!(
+            "encoded index is {} bytes, over the {} byte load limit; the previous index (if any) \
+             was kept. Index fewer or smaller documents with `--intake ID`",
+            encoded.len(),
+            max_index_file_bytes()
+        )));
+    }
+    mini_durable::atomic_replace(&index_path(home), &encoded)
         .map_err(|e| CliError::Io(e.to_string()))?;
     let seg = hex(&built.segment_id().0.to_bytes());
     let human = format!(
@@ -741,7 +772,7 @@ fn ask_peer(
     remote_query(&mut bearer, &mut chan, query, &profile(), max_results).map_err(|e| e.to_string())
 }
 
-/// `mini search query <text> [--max N] [--now-ms MS] [--peer ADDR --peer-sees-query]`
+/// `mini search query <text> [--max N] [--now-ms MS] [--peer ADDR --peer-sees-query --peer-unauthenticated]`
 pub fn cmd_query(home: &Path, opts: &QueryOptions<'_>) -> Result<CommandResult> {
     let q = validate_query(opts.query)?;
     if opts.max_results == 0 || opts.max_results > MAX_QUERY_RESULTS {
@@ -766,7 +797,9 @@ pub fn cmd_query(home: &Path, opts: &QueryOptions<'_>) -> Result<CommandResult> 
         &profile,
         &parsed,
         opts.now_ms,
-        opts.max_results as usize,
+        // Rank every document, then apply the limit after suppression so
+        // ineligible hits cannot crowd eligible ones out.
+        built.entries.len().max(1),
     )
     .map_err(serr)?;
 
@@ -805,6 +838,7 @@ pub fn cmd_query(home: &Path, opts: &QueryOptions<'_>) -> Result<CommandResult> 
         review.insert(key, envelope.review_state());
         verified.push(r);
     }
+    verified.truncate(opts.max_results as usize);
     merged = verified;
 
     let mut peer_outcome = None;

@@ -441,6 +441,20 @@ fn dispatch_search(home: &Path, mut args: Vec<String>, json: bool) -> Result<Str
                 extract_u64_flag(&mut args, "--now-ms")?.unwrap_or_else(crate::sequence::now_ms);
             let peer = extract_flag(&mut args, "--peer");
             let ack = extract_bool_flag(&mut args, "--peer-sees-query");
+            let unauth = extract_bool_flag(&mut args, "--peer-unauthenticated");
+            if peer.is_some() && ack && !unauth {
+                return Err(CliError::Usage(
+                    "--peer connects to an UNAUTHENTICATED responder: the peer's identity is not \
+                     verified, so an on-path attacker could receive your query text; pass \
+                     --peer-unauthenticated to acknowledge this"
+                        .to_string(),
+                ));
+            }
+            if peer.is_none() && unauth {
+                return Err(CliError::Usage(
+                    "--peer-unauthenticated requires --peer".to_string(),
+                ));
+            }
             if peer.is_some() && !ack {
                 return Err(CliError::Usage(
                     "--peer sends your exact query text to that peer (this is not private \

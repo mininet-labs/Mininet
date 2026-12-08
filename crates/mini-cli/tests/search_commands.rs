@@ -300,6 +300,7 @@ fn query_peer(h: &Home, addr: &str, q: &str) -> serde_json::Value {
             "--peer",
             addr,
             "--peer-sees-query",
+            "--peer-unauthenticated",
         ]));
         let refused = j["peer"]["error"]
             .as_str()
@@ -378,6 +379,19 @@ fn peer_requires_explicit_acknowledgement_and_is_never_contacted_without_it() {
     assert!(e.contains("--peer-sees-query"), "{e}");
     let e = h.err(&["search", "query", "ownership", "--peer-sees-query"]);
     assert!(e.contains("requires --peer"), "{e}");
+    // The peer is an unauthenticated responder: a second acknowledgement is
+    // required, and nothing is dialled without it.
+    let e = h.err(&[
+        "search",
+        "query",
+        "ownership",
+        "--peer",
+        &addr,
+        "--peer-sees-query",
+    ]);
+    assert!(e.contains("--peer-unauthenticated"), "{e}");
+    let e = h.err(&["search", "query", "ownership", "--peer-unauthenticated"]);
+    assert!(e.contains("requires --peer"), "{e}");
     // A purely local query never dials anything either.
     h.ok(&["search", "query", "ownership", "--now-ms", NOW]);
     assert!(
@@ -404,6 +418,7 @@ fn non_numeric_peer_is_reported_without_dns_and_local_results_survive() {
         "--peer",
         "example.invalid:9",
         "--peer-sees-query",
+        "--peer-unauthenticated",
     ]));
     assert_eq!(j["peer"]["ok"], false);
     assert!(j["peer"]["error"].as_str().unwrap().contains("numeric"));
@@ -446,6 +461,7 @@ fn assert_peer_rejected(addr: &str) {
         "--peer",
         addr,
         "--peer-sees-query",
+        "--peer-unauthenticated",
     ]));
     assert_eq!(j["peer"]["ok"], false, "{j}");
     assert_eq!(j["peer"]["remote_results"], 0);
@@ -533,4 +549,49 @@ fn a_raw_non_handshake_client_cannot_make_serve_answer() {
     drop(stream);
     let result = handle.join().unwrap();
     assert!(result.is_err(), "serve must not report success: {result:?}");
+}
+
+#[test]
+fn many_documents_index_in_url_id_order_and_stay_loadable() {
+    let h = Home::new();
+    for i in 0..12 {
+        let id = h.intake(
+            &format!("doc{i}.txt"),
+            &format!("short note number{i} alpha"),
+        );
+        h.accept(&id);
+    }
+    let out = h.ok(&["search", "index"]);
+    assert!(out.contains("indexed 12 documents"), "{out}");
+    h.ok(&["search", "status"]);
+    h.ok(&["search", "verify"]);
+    let j = json(&h.ok(&[
+        "--json", "search", "query", "alpha", "--now-ms", NOW, "--max", "20",
+    ]));
+    assert_eq!(j["results"].as_array().unwrap().len(), 12);
+}
+
+#[test]
+fn result_limit_applies_after_suppressing_ineligible_documents() {
+    let h = Home::new();
+    let a = h.intake(
+        "a.md",
+        "# Ownership\nownership ownership ownership ownership",
+    );
+    let b = h.intake("b.txt", "a single mention of ownership here");
+    h.accept(&a);
+    h.accept(&b);
+    h.ok(&["search", "index"]);
+    h.ok(&["intake", "advance", &a, "superseded"]);
+    let j = json(&h.ok(&[
+        "--json",
+        "search",
+        "query",
+        "ownership",
+        "--now-ms",
+        NOW,
+        "--max",
+        "1",
+    ]));
+    assert_eq!(j["results"].as_array().unwrap().len(), 1, "{j}");
 }
