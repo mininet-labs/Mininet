@@ -49,7 +49,11 @@ fn v3_forwards_home_json_and_arguments_to_the_wallet_process() {
     let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
     let dir = tempfile::tempdir().unwrap();
     let binary = install(dir.path(), true);
-    let out = mini(&binary, &["--json", "--home", "/h", "v3", "intent", "list"]);
+    // `mini` takes a maintenance lease under --home before dispatching, so the
+    // home must be creatable by whoever runs the test (not a fixed root path).
+    let home = dir.path().join("home");
+    let home = home.to_str().unwrap();
+    let out = mini(&binary, &["--json", "--home", home, "v3", "intent", "list"]);
     assert!(
         out.status.success(),
         "mini v3 failed: status {:?}\nstdout: {}\nstderr: {}",
@@ -59,12 +63,12 @@ fn v3_forwards_home_json_and_arguments_to_the_wallet_process() {
     );
     assert_eq!(
         String::from_utf8_lossy(&out.stdout).trim(),
-        "ARGS:--home /h --json intent list"
+        format!("ARGS:--home {home} --json intent list")
     );
-    let human = mini(&binary, &["--home", "/h", "v3", "status"]);
+    let human = mini(&binary, &["--home", home, "v3", "status"]);
     assert_eq!(
         String::from_utf8_lossy(&human.stdout).trim(),
-        "ARGS:--home /h status"
+        format!("ARGS:--home {home} status")
     );
 }
 
