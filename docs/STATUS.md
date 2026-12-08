@@ -35,7 +35,7 @@ plus suffix) from one named peer over the existing encrypted TCP state-sync tran
 verifies every `>2/3` certificate against an operator-pinned validator set and re-executes
 every block, then persists the verified head durably (archive plus a head record; a
 restored-older archive fails closed). It is a **follower, not a validator**: it holds no
-validator key and signs nothing. Tested across separate processes, including forged
+validator key and signs nothing. `serve` has a 4-connection admission limit and 5 s/20 s deadlines (a stalled client does not block a follower) but is not flood-proof. Tested across separate processes, including forged
 certificate, same-key fork, stale peer and local-rollback cases, on a loopback devnet with
 public test seeds. **Not built:** a validator mode, validator-set changes, KEL freshness or
 revocation (the stale-KEL gap stands), multi-peer sourcing, discovery, service wrapper,

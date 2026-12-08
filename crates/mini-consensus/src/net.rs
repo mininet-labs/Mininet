@@ -230,6 +230,29 @@ pub fn fetch_state_sync_over_tcp(
     StateSyncResponse::from_wire_bytes(&plaintext)
 }
 
+/// Serve one state-sync request on an ALREADY ACCEPTED `stream`, with
+/// `io_timeout` applied to every read and write (including the handshake). The
+/// host owns accept policy, concurrency limits and any absolute per-connection
+/// deadline (for example by shutting the socket down from a watchdog); this
+/// function alone does not bound a peer that trickles bytes within each timeout.
+pub fn serve_state_sync_stream(
+    archive: &ConsensusArchive,
+    stream: TcpStream,
+    io_timeout: Duration,
+) -> Result<()> {
+    configure_state_sync_stream(&stream, io_timeout)?;
+    let mut bearer = TcpBearer::from_stream(stream)?;
+    let hello = bearer.recv()?;
+    let (mut channel, hello_response) = Responder::respond(&hello)?;
+    bearer.send(&hello_response)?;
+    let sealed_request = bearer.recv()?;
+    let plaintext = channel.open(&sealed_request, STATE_SYNC_AAD)?;
+    let request = StateSyncRequest::from_wire_bytes(&plaintext)?;
+    let response = archive.response(request)?;
+    bearer.send(&channel.seal(&response.to_wire_bytes()?, STATE_SYNC_AAD)?)?;
+    Ok(())
+}
+
 /// Serve one bounded state-sync request from a local non-authoritative archive.
 /// The encrypted, anonymous transport does not authenticate the peer; it does
 /// not need to, because the receiver independently verifies every payload.

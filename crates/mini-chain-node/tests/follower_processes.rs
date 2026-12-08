@@ -418,6 +418,29 @@ fn an_archive_replaced_by_a_conflicting_one_at_the_same_height_fails_closed() {
 }
 
 #[test]
+fn stalled_raw_tcp_clients_do_not_block_a_real_follower() {
+    let tmp = TempDir::new().unwrap();
+    let (prod, trust) = produce(tmp.path(), "honest", 2, &[]);
+    // 3 stalled peers + a follower's 2 connections.
+    let server = serve(&prod, 5);
+    let stalled: Vec<std::net::TcpStream> = (0..3)
+        .map(|_| std::net::TcpStream::connect(&server.addr).unwrap())
+        .collect();
+    let started = std::time::Instant::now();
+    let fstate = tmp.path().join("follower");
+    let out = follow(&fstate, &trust, &server.addr);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(field(&out, "verified_after"), "2");
+    // Well under the 5 s per-operation timeout the stalled peers sit in.
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(4),
+        "follower waited behind stalled peers: {:?}",
+        started.elapsed()
+    );
+    drop(stalled);
+}
+
+#[test]
 fn devnet_rejects_seed_ranges_that_overflow_instead_of_panicking() {
     let tmp = TempDir::new().unwrap();
     for (validators, seed) in [("7", "200"), ("1", "1000")] {

@@ -8,13 +8,16 @@
 //! ```
 
 use std::io::Write;
-use std::net::{SocketAddr, TcpListener, ToSocketAddrs};
+use std::net::{Shutdown, SocketAddr, TcpListener, ToSocketAddrs};
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc;
 use std::time::Duration;
 
 use mini_chain_node::{hex, open_archive, unhex, Follower, NodeError, Trust};
-use mini_consensus::net::serve_state_sync_over_tcp;
+use mini_consensus::net::serve_state_sync_stream;
+use mini_consensus::ConsensusArchive;
 
 struct Args(Vec<String>);
 
@@ -64,6 +67,54 @@ fn resolve(addr: &str) -> Result<SocketAddr, NodeError> {
         .map_err(|e| NodeError::Usage(format!("bad address {addr:?}: {e}")))?
         .next()
         .ok_or_else(|| NodeError::Usage(format!("address {addr:?} resolved to nothing")))
+}
+
+/// At most this many connections are served at once; further ones are closed
+/// immediately (admission limit), so idle or stalled peers cannot queue honest
+/// followers behind them beyond this many slots.
+const MAX_CONCURRENT: usize = 4;
+/// Per read/write timeout, handshake included.
+const IO_TIMEOUT: Duration = Duration::from_secs(5);
+/// Absolute lifetime of one connection; a watchdog shuts the socket down.
+const CONNECTION_DEADLINE: Duration = Duration::from_secs(20);
+
+fn serve_loop(
+    archive: &ConsensusArchive,
+    listener: &TcpListener,
+    connections: Option<u64>,
+) -> Result<(), NodeError> {
+    let active = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        let mut accepted = 0u64;
+        while connections.is_none_or(|n| accepted < n) {
+            let Ok((stream, _)) = listener.accept() else {
+                continue;
+            };
+            accepted += 1;
+            if active.fetch_add(1, Ordering::SeqCst) >= MAX_CONCURRENT {
+                active.fetch_sub(1, Ordering::SeqCst);
+                eprintln!("serve: at capacity, connection refused");
+                continue; // dropping the stream closes it
+            }
+            let active = &active;
+            scope.spawn(move || {
+                let (done_tx, done_rx) = mpsc::channel::<()>();
+                if let Ok(killer) = stream.try_clone() {
+                    std::thread::spawn(move || {
+                        if done_rx.recv_timeout(CONNECTION_DEADLINE).is_err() {
+                            let _ = killer.shutdown(Shutdown::Both);
+                        }
+                    });
+                }
+                if let Err(e) = serve_state_sync_stream(archive, stream, IO_TIMEOUT) {
+                    eprintln!("serve: connection failed: {e}");
+                }
+                let _ = done_tx.send(());
+                active.fetch_sub(1, Ordering::SeqCst);
+            });
+        }
+    });
+    Ok(())
 }
 
 fn run(argv: Vec<String>) -> Result<(), NodeError> {
@@ -149,15 +200,7 @@ fn run(argv: Vec<String>) -> Result<(), NodeError> {
                 .map_err(|e| NodeError::Transport(e.to_string()))?;
             println!("listening={local}");
             let _ = std::io::stdout().flush();
-            // Sequential, one connection at a time: no DoS hardening (see docs).
-            let mut served = 0u64;
-            while connections.is_none_or(|n| served < n) {
-                served += 1;
-                if let Err(e) = serve_state_sync_over_tcp(&archive, &listener) {
-                    eprintln!("serve: connection failed: {e}");
-                }
-            }
-            Ok(())
+            serve_loop(&archive, &listener, connections)
         }
         other => Err(NodeError::Usage(format!("unknown command {other:?}"))),
     }

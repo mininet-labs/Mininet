@@ -217,7 +217,7 @@ mini-chain-node follow --state ./chain-state --trust ./trust --peer 203.0.113.5:
 mini-chain-node follow --state ./chain-state --trust ./trust --peer HOST:PORT --interval-secs 30
 # What have I verified? (works offline, re-verifies the stored chain)
 mini-chain-node status --state ./chain-state --trust ./trust
-# Serve what you verified to someone else (sequential, not hardened against floods).
+# Serve what you verified to someone else (at most 4 connections at once, 5 s I/O timeout, 20 s per connection; a determined flood of idle connections can still crowd honest followers out, so do not expose it to untrusted networks).
 mini-chain-node serve --state ./chain-state --listen 0.0.0.0:7700
 ```
 
