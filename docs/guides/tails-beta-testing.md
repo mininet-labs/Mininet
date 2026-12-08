@@ -186,6 +186,20 @@ Tails, keep the directory in the persistent volume only if you want it to
 survive a reboot; otherwise use a path in the amnesic filesystem and it is gone
 at shutdown.
 
+### Delivery and wallet diagnostics, and the offline self-test
+
+Beyond the node, a beta build of the app service
+(`cargo build -p mini-app-service --features beta-diagnostics`) records
+delivery outcomes (send or receive: delivered, rejected, unavailable,
+interrupted) and beta-wallet commits (which operation, succeeded or not) in the
+same closed vocabulary, only when `MININET_BETA_DIAGNOSTICS_DIR` is set. No
+peer, object, account, amount or error text is recorded. A production build
+ignores the variable.
+
+`mini selftest anonymity` runs three offline checks (onion-address round trip,
+typo refusal, diagnostics vocabulary). It starts no Tor and no node; a pass is
+not evidence of anonymity, only that the offline pieces are intact.
+
 ## 8. Reporting
 
 Use a public issue only for findings that do not endanger anyone. A finding

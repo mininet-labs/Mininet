@@ -112,7 +112,7 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
     (
         "mini-diag",
         Coverage::Gap {
-            reason: "beta-only, opt-in local diagnostics (D-0579): the writer is not compiled into a production build, so a production self-test has nothing to run; its checks live in its own tests and in the beta binary tests",
+            reason: "beta-only, opt-in local diagnostics (D-0579): the `anonymity` area checks only that events stay in the closed vocabulary; the writer is not compiled into a production build, so its file handling is covered by its own tests and the beta binary tests",
         },
     ),
     (
@@ -375,9 +375,8 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
     ),
     (
         "mini-anon",
-        Coverage::Gap {
-            reason: "anonymous public-node foundation is owner-enabled and default-offline; meaningful checks need a live Tor client and real onion service, which a self-test must not start",
-        },
+        // Offline address codec only: nothing here starts Tor or the node.
+        Coverage::Exercised { area: "anonymity" },
     ),
     (
         "mini-transport-security",

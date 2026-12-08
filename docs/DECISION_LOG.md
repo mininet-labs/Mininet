@@ -27160,3 +27160,18 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** A wallet-side transport (if ever wanted) must be decided separately without a chain edge; a finality-view service so `reconcile` can reach terminal states; change outputs and ledger import of received notes; a persistent, externally backed anchor; passphrase-protected secrets (backlog item 8); packaging; a node-side registry hook once consensus builds a verifier per block.
 
 **Supersedes / superseded by:** extends D-0573, D-0574, D-0575 (adds the first binary that runs them); supersedes nothing.
+### D-0580 — Extend beta diagnostics to public delivery and the beta wallet; add an offline `anonymity` self-test area  ·  *Accepted for implementation; not audited; coarse events only*
+
+**Decision:** (1) `mini-diag` gains two reviewed `Event` variants, `Delivery { direction, outcome }` (send or receive; delivered, rejected, unavailable, interrupted) and `WalletCommit { op, ok }` (register, policy, grant, approval, transfer; succeeded or not). They carry no peer, object, account, amount or error text. (2) `mini-app-service` records them where the outcome is already decided (`attempt_delivery`, the receive step in `poll_delivery`, and the beta-wallet journal commit); the new `beta-diagnostics` feature forwards `mini-diag/beta`, and the `mininet-app-service` binary installs a recorder only when built with it **and** `MININET_BETA_DIAGNOSTICS_DIR` is set. A production build does not read the variable. Error propagation in the wallet commit path is unchanged. (3) `mini-selftest` gains an `anonymity` area with three offline checks: an onion address round-trips, a one-character typo is refused, and diagnostics events stay inside the closed vocabulary.
+
+**Reason:** Beta testers need to see whether delivery and wallet operations succeed or are refused without any production logging and without identifiers, and need one command that tells them the offline pieces of the anonymity stack are intact before they spend time on a Tails run.
+
+**Constitutional impact:** Directive 14 (a closed event type instead of free-text logging) and Directive 16 (limits stated). No Tier-F row touched, no voice/value dependency edge (`mini-app-service` already depends on the beta wallet crates; `mini-diag` has no dependencies), no new cryptography.
+
+**Implementation status:** Implemented with the vocabulary test extended to every new variant, the existing `mini-app-service` suite passing with the feature on, and `mini selftest anonymity` passing in a production build. Not yet wired: storage-guard level changes, sync connect classes, the delivery admission gate's challenge-versus-refuse split, `mini-desktop`, and the `mini` CLI. The `anonymity` checks start no Tor, no onion service and no node: a pass says the offline codec and vocabulary are intact and says nothing about anonymity on a network.
+
+**Failure point:** Counts and relative timing of delivery and wallet events still say something about a machine's activity; protection is beta-only, local-only, opt-in, bounded and deletable. A packager who builds production with `--all-features` would ship the writer; the CI guard checks the default graph only. The self-test can read as more than it proves; its detail text and this entry say what it does not cover.
+
+**Required follow-up:** Wire the remaining surfaces named above through the same closed enum; a real Tails run of the runbook to produce actual evidence; external privacy review of the vocabulary.
+
+**Supersedes / superseded by:** extends D-0579; supersedes nothing.

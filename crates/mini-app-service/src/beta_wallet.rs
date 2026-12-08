@@ -88,6 +88,21 @@ fn derive_slot(
     })
 }
 
+/// The diagnostics class of a journaled wallet operation (never its content).
+fn wallet_op(kind: u8) -> mini_diag::WalletOp {
+    if kind == KIND_REGISTER {
+        mini_diag::WalletOp::Register
+    } else if kind == KIND_POLICY {
+        mini_diag::WalletOp::Policy
+    } else if kind == KIND_GRANT {
+        mini_diag::WalletOp::Grant
+    } else if kind == KIND_APPROVAL {
+        mini_diag::WalletOp::Approval
+    } else {
+        mini_diag::WalletOp::Transfer
+    }
+}
+
 pub(crate) fn input_digest(kind: &[u8], parts: &[&[u8]]) -> [u8; 32] {
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"mininet/beta/operation-input/v1");
@@ -292,10 +307,16 @@ impl<V: IdentityVault> Core<V> {
         operation_id: &str,
         record: Record,
     ) -> Result<Reply, ServiceError> {
-        beta_journal::write_pending(&self.beta_ops, operation_id, &record)?;
-        let receipt =
-            beta_journal::complete(&self.beta_ops, &mut self.store, operation_id, &record)?;
-        Ok(Self::beta_reply_from(&receipt))
+        let op = wallet_op(record.kind);
+        let committed = beta_journal::write_pending(&self.beta_ops, operation_id, &record)
+            .and_then(|()| {
+                beta_journal::complete(&self.beta_ops, &mut self.store, operation_id, &record)
+            });
+        mini_diag::record(mini_diag::Event::WalletCommit {
+            op,
+            ok: committed.is_ok(),
+        });
+        Ok(Self::beta_reply_from(&committed?))
     }
 
     pub(crate) fn beta_register_account(
