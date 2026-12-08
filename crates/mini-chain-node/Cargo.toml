@@ -1,0 +1,38 @@
+[package]
+name = "mini-chain-node"
+version = "0.0.1"
+description = "A runnable chain FOLLOWER (backlog item 13, D-0600): connects to a peer over the existing encrypted real-TCP state-sync transport, independently verifies every finality certificate and state commitment against a locally pinned validator set, and persists the verified head durably. Not a validator, not a block producer, not networked-consensus-complete, unaudited."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+name = "mini_chain_node"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mini-chain-node"
+path = "src/main.rs"
+
+# Dev-only fixture producer: deterministic, PUBLIC seeds, in-process multi-validator
+# devnet. It exists so the follower can be driven by a real second process. It is
+# never a network a person should trust (see its module docs).
+[[bin]]
+name = "mini-chain-devnet"
+path = "src/devnet_main.rs"
+
+[dependencies]
+did-mini = { path = "../did-mini" }
+mini-bearer = { path = "../mini-bearer" }
+mini-chain = { path = "../mini-chain" }
+mini-consensus = { path = "../mini-consensus" }
+mini-crypto = { path = "../mini-crypto" }
+mini-durable = { path = "../mini-durable" }
+mini-execution = { path = "../mini-execution" }
+mini-settlement = { path = "../mini-settlement" }
+
+[dev-dependencies]
+tempfile = "3"

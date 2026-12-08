@@ -126,7 +126,7 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
     (
         "mini-witness-service",
         Coverage::Gap {
-            reason: "a durable witness journal for KEL receipts; exercising it means running a witness service, which is a node role rather than a client one",
+            reason: "a durable witness journal for KEL receipts; exercising it means running a witness service (`mini witness serve`, D-0680), which is a node role rather than a client one, so a production self-test has nothing to run; its checks live in the mini-cli witness_cli tests",
         },
     ),
     (
@@ -212,6 +212,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         },
     ),
     (
+        "mini-chain-node",
+        Coverage::Gap {
+            reason: "a chain follower needs a second process serving finality-certified blocks over real TCP; covered by its own two-process integration tests (forged certificate, fork, stale peer, local rollback), not by the single-process selftest",
+        },
+    ),
+    (
         "mini-chain-observer",
         Coverage::Gap {
             reason: "read-only XRPL/Monero observation (research PR #429); covered by its own quorum, ambiguity and journal tests, not by the selftest",
@@ -244,6 +250,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
     (
         "mini-uniqueness",
         Coverage::Exercised { area: "personhood" },
+    ),
+    (
+        "mini-standing",
+        Coverage::Gap {
+            reason: "beta identity-root standing (D-0640): the durable vouch store and standing function are covered by their own crate tests and the two-home `mini vouch`/`mini standing` CLI tests; no diagnostic runs them, and they are not verified personhood",
+        },
     ),
     (
         "mini-spacetime",
@@ -586,6 +598,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         "mini-claim-transport",
         Coverage::Gap {
             reason: "needs a second live peer on a real transport; a single-process check would prove only that the types compile",
+        },
+    ),
+    (
+        "mini-v3-wallet",
+        Coverage::Gap {
+            reason: "a value-side leaf binary the governance-side diagnostics must not link (P1); its own suite drives the shipped binary across process boundaries and homes",
         },
     ),
     (

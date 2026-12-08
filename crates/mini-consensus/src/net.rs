@@ -209,6 +209,50 @@ fn state_sync_over_tcp_with_timeout<O: ValidatorOracle>(
     Ok(applied)
 }
 
+/// Fetch one state-sync response WITHOUT applying it, so a host can apply its
+/// own policy first (for example, refusing a snapshot jump for an already
+/// established head) and then call [`ConsensusNode::apply_state_sync`], which
+/// still performs every certificate and state verification. Nothing in the
+/// returned value is trusted.
+pub fn fetch_state_sync_over_tcp(
+    network_id: [u8; 32],
+    from_height: u64,
+    peer_addr: SocketAddr,
+) -> Result<StateSyncResponse> {
+    let (mut bearer, mut channel) = open_state_sync_client(peer_addr, STATE_SYNC_IO_TIMEOUT)?;
+    let request = StateSyncRequest {
+        network_id,
+        from_height,
+    };
+    bearer.send(&channel.seal(&request.to_wire_bytes(), STATE_SYNC_AAD)?)?;
+    let sealed_response = bearer.recv()?;
+    let plaintext = channel.open(&sealed_response, STATE_SYNC_AAD)?;
+    StateSyncResponse::from_wire_bytes(&plaintext)
+}
+
+/// Serve one state-sync request on an ALREADY ACCEPTED `stream`, with
+/// `io_timeout` applied to every read and write (including the handshake). The
+/// host owns accept policy, concurrency limits and any absolute per-connection
+/// deadline (for example by shutting the socket down from a watchdog); this
+/// function alone does not bound a peer that trickles bytes within each timeout.
+pub fn serve_state_sync_stream(
+    archive: &ConsensusArchive,
+    stream: TcpStream,
+    io_timeout: Duration,
+) -> Result<()> {
+    configure_state_sync_stream(&stream, io_timeout)?;
+    let mut bearer = TcpBearer::from_stream(stream)?;
+    let hello = bearer.recv()?;
+    let (mut channel, hello_response) = Responder::respond(&hello)?;
+    bearer.send(&hello_response)?;
+    let sealed_request = bearer.recv()?;
+    let plaintext = channel.open(&sealed_request, STATE_SYNC_AAD)?;
+    let request = StateSyncRequest::from_wire_bytes(&plaintext)?;
+    let response = archive.response(request)?;
+    bearer.send(&channel.seal(&response.to_wire_bytes()?, STATE_SYNC_AAD)?)?;
+    Ok(())
+}
+
 /// Serve one bounded state-sync request from a local non-authoritative archive.
 /// The encrypted, anonymous transport does not authenticate the peer; it does
 /// not need to, because the receiver independently verifies every payload.

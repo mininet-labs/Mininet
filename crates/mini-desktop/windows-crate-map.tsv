@@ -28,6 +28,7 @@ mini-chain	none	node-service	Node	W6	Testnet/full-node mode only until consensus
 mini-storage	none	node-service	Library and Earnings	W2	Real peer receipts and replication-uniqueness limitation must remain visible
 mini-net	none	node-service	Connections	W2	Peer discovery and network service; no central endpoint becomes a trust root
 mini-uniqueness	none	core-service	Identity	W4	Personhood/Sybil research remains unresolved; UI must show evidence maturity honestly
+mini-standing	none	core-service	Identity Communities	W4	Beta identity-root standing from a device-local vouch store read by mini-app-service for community votes; not verified personhood and the UI must say so
 mini-spacetime	none	node-service	Storage and Node	W2	Proves possession not unique replication; never market it as warehouse-resistant yet
 mini-treasury	none	wallet-service	Wallet administration	W5	External audit and multi-party policy; never expose treasury authority as ordinary client privilege
 mini-custody	none	wallet-service	Wallet administration	W5	Multi-custodian ceremony and transport evidence required
@@ -96,8 +97,10 @@ mini-mesh	none	node-service	Connections	W2	Multi-peer dedup flooding requires re
 mini-safety	none	core-service	Safety	W1	Viewer-local block/mute state only; never removes content from the network or denies access; community lists are explicit one-time import, never auto-subscribe
 mini-resident	direct	core-service	Resident AI	W3	Owner-granted context and reviewed patches; local model configuration and explicit consequential-action consent required
 mini-seed	none	node-service	Storage and Node	W2	Owner-controlled public-object seeding with explicit quotas; payment claims stay owner-supplied and unaudited until the value gates close
+mini-chain-node	none	node-service	Node	W6	Chain follower binary only (verifies and persists finality-certified heads from one peer against an operator-pinned validator set); not a validator, unaudited, not for the desktop GUI process, real-value release stays NO-GO
 mini-chain-observer	none	node-service	Wallet	W6	Read-only XRPL/Monero observation at a replaceable edge: holds no keys and mints nothing; needs independently operated sources, current chain finality rules and external review before any credit decision relies on it
 mini-bootstrap-state	none	core-service	Forge	W4	One-way Forge-canonical/Go-Live state log (governance pause section 10): pure logic that cannot decide who may append; nothing consults it yet and it activates nothing
 mini-anon	none	core-service	Connections	W5	Anonymous public-node foundation is unaudited and has had no live Tor test; owner-enabled only, default Offline; no anonymity wording until measured evidence and independent review (D-0567)
 mini-claim-transport	none	node-service	Node and Wallet	W6	Carries V3 claim evidence between peers over an authenticated connection; needs a live peer and is not wired to consensus
+mini-v3-wallet	none	wallet-service	Wallet	W5	BETA/testnet-style, unaudited V3 test wallet over a simulated local ledger; a value-side leaf binary the `mini` CLI only spawns, never links; no real value until the audit gates (D-0037/D-0047) clear
 mini-diag	none	diagnostics-tool	Diagnostics	W5	Beta-only, opt-in, local diagnostics with a closed event vocabulary; production builds compile no writer (D-0579); a desktop client may use it only behind the beta feature and an explicit tester opt-in

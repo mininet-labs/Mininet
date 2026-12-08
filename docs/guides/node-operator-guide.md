@@ -198,6 +198,45 @@ Stated plainly because you are trusting it with a machine:
 - **No storage quota enforcement** in this layer.
 - **amd64 and arm64 only.**
 
+## Chain follower (experimental, D-0600)
+
+This is a separate, optional program, `mini-chain-node`. It is a **follower**: it checks and
+stores a chain someone else's validators produced. It is not a validator, holds no keys and
+earns nothing. It is unaudited and uses no real value. Build it with
+`cargo build -p mini-chain-node` (it is not in the Windows package or the appliance).
+
+You need a **trust directory**: `validators.txt` (one `did:mini:...` validator identity root per
+line) and `kels/*.kel` (the key event logs of those roots and their delegated devices).
+Whoever gives you this directory decides which quorum you believe; there is no way to check it
+from inside the program, and it is read once (no validator changes, no revocation).
+
+```sh
+# Pull and verify from one peer, then stop (exit 0 only if everything verified).
+mini-chain-node follow --state ./chain-state --trust ./trust --peer 203.0.113.5:7700
+# Keep checking every 30 seconds; a bad peer is reported and never moves your head.
+mini-chain-node follow --state ./chain-state --trust ./trust --peer HOST:PORT --interval-secs 30
+# What have I verified? (works offline, re-verifies the stored chain)
+mini-chain-node status --state ./chain-state --trust ./trust
+# Serve what you verified to someone else (at most 4 connections at once, 5 s I/O timeout, 20 s per connection; a determined flood of idle connections can still crowd honest followers out, so do not expose it to untrusted networks).
+mini-chain-node serve --state ./chain-state --listen 0.0.0.0:7700
+```
+
+`status` prints `head_height`, `state_commitment` (two honest followers on the same chain print
+the same value), `network_id` and `pinned_validators`. Messages to report: `rejected-peer-data`
+(the peer sent something that did not verify; your head did not change), `local-rollback`
+(your stored chain is older than what you verified before; do not delete `head.record`
+unless you restored an old backup on purpose), `local-conflict` (your stored chain has the same height as before but different contents), `snapshot-jump-refused` (the peer is too far ahead to serve you blocks; use a fresh `--state` directory), `trust configuration` (bad trust directory).
+
+To try it with no network, the dev-only `mini-chain-devnet produce --state P --trust-out T
+--heights 3` makes a 4-validator test chain with **public, forgeable seeds**; serve `P` and
+follow it with trust `T`. `--seed-base 100` makes a chain your trust directory must reject;
+`--body-salt 7` makes a conflicting chain under the same keys.
+
+What it does not do: validate or produce blocks, discover peers, try several peers, follow
+validator changes, anchor the head outside your disk (someone who can edit both your state and
+trust directories can roll you back), or hide your IP (it is a direct TCP connection; do not
+use it on a Tails profile).
+
 ## Where to ask
 
 Issues and discussion: <https://github.com/mininet-labs/Mininet/issues>. GitHub is a temporary operational surface, not the network's authority — the long-term home is Mininet governing itself.

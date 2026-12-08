@@ -2716,6 +2716,7 @@ dependencies = [
  "mini-media",
  "mini-objects",
  "mini-social",
+ "mini-standing",
  "mini-store",
  "mini-sync",
  "mini-ticket",
@@ -2838,6 +2839,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "mini-chain-node"
+version = "0.0.1"
+dependencies = [
+ "did-mini",
+ "mini-bearer",
+ "mini-chain",
+ "mini-consensus",
+ "mini-crypto",
+ "mini-durable",
+ "mini-execution",
+ "mini-settlement",
+ "tempfile",
+]
+
+[[package]]
 name = "mini-chain-observer"
 version = "0.0.1"
 dependencies = [
@@ -2877,21 +2893,29 @@ dependencies = [
  "mini-intake-social",
  "mini-intake-types",
  "mini-keystone",
+ "mini-lexical-index",
  "mini-media",
  "mini-objects",
  "mini-pipeline",
  "mini-pipeline-protocol",
  "mini-presence",
  "mini-provenance",
+ "mini-query",
+ "mini-ranker",
  "mini-resident",
+ "mini-search-federation",
+ "mini-search-federation-net",
  "mini-seed",
  "mini-selftest",
  "mini-settlement",
+ "mini-standing",
  "mini-storage",
  "mini-store",
  "mini-sync",
  "mini-transport-security",
+ "mini-web-types",
  "mini-windows-setup",
+ "mini-witness-service",
  "serde",
  "serde_json",
  "tempfile",
@@ -3570,6 +3594,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mini-standing"
+version = "0.0.1"
+dependencies = [
+ "did-mini",
+ "mini-crypto",
+ "mini-durable",
+ "mini-presence",
+ "mini-uniqueness",
+ "tempfile",
+]
+
+[[package]]
 name = "mini-storage"
 version = "0.0.1"
 dependencies = [
@@ -3674,6 +3710,21 @@ dependencies = [
  "mini-objects",
  "mini-provenance",
  "mini-store",
+]
+
+[[package]]
+name = "mini-v3-wallet"
+version = "0.0.1"
+dependencies = [
+ "did-mini",
+ "mini-crypto",
+ "mini-durable",
+ "mini-fee-policy",
+ "mini-payment-intent",
+ "mini-private-payment",
+ "mini-value",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

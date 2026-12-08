@@ -40,6 +40,7 @@ members = [
     "crates/mini-storage",
     "crates/mini-net",
     "crates/mini-uniqueness",
+    "crates/mini-standing",
     "crates/mini-spacetime",
     "crates/mini-treasury",
     "crates/mini-custody",
@@ -52,6 +53,7 @@ members = [
     "crates/mini-dtn",
     "crates/mini-execution",
     "crates/mini-consensus",
+    "crates/mini-chain-node",
     "crates/mini-porep",
     "crates/mini-erasure",
     "crates/mini-cli",
@@ -105,6 +107,7 @@ members = [
     "crates/mini-search-federation-net",
     "crates/mini-storage-fraud",
     "crates/mini-claim-transport",
+    "crates/mini-v3-wallet",
     "crates/mini-shielded-verify",
     "crates/mini-mesh",
 ]

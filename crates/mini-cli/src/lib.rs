@@ -68,14 +68,18 @@ mod release;
 mod remote;
 mod repo;
 mod resident;
+mod search;
 mod seed;
 mod selftest;
 mod sequence;
 mod service;
+mod standing;
 mod storage;
 pub mod store;
 mod sync;
+mod v3;
 mod windows;
+mod witness;
 
 pub use cli::run;
 pub use error::{CliError, Result};

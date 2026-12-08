@@ -153,6 +153,11 @@ so, everywhere, on purpose.
   alone may redeem it; a host/creator ledger in micro-MINI and a typed
   redemption request. Evidence, not money: unsettled until the audited
   settlement layer admits it. Leaf crate, no value or governance edge.
+- `mini-standing` (D-0640): beta **identity-root standing** — a durable store
+  of signed mutual vouches (`mini vouch ...`, `mini standing ...`) and a
+  conservative standing function over `mini-uniqueness`, read by the app
+  service's community vote. Not verified personhood, not one human one vote;
+  seeds are device-local; unaudited. Voice-side leaf: no value edge
 - `mini-selftest` (D-0520): 24 diagnostics that run the real stack —
   identity, storage, social, media, messaging, sync over a real loopback
   socket, governed review, erasure coding, storage proofs, install. Nine
@@ -264,6 +269,11 @@ so, everywhere, on purpose.
   quota-bounded fetching of V3 claim bytes between peers over a dedicated
   `ClaimFetch` transport purpose, plus a scheduler that routes around
   withholding peers; moves bytes only, no peer discovery, not wired to consensus
+- V3 test wallet (`mini-v3-wallet`, `mini v3 ...`, D-0620): the first binary that
+  runs the V3 payment path (journaled intent, registry-priced claim, claim files
+  exchanged between two homes) on a simulated local ledger; test value only, no
+  transport, no chain edge, no finality, unaudited; spawned by `mini`, never linked
+  into it
 - the shielded settlement path (`mini-private-payment`, D-0447): the
   composition that was missing, since `mini-value`'s three privacy
   primitives existed but nothing assembled them into a payment. A
@@ -467,7 +477,7 @@ to people who will never meet them:
 2. [`docs/INVARIANTS.md`](docs/INVARIANTS.md) — *what can never be broken*,
    each row traced Directive → Invariant → Source → enforcing code + test.
 3. [`docs/DECISION_LOG.md`](docs/DECISION_LOG.md) — *why each choice was made,
-   and when it was superseded* (append-only; main sequence `D-0001`–`D-0575`
+   and when it was superseded* (append-only; main sequence `D-0001`–`D-0620`
    (`D-0513`–`D-0516`: adopting external Gate #28 DTN/satellite and Gate #98
    Wi-Fi bearer design-report architectures on engineering merit (new
    `mini-dtn` crate scaffold, `mini-settlement::PaymentClaimV2`

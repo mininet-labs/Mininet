@@ -394,6 +394,31 @@ jobs:
             echo 'mini-value-selftest reached the governance layer' >&2
             exit 1
           fi
+          # D-0620: the V3 test wallet is a value-side leaf. It never reaches the
+          # code-governance/review layer, nor (asserted next) the chain layer
+          # or any transport, and nothing on the governance side reaches it or
+          # the V3 value stack: `mini v3` only spawns the binary as a separate
+          # process.
+          if cargo tree -p mini-v3-wallet --prefix none --no-dedupe \
+              | awk '{print $1}' | grep -qE '^(mini-forge|mini-cli|mini-selftest|mini-desktop|mini-treasury|mini-bounty)$'; then
+            echo 'mini-v3-wallet reached the governance/review layer' >&2
+            exit 1
+          fi
+          # D-0620 (files only): the wallet binary has no path to the chain,
+          # consensus or execution layers, nor to any transport or the
+          # shielded-verify bridge that would bring mini-chain in.
+          if cargo tree -p mini-v3-wallet --prefix none --no-dedupe \
+              | awk '{print $1}' | grep -qE '^(mini-chain|mini-consensus|mini-execution|mini-shielded-verify|mini-claim-transport|mini-bearer|mini-net|mini-transport-security)$'; then
+            echo 'mini-v3-wallet reached the chain or transport layer; claims move as files only' >&2
+            exit 1
+          fi
+          for crate in mini-cli mini-selftest mini-desktop mini-app-service; do
+            if cargo tree -p "$crate" --prefix none --no-dedupe \
+                | awk '{print $1}' | grep -qE '^(mini-v3-wallet|mini-private-payment|mini-shielded-verify|mini-claim-transport|mini-payment-intent)$'; then
+              echo "$crate links the V3 value stack; it must spawn mini-v3-wallet instead" >&2
+              exit 1
+            fi
+          done
 
       - name: Build a package and a self-contained installer
         run: packaging/windows/build-release.sh --host --out dist/ci

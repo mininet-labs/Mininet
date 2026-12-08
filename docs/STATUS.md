@@ -27,7 +27,37 @@ coordination, via `register_reclaimer` / `register_housekeeper`. Not built: any 
 per-subsystem cleaner. Operators who run short of space may need to delete leftover `*.tmp`
 files by hand, with no Mininet process running.
 
+## Chain follower (D-0600)
+
+`mini-chain-node` is the first binary that links `mini-consensus`, `mini-chain` and
+`mini-execution`: `mini-chain-node follow` pulls finalized blocks (or a QC-bound snapshot
+plus suffix) from one named peer over the existing encrypted TCP state-sync transport,
+verifies every `>2/3` certificate against an operator-pinned validator set and re-executes
+every block, then persists the verified head durably (archive plus a head record; a
+restored-older archive fails closed). It is a **follower, not a validator**: it holds no
+validator key and signs nothing. `serve` has a 4-connection admission limit and 5 s/20 s deadlines (a stalled client does not block a follower) but is not flood-proof. Tested across separate processes, including forged
+certificate, same-key fork, stale peer and local-rollback cases, on a loopback devnet with
+public test seeds. **Not built:** a validator mode, validator-set changes, KEL freshness or
+revocation (the stale-KEL gap stands), multi-peer sourcing, discovery, service wrapper,
+Linux/Tails or Windows packaging, an external anchor for the head. A follower pointed only
+at a fork the pinned validators really signed will accept it only while it is still at genesis; once it has a verified head it refuses snapshots outright and refuses block runs that do not extend its tip (so a follower that falls behind its peer's retained blocks cannot resume without a fresh state directory). Unaudited; networked
+consensus is still not complete and real-value release stays NO-GO. Tester steps:
+[node operator guide](guides/node-operator-guide.md#chain-follower-experimental-d-0600).
+
 ## V3 validator path and read-only chain observer (D-0550)
+
+**V3 test wallet binary (D-0620, beta-integration-audit backlog item 14):** `mini-v3-wallet` is the first binary that
+runs the V3 stack: `init`/`address`/`fees`/`fund`/`intent`/`claim build|export|verify`/`submit`/
+`receive import|scan`/`status`/`history`, `--json` envelopes, journaled intents (`mini-payment-intent`), registry-priced
+claims (`mini-fee-policy`), claims exchanged between two homes as files (`claim export`, `receive import`), recipient
+scanning by view key. No transport, no chain edge, files only. `mini v3 ...` launches it as a separate process (CI asserts `mini-cli` still has no path to the value
+layer). Proven by process-level tests across two homes, including replayed/conflicting intents, insufficient fee cap,
+wrong network, tampered and registry-underpaid claims, bad claim files refused at import, and a restored or altered journal.
+**Not built:** any chain, membership check, consensus or finality (intents stay `Submitted`; no `Settled`/
+`RejectedFinal`), a live-network fee registry (the local table is built in and uncalibrated), change outputs, spending
+received notes, claim expiry, any transport or peer discovery, anonymous transport, encrypted wallet secrets, a Windows/Linux
+package entry. The binary has no dependency path to `mini-chain`, `mini-execution`, `mini-consensus`, `mini-forge` or any
+transport crate (`cargo tree` and CI assert it; D-0620). Unaudited; no real value.
 
 **Claim transport (D-0575, proposal W02):** `mini-claim-transport` carries V3 claim evidence between peers: one
 bounded fetch exchange per `AuthenticatedConnection` authenticated for the new typed `TransportPurpose::ClaimFetch`
@@ -536,9 +566,32 @@ given time.
   D-0475), no real call site yet gates an authority decision on a
   `KelAssurance` level, requires old-policy certification before trusting
   a rotation, or feeds real proofs into `DuplicityRegistry`, no network
-  transport for Phase 4's protocol messages. Each remaining phase is its
-  own later PR, gated behind external review (D-0047) before any
-  high-value authority decision may depend on this layer.
+  transport for Phase 4's protocol messages inside the library crates.
+  Each remaining phase is its own later PR, gated behind external review
+  (D-0047) before any high-value authority decision may depend on this
+  layer.
+  **First witness process and KEL-freshness verdict shipped (D-0680,
+  backlog item 17):** `mini witness init|status|serve|trust|subject|
+  submit|fetch|import-receipt` and `mini kel freshness`, all with the
+  global `--json` envelope. `serve` runs the existing Phase 4 messages
+  over real TCP on `mini-bearer`'s anonymous encrypted channel, one
+  request/response per connection, bounded `--repeat` connections then
+  exit (no daemon), journaling through `mini-witness-service`'s
+  `PersistentWitnessJournal` (a restarted witness replays its original
+  receipt and epoch). `kel freshness` (pure logic in `mini_witness_service::
+  freshness`, over `assess_kel_assurance`) answers `fresh`, `stale`,
+  `unknown` or `duplicity_detected` and fails closed: missing,
+  below-threshold, wrong-head, wrong-identity, unpinned-witness, forged,
+  old, future-dated or equivocating evidence never yields `fresh`.
+  Tests drive the compiled binary across processes, including a hostile
+  in-test witness. **Not real:** not a decentralised or independent
+  witness network; no daemon, concurrency or gossip; witness DID-to-key
+  binding is a manual operator pin (`mini witness trust`), not resolved
+  from a witness KEL; the witnessed subject is a dedicated testing
+  identity because the CLI home identity cannot yet persist a
+  witness-appointing rotation; epoch is wall-clock hours (testing hooks
+  `--epoch`/`--now-epoch`); a witness only receipts the head shown, so a
+  subject must submit after each advance; unaudited.
 - **partial** — post-quantum migration path ([#15](../../issues/15),
   D-0095/D-0322): `mini-crypto::SignatureSuite::MlDsa65` (FIPS 204, wire
   tag `0x02`) is real — `VerifyingKey`/`Signature` parse and verify
@@ -2176,6 +2229,28 @@ MININET_NATIVE_INTAKE_PUBLIC_COMMONS_AND_OPEN_WEB_SEARCH_20260718.md`)
 naming forge/storage/search/social-network/governance/crypto-anonymity as
 the top development priority.
 
+- **partial** — `mini search` CLI over the MiniSearch library crates
+  (D-0660, backlog item 16 of `docs/BETA_INTEGRATION_AUDIT.md`): `mini search
+  index|query|status|verify|serve` in `mini-cli` indexes locally intaken
+  (`mini intake`) text/Markdown into a durable `<home>/search/index.v1`
+  (`mini-durable` atomic replace), answers queries through `mini-query` ->
+  `mini-lexical-index` -> `mini-ranker` with the per-signal explanation shown,
+  supports the global `--json` envelope, and can optionally ask ONE named
+  peer over real TCP (the F6 anonymous path, requires `--peer` plus the
+  explicit `--peer-sees-query` and `--peer-unauthenticated` acknowledgements;
+  the responder is NOT authenticated, so an on-path attacker could receive the
+  query text) and merge its answer as
+  `remote-unverified` claims. Every local hit is re-verified against the
+  intake store before display (a checksum-valid but poisoned entry fails the
+  query closed). **Not built:** crawling or web search (documents use a
+  synthetic `https://intake.local/<intake id>` locator; no link signal), a
+  daemon or background re-indexing (rebuild on demand, whole-index rewrite,
+  4096-document cap), incremental indexing, peer discovery, multi-peer
+  fan-out, private query retrieval (the peer sees the query text), the
+  authenticated named-peer path in the CLI, index sharing via signed
+  segments, desktop/UI integration, or any claim that indexed intake
+  material is true or reviewed. `mini search serve` answers one anonymous
+  query per invocation and only from `Accepted` material. Unaudited.
 - **partial** — MiniSearch, independent open-web search (D-0312):
   founder decision that Mininet builds and operates its own crawler/
   index/search stack — free public search as a commons entitlement
@@ -3423,6 +3498,10 @@ claimed; unaudited.
 ### Beta-only diagnostics (D-0579)
 
 `crates/mini-diag` is a dependency-free leaf crate: a **production build keeps no logs** (the writer exists only behind the opt-in `beta` feature; CI runs `tools/check_no_prod_diagnostics.py` on the default dependency graph). A beta build still writes nothing until the tester passes `--diagnostics-dir`; events are a closed enum of coarse values (no addresses, ids, links, text, paths or error strings; counts bucketed; times relative), one capped file per run, 8 runs, 7-day retention, owner-only, with `--print-diagnostics` and `--clear-diagnostics`. **`mini-anon-node` is fully wired** (lifecycle, Tor backend and bootstrap decile, onion service, locator issue/renewal, read outcome classes, withdrawals, Tor loss, stop); D-0580 also records public-delivery outcome classes and beta-wallet commit classes from `mininet-app-service` (beta build plus `MININET_BETA_DIAGNOSTICS_DIR` only), and `mini selftest anonymity` runs three offline checks (no Tor, not evidence of anonymity). The desktop, `mini` CLI, storage guards, sync and the delivery admission gate's split record nothing yet. Not tamper-evident; not an audit log; unaudited.
+
+### Beta identity-root standing: vouch store, `mini vouch`, real vote standing (D-0640)
+
+`crates/mini-standing` is a durable (via `mini-durable`), crash-safe store of signed mutual vouches plus a device-local seed set, and a standing function that composes what `mini-uniqueness` already ships (`VouchGraph`, `trust_scores`, `vouch_strengths`, `PersonhoodPolicy::standing`) with guards that only lower a result: no seeds means nobody but the seeds is promoted, fewer than three distinct vouchers is never Full, no evidence is Unvouched. `mini vouch offer|accept|finish|import|verify|list|revoke|import-revocation|export|export-revocation|cancel-offers` and `mini standing seed|show` (global `--json`) drive it across two homes with small hex files; `mini-app-service`'s `CommunityVote` now counts a ballot only when its root has Full standing in that store, and reports every other ballot in `not_counted` (`standing_checked: true`) instead of counting everyone. **This is identity-root standing from a device-local web of trust, not verified personhood and not one human, one vote.** Sybil resistance is still the open question (#18): colluding trusted roots can lift a cluster (recorded in the tests), seeds are each device's own choice so two devices can disagree, vouch times are signer-declared, bundles are verified against the logs they carry rather than freshly (M3), and presence evidence is not collected. Standing is read by nothing that moves value and must not be. A damaged withdrawal file fails closed (the vouch stays excluded), withdrawals apply only from their own timestamp, abandoned offers expire after 7 days or can be cancelled, and `--out` is validated before any state changes. Not built: presence-evidence storage, per-epoch vouch quota, audit panel, vouch UI, FFI, Android. Unaudited. See D-0640 for the full not-built list.
 
 ### `mini-anon-node` on the system Tor — Tails / Linux beta kit (D-0578)
 

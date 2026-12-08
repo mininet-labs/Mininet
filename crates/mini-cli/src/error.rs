@@ -64,6 +64,32 @@ pub enum CliError {
     /// A `mini-intake`/`mini-intake-types`/`mini-intake-social` operation
     /// failed (`mini intake ...`).
     Intake(String),
+    /// A `mini witness ...` / `mini kel freshness` operation failed or a
+    /// fail-closed freshness requirement was not met. Carries a stable
+    /// snake_case code (`receipt_invalid`, `witness_untrusted`,
+    /// `receipt_mismatch`, `witness_rejected`, `receipt_not_found`,
+    /// `freshness_not_established`, ...) so a script can branch on it.
+    Witness {
+        /// Stable machine-readable code.
+        code: &'static str,
+        /// Human-readable message.
+        message: String,
+    },
+    /// A `mini search ...` operation failed (local index, query, or the
+    /// optional federated peer exchange).
+    Search(String),
+    /// The `mini-v3-wallet` process (BETA V3 test wallet, `mini v3 ...`)
+    /// failed; carries the wallet's own `code: message`.
+    V3Wallet(String),
+    /// A `mini-standing` operation was refused (`mini vouch ...`,
+    /// `mini standing ...`). Carries the library's stable code so `--json`
+    /// and the library agree on what failed.
+    Standing {
+        /// `mini_standing::StandingError::code`.
+        code: &'static str,
+        /// The library's human-readable message.
+        message: String,
+    },
     /// The command line itself was malformed (missing/unknown flag, wrong
     /// argument count).
     Usage(String),
@@ -100,6 +126,10 @@ impl fmt::Display for CliError {
             CliError::Build(e) => write!(f, "build error: {e}"),
             CliError::Keystone(e) => write!(f, "keystone demo error: {e}"),
             CliError::Intake(e) => write!(f, "intake error: {e}"),
+            CliError::Witness { message, .. } => write!(f, "witness error: {message}"),
+            CliError::Search(e) => write!(f, "search error: {e}"),
+            CliError::V3Wallet(e) => write!(f, "v3 wallet error: {e}"),
+            CliError::Standing { message, .. } => write!(f, "standing error: {message}"),
             CliError::Usage(e) => write!(f, "usage error: {e}"),
         }
     }
@@ -130,6 +160,10 @@ impl CliError {
             CliError::Build(_) => "build",
             CliError::Keystone(_) => "keystone",
             CliError::Intake(_) => "intake",
+            CliError::Witness { code, .. } => code,
+            CliError::Search(_) => "search",
+            CliError::V3Wallet(_) => "v3_wallet",
+            CliError::Standing { code, .. } => code,
             CliError::Usage(_) => "usage",
         }
     }

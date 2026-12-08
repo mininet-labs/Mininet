@@ -1,0 +1,536 @@
+//! # mini-chain-node
+//!
+//! The first runnable consensus-side binary in the tree (BETA integration audit
+//! backlog item 13, D-0600): a chain **follower**.
+//!
+//! A follower connects to a peer over the existing encrypted real-TCP
+//! state-sync transport ([`mini_consensus::net::fetch_state_sync_over_tcp`]), asks for
+//! finalized blocks (or a QC-bound snapshot plus suffix) after its own head, and
+//! applies them through [`mini_consensus::ConsensusNode`], which re-verifies
+//! every `>2/3` quorum certificate with [`mini_chain::verify_finality`] against
+//! a validator set and KEL directory **pinned locally by the operator**, and
+//! re-executes every block body through [`mini_execution::LedgerChain`] so the
+//! resulting state commitment is recomputed rather than believed. The peer
+//! supplies bytes, never trust.
+//!
+//! The verified head is persisted durably in two places: the
+//! [`mini_consensus::ConsensusArchive`] (journaled, locked, fsynced atomic
+//! writes of blocks and snapshots) and a small head record written with
+//! [`mini_durable::atomic_replace`] that is used to detect a local rollback of
+//! the archive at the next start.
+//!
+//! ## What this is NOT (read before relying on it)
+//!
+//! - **Not a validator.** It holds no validator key, signs no vote and proposes
+//!   nothing. It has an ephemeral, random, non-validator identity only because
+//!   [`mini_consensus::NodeConfig`] requires one; that identity never signs.
+//! - **Not networked-consensus-complete.** The static validator set and the
+//!   KELs behind it are an operator-supplied trust root that is read once at
+//!   start: there is no validator-set epoch change, no KEL freshness or
+//!   revocation tracking (invariant M3's stale-KEL gap is unchanged) and no
+//!   weak-subjectivity or long-range defence. Whoever writes the trust
+//!   directory chooses which quorum the follower believes.
+//! - **One peer at a time, no retry across peers.** A single peer that is
+//!   honest but behind, or malicious, can stall a follower; it cannot make it
+//!   accept a state no pinned quorum certified. No peer scoring or discovery.
+//! - **A local rollback is only partly detected.** The head record catches an
+//!   archive that was truncated or replaced by an older copy *alone*. An
+//!   attacker who can rewrite both files, or the trust directory, can roll the
+//!   follower back; nothing external anchors the head.
+//! - **Not audited.** No external review. Real-value release stays NO-GO
+//!   (D-0037/D-0047).
+//! - Counts identity roots, not humans: a validator is a `did:mini` identity
+//!   root, never "one human, one vote".
+
+#![forbid(unsafe_code)]
+#![warn(missing_debug_implementations)]
+
+use std::collections::BTreeMap;
+use std::fmt;
+use std::fs;
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+
+use did_mini::{Capabilities, Controller, Did, Kel};
+use mini_chain::{ValidatorOracle, ValidatorSet};
+use mini_consensus::net::fetch_state_sync_over_tcp;
+use mini_consensus::{
+    ConsensusArchive, ConsensusArchiveConfig, ConsensusError, ConsensusNode, StateSyncPayload,
+};
+use mini_execution::SettlementBlockBody;
+use mini_settlement::CanonicalLedgerView;
+
+/// File listing validator identity roots, one `did:mini:...` per line.
+pub const VALIDATORS_FILE: &str = "validators.txt";
+/// Directory of `*.kel` files holding every validator root and device KEL.
+pub const KELS_DIR: &str = "kels";
+const MAX_KEL_FILES: usize = 512;
+const MAX_KEL_FILE_BYTES: u64 = 1024 * 1024;
+const MAX_VALIDATORS_FILE_BYTES: u64 = 64 * 1024;
+const HEAD_FILE: &str = "head.record";
+const ARCHIVE_DIR: &str = "archive";
+const HEAD_DOMAIN: &str = "mini-chain-node-head/v1";
+/// Upper bound on state-sync round trips in one `sync_from` call.
+const MAX_SYNC_ROUNDS: usize = 4096;
+
+/// Why a follower operation failed.
+#[derive(Debug)]
+pub enum NodeError {
+    /// Bad command-line usage.
+    Usage(String),
+    /// The pinned trust directory was missing, malformed or inconsistent.
+    Trust(String),
+    /// Local storage failed.
+    Storage(String),
+    /// The archive recovered to a lower height than a previously recorded head.
+    LocalRollback {
+        /// Height durably recorded as verified earlier.
+        recorded: u64,
+        /// Height the archive recovered to now.
+        found: u64,
+    },
+    /// The archive recovered to the recorded height but with a different state
+    /// commitment: it was replaced by a conflicting (even if validly certified)
+    /// history. Fail closed.
+    LocalConflict {
+        /// The height at which the commitments differ.
+        height: u64,
+    },
+    /// The peer could not be reached or the transport failed. The follower's
+    /// head is unchanged.
+    Transport(String),
+    /// The peer's data was reachable but did not verify (forged or wrong
+    /// certificate, fork, bad state commitment, wrong network, unavailable
+    /// range). The follower's head is unchanged.
+    Rejected(String),
+}
+
+impl fmt::Display for NodeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            NodeError::Usage(m) => write!(f, "usage: {m}"),
+            NodeError::Trust(m) => write!(f, "trust configuration: {m}"),
+            NodeError::Storage(m) => write!(f, "storage: {m}"),
+            NodeError::LocalRollback { recorded, found } => write!(
+                f,
+                "local-rollback: head record says height {recorded} was verified but the archive recovered only height {found}; refusing to start (remove {HEAD_FILE} only if you intentionally restored an older archive)"
+            ),
+            NodeError::LocalConflict { height } => write!(
+                f,
+                "local-conflict: the archive recovered to height {height} with a different state commitment than the one recorded as verified; refusing to start (remove {HEAD_FILE} only if you intentionally replaced the archive)"
+            ),
+            NodeError::Transport(m) => write!(f, "transport: {m}"),
+            NodeError::Rejected(m) => write!(f, "rejected-peer-data: {m}"),
+        }
+    }
+}
+
+impl std::error::Error for NodeError {}
+
+fn classify(err: ConsensusError) -> NodeError {
+    match err {
+        ConsensusError::Transport(e) => NodeError::Transport(e.to_string()),
+        ConsensusError::Storage(m) => NodeError::Storage(m),
+        other => NodeError::Rejected(other.to_string()),
+    }
+}
+
+/// Lower-case hex of `bytes`.
+pub fn hex(bytes: &[u8]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        out.push(DIGITS[(b >> 4) as usize] as char);
+        out.push(DIGITS[(b & 15) as usize] as char);
+    }
+    out
+}
+
+/// Decode lower- or upper-case hex.
+pub fn unhex(s: &str) -> Option<Vec<u8>> {
+    if !s.len().is_multiple_of(2) {
+        return None;
+    }
+    let nib = |c: u8| match c {
+        b'0'..=b'9' => Some(c - b'0'),
+        b'a'..=b'f' => Some(c - b'a' + 10),
+        b'A'..=b'F' => Some(c - b'A' + 10),
+        _ => None,
+    };
+    s.as_bytes()
+        .chunks(2)
+        .map(|p| Some(nib(p[0])? << 4 | nib(p[1])?))
+        .collect()
+}
+
+/// A map of verified KELs, keyed by SCID: the operator-pinned validator oracle.
+#[derive(Debug, Default, Clone)]
+pub struct KelDirectory(BTreeMap<String, Kel>);
+
+impl KelDirectory {
+    /// Add a KEL (callers verify it first).
+    pub fn insert(&mut self, kel: Kel) {
+        self.0.insert(kel.scid().to_string(), kel);
+    }
+}
+
+impl ValidatorOracle for KelDirectory {
+    fn kel(&self, did: &Did) -> Option<&Kel> {
+        self.0.get(did.scid())
+    }
+}
+
+/// The operator-pinned trust root: which identity roots form the validator set
+/// and the KELs needed to verify their devices' signatures.
+#[derive(Debug, Clone)]
+pub struct Trust {
+    /// The static validator set.
+    pub validators: ValidatorSet,
+    /// Verified KELs for validator roots and delegated devices.
+    pub oracle: KelDirectory,
+}
+
+impl Trust {
+    /// Load and verify a trust directory (`validators.txt` + `kels/*.kel`).
+    pub fn load(dir: &Path) -> Result<Self, NodeError> {
+        let list_path = dir.join(VALIDATORS_FILE);
+        let text = read_bounded(&list_path, MAX_VALIDATORS_FILE_BYTES)?;
+        let text = String::from_utf8(text)
+            .map_err(|_| NodeError::Trust(format!("{VALIDATORS_FILE} is not UTF-8")))?;
+        let mut roots = Vec::new();
+        for line in text.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            roots.push(
+                Did::parse(line)
+                    .map_err(|_| NodeError::Trust(format!("bad validator DID {line:?}")))?,
+            );
+        }
+        let validators = ValidatorSet::new(roots.clone())
+            .map_err(|e| NodeError::Trust(format!("validator set: {e}")))?;
+
+        let kel_dir = dir.join(KELS_DIR);
+        let mut files: Vec<PathBuf> = fs::read_dir(&kel_dir)
+            .map_err(|e| NodeError::Trust(format!("{}: {e}", kel_dir.display())))?
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().is_some_and(|x| x == "kel"))
+            .collect();
+        files.sort();
+        if files.len() > MAX_KEL_FILES {
+            return Err(NodeError::Trust(format!(
+                "more than {MAX_KEL_FILES} KEL files"
+            )));
+        }
+        let mut oracle = KelDirectory::default();
+        for path in files {
+            let bytes = read_bounded(&path, MAX_KEL_FILE_BYTES)?;
+            let kel = Kel::from_bytes(&bytes)
+                .map_err(|e| NodeError::Trust(format!("{}: {e}", path.display())))?;
+            kel.verify().map_err(|e| {
+                NodeError::Trust(format!("{}: KEL does not verify: {e}", path.display()))
+            })?;
+            oracle.insert(kel);
+        }
+        for root in &roots {
+            if oracle.kel(root).is_none() {
+                return Err(NodeError::Trust(format!(
+                    "no KEL supplied for validator {root}"
+                )));
+            }
+        }
+        Ok(Trust { validators, oracle })
+    }
+
+    /// Write a trust directory (used by the dev-only devnet fixture).
+    pub fn write(dir: &Path, roots: &[Did], kels: &[Kel]) -> Result<(), NodeError> {
+        let io = |e: std::io::Error| NodeError::Storage(e.to_string());
+        fs::create_dir_all(dir.join(KELS_DIR)).map_err(io)?;
+        let list: String = roots.iter().map(|d| format!("{d}\n")).collect();
+        fs::write(dir.join(VALIDATORS_FILE), list).map_err(io)?;
+        for kel in kels {
+            fs::write(
+                dir.join(KELS_DIR).join(format!("{}.kel", kel.scid())),
+                kel.to_bytes(),
+            )
+            .map_err(io)?;
+        }
+        Ok(())
+    }
+}
+
+fn read_bounded(path: &Path, max: u64) -> Result<Vec<u8>, NodeError> {
+    let meta =
+        fs::metadata(path).map_err(|e| NodeError::Trust(format!("{}: {e}", path.display())))?;
+    if !meta.is_file() || meta.len() > max {
+        return Err(NodeError::Trust(format!(
+            "{} is not a regular file of at most {max} bytes",
+            path.display()
+        )));
+    }
+    fs::read(path).map_err(|e| NodeError::Trust(format!("{}: {e}", path.display())))
+}
+
+/// The durably recorded verified head.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HeadRecord {
+    /// Finalized height verified locally.
+    pub height: u64,
+    /// State commitment at that height.
+    pub commitment: [u8; 32],
+}
+
+impl HeadRecord {
+    fn encode(&self) -> String {
+        format!(
+            "{HEAD_DOMAIN}\nheight={}\ncommitment={}\n",
+            self.height,
+            hex(&self.commitment)
+        )
+    }
+
+    fn decode(text: &str) -> Option<Self> {
+        let mut lines = text.lines();
+        if lines.next()? != HEAD_DOMAIN {
+            return None;
+        }
+        let height = lines.next()?.strip_prefix("height=")?.parse().ok()?;
+        let commitment = unhex(lines.next()?.strip_prefix("commitment=")?)?
+            .try_into()
+            .ok()?;
+        if lines.next().is_some() {
+            return None;
+        }
+        Some(HeadRecord { height, commitment })
+    }
+
+    /// Read the record in `state_dir`, if any. A present but malformed record
+    /// is an error (fail closed), not "absent".
+    pub fn read(state_dir: &Path) -> Result<Option<Self>, NodeError> {
+        let path = state_dir.join(HEAD_FILE);
+        match fs::read_to_string(&path) {
+            Ok(text) if text.len() <= 1024 => Self::decode(&text)
+                .map(Some)
+                .ok_or_else(|| NodeError::Storage(format!("{} is malformed", path.display()))),
+            Ok(_) => Err(NodeError::Storage(format!(
+                "{} is too large",
+                path.display()
+            ))),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(NodeError::Storage(format!("{}: {e}", path.display()))),
+        }
+    }
+
+    fn write(&self, state_dir: &Path) -> Result<(), NodeError> {
+        if let Some(existing) = Self::read(state_dir)? {
+            if existing.height > self.height {
+                return Err(NodeError::LocalRollback {
+                    recorded: existing.height,
+                    found: self.height,
+                });
+            }
+        }
+        mini_durable::atomic_replace(&state_dir.join(HEAD_FILE), self.encode().as_bytes())
+            .map_err(|e| NodeError::Storage(e.to_string()))
+    }
+}
+
+/// A snapshot of the follower's verified head.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Status {
+    /// Verified finalized height.
+    pub height: u64,
+    /// Locally recomputed state commitment at `height`.
+    pub commitment: [u8; 32],
+    /// Network id the follower is bound to.
+    pub network_id: [u8; 32],
+    /// Number of pinned validator identity roots.
+    pub validators: usize,
+}
+
+impl Status {
+    /// `key=value` lines, stable and easy to script against.
+    pub fn render(&self) -> String {
+        format!(
+            "head_height={}\nstate_commitment={}\nnetwork_id={}\npinned_validators={}\nrole=follower\nvalidator=false\n",
+            self.height,
+            hex(&self.commitment),
+            hex(&self.network_id),
+            self.validators
+        )
+    }
+}
+
+/// Result of one [`Follower::sync_from`] call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SyncOutcome {
+    /// Verified height before the call.
+    pub before: u64,
+    /// Verified height after the call.
+    pub after: u64,
+    /// State-sync round trips performed.
+    pub rounds: usize,
+}
+
+/// A chain follower bound to one state directory and one pinned trust root.
+pub struct Follower {
+    node: ConsensusNode<KelDirectory>,
+    state_dir: PathBuf,
+    validators: usize,
+}
+
+impl fmt::Debug for Follower {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Follower")
+            .field("state_dir", &self.state_dir)
+            .field("finalized_height", &self.node.finalized_height())
+            .finish_non_exhaustive()
+    }
+}
+
+impl Follower {
+    /// Open (creating if needed) `state_dir`, recover the persisted verified
+    /// head by re-verifying it against `trust`, and refuse to start if the
+    /// archive is behind the durably recorded head.
+    pub fn open(state_dir: &Path, trust: Trust) -> Result<Self, NodeError> {
+        fs::create_dir_all(state_dir).map_err(|e| NodeError::Storage(e.to_string()))?;
+        let archive = ConsensusArchive::open(
+            state_dir.join(ARCHIVE_DIR),
+            ConsensusArchiveConfig::default(),
+        )
+        .map_err(classify)?;
+        let validators = trust.validators.len();
+
+        // Non-validator throwaway identity: NodeConfig requires one, this node
+        // never signs a vote or proposal because it never calls `start`.
+        let seeds = || mini_crypto::random_32().map_err(|e| NodeError::Storage(e.to_string()));
+        let mut root = Controller::incept_single_from_seeds(&seeds()?, &seeds()?)
+            .map_err(|e| NodeError::Storage(e.to_string()))?;
+        let device = Controller::incept_device_single_from_seeds(&root.did(), &seeds()?, &seeds()?)
+            .map_err(|e| NodeError::Storage(e.to_string()))?;
+        root.delegate_device(&device.did(), Capabilities::primary())
+            .map_err(|e| NodeError::Storage(e.to_string()))?;
+
+        let node = ConsensusNode::new_with_archive(
+            mini_consensus::NodeConfig {
+                root: root.did(),
+                device,
+                validators: trust.validators,
+                oracle: trust.oracle,
+                body_source: Box::new(|_| SettlementBlockBody::new(Vec::new())),
+            },
+            archive,
+        )
+        .map_err(classify)?;
+
+        if let Some(recorded) = HeadRecord::read(state_dir)? {
+            if recorded.height > node.finalized_height() {
+                return Err(NodeError::LocalRollback {
+                    recorded: recorded.height,
+                    found: node.finalized_height(),
+                });
+            }
+            if recorded.height == node.finalized_height()
+                && recorded.commitment != node.commitment()
+            {
+                return Err(NodeError::LocalConflict {
+                    height: recorded.height,
+                });
+            }
+        }
+        let follower = Follower {
+            node,
+            state_dir: state_dir.to_path_buf(),
+            validators,
+        };
+        follower.persist_head()?;
+        Ok(follower)
+    }
+
+    fn persist_head(&self) -> Result<(), NodeError> {
+        HeadRecord {
+            height: self.node.finalized_height(),
+            commitment: self.node.commitment(),
+        }
+        .write(&self.state_dir)
+    }
+
+    /// The verified head.
+    pub fn status(&self) -> Status {
+        Status {
+            height: self.node.finalized_height(),
+            commitment: self.node.commitment(),
+            network_id: self.node.state().network_id(),
+            validators: self.validators,
+        }
+    }
+
+    /// Read the locally verified canonical ledger through the settlement
+    /// crate's [`CanonicalLedgerView`]: highest finalized claim sequence and
+    /// that claim's digest for a payer public key.
+    pub fn claim_view(
+        &self,
+        payer: &[u8],
+        sequence: Option<u64>,
+    ) -> (Option<u64>, Option<[u8; 32]>) {
+        let state = self.node.state();
+        let latest = state.finalized_sequence(payer);
+        let digest = sequence
+            .or(latest)
+            .and_then(|s| state.finalized_claim_digest(payer, s));
+        (latest, digest)
+    }
+
+    /// Pull from `peer` until it offers nothing newer, verifying everything
+    /// locally and persisting after each verified response. On any rejection
+    /// the verified head is exactly what it was before the bad response.
+    pub fn sync_from(&mut self, peer: SocketAddr) -> Result<SyncOutcome, NodeError> {
+        let before = self.node.finalized_height();
+        let mut rounds = 0;
+        while rounds < MAX_SYNC_ROUNDS {
+            let tip = self.node.finalized_height();
+            let response = fetch_state_sync_over_tcp(self.node.state().network_id(), tip, peer)
+                .map_err(classify)?;
+            // Continuity policy. A snapshot replaces state wholesale and carries
+            // no proof that it descends from this follower's verified head, so
+            // for an established head (height > 0) it is refused outright: a
+            // different history signed by the same pinned validators must not be
+            // able to replace what was already verified. Only block runs are
+            // accepted there; each block is checked against the local tip hash.
+            // Cost: a follower further behind than its peer retains as blocks
+            // cannot resume and needs a fresh state directory.
+            if tip > 0 && matches!(response.payload, StateSyncPayload::Snapshot { .. }) {
+                return Err(NodeError::Rejected(format!(
+                    "snapshot-jump-refused: peer offered a snapshot instead of blocks after verified height {tip}; continuity with the verified head cannot be established"
+                )));
+            }
+            self.node.apply_state_sync(response).map_err(classify)?;
+            rounds += 1;
+            self.persist_head()?;
+            if self.node.finalized_height() == tip {
+                break;
+            }
+        }
+        Ok(SyncOutcome {
+            before,
+            after: self.node.finalized_height(),
+            rounds,
+        })
+    }
+}
+
+/// Open only the archive under `state_dir` to serve it (no trust needed: a
+/// receiver verifies everything itself).
+pub fn open_archive(state_dir: &Path) -> Result<ConsensusArchive, NodeError> {
+    ConsensusArchive::open(
+        state_dir.join(ARCHIVE_DIR),
+        ConsensusArchiveConfig::default(),
+    )
+    .map_err(classify)
+}
+
+/// Archive subdirectory name, for fixtures that must place an archive.
+pub fn archive_path(state_dir: &Path) -> PathBuf {
+    state_dir.join(ARCHIVE_DIR)
+}
