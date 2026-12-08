@@ -53,6 +53,7 @@ mini-pipeline-protocol = { path = "../mini-pipeline-protocol" }
 mini-provenance = { path = "../mini-provenance" }
 mini-store = { path = "../mini-store" }
 mini-sync = { path = "../mini-sync" }
+mini-witness-service = { path = "../mini-witness-service" }
 
 [dev-dependencies]
 mini-build-runner-wasmtime = { path = "../mini-build-runner-wasmtime" }
