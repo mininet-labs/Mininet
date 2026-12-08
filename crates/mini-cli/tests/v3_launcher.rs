@@ -20,12 +20,17 @@ fn install(dir: &Path, with_stub: bool) -> std::path::PathBuf {
     std::fs::copy(env!("CARGO_BIN_EXE_mini"), &mini).unwrap();
     if with_stub {
         let stub = dir.join("mini-v3-wallet");
+        // Write under another name and rename into place, so no writable
+        // handle to the stub can be open (or inherited by a concurrent fork)
+        // when it is executed.
+        let staging = dir.join(".mini-v3-wallet.staging");
         std::fs::write(
-            &stub,
+            &staging,
             "#!/bin/sh\ncase \"$*\" in\n*boom*) echo '{\"ok\":false,\"kind\":\"v3.boom\",\"error_code\":\"fee_above_cap\",\"message\":\"insufficient fee budget\"}'; exit 1;;\nesac\necho \"ARGS:$*\"\n",
         )
         .unwrap();
-        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::set_permissions(&staging, std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::rename(&staging, &stub).unwrap();
     }
     mini
 }
@@ -45,7 +50,13 @@ fn v3_forwards_home_json_and_arguments_to_the_wallet_process() {
     let dir = tempfile::tempdir().unwrap();
     let binary = install(dir.path(), true);
     let out = mini(&binary, &["--json", "--home", "/h", "v3", "intent", "list"]);
-    assert!(out.status.success());
+    assert!(
+        out.status.success(),
+        "mini v3 failed: status {:?}\nstdout: {}\nstderr: {}",
+        out.status,
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
     assert_eq!(
         String::from_utf8_lossy(&out.stdout).trim(),
         "ARGS:--home /h --json intent list"
