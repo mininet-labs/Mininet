@@ -128,6 +128,9 @@ impl IdentityVault for WindowsIdentityVault {
 pub struct Core<V: IdentityVault> {
     /// Profile directory; used for free-space checks and safe housekeeping.
     root: PathBuf,
+    /// Where `mini-standing` keeps this device's vouch evidence (read-only here;
+    /// `mini vouch` / `mini standing` write it). Beta policy, D-0640.
+    standing_dir: PathBuf,
     /// How long other people's re-fetchable cached content is kept.
     cache_retention: cache_policy::Retention,
     /// Bytes the most recent automatic cache pass freed.
@@ -209,6 +212,7 @@ impl<V: IdentityVault> Core<V> {
             cache_retention: cache_policy::load(&root),
             cache_freed_bytes: 0,
             last_marker_prune_ms: 0,
+            standing_dir: root.join("app-service/standing"),
             root,
             store,
             vault,
@@ -228,6 +232,14 @@ impl<V: IdentityVault> Core<V> {
             next_event_id: 1,
             _process_lock: process_lock,
         })
+    }
+
+    /// Point the community-vote standing check at the directory `mini vouch` /
+    /// `mini standing` write (`<home>/standing` by default there). The default
+    /// is `<profile>/app-service/standing`; a missing directory is an empty
+    /// evidence store, in which no ballot counts.
+    pub fn set_standing_dir(&mut self, dir: PathBuf) {
+        self.standing_dir = dir;
     }
 
     /// A denial-only handle for the host's bounded IPC reader. It conveys no
@@ -327,22 +339,36 @@ impl<V: IdentityVault> Core<V> {
                 })?;
                 let target = ObjectId::parse(&target_id)
                     .map_err(|_| ServiceError::new(ErrorCode::BadRequest, "invalid target ID"))?;
-                // This device has no personhood evidence store yet, so standing
-                // cannot be judged: every member's ballot is counted and the
-                // reply says so (`standing_checked: false`).
+                // BETA policy (D-0640): a ballot counts only when its identity
+                // root has Full standing under `mini-standing`'s device-local
+                // evidence store, judged as of the close (or now, if the vote
+                // is still open). A root with no stored evidence is Unvouched
+                // and its ballot is reported in `not_counted`, never counted.
+                // This is identity-root standing, not verified personhood. An
+                // unreadable evidence store is an error, never "everyone counts".
+                let policy = mini_standing::BetaStandingPolicy::beta();
+                let as_of_ms = closes_at_ms.min(now_ms());
+                let book = mini_standing::StandingStore::at(&self.standing_dir)
+                    .book(&policy, as_of_ms)
+                    .map_err(|error| {
+                        ServiceError::new(
+                            ErrorCode::Storage,
+                            format!("personhood evidence store unreadable: {error}"),
+                        )
+                    })?;
                 let vote = mini_social::community_vote(
                     &self.store,
                     &community,
                     &target,
                     closes_at_ms,
-                    |_| mini_uniqueness::Standing::Full,
+                    |root| book.standing_of(root),
                 )
                 .map_err(storage_or_social)?;
                 Ok(Reply::CommunityVote {
                     yes: vote.tally.yes,
                     no: vote.tally.no,
                     not_counted: vote.not_counted,
-                    standing_checked: false,
+                    standing_checked: true,
                 })
             }
             Command::CacheRetentionGet => Ok(Reply::CacheRetention {

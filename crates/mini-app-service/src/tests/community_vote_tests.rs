@@ -4,9 +4,17 @@ use mini_social::{
     build_community, build_post, build_reaction, set_membership, MembershipMode, ReactionKind,
 };
 
-#[test]
-fn a_community_vote_counts_member_ballots_and_says_standing_was_not_checked() {
-    let root = temp_root("community-vote");
+struct Board {
+    core: Core<MemoryVault>,
+    community: String,
+    target: String,
+    a: did_mini::Controller,
+    b: did_mini::Controller,
+}
+
+/// A community with two foreign members, `a` voting yes and `b` voting no.
+fn board(tag: &str) -> Board {
+    let root = temp_root(tag);
     let mut core = Core::open_inner(root, MemoryVault::seeded(), false).unwrap();
     core.handle(Command::UnlockIdentity).unwrap();
 
@@ -56,32 +64,112 @@ fn a_community_vote_counts_member_ballots_and_says_standing_was_not_checked() {
             .unwrap(),
         )
         .unwrap();
+    Board {
+        core,
+        community: cid.as_str().into(),
+        target: target.as_str().into(),
+        a,
+        b,
+    }
+}
 
-    let reply = core
+fn vote(board: &mut Board) -> Reply {
+    board
+        .core
         .handle(Command::CommunityVote {
-            community_id: cid.as_str().into(),
-            target_id: target.as_str().into(),
+            community_id: board.community.clone(),
+            target_id: board.target.clone(),
             closes_at_ms: 100,
         })
-        .unwrap();
+        .unwrap()
+}
+
+#[test]
+fn with_no_personhood_evidence_no_ballot_counts_and_every_one_is_reported() {
+    // BETA policy (D-0640). This test used to assert that both ballots were
+    // counted with `standing_checked: false`, because no evidence store existed.
+    // Now an empty evidence store means every root is Unvouched: nothing is
+    // counted, both ballots are visible in `not_counted`, and the reply says
+    // standing was checked. "Everyone counts" is no longer the silent default.
+    let mut board = board("community-vote-empty");
     assert_eq!(
-        reply,
+        vote(&mut board),
         Reply::CommunityVote {
-            yes: 1,
-            no: 1,
-            not_counted: 0,
-            standing_checked: false
+            yes: 0,
+            no: 0,
+            not_counted: 2,
+            standing_checked: true
         }
     );
 
-    let bad = core
+    let bad = board
+        .core
         .handle(Command::CommunityVote {
             community_id: "not-an-id".into(),
-            target_id: target.as_str().into(),
+            target_id: board.target.clone(),
             closes_at_ms: 100,
         })
         .unwrap_err();
     assert_eq!(bad.code, ErrorCode::BadRequest);
+}
+
+#[test]
+fn only_roots_with_full_standing_in_the_evidence_store_have_their_ballots_counted() {
+    let mut board = board("community-vote-standing");
+    let store = mini_standing::StandingStore::at(board.core.standing_dir.clone());
+
+    // This device trusts `a` as an anchor: a's yes counts, b's no is reported.
+    store.seed_add(&board.a.did()).unwrap();
+    assert_eq!(
+        vote(&mut board),
+        Reply::CommunityVote {
+            yes: 1,
+            no: 0,
+            not_counted: 1,
+            standing_checked: true
+        }
+    );
+
+    // Trusting `b` as well counts both, equal weight, one ballot per root.
+    store.seed_add(&board.b.did()).unwrap();
+    assert_eq!(
+        vote(&mut board),
+        Reply::CommunityVote {
+            yes: 1,
+            no: 1,
+            not_counted: 0,
+            standing_checked: true
+        }
+    );
+
+    // Removing the anchor takes the ballot out again: standing is re-judged on
+    // every request, never cached.
+    store.seed_remove(&board.a.did()).unwrap();
+    assert_eq!(
+        vote(&mut board),
+        Reply::CommunityVote {
+            yes: 0,
+            no: 1,
+            not_counted: 1,
+            standing_checked: true
+        }
+    );
+}
+
+#[test]
+fn an_unreadable_evidence_store_is_an_error_never_everyone_counts() {
+    let mut board = board("community-vote-corrupt");
+    std::fs::create_dir_all(&board.core.standing_dir).unwrap();
+    std::fs::write(board.core.standing_dir.join("seeds.list"), "not-a-did\n").unwrap();
+    let error = board
+        .core
+        .handle(Command::CommunityVote {
+            community_id: board.community.clone(),
+            target_id: board.target.clone(),
+            closes_at_ms: 100,
+        })
+        .unwrap_err();
+    assert_eq!(error.code, ErrorCode::Storage);
 }
 
 #[test]

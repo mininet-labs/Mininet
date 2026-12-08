@@ -28,6 +28,7 @@ mini-chain	none	node-service	Node	W6	Testnet/full-node mode only until consensus
 mini-storage	none	node-service	Library and Earnings	W2	Real peer receipts and replication-uniqueness limitation must remain visible
 mini-net	none	node-service	Connections	W2	Peer discovery and network service; no central endpoint becomes a trust root
 mini-uniqueness	none	core-service	Identity	W4	Personhood/Sybil research remains unresolved; UI must show evidence maturity honestly
+mini-standing	none	core-service	Identity Communities	W4	Beta identity-root standing from a device-local vouch store read by mini-app-service for community votes; not verified personhood and the UI must say so
 mini-spacetime	none	node-service	Storage and Node	W2	Proves possession not unique replication; never market it as warehouse-resistant yet
 mini-treasury	none	wallet-service	Wallet administration	W5	External audit and multi-party policy; never expose treasury authority as ordinary client privilege
 mini-custody	none	wallet-service	Wallet administration	W5	Multi-custodian ceremony and transport evidence required

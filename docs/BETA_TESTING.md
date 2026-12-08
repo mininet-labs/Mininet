@@ -197,6 +197,22 @@ discussion** (title + body) → threads with **⬆ upvotes**, nested **Reply**,
 collapse, mute, Top/New ordering. Discussions are ordinary signed comments
 and replicate like posts. **Join** publishes a signed membership.
 
+**Vote results and standing (beta, D-0640).** The 📊 Result count only
+includes a member whose identity root has **full standing on your device**;
+every other ballot is shown as "not counted", including every root your device
+has no evidence about, so a fresh install counts nobody. Standing comes from
+vouches kept by the `mini` command-line tool in `<home>/standing` (start the
+service with the same `MININET_HOME`, or use `mini --home`). Two testers vouch
+for each other with three small files: `mini vouch offer --out offer.txt`
+(A), `mini vouch accept --offer offer.txt --peer A_ID --out partial.txt`
+(B), `mini vouch finish --partial partial.txt --peer B_ID --out vouch.txt`
+(A), then `mini vouch import --bundle vouch.txt` (B). You choose whom to trust
+as a starting point with `mini standing seed add ID` (that person counts as
+full standing on your device only); `mini standing show` explains a result.
+This is identity-root standing from your own web of trust. It is **not**
+verified personhood, not one human one vote, and another tester's device can
+count different ballots.
+
 ## 10. Earnings (service tickets)
 
 Every exchange ends with each side signing a **service ticket** for what it

@@ -180,6 +180,8 @@ fn dispatch(home: &Path, store_path: &Path, mut args: Vec<String>, json: bool) -
         "witness" => witness::dispatch(home, args, json),
         "v3" => crate::v3::dispatch(home, args, json),
         "selftest" => dispatch_selftest(args, json),
+        "vouch" => crate::standing::dispatch_vouch(home, args, json),
+        "standing" => crate::standing::dispatch_standing(home, args, json),
         other => Err(CliError::Usage(format!("unknown command: {other:?}"))),
     }
 }

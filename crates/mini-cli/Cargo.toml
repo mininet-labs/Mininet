@@ -51,6 +51,7 @@ mini-presence = { path = "../mini-presence" }
 mini-pipeline = { path = "../mini-pipeline" }
 mini-pipeline-protocol = { path = "../mini-pipeline-protocol" }
 mini-provenance = { path = "../mini-provenance" }
+mini-standing = { path = "../mini-standing" }
 mini-store = { path = "../mini-store" }
 mini-query = { path = "../mini-query" }
 mini-ranker = { path = "../mini-ranker" }

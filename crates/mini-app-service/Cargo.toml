@@ -24,6 +24,7 @@ mini-durable = { path = "../mini-durable" }
 mini-objects = { path = "../mini-objects" }
 mini-social = { path = "../mini-social" }
 mini-uniqueness = { path = "../mini-uniqueness" }
+mini-standing = { path = "../mini-standing" }
 mini-store = { path = "../mini-store" }
 mini-ticket = { path = "../mini-ticket" }
 mini-sync = { path = "../mini-sync" }

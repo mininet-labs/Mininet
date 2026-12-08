@@ -252,6 +252,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         Coverage::Exercised { area: "personhood" },
     ),
     (
+        "mini-standing",
+        Coverage::Gap {
+            reason: "beta identity-root standing (D-0640): the durable vouch store and standing function are covered by their own crate tests and the two-home `mini vouch`/`mini standing` CLI tests; no diagnostic runs them, and they are not verified personhood",
+        },
+    ),
+    (
         "mini-spacetime",
         Coverage::Exercised { area: "spacetime" },
     ),
