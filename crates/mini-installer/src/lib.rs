@@ -686,12 +686,21 @@ impl Installer {
     /// caller's own check (a port answering, a process alive, a smoke
     /// test passing). On failure, automatically rolls back to whatever was
     /// active before, never forward.
+    /// Rejects records for a release that is no longer current before
+    /// invoking the predicate or recording any events. The caller must still
+    /// serialize installation changes for the duration of the check.
     pub fn health_check(
         &self,
         activation: ActivationRecord,
         healthy: impl FnOnce() -> bool,
         timestamp_ms: u64,
     ) -> Result<HealthCheckOutcome, InstallerError> {
+        // A typed record can outlive its activation, even when it was
+        // reconstructed from disk. Never apply an old health result to the
+        // current release or its rollback slot.
+        if self.current()?.as_ref() != Some(&activation.release_id) {
+            return Err(InstallerError::NotCurrentlyActive(activation.release_id));
+        }
         self.append_event(
             InstallEventKind::HealthCheckStarted,
             activation.release_id.clone(),

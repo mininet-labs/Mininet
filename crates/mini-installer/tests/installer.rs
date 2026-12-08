@@ -220,6 +220,79 @@ fn a_failed_health_check_rolls_back_to_the_previous_release() {
 }
 
 #[test]
+fn stale_health_checks_cannot_report_success_or_roll_back_a_newer_release() {
+    for healthy in [false, true] {
+        for reconstructed in [false, true] {
+            let dir = tempdir("stale-health-check");
+            let installer = Installer::new(&dir).unwrap();
+            let mut store = Store::new(MemoryBackend::new());
+            let a = a_verified_release(&mut store, 190, b"binary a", "1.0.0");
+            let b = a_verified_release(&mut store, 191, b"binary b", "2.0.0");
+            let staged = installer.stage(&store, &a, 100).unwrap();
+            let passed = installer.preflight(&staged, 200).unwrap();
+            let mut stale = installer
+                .activate(&passed, &OwnerApproval::new(a.id.clone(), 300))
+                .unwrap();
+            if reconstructed {
+                stale = installer.activation_record(&a.id).unwrap();
+            }
+            let staged = installer.stage(&store, &b, 400).unwrap();
+            let passed = installer.preflight(&staged, 500).unwrap();
+            installer
+                .activate(&passed, &OwnerApproval::new(b.id.clone(), 600))
+                .unwrap();
+            let log = fs::read(dir.join("event_log.bin")).unwrap();
+            let previous = fs::read(dir.join("previous")).unwrap();
+            let mut called = false;
+            let result = installer.health_check(
+                stale,
+                || {
+                    called = true;
+                    healthy
+                },
+                700,
+            );
+            assert!(matches!(result, Err(InstallerError::NotCurrentlyActive(id)) if id == a.id));
+            assert!(
+                !called,
+                "stale checks must be rejected before the predicate"
+            );
+            assert_eq!(installer.current().unwrap(), Some(b.id));
+            assert_eq!(fs::read(dir.join("previous")).unwrap(), previous);
+            assert_eq!(fs::read(dir.join("event_log.bin")).unwrap(), log);
+            fs::remove_dir_all(dir).unwrap();
+        }
+    }
+}
+
+#[test]
+fn health_check_rejects_a_record_after_the_release_was_deactivated() {
+    let dir = tempdir("deactivated-health-check");
+    let installer = Installer::new(&dir).unwrap();
+    let mut store = Store::new(MemoryBackend::new());
+    let release = a_verified_release(&mut store, 192, b"binary", "1.0.0");
+    let staged = installer.stage(&store, &release, 100).unwrap();
+    let passed = installer.preflight(&staged, 200).unwrap();
+    let activation = installer
+        .activate(&passed, &OwnerApproval::new(release.id.clone(), 300))
+        .unwrap();
+    installer
+        .health_check(activation.clone(), || false, 400)
+        .unwrap();
+    assert_eq!(installer.current().unwrap(), None);
+    let log = fs::read(dir.join("event_log.bin")).unwrap();
+    let result = installer.health_check(
+        activation,
+        || panic!("a deactivated release must not reach the health predicate"),
+        500,
+    );
+    assert!(matches!(result, Err(InstallerError::NotCurrentlyActive(id)) if id == release.id));
+    assert_eq!(installer.current().unwrap(), None);
+    assert_eq!(fs::read(dir.join("event_log.bin")).unwrap(), log);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn a_failed_health_check_on_the_first_ever_activation_leaves_nothing_active() {
     let dir = tempdir("first-fails");
     let mut store = Store::new(MemoryBackend::new());

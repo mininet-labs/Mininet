@@ -47,9 +47,9 @@ pub enum InstallerError {
         expected: crate::InstallEventKind,
         found: crate::InstallEventKind,
     },
-    /// [`crate::Installer::activation_record`] was asked to reconstruct an
-    /// [`crate::ActivationRecord`] for a release id that is not what
-    /// `current` currently points at.
+    /// [`crate::Installer::activation_record`] or
+    /// [`crate::Installer::health_check`] was given a release id that is
+    /// not what `current` currently points at.
     NotCurrentlyActive(ObjectId),
 }
 

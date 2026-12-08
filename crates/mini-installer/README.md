@@ -90,6 +90,14 @@ durability claim. Process-restart tests do not establish power-loss safety.
 
 ## Honest limits
 
+Health checks re-read `current` before invoking the caller's predicate or
+appending events. A saved activation record for another release, or for a
+release that has since been deactivated, is rejected with
+`NotCurrentlyActive`; the current pointer, rollback slot and log remain
+unchanged. This also applies to records previously reconstructed from disk.
+Callers must still serialize installation changes throughout the predicate:
+this guard is not a process lock or an activation-generation token.
+
 - **Unix-only.** Activation is a `symlink`/`rename` swap
   (`std::os::unix::fs::symlink`); no Windows support exists yet.
 - **No process supervision.** This crate stages files and flips a pointer.
@@ -104,7 +112,7 @@ durability claim. Process-restart tests do not establish power-loss safety.
 
 ## Tests
 
-`tests/installer.rs` — 16 adversarial/integration tests against real files
+`tests/installer.rs` — adversarial/integration tests against real files
 on real disk (fresh temp directory per test), covering: the full happy
 path; a claimed digest that doesn't match the real assembled bytes
 (refused at staging); on-disk corruption of a staged artifact between
