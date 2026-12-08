@@ -13,6 +13,10 @@ publish = false
 name = "mininet-app-service"
 path = "src/main.rs"
 
+[features]
+# Beta-only, local, opt-in diagnostics (D-0579). Not for production builds.
+beta-diagnostics = ["mini-diag/beta"]
+
 [dependencies]
 did-mini = { path = "../did-mini" }
 mini-app-protocol = { path = "../mini-app-protocol" }
@@ -29,6 +33,8 @@ mini-beta = { path = "../mini-beta" }
 mini-beta-exec = { path = "../mini-beta-exec" }
 mini-beta-grants = { path = "../mini-beta-grants" }
 mini-crypto = { path = "../mini-crypto" }
+# No-op unless `beta-diagnostics` is on (never in a production build).
+mini-diag = { path = "../mini-diag" }
 blake3 = "1"
 mini-transport-security = { path = "../mini-transport-security" }
 mini-media = { path = "../mini-media" }

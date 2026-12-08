@@ -37,6 +37,7 @@ pub const AREAS: &[&str] = &[
     "erasure",
     "spacetime",
     "install",
+    "anonymity",
 ];
 
 type CheckFn = fn(&Path) -> Result<String, String>;
@@ -191,6 +192,24 @@ pub fn all_checks() -> Vec<(&'static str, &'static str, bool, CheckFn)> {
             "this machine's installation matches its manifest",
             false,
             check_installed_integrity,
+        ),
+        (
+            "anonymity",
+            "an onion address round-trips through its checksummed encoding",
+            false,
+            check_onion_round_trip,
+        ),
+        (
+            "anonymity",
+            "a mistyped onion address is refused, not silently accepted",
+            true,
+            check_onion_typo_refused,
+        ),
+        (
+            "anonymity",
+            "diagnostics can only say coarse, fixed things, never identifiers",
+            false,
+            check_diag_vocabulary,
         ),
         (
             "consensus",
@@ -1139,6 +1158,74 @@ fn check_forge_approval_is_commit_bound(_scratch: &Path) -> Result<String, Strin
 }
 
 // --- erasure ---------------------------------------------------------------
+
+/// Offline only. This does not start Tor, an onion service or the node, and a
+/// pass says nothing about anonymity on a network: that needs a real Tails run.
+fn check_onion_round_trip(_scratch: &Path) -> Result<String, String> {
+    use mini_anon::OnionV3Endpoint;
+    let endpoint = OnionV3Endpoint::from_public_key([7u8; 32], 80).map_err(|e| e.to_string())?;
+    let host = endpoint.hostname();
+    let back = OnionV3Endpoint::parse(&host, 80).map_err(|e| e.to_string())?;
+    if back.public_key() != endpoint.public_key() || back.port() != 80 {
+        return Err("the parsed endpoint differs from the original".into());
+    }
+    Ok(format!(
+        "a {}-character .onion name parsed back to the same key and port",
+        host.len()
+    ))
+}
+
+fn check_onion_typo_refused(_scratch: &Path) -> Result<String, String> {
+    use mini_anon::OnionV3Endpoint;
+    let host = OnionV3Endpoint::from_public_key([9u8; 32], 80)
+        .map_err(|e| e.to_string())?
+        .hostname();
+    let mut chars: Vec<char> = host.chars().collect();
+    chars[3] = if chars[3] == 'a' { 'b' } else { 'a' };
+    let typo: String = chars.into_iter().collect();
+    match OnionV3Endpoint::parse(&typo, 80) {
+        Err(_) => Ok("a one-character change failed the address checksum".into()),
+        Ok(_) => Err("a corrupted onion address was accepted".into()),
+    }
+}
+
+fn check_diag_vocabulary(_scratch: &Path) -> Result<String, String> {
+    use mini_diag::{Bucket, DeliveryOutcome, Direction, Event, WalletOp};
+    let samples = [
+        Event::OnionServiceCreated,
+        Event::TorBootstrap { decile: 255 },
+        Event::WithdrawalsApplied {
+            count: Bucket::of(usize::MAX),
+        },
+        Event::Delivery {
+            direction: Direction::Send,
+            outcome: DeliveryOutcome::Rejected,
+        },
+        Event::WalletCommit {
+            op: WalletOp::Transfer,
+            ok: false,
+        },
+    ];
+    for event in samples {
+        let text = event.to_string();
+        let plain = text.bytes().all(|b| {
+            b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'=' | b' ')
+        });
+        if !plain || text.len() > 64 {
+            return Err(format!(
+                "an event rendered outside the closed vocabulary: {text}"
+            ));
+        }
+    }
+    Ok(format!(
+        "events are fixed tokens only; diagnostics writing is {} in this build",
+        if mini_diag::COMPILED_IN {
+            "compiled in (beta)"
+        } else {
+            "not compiled in (production)"
+        }
+    ))
+}
 
 fn check_erasure_recovery(_scratch: &Path) -> Result<String, String> {
     let params = mini_erasure::ErasureParams::new(4, 2)

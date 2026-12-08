@@ -202,6 +202,10 @@ impl<V: IdentityVault> Core<V> {
                 &self.delivery_interrupt,
             )
         })();
+        mini_diag::record(mini_diag::Event::Delivery {
+            direction: mini_diag::Direction::Send,
+            outcome: diag_outcome(&result),
+        });
         let completed = match result {
             Ok(()) => self.outbox.acknowledge(id)?,
             Err(failure) => self.outbox.retry(
@@ -268,7 +272,7 @@ impl<V: IdentityVault> Core<V> {
                                 &identity.device,
                                 routing,
                             );
-                            let _ = delivery_transport::receive(
+                            let received = delivery_transport::receive(
                                 stream,
                                 local,
                                 &peer.root,
@@ -285,6 +289,10 @@ impl<V: IdentityVault> Core<V> {
                                 }),
                                 &self.delivery_interrupt,
                             );
+                            mini_diag::record(mini_diag::Event::Delivery {
+                                direction: mini_diag::Direction::Receive,
+                                outcome: diag_outcome(&received),
+                            });
                             // Storage may have committed even when the ack was lost.
                             // Refreshing the feed makes no delivery/read receipt claim.
                             self.emit(ServiceEventKind::FeedChanged);
@@ -302,5 +310,15 @@ impl<V: IdentityVault> Core<V> {
             self.attempt_delivery(&id, crate::now_ms())?;
         }
         incoming
+    }
+}
+
+/// The diagnostics class of a delivery result (never the peer or the object).
+fn diag_outcome<T>(result: &Result<T, DeliveryFailure>) -> mini_diag::DeliveryOutcome {
+    match result {
+        Ok(_) => mini_diag::DeliveryOutcome::Delivered,
+        Err(DeliveryFailure::Rejected) => mini_diag::DeliveryOutcome::Rejected,
+        Err(DeliveryFailure::Unavailable) => mini_diag::DeliveryOutcome::Unavailable,
+        Err(DeliveryFailure::Interrupted) => mini_diag::DeliveryOutcome::Interrupted,
     }
 }
