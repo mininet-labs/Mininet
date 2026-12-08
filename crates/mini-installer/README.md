@@ -98,6 +98,26 @@ unchanged. This also applies to records previously reconstructed from disk.
 Callers must still serialize installation changes throughout the predicate:
 this guard is not a process lock or an activation-generation token.
 
+Rollback verifies the event log and re-reads the prior artifact against the
+preflight digest recorded before that release's activation. Missing or altered
+bytes, missing evidence, and inconsistent history are rejected before
+`RollbackStarted`, pointer changes or consumption of the previous-release
+marker. A merely staged/preflighted release is not a rollback target. The log
+constrains integrity; it does not supply owner approval or establish current
+governance authority. The owner-controlled-directory and serialized-writer
+requirements still apply, including while bytes are checked and selected.
+The history verifier compares rollback with the version active before the
+rolled-back release's activation, even if that release later passed a health
+check; a passing check does not replace its prior-version recovery slot.
+
+If an automatic rollback cannot validate its target, the failed health check
+remains recorded and the error propagates; the current pointer and recovery
+slot remain unchanged. The caller must handle the failed health check rather
+than treating that unchanged pointer as a healthy installation. Recovery can
+restore the exact original bytes from a verified source and retry explicit
+rollback. This is not a repair for a corrupt event log, a migration downgrade
+policy, or a crash-atomic multi-file transaction.
+
 - **Unix-only.** Activation is a `symlink`/`rename` swap
   (`std::os::unix::fs::symlink`); no Windows support exists yet.
 - **No process supervision.** This crate stages files and flips a pointer.

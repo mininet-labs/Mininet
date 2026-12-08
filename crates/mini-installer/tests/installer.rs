@@ -266,6 +266,79 @@ fn stale_health_checks_cannot_report_success_or_roll_back_a_newer_release() {
 }
 
 #[test]
+fn rollback_rejects_changed_or_missing_artifacts_without_consuming_recovery_state() {
+    for missing in [false, true] {
+        for automatic in [false, true] {
+            for reopen in [false, true] {
+                let dir = tempdir("rollback-artifact-integrity");
+                let mut installer = Installer::new(&dir).unwrap();
+                let mut store = Store::new(MemoryBackend::new());
+                let a = a_verified_release(&mut store, 193, b"binary a", "1.0.0");
+                let b = a_verified_release(&mut store, 194, b"binary b", "2.0.0");
+                let staged_a = installer.stage(&store, &a, 100).unwrap();
+                let passed = installer.preflight(&staged_a, 200).unwrap();
+                let active = installer
+                    .activate(&passed, &OwnerApproval::new(a.id.clone(), 300))
+                    .unwrap();
+                installer.health_check(active, || true, 400).unwrap();
+                let staged_b = installer.stage(&store, &b, 500).unwrap();
+                let passed = installer.preflight(&staged_b, 600).unwrap();
+                let active_b = installer
+                    .activate(&passed, &OwnerApproval::new(b.id.clone(), 700))
+                    .unwrap();
+                if missing {
+                    fs::remove_file(&staged_a.path).unwrap();
+                } else {
+                    fs::write(&staged_a.path, b"tampered").unwrap();
+                }
+                if reopen {
+                    installer = Installer::new(&dir).unwrap();
+                }
+                let events_before = installer.event_log().unwrap();
+                let previous = fs::read(dir.join("previous")).unwrap();
+                let result = if automatic {
+                    installer.health_check(active_b, || false, 800).map(|_| ())
+                } else {
+                    installer.rollback(800).map(|_| ())
+                };
+                assert!(
+                    matches!(&result, Err(InstallerError::StagedArtifactMissing)) && missing
+                        || matches!(&result, Err(InstallerError::DigestMismatch)) && !missing,
+                    "rollback must reject damaged bytes: {result:?}"
+                );
+                assert_eq!(installer.current().unwrap(), Some(b.id.clone()));
+                assert_eq!(fs::read(dir.join("previous")).unwrap(), previous);
+                assert_eq!(fs::read(&staged_b.path).unwrap(), b"binary b");
+                let events = installer.event_log().unwrap();
+                assert_eq!(&events[..events_before.len()], events_before);
+                let added: Vec<_> = events[events_before.len()..]
+                    .iter()
+                    .map(|event| event.kind)
+                    .collect();
+                use mini_installer::InstallEventKind;
+                assert_eq!(
+                    added,
+                    if automatic {
+                        vec![
+                            InstallEventKind::HealthCheckStarted,
+                            InstallEventKind::HealthCheckFailed,
+                        ]
+                    } else {
+                        vec![]
+                    }
+                );
+                // Repair the prior artifact with the original bytes. The
+                // failed attempt must leave the rollback slot usable.
+                fs::write(&staged_a.path, b"binary a").unwrap();
+                assert_eq!(installer.rollback(900).unwrap(), a.id);
+                mini_installer::verify_install_event_log(&installer.event_log().unwrap()).unwrap();
+                fs::remove_dir_all(dir).unwrap();
+            }
+        }
+    }
+}
+
+#[test]
 fn health_check_rejects_a_record_after_the_release_was_deactivated() {
     let dir = tempdir("deactivated-health-check");
     let installer = Installer::new(&dir).unwrap();
@@ -289,6 +362,79 @@ fn health_check_rejects_a_record_after_the_release_was_deactivated() {
     assert!(matches!(result, Err(InstallerError::NotCurrentlyActive(id)) if id == release.id));
     assert_eq!(installer.current().unwrap(), None);
     assert_eq!(fs::read(dir.join("event_log.bin")).unwrap(), log);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn rollback_requires_intact_evidence_for_a_previously_activated_target() {
+    for fault in ["missing-log", "tampered-log", "unactivated-target"] {
+        let dir = tempdir(fault);
+        let installer = Installer::new(&dir).unwrap();
+        let mut store = Store::new(MemoryBackend::new());
+        for (seed, version) in [(195, "1.0.0"), (196, "2.0.0")] {
+            let release = a_verified_release(&mut store, seed, version.as_bytes(), version);
+            let staged = installer.stage(&store, &release, 100).unwrap();
+            let passed = installer.preflight(&staged, 200).unwrap();
+            installer
+                .activate(&passed, &OwnerApproval::new(release.id, 300))
+                .unwrap();
+        }
+        let current = installer.current().unwrap();
+        let log_path = dir.join("event_log.bin");
+        match fault {
+            "missing-log" => fs::remove_file(&log_path).unwrap(),
+            "tampered-log" => {
+                // Change a timestamp byte, preserving framing but invalidating
+                // the recorded event hash.
+                let mut bytes = fs::read(&log_path).unwrap();
+                *bytes.last_mut().unwrap() ^= 1;
+                fs::write(&log_path, bytes).unwrap();
+            }
+            "unactivated-target" => {
+                let release = a_verified_release(&mut store, 197, b"unapproved", "3.0.0");
+                let staged = installer.stage(&store, &release, 400).unwrap();
+                installer.preflight(&staged, 500).unwrap();
+                fs::write(dir.join("previous"), release.id.as_str()).unwrap();
+            }
+            _ => unreachable!(),
+        }
+        let log_before = fs::read(&log_path).ok();
+        let marker_before = fs::read(dir.join("previous")).unwrap();
+        let error = installer.rollback(600).unwrap_err();
+        assert!(
+            matches!(error, InstallerError::Log(_)),
+            "{fault}: {error:?}"
+        );
+        assert_eq!(installer.current().unwrap(), current);
+        assert_eq!(fs::read(dir.join("previous")).unwrap(), marker_before);
+        assert_eq!(fs::read(&log_path).ok(), log_before);
+        fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+#[test]
+fn rollback_after_successful_health_checks_preserves_a_valid_history() {
+    let dir = tempdir("healthy-rollback-history");
+    let installer = Installer::new(&dir).unwrap();
+    let mut store = Store::new(MemoryBackend::new());
+    let original = a_verified_release(&mut store, 198, b"original", "1.0.0");
+    let staged = installer.stage(&store, &original, 100).unwrap();
+    let passed = installer.preflight(&staged, 200).unwrap();
+    let active = installer
+        .activate(&passed, &OwnerApproval::new(original.id.clone(), 300))
+        .unwrap();
+    installer.health_check(active, || true, 400).unwrap();
+    for (seed, version) in [(199, "2.0.0"), (200, "3.0.0")] {
+        let release = a_verified_release(&mut store, seed, version.as_bytes(), version);
+        let staged = installer.stage(&store, &release, 500).unwrap();
+        let passed = installer.preflight(&staged, 600).unwrap();
+        let active = installer
+            .activate(&passed, &OwnerApproval::new(release.id, 700))
+            .unwrap();
+        installer.health_check(active, || true, 800).unwrap();
+        assert_eq!(installer.rollback(900).unwrap(), original.id);
+        mini_installer::verify_install_event_log(&installer.event_log().unwrap()).unwrap();
+    }
     fs::remove_dir_all(dir).unwrap();
 }
 

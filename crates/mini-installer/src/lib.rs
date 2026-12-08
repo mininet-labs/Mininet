@@ -801,6 +801,41 @@ impl Installer {
             return Err(InstallerError::StagedArtifactMissing);
         }
 
+        // The prior artifact may have changed since it was activated. The
+        // log constrains integrity, never grants rollback authority: require
+        // evidence from before that release's recorded activation rather
+        // than accepting a later, merely staged copy of the same release.
+        let events = self.event_log()?;
+        verify_install_event_log(&events)?;
+        let activation_index = events
+            .iter()
+            .rposition(|event| {
+                event.release_id == prev && event.kind == InstallEventKind::Activating
+            })
+            .ok_or(InstallLogError::Corrupt(
+                "rollback target has no recorded activation",
+            ))?;
+        let digest = events[..activation_index]
+            .iter()
+            .rev()
+            .find(|event| {
+                event.release_id == prev && event.kind == InstallEventKind::AwaitingOwnerApproval
+            })
+            .and_then(|event| event.artifact_digest)
+            .ok_or(InstallLogError::Corrupt(
+                "rollback target has no preflight digest",
+            ))?;
+        let bytes = fs::read(target.join(ARTIFACT_FILE)).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                InstallerError::StagedArtifactMissing
+            } else {
+                InstallerError::Io(error)
+            }
+        })?;
+        if HashAlgorithm::Blake3.digest(&bytes) != digest {
+            return Err(InstallerError::DigestMismatch);
+        }
+
         let failed_version = self.version_of(&failed)?;
         let restored_version = self.version_of(&prev)?;
 

@@ -531,8 +531,8 @@ pub enum InstallLogError {
         sequence: u64,
     },
     /// A `RolledBack` event's `to_version` does not match the version
-    /// that was actually last known-active (via `HealthCheckPassed` or
-    /// `PreviousReleaseActive`) immediately before this rollback began --
+    /// recorded as active immediately before the rolled-back release's
+    /// activation --
     /// evidence of rolling back to a version that was never the real
     /// prior state.
     StaleRollbackTarget {
@@ -658,10 +658,10 @@ pub fn verify_install_event_log(
     use std::collections::HashMap;
     let mut last_kind_for: HashMap<&ObjectId, InstallEventKind> = HashMap::new();
 
-    // Tracks the version most recently known to be genuinely active
-    // (HealthCheckPassed or PreviousReleaseActive), for the stale-
-    // rollback-target check below.
-    let mut last_known_active_version: Option<String> = None;
+    // Capture each activation's prior version. A successful health check of
+    // the new release must not replace its rollback target with itself.
+    let mut active_version: Option<String> = None;
+    let mut prior_version_for: HashMap<&ObjectId, Option<String>> = HashMap::new();
 
     for event in events {
         if event.kind == InstallEventKind::PreviousReleaseActive {
@@ -676,7 +676,7 @@ pub fn verify_install_event_log(
                     sequence: event.sequence,
                 });
             }
-            last_known_active_version = event.to_version.clone();
+            active_version = event.to_version.clone();
             continue;
         }
 
@@ -704,18 +704,22 @@ pub fn verify_install_event_log(
             }
         }
 
-        if event.kind == InstallEventKind::RolledBack
-            && event.to_version != last_known_active_version
-        {
-            return Err(InstallLogError::StaleRollbackTarget {
-                sequence: event.sequence,
-                claimed: event.to_version.clone(),
-                actual: last_known_active_version.clone(),
-            });
+        if event.kind == InstallEventKind::RolledBack {
+            let prior_version = prior_version_for.get(&event.release_id).cloned().flatten();
+            if event.to_version != prior_version {
+                return Err(InstallLogError::StaleRollbackTarget {
+                    sequence: event.sequence,
+                    claimed: event.to_version.clone(),
+                    actual: prior_version,
+                });
+            }
         }
 
-        if event.kind == InstallEventKind::HealthCheckPassed {
-            last_known_active_version = event.to_version.clone();
+        if event.kind == InstallEventKind::Activating {
+            prior_version_for.insert(&event.release_id, active_version.clone());
+            active_version = event.to_version.clone();
+        } else if event.kind == InstallEventKind::FailedWithNoPriorRelease {
+            active_version = None;
         }
 
         last_kind_for.insert(&event.release_id, event.kind);
