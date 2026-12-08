@@ -40,6 +40,7 @@ members = [
     "crates/mini-storage",
     "crates/mini-net",
     "crates/mini-uniqueness",
+    "crates/mini-standing",
     "crates/mini-spacetime",
     "crates/mini-treasury",
     "crates/mini-custody",

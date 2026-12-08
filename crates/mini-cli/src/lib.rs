@@ -72,6 +72,7 @@ mod seed;
 mod selftest;
 mod sequence;
 mod service;
+mod standing;
 mod storage;
 pub mod store;
 mod sync;

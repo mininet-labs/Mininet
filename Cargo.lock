@@ -2715,6 +2715,7 @@ dependencies = [
  "mini-media",
  "mini-objects",
  "mini-social",
+ "mini-standing",
  "mini-store",
  "mini-sync",
  "mini-ticket",
@@ -2886,6 +2887,7 @@ dependencies = [
  "mini-seed",
  "mini-selftest",
  "mini-settlement",
+ "mini-standing",
  "mini-storage",
  "mini-store",
  "mini-sync",
@@ -3564,6 +3566,18 @@ name = "mini-spacetime"
 version = "0.0.1"
 dependencies = [
  "blake3",
+]
+
+[[package]]
+name = "mini-standing"
+version = "0.0.1"
+dependencies = [
+ "did-mini",
+ "mini-crypto",
+ "mini-durable",
+ "mini-presence",
+ "mini-uniqueness",
+ "tempfile",
 ]
 
 [[package]]

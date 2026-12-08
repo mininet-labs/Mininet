@@ -974,9 +974,15 @@ pub enum Reply {
         free_mib: u64,
         freed_kib: u64,
     },
-    /// Result of [`Command::CommunityVote`]. `standing_checked` is false when
-    /// the device has no personhood evidence to judge who is at Full standing:
-    /// then every member's ballot is counted and the UI must say so.
+    /// Result of [`Command::CommunityVote`]. `standing_checked` is true when
+    /// the device judged each ballot's identity root against its own beta
+    /// evidence store (`mini-standing`, D-0640): only roots at Full standing
+    /// are counted, and every other ballot (including every root this device
+    /// holds no evidence about) is reported in `not_counted`. That is
+    /// identity-root standing from this device's own web of trust, not verified
+    /// personhood and not one-human-one-vote; a UI must say so. `false` is the
+    /// legacy meaning (no evidence judged, every member's ballot counted); this
+    /// service no longer emits it, but a decoder must still accept it.
     CommunityVote {
         yes: u32,
         no: u32,

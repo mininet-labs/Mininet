@@ -1,0 +1,22 @@
+[package]
+name = "mini-standing"
+version = "0.0.1"
+description = "Beta identity-root standing: a durable, crash-safe store of signed mutual vouches and a conservative standing function composed from mini-uniqueness. Not verified personhood."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+# Voice-side crate (it feeds vote eligibility). It must never depend on a value
+# crate (mini-value, mini-bounty, mini-treasury, ...): the voice/value wall (P1).
+[dependencies]
+did-mini = { path = "../did-mini" }
+mini-crypto = { path = "../mini-crypto" }
+mini-durable = { path = "../mini-durable" }
+mini-presence = { path = "../mini-presence" }
+mini-uniqueness = { path = "../mini-uniqueness" }
+
+[dev-dependencies]
+tempfile = "3"

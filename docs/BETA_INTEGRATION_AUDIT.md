@@ -158,7 +158,7 @@ Tor and blocks direct connections, so these make the one anonymous path real and
 | 12 | Native Linux build and package of the desktop client, with UPnP and listen defaults off. | Windows-first source; only Windows packaging. | M |
 | 13 | A node binary for consensus/validation (follower first). | No binary links `mini-consensus`. | L |
 | 14 | Wallet command and service for the V3 path (intent journal, claim fetch, fee registry), after the audit gates. | Six V3 crates unreachable. | L |
-| 15 | Personhood: an evidence store, vouch commands and a real `standing` for votes and airdrop. | Hard-coded `Standing::Full` at `crates/mini-app-service/src/lib.rs:338`. | L |
+| 15 | Personhood: an evidence store, vouch commands and a real `standing` for votes and airdrop. | Hard-coded `Standing::Full` at `crates/mini-app-service/src/lib.rs:338`. **First slice done (D-0640):** `mini-standing` store, `mini vouch` / `mini standing` commands, and `CommunityVote` now judges standing from it (identity-root standing, not verified personhood). Still open: airdrop use (must wait for D-0047 review), presence evidence, vouch UI/FFI, per-epoch quota, fresh-KEL checks. | L |
 | 16 | `mini search` over the existing query/ranker/federation crates. | Library-only. | L |
 | 17 | A process for `mini-witness-service` and KEL freshness exposure. | No binary. | M |
 

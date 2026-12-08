@@ -153,6 +153,11 @@ so, everywhere, on purpose.
   alone may redeem it; a host/creator ledger in micro-MINI and a typed
   redemption request. Evidence, not money: unsettled until the audited
   settlement layer admits it. Leaf crate, no value or governance edge.
+- `mini-standing` (D-0640): beta **identity-root standing** — a durable store
+  of signed mutual vouches (`mini vouch ...`, `mini standing ...`) and a
+  conservative standing function over `mini-uniqueness`, read by the app
+  service's community vote. Not verified personhood, not one human one vote;
+  seeds are device-local; unaudited. Voice-side leaf: no value edge
 - `mini-selftest` (D-0520): 24 diagnostics that run the real stack —
   identity, storage, social, media, messaging, sync over a real loopback
   socket, governed review, erasure coding, storage proofs, install. Nine

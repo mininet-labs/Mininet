@@ -8536,7 +8536,10 @@ No tracking. No forced updates.",
                                     "Result: {yes} for, {no} against, {not_counted} not counted. \
                                      Counts community members, one ballot per identity root. {}",
                                     if *checked {
-                                        "Only roots with full standing are counted."
+                                        "Beta: only roots with full standing on this device \
+                                         are counted (its own vouch evidence; roots it has no \
+                                         evidence about are not counted). Not proof of one \
+                                         person, one vote."
                                     } else {
                                         "Personhood standing is not checked on this device yet, \
                                          so this is not proof of one person, one vote."

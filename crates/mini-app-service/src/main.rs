@@ -24,6 +24,15 @@ fn data_root() -> PathBuf {
     home.join("objects")
 }
 
+/// Where `mini vouch` / `mini standing --home <this home>` keep vouch
+/// evidence: `<home>/standing`, the CLI's default. Read-only here.
+fn standing_dir() -> PathBuf {
+    data_root()
+        .parent()
+        .map(|home| home.join("standing"))
+        .unwrap_or_else(|| PathBuf::from("standing"))
+}
+
 fn interrupts_delivery(command: &Command) -> bool {
     matches!(
         command,
@@ -61,6 +70,7 @@ fn forward_input(
 
 fn run_stdio() -> Result<(), String> {
     let mut core = Core::open(data_root()).map_err(|error| error.message)?;
+    core.set_standing_dir(standing_dir());
     // Input decoding has one bounded handoff slot. The authority thread owns
     // identity and storage and performs bounded idle scheduling; no key is
     // copied into a renderer or independent networking worker.
