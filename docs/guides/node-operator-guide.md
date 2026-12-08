@@ -225,7 +225,7 @@ mini-chain-node serve --state ./chain-state --listen 0.0.0.0:7700
 the same value), `network_id` and `pinned_validators`. Messages to report: `rejected-peer-data`
 (the peer sent something that did not verify; your head did not change), `local-rollback`
 (your stored chain is older than what you verified before; do not delete `head.record`
-unless you restored an old backup on purpose), `trust configuration` (bad trust directory).
+unless you restored an old backup on purpose), `local-conflict` (your stored chain has the same height as before but different contents), `snapshot-jump-refused` (the peer is too far ahead to serve you blocks; use a fresh `--state` directory), `trust configuration` (bad trust directory).
 
 To try it with no network, the dev-only `mini-chain-devnet produce --state P --trust-out T
 --heights 3` makes a 4-validator test chain with **public, forgeable seeds**; serve `P` and

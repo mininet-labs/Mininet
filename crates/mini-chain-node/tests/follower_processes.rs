@@ -359,3 +359,85 @@ fn watch_mode_survives_a_bad_peer_iteration_and_reports_failure_without_moving_h
     assert_eq!(text.matches("sync=failed").count(), 2, "{text}");
     assert_eq!(field(&status(&fstate, &trust, &[]), "head_height"), "2");
 }
+
+#[test]
+fn a_snapshot_from_a_same_key_fork_cannot_replace_an_established_head() {
+    let tmp = TempDir::new().unwrap();
+    let (honest, trust) = produce(tmp.path(), "honest", 2, &[]);
+    // Height 64 is the archive's snapshot interval: the peer answers with a
+    // snapshot (a wholesale state jump), signed by the same pinned validators
+    // but on a different history.
+    let (fork, _t) = produce(tmp.path(), "fork64", 64, &["--body-salt", "7"]);
+
+    let fstate = tmp.path().join("follower");
+    {
+        let s = serve(&honest, 2);
+        assert_eq!(
+            field(&follow(&fstate, &trust, &s.addr), "verified_after"),
+            "2"
+        );
+    }
+    let before = field(&status(&fstate, &trust, &[]), "state_commitment");
+
+    let s = serve(&fork, 1);
+    let out = follow(&fstate, &trust, &s.addr);
+    assert!(!out.status.success(), "snapshot jump must be refused");
+    assert!(
+        stderr(&out).contains("snapshot-jump-refused"),
+        "{}",
+        stderr(&out)
+    );
+    let after = status(&fstate, &trust, &[]);
+    assert_eq!(field(&after, "head_height"), "2");
+    assert_eq!(field(&after, "state_commitment"), before);
+}
+
+#[test]
+fn an_archive_replaced_by_a_conflicting_one_at_the_same_height_fails_closed() {
+    let tmp = TempDir::new().unwrap();
+    let (honest, trust) = produce(tmp.path(), "honest", 2, &[]);
+    let (fork, _t) = produce(tmp.path(), "fork", 2, &["--body-salt", "7"]);
+
+    let fstate = tmp.path().join("follower");
+    {
+        let s = serve(&honest, 2);
+        assert_eq!(
+            field(&follow(&fstate, &trust, &s.addr), "verified_after"),
+            "2"
+        );
+    }
+    // Same height, validly certified by the pinned keys, different history.
+    fs::remove_dir_all(fstate.join("archive")).unwrap();
+    copy_dir(&Path::new(&fork).join("archive"), &fstate.join("archive"));
+    let out = status(&fstate, &trust, &[]);
+    assert!(!out.status.success());
+    assert!(stderr(&out).contains("local-conflict"), "{}", stderr(&out));
+    // The failed start did not overwrite the recorded commitment.
+    let out = follow(&fstate, &trust, "127.0.0.1:1");
+    assert!(stderr(&out).contains("local-conflict"), "{}", stderr(&out));
+}
+
+#[test]
+fn devnet_rejects_seed_ranges_that_overflow_instead_of_panicking() {
+    let tmp = TempDir::new().unwrap();
+    for (validators, seed) in [("7", "200"), ("1", "1000")] {
+        let out = Command::new(DEVNET)
+            .args(["produce", "--state"])
+            .arg(tmp.path().join("s"))
+            .arg("--trust-out")
+            .arg(tmp.path().join("t"))
+            .args([
+                "--heights",
+                "1",
+                "--validators",
+                validators,
+                "--seed-base",
+                seed,
+            ])
+            .output()
+            .unwrap();
+        assert!(!out.status.success());
+        let err = stderr(&out);
+        assert!(!err.contains("panicked"), "{err}");
+    }
+}

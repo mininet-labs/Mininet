@@ -4,7 +4,7 @@
 //! backlog item 13, D-0600): a chain **follower**.
 //!
 //! A follower connects to a peer over the existing encrypted real-TCP
-//! state-sync transport ([`mini_consensus::net::state_sync_over_tcp`]), asks for
+//! state-sync transport ([`mini_consensus::net::fetch_state_sync_over_tcp`]), asks for
 //! finalized blocks (or a QC-bound snapshot plus suffix) after its own head, and
 //! applies them through [`mini_consensus::ConsensusNode`], which re-verifies
 //! every `>2/3` quorum certificate with [`mini_chain::verify_finality`] against
@@ -53,8 +53,10 @@ use std::path::{Path, PathBuf};
 
 use did_mini::{Capabilities, Controller, Did, Kel};
 use mini_chain::{ValidatorOracle, ValidatorSet};
-use mini_consensus::net::state_sync_over_tcp;
-use mini_consensus::{ConsensusArchive, ConsensusArchiveConfig, ConsensusError, ConsensusNode};
+use mini_consensus::net::fetch_state_sync_over_tcp;
+use mini_consensus::{
+    ConsensusArchive, ConsensusArchiveConfig, ConsensusError, ConsensusNode, StateSyncPayload,
+};
 use mini_execution::SettlementBlockBody;
 use mini_settlement::CanonicalLedgerView;
 
@@ -87,6 +89,13 @@ pub enum NodeError {
         /// Height the archive recovered to now.
         found: u64,
     },
+    /// The archive recovered to the recorded height but with a different state
+    /// commitment: it was replaced by a conflicting (even if validly certified)
+    /// history. Fail closed.
+    LocalConflict {
+        /// The height at which the commitments differ.
+        height: u64,
+    },
     /// The peer could not be reached or the transport failed. The follower's
     /// head is unchanged.
     Transport(String),
@@ -105,6 +114,10 @@ impl fmt::Display for NodeError {
             NodeError::LocalRollback { recorded, found } => write!(
                 f,
                 "local-rollback: head record says height {recorded} was verified but the archive recovered only height {found}; refusing to start (remove {HEAD_FILE} only if you intentionally restored an older archive)"
+            ),
+            NodeError::LocalConflict { height } => write!(
+                f,
+                "local-conflict: the archive recovered to height {height} with a different state commitment than the one recorded as verified; refusing to start (remove {HEAD_FILE} only if you intentionally replaced the archive)"
             ),
             NodeError::Transport(m) => write!(f, "transport: {m}"),
             NodeError::Rejected(m) => write!(f, "rejected-peer-data: {m}"),
@@ -418,6 +431,13 @@ impl Follower {
                     found: node.finalized_height(),
                 });
             }
+            if recorded.height == node.finalized_height()
+                && recorded.commitment != node.commitment()
+            {
+                return Err(NodeError::LocalConflict {
+                    height: recorded.height,
+                });
+            }
         }
         let follower = Follower {
             node,
@@ -470,7 +490,22 @@ impl Follower {
         let mut rounds = 0;
         while rounds < MAX_SYNC_ROUNDS {
             let tip = self.node.finalized_height();
-            state_sync_over_tcp(&mut self.node, peer).map_err(classify)?;
+            let response = fetch_state_sync_over_tcp(self.node.state().network_id(), tip, peer)
+                .map_err(classify)?;
+            // Continuity policy. A snapshot replaces state wholesale and carries
+            // no proof that it descends from this follower's verified head, so
+            // for an established head (height > 0) it is refused outright: a
+            // different history signed by the same pinned validators must not be
+            // able to replace what was already verified. Only block runs are
+            // accepted there; each block is checked against the local tip hash.
+            // Cost: a follower further behind than its peer retains as blocks
+            // cannot resume and needs a fresh state directory.
+            if tip > 0 && matches!(response.payload, StateSyncPayload::Snapshot { .. }) {
+                return Err(NodeError::Rejected(format!(
+                    "snapshot-jump-refused: peer offered a snapshot instead of blocks after verified height {tip}; continuity with the verified head cannot be established"
+                )));
+            }
+            self.node.apply_state_sync(response).map_err(classify)?;
             rounds += 1;
             self.persist_head()?;
             if self.node.finalized_height() == tip {

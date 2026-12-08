@@ -40,7 +40,7 @@ certificate, same-key fork, stale peer and local-rollback cases, on a loopback d
 public test seeds. **Not built:** a validator mode, validator-set changes, KEL freshness or
 revocation (the stale-KEL gap stands), multi-peer sourcing, discovery, service wrapper,
 Linux/Tails or Windows packaging, an external anchor for the head. A follower pointed only
-at a fork the pinned validators really signed will accept it. Unaudited; networked
+at a fork the pinned validators really signed will accept it only while it is still at genesis; once it has a verified head it refuses snapshots outright and refuses block runs that do not extend its tip (so a follower that falls behind its peer's retained blocks cannot resume without a fresh state directory). Unaudited; networked
 consensus is still not complete and real-value release stays NO-GO. Tester steps:
 [node operator guide](guides/node-operator-guide.md#chain-follower-experimental-d-0600).
 

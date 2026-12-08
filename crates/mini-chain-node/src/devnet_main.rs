@@ -88,17 +88,22 @@ fn run() -> Result<(), String> {
     let n: usize = flag(&mut args, "--validators")
         .map_or(Ok(4), |v| v.parse())
         .map_err(|_| "--validators must be a number")?;
-    let seed_base: u8 = flag(&mut args, "--seed-base")
+    let seed_base: u16 = flag(&mut args, "--seed-base")
         .map_or(Ok(10), |v| v.parse())
         .map_err(|_| "--seed-base must be a small number")?;
     let salt: u64 = flag(&mut args, "--body-salt")
         .map_or(Ok(0), |v| v.parse())
         .map_err(|_| "--body-salt must be a number")?;
-    if !args.is_empty() || !(1..=7).contains(&n) || seed_base > 200 {
+    // Highest seed byte used is seed_base + (n-1)*10 + 3; it must fit in a u8.
+    if !args.is_empty()
+        || !(1..=7).contains(&n)
+        || u32::from(seed_base) + (n as u32 - 1) * 10 + 3 > 255
+    {
         return Err(format!(
-            "bad arguments (validators 1..=7, seed-base<=200): {args:?}"
+            "bad arguments (validators 1..=7 and seed-base + (validators-1)*10 + 3 <= 255): {args:?}"
         ));
     }
+    let seed_base = seed_base as u8;
 
     let signers: Vec<(Controller, Controller)> = (0..n as u8)
         .map(|i| validator(seed_base + i * 10))
