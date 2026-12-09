@@ -113,16 +113,16 @@ fn sid(n: u64) -> SenderId {
     SenderId(b)
 }
 
-/// A brigade of `accounts` colluders spread over `clusters` clusters, each
+/// A brigade of `colluders` colluders spread over `clusters` clusters, each
 /// reporting the same legitimate target at every tick of the window. Returns
 /// the lowest reach the target ever had.
-fn brigade_min_reach(cfg: &ModerationConfig, accounts: u64, clusters: u64) -> f64 {
+fn brigade_min_reach(cfg: &ModerationConfig, colluders: u64, clusters: u64) -> f64 {
     let mut m = ModerationState::new(cfg.clone()).unwrap();
     let target = sid(1 << 40);
     let mut min = 1.0f64;
     // The whole brigade files at tick 0; the lowest reach is early, before
     // decay. Re-filing later would only refresh the same capped weight.
-    for a in 0..accounts {
+    for a in 0..colluders {
         m.record(Signal {
             reporter: sid(a),
             cluster: ClusterId(a % clusters),
@@ -142,10 +142,10 @@ fn a_brigade_of_any_size_cannot_zero_a_legitimate_account() {
     let cfg = ModerationConfig::default();
     for clusters in [1u64, 2, 3, 5, 10, 50] {
         let bound = reach_lower_bound(&cfg, clusters as usize);
-        for accounts in [clusters, 10 * clusters, 100 * clusters] {
-            let min = brigade_min_reach(&cfg, accounts, clusters);
+        for colluders in [clusters, 10 * clusters, 100 * clusters] {
+            let min = brigade_min_reach(&cfg, colluders, clusters);
             eprintln!(
-                "accounts={accounts:5} clusters={clusters:3} min reach={min:.3} bound={bound:.3}"
+                "colluders={colluders:5} clusters={clusters:3} min reach={min:.3} bound={bound:.3}"
             );
             assert!(min >= bound - 1e-12, "bound violated");
             assert!(min >= cfg.reach_floor, "floor violated");
