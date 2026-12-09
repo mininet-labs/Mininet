@@ -31,7 +31,7 @@ cargo test --all --all-features
 ```
 
 **Pass:** all three exit 0 with no output beyond normal cargo progress
-lines, and the test line for each of the 22 crates reads
+lines, and the test line for each workspace crate reads
 `test result: ok. N passed; 0 failed`.
 **Red flag:** any `FAILED`, any clippy `error:`, or any panic message. This
 should never happen on a committed `main`/PR branch — if it does, stop and
@@ -157,7 +157,7 @@ D-0033 review floor.
 
 - [ ] `cargo fmt --all -- --check` clean
 - [ ] `cargo clippy --all-targets --all-features --workspace -- -D warnings` clean
-- [ ] `cargo test --all --all-features` clean, all 22 crates
+- [ ] `cargo test --all --all-features` clean, every workspace crate
 - [ ] Keystone demo (`cargo run -p mini-keystone --example keystone`) behaves as described in §2a
 - [ ] FROST live demo (`cargo run -p mini-treasury --example frost_live_demo`) behaves as described in §2b, including the adversarial-tamper session
 - [ ] Gossip live demo (`cargo run -p mini-net --example gossip_live_demo`, three terminals) behaves as described in §2c, including all three processes exiting cleanly on their own
