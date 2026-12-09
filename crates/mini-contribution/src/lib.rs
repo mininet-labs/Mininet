@@ -1,19 +1,19 @@
 //! `mini-contribution` -- the Contribution and Settlement Coordinator
 //! (D-0417): composes already-shipped `mini-media`/`mini-provider`/
-//! `mini-engagement`/`mini-storage`/`mini-settlement` primitives into one
+//! `mini-engagement`/`mini-storage` primitives into one
 //! publish -> seed -> request -> deliver -> receipt -> settle -> reward
 //! lifecycle for content/resources. See
 //! `docs/design/contribution-and-settlement-coordinator.md` for the full
 //! doctrine and the honest limits this crate does not solve.
 //!
-//! LEAF crate: no network client, no signing key material of its own
-//! beyond composing an already-supplied `mini_crypto::SigningKey` into
-//! `mini-settlement`'s existing signing functions, and it must never
-//! depend on `mini-forge` or `mini-chain` voting (P1, the voice/value
-//! wall).
+//! LEAF crate: no network client, no key material, no value stack. Since
+//! D-0710 it builds no payment at all: [`settle_completed_engagement`]
+//! returns payee shares that a wallet turns into one private claim. It
+//! must never depend on `mini-forge` or `mini-chain` voting, nor on
+//! `mini-value`/`mini-private-payment` (P1, the voice/value wall).
 //!
-//! Every payout this crate ever builds is funded exclusively by the
-//! requester's own existing balance -- never treasury, never new issuance
+//! Every payout this crate ever describes is funded exclusively by the
+//! requester's own shielded outputs -- never treasury, never new issuance
 //! -- and only from a verified `mini_storage::ServeVerdict`
 //! ([`bind_delivery_evidence`]). The reward-evidence floor is exactly
 //! `mini_storage::verify_serve`'s existing checks; this crate does not

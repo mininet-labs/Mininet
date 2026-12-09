@@ -3,7 +3,7 @@
 //! members, each proving their own approval with the same `did-mini` keys
 //! their identity already trusts, agreed to release this exact payout.
 //!
-//! This is **not** a signed `mini_settlement::PaymentClaim`, and this
+//! This is **not** a payment claim of any kind, and this
 //! module never touches `mini_treasury::frost_sign` (that module's own
 //! docs name it the "permanent honeypot" component requiring external
 //! audit before real use, D-0035/D-0047). What this module produces is

@@ -214,7 +214,7 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
     (
         "mini-chain-node",
         Coverage::Gap {
-            reason: "a chain follower needs a second process serving finality-certified blocks over real TCP; covered by its own two-process integration tests (forged certificate, fork, stale peer, local rollback), not by the single-process selftest",
+            reason: "a chain follower needs a second process serving finality-certified blocks over real TCP and a spawned claim verifier; covered by its own two-process integration tests (forged certificate, fork, stale peer, local rollback, missing or tampered claim evidence), not by the single-process selftest",
         },
     ),
     (
@@ -309,7 +309,9 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
     ),
     (
         "mini-settlement",
-        Coverage::Exercised { area: "settlement" },
+        Coverage::Gap {
+            reason: "the transparent signed-claim path was removed (R3): what remains is shared settlement-state vocabulary and the credit-permit receivable, with no user-run diagnostic. Payment itself is the shielded V3 layer, checked by the value binary",
+        },
     ),
     (
         "mini-dtn",
@@ -320,7 +322,7 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
     (
         "mini-execution",
         Coverage::Gap {
-            reason: "a canonical ledger view needs finalized blocks from a running chain; the claim half it consumes is covered by the settlement area",
+            reason: "a finality view needs finalized blocks from a running chain; covered by its own shielded ordering, mint and quorum-certificate tests and by the two-process follower tests, not by the single-process selftest",
         },
     ),
     (
@@ -499,7 +501,7 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
     (
         "mini-engagement",
         Coverage::Gap {
-            reason: "an escrowed engagement needs a funded escrow and a counterparty; it belongs with the value binary once that grows a settlement fixture",
+            reason: "an escrowed engagement needs a counterparty and a settled shielded payment to read finality from; covered by its own state-machine and finality-view tests",
         },
     ),
     (
@@ -569,7 +571,7 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
     (
         "mini-contribution",
         Coverage::Gap {
-            reason: "composes engagement, storage and settlement; a meaningful check needs a funded escrow, so it belongs with the value binary",
+            reason: "composes engagement and storage into payee instructions for a wallet; its vertical slice finalizes one shielded claim through a real quorum certificate in its own suite",
         },
     ),
     (
@@ -613,6 +615,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         },
     ),
     (
+        "mini-claim-verify",
+        Coverage::Gap {
+            reason: "the process-boundary verifier a chain node spawns; it links the value stack, so the governance-side diagnostics must not (P1). Its own suite drives the shipped binary with real claims, missing and tampered evidence, and hostile requests",
+        },
+    ),
+    (
         "mini-shielded-verify",
         Coverage::Gap {
             reason: "verifies shielded spends against a canonical ledger view, which needs a running chain",
@@ -628,6 +636,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         "mini-mesh",
         Coverage::Gap {
             reason: "a dedup-flood mesh needs several linked peers; single-node behaviour would not show the flooding property at all",
+        },
+    ),
+    (
+        "mini-inbox-policy",
+        Coverage::Gap {
+            reason: "recipient-local first-contact queue policy plus a deterministic simulation; its in-crate tests are the evidence and it has no runtime surface to diagnose yet",
         },
     ),
     (

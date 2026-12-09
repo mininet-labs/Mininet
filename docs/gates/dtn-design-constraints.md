@@ -13,7 +13,7 @@ that's wrong for the regime it wasn't built for.
 > optional (not mandatory) custody transfer, and the "no
 > same-global-MINI local finality" rule. D-0513 adopts that architecture
 > on engineering merit and ships an initial `mini-dtn` crate scaffold plus
-> `mini-settlement::PaymentClaimV2` (height-anchored, not the report's own
+> `mini-settlement::PaymentClaimV2` (removed by R3/D-0710 together with `PaymentClaim`; a DTN settlement path must be built over shielded claims) (height-anchored, not the report's own
 > unverifiable "economic epoch" concept — see D-0513 for why). Per this
 > tree's standing D-0047/D-0083 discipline, an anonymously-uploaded
 > document is not itself "the auditor/domain-expert of record" issue #28's

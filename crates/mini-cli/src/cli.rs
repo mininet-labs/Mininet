@@ -180,6 +180,10 @@ fn dispatch(home: &Path, store_path: &Path, mut args: Vec<String>, json: bool) -
             reject_json(json, "intake")?;
             dispatch_intake(home, store_path, args)
         }
+        "safety" => {
+            reject_json(json, "safety")?;
+            crate::safety::dispatch(home, args)
+        }
         "search" => dispatch_search(home, args, json),
         "build" => dispatch_build(args, json),
         "release" => dispatch_release(home, store_path, args, json),
@@ -550,6 +554,7 @@ fn dispatch_kel(home: &Path, mut args: Vec<String>, json: bool) -> Result<String
             store::cmd_trust_kel_result(home, &hex, confirm.as_deref())
         }
         "freshness" => witness::cmd_freshness(home, args),
+        "gate" => witness::cmd_gate(home, args),
         other => Err(CliError::Usage(format!(
             "unknown `kel` subcommand: {other:?}"
         ))),

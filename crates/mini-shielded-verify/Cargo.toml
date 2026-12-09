@@ -34,5 +34,6 @@ mini-crypto = { path = "../mini-crypto" }
 mini-payment-intent = { path = "../mini-payment-intent" }
 
 mini-chain = { path = "../mini-chain" }
+mini-economy = { path = "../mini-economy" }
 mini-consensus = { path = "../mini-consensus" }
 did-mini = { path = "../did-mini" }

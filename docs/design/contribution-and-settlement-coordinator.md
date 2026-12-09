@@ -1,5 +1,7 @@
 # Contribution and Settlement Coordinator
 
+> **R3 (D-0710) status note.** The transparent `mini_settlement::PaymentClaim` path this document describes is being deleted outright (Founder direction 2026-12-09; no live value existed, no compatibility reader). Payment moves only as shielded V3 claims (`mini-private-payment`; see `docs/design/retire-transparent-payment.md`). The text below is retained as design history and no longer describes a supported path. Unaudited; real value stays NO-GO (D-0037, D-0047).
+
 **Status:** doctrine design doc, no code shipped yet. Companion code lands as
 vertical slice 1 under this same decision (D-0417) once this doc is reviewed.
 

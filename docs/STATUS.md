@@ -94,6 +94,23 @@ prepared claim can never honestly be `ExpiredFinal`), a production finality view
 node certificates, an externally backed anchor (a same-disk file anchor protects
 nothing), merchant receipts/API. Unaudited.
 
+**Transparent payment path retired (D-0710, Founder direction 2026-12-09; R3 done).**
+`mini_settlement::PaymentClaim`, `PaymentClaimV2` and everything that settled through
+them are **deleted**; value moves only through `mini-private-payment`. `mini-execution`
+is shielded-only (nullifier set, shielded outputs, monetary ledger, unallocated
+issuance); value enters only as a public-amount, zero-blinding genesis output or
+`ShieldedMint` (D-0711). The chain follower verifies every spend and mint by spawning
+the value-side `mini-claim-verify` binary against operator-supplied evidence files and
+refuses a block whose evidence it lacks (D-0713); `mini-chain-node` links no value
+crate. `mini-engagement`, `mini-contribution`, `mini-attest` and
+`mini-airdrop-treasury` hold only an opaque `SettlementRef` and read finality through
+`FinalityView` (D-0712). Survey and design:
+[retire-transparent-payment](design/retire-transparent-payment.md). **Still
+transparent:** the offline credit receivables (`credit_permit`), mint and genesis
+amounts, and a claim's public fee and input/output counts. **Not built:** evidence
+fetched over the network, a governed mint-authorization and vesting rule, audited
+cryptography. Real value stays NO-GO.
+
 **Shipped as code, not activated, unaudited:** `mini-shielded-verify` now has a V3
 evidence pool and `ClaimVerifier` behind the existing canonical execution boundary,
 proven through real quorum certificates, replay and snapshot restore
@@ -671,6 +688,24 @@ given time.
   on who has been proven faulty is a governance question; and re-admission
   is undecided. 13 tests, most of them about accusations that must fail.
 
+- **shipped (D-0730)** — `mini-consensus::mesh` wires D-0207/D-0460/D-0462/D-0463
+  into an **opt-in, identity-gated dynamic mesh** (`TcpMesh::establish` is
+  unchanged). Links are admitted only after the frozen anonymous handshake
+  plus the validator attestation for a pinned validator, and fail closed
+  otherwise; topology comes from a bootstrap list, announced addresses and
+  in-band PEX with a lower-id-dials rule and bounded tables, dials,
+  handshakes and per-prefix load; `NodeRunner` does bounded, verified,
+  fail-closed catch-up before any round; detected equivocation becomes a
+  verified, deduplicated, gossiped `EquivocationProof`. **Nothing excludes a
+  validator by default**: `RecordOnly` is the default policy and adopting an
+  exclusion is a governance matter (recommendation in D-0730). Tested over
+  real loopback TCP, including refused non-validator, replayed, impersonating
+  and wrong-network dialers, PEX poisoning, fabricated evidence and
+  catch-up from a bad-QC peer. Honest limits: unaudited, loopback only,
+  pinned static validator set, no retransmission, startup-only catch-up
+  served from bounded in-memory history, coarse prefix cap, a Byzantine
+  validator can still misdirect hints. R8 stays `active`.
+
 - **shipped (D-0463)** — `mini-consensus` gains a **validator-authenticated
   bearer handshake**, closing R8's last remaining named gap.
   `validator_channel::ValidatorHandshakeAttestation` lets a validator device
@@ -1095,7 +1130,8 @@ given time.
   vesting metadata, expiring unused capacity, and deterministic
   non-privileged genesis manifests. `mini-econ-sim` corrects the old Python
   harness's holdings-proportional Human Share error with a cohort model and a
-  reproducible 200-year run. Existing `u64` micro-MINI payment claims remain
+  reproducible 200-year run. (Day-0 history: the `u64` transparent payment claims
+  mentioned here were later deleted by R3/D-0710.) Existing `u64` micro-MINI amounts remain
   wire-unchanged; `u128` is accounting headroom only. Neither crate mints,
   chooses humans, validates service evidence, verifies bridge receipts,
   enforces vesting on chain, or authorizes production genesis. The wider
@@ -3349,8 +3385,11 @@ still has its own separate `muted.txt`, and integrating both onto
 The `mini-seed` pool and `mini seed` CLI connect owner-selected public signed
 objects to retention days, bounded quotas, authenticated seed-only serving,
 explicit-peer following and reseeding, and real mutually signed delivery
-receipts. Optional paid delivery accepts external wallet-signed settlement claims
-and exports their unchanged wire bytes as **pending**, never a finalized balance.
+receipts. Optional paid delivery accepts V3 private-payment claim files, verified by
+spawning `mini-v3-wallet` (`claim inspect`; the provider's own wallet recognises the
+payment), reserves the claim's key images against replay and exports their unchanged
+wire bytes as **pending**, never a finalized balance (the transparent claim format
+was removed by R3/D-0710).
 No global discovery, automatic payout/finality reconciliation, fair-exchange
 escrow, web search/ranking pipeline integration, private-data seeding or remote deletion
 is claimed. This developer profile is documented in `docs/design/seed-network.md`.
@@ -3615,3 +3654,49 @@ whole-payload digest, and only then writes the output. Tested with the real bina
 and misbehaving hosts only. **Not anonymity:** nothing ran over real Tor, peers are given by hand (no discovery),
 hosts are not authenticated, sizes and timing are visible, and nothing is audited. Not built: repair, incentives,
 `mini-seed`/`mini-store` integration, resumable fetch.
+
+## Pilot milestone 1: convergence suite, inbox policy experiment, journey and crypto inventory (D-0760, D-0761, D-0762)
+
+- **Offline-payment convergence (D-0760).** `canonical_chain_v3.rs::offline_conflict`: two conflicting V3 spends of one
+  output, every delivery order of block and evidence per wallet, wallets on independent replicas, restarts between
+  steps, no-quorum (both stay pending, no local-clock decision), a follower with an exhausted evidence pool (pending,
+  not rejected), fee and change conservation from chain state. In-process, pinned validator set; not a network test.
+  The wallet status (`mini_payment_intent::Stage`) already existed.
+- **Inbox policy experiment (D-0761).** New leaf crate `mini-inbox-policy`: bounded invited/pass/open lanes,
+  budgeted revocable expiring grants, invitations, introducer budgets, an explicit lane-full signal, a `PassVerifier`
+  seam (test double only; no blind-signature cryptography), and a deterministic simulation reporting unwanted delivery
+  and newcomer success per class. A policy that silences spam by stranding isolated newcomers fails the placeholder
+  threshold; the mixed policy still leaves low-end newcomers with no introducer or pass unreachable under a flood.
+  Simulation, not field evidence; not wired to any runtime.
+- **Journey, observer matrix and crypto inventory (D-0762).** `docs/design/pilot-three-phone-journey.md` (stage plan,
+  what the CLI supports, observer matrix, cross-context checklist) and `docs/design/crypto-and-quantum-inventory.md`
+  (every deployed primitive and its quantum exposure; ML-DSA-65 exists in `mini-crypto` but is not activated in any
+  identity; the bearer handshake is classical with no negotiation). `crates/mini-cli/tests/pilot_journey.rs` drives
+  the real binary; contact, message, block and recovery commands do not exist and are asserted as gaps.
+
+## Pilot milestone 2: process tests, blocklist command, admission analysis (D-0763, D-0764, D-0765)
+
+- **Conflicting spends over real processes (D-0763).** `conflicting_spend_processes.rs` and
+  `follower_convergence_processes.rs`: the real devnet, follower and claim-verify binaries; two conflicting V3 spends of one
+  output (the first owns the key image for every follower), followers through different peers, a killed-and-revived
+  follower, evidence in different orders, a no-quorum peer, a missing verifier. The wallet-journal half is still in-process only.
+- **`mini safety block|unblock|list` (D-0764).** A viewer-local blocklist, persisted and process-tested. Nothing
+  consults it yet. Contact-grant exchange, private messages, pseudonymous posts and key recovery from the CLI remain
+  gaps with documented design reasons.
+- **Validator admission and checkpoint trust (D-0765).** Analysis only, with options and Founder questions;
+  nothing implemented.
+## R9 close-out: assurance gate and false-attestation consequence (D-0740)
+
+`did-mini::AssurancePolicy` is an opt-in, fail-closed gate over `KelAssurance`; `mini-forge`'s
+`verify_governed_release_gated`/`verify_release_artifact_gated` apply it to counting a release attester (the level
+comes from the attester's own signed KEL and the verifier's own pins, duplicity and false-attestation state; a caller
+can only present witness evidence, never a level). Refused attesters come back with typed reasons. The default is no
+gate, existing callers are byte-for-byte unchanged, and the 2-attestation and timelock floors still run first.
+`FalseAttestationProof` (controller's signed unavailability attestation plus that witness's own receipt inside the
+claimed window, after a 1-epoch skew margin) verifies offline, is recorded in a bounded, deduplicated
+`FalseAttestationRegistry`, caps the identity's assurance at `Direct`, and refuses that controller's dead-witness
+recovery: loss of assurance only, no stake or payment. `mini kel gate` and `mini witness false-attestation
+verify|record|status` expose both (real-binary, one-process-per-command tests). **Awaiting Founder confirmation:**
+every policy default, listed as D-0740 items 1-11. **Not built:** exposure on `mini release verify`/`mini
+installer`, rebuttal or expiry, proof gossip carrier, persistence in `mini-witness-service`; a compromised witness or
+a leaked retired key can frame a controller; unaudited.

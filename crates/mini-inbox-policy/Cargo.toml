@@ -1,0 +1,12 @@
+[package]
+name = "mini-inbox-policy"
+version = "0.0.1"
+description = "Recipient-controlled first-contact inbox policy experiment (pilot milestone 1): bounded per-lane queues, revocable expiring budgeted grants, invitations, introducer budgets, a PassVerifier seam for future anonymous single-use passes, and a deterministic simulation harness. Not consensus; a local policy; not field evidence."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]

@@ -1,7 +1,5 @@
 //! Errors this crate's coordination functions can return.
 
-use mini_settlement::SettlementError;
-
 /// Result alias for this crate.
 pub type Result<T> = core::result::Result<T, ContributionError>;
 
@@ -20,11 +18,6 @@ pub enum ContributionError {
     WitnessRoleMismatch,
     /// Settlement can only be built from a locally completed engagement.
     EngagementNotCompleted,
-    /// Too many payee shares to assign distinct sequence numbers starting
-    /// from the caller-supplied `start_sequence` without overflow.
-    SequenceOverflow,
-    /// Building one of the split payment claims failed.
-    ClaimSigning(SettlementError),
 }
 
 impl core::fmt::Display for ContributionError {
@@ -47,10 +40,6 @@ impl core::fmt::Display for ContributionError {
             ContributionError::EngagementNotCompleted => {
                 write!(f, "engagement has not locally reached Completed")
             }
-            ContributionError::SequenceOverflow => {
-                write!(f, "too many payee shares for the supplied start sequence")
-            }
-            ContributionError::ClaimSigning(e) => write!(f, "claim signing failed: {e}"),
         }
     }
 }

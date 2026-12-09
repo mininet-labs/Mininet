@@ -117,7 +117,7 @@ pub struct ConsensusNode<O> {
     /// Optional local, non-authoritative persistent recovery archive.
     archive: Option<ConsensusArchive>,
     /// Required to process shielded bodies or checkpoints on any live or
-    /// recovery path. Without one, this node supports transparent bodies only.
+    /// recovery path. Without one, this node can apply only bodies with no shielded spend or mint.
     claim_verifier: Option<Arc<dyn mini_execution::ClaimVerifier>>,
 }
 
@@ -271,6 +271,19 @@ impl<O: ValidatorOracle> ConsensusNode<O> {
             .iter()
             .filter(|b| b.header.height > from_height)
             .take(MAX_CATCHUP_BLOCKS)
+            .cloned()
+            .collect()
+    }
+
+    /// At most `max_blocks` retained finalized blocks after `from_height`,
+    /// cloning only that prefix (unlike [`Self::history_since`], which clones
+    /// up to [`MAX_CATCHUP_BLOCKS`]). Used by the dynamic mesh so a hostile
+    /// request cannot force a large clone before it is bounded.
+    pub fn history_page(&self, from_height: u64, max_blocks: usize) -> Vec<FinalizedBlock> {
+        self.history
+            .iter()
+            .filter(|b| b.header.height > from_height)
+            .take(max_blocks)
             .cloned()
             .collect()
     }
@@ -728,9 +741,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use did_mini::{Capabilities, Kel};
-    use mini_crypto::SigningKey;
     use mini_execution::{apply_block, ClaimVerifier, NullifierRecord};
-    use mini_settlement::sign_claim;
 
     use super::*;
     use crate::wire::sign_proposal;
@@ -762,9 +773,9 @@ mod tests {
     }
 
     fn body() -> SettlementBlockBody {
-        let payer = SigningKey::from_seed(&[100u8; 32]);
-        let claim = sign_claim(&payer, b"merchant", 100, 0, 1_000_000, b"genesis", 0).unwrap();
-        SettlementBlockBody::new(vec![claim])
+        // Needs no verifier: a body of shielded spends cannot be applied by a
+        // node without one, and these tests are about consensus, not validity.
+        SettlementBlockBody::default()
     }
 
     struct Fx {
@@ -848,7 +859,7 @@ mod tests {
                 height,
                 prev_hash: [0; 32],
                 state_root: [0; 32],
-                body_root: SettlementBlockBody::new(Vec::new()).hash(),
+                body_root: SettlementBlockBody::default().hash(),
                 timestamp_ms: height,
                 proposer: fx.signers[0].0.did(),
             };
@@ -860,7 +871,7 @@ mod tests {
                     votes: Vec::new(),
                 },
                 header,
-                body: SettlementBlockBody::new(Vec::new()),
+                body: SettlementBlockBody::default(),
             });
         }
         assert_eq!(node.history.len(), MAX_CATCHUP_BLOCKS);
@@ -1082,7 +1093,7 @@ mod tests {
         .unwrap()
     }
     fn body_with_shielded_spend() -> SettlementBlockBody {
-        SettlementBlockBody::new(vec![])
+        SettlementBlockBody::default()
             .with_nullifiers(vec![NullifierRecord::new(vec![0x5c; 32], SHIELDED_CLAIM)])
     }
 
