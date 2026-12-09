@@ -1,8 +1,8 @@
 {
   "counts": {
     "crates": 108,
-    "files": 1524,
-    "headings": 4722,
+    "files": 1527,
+    "headings": 4733,
     "rust_symbols": 19554
   },
   "crates": {
@@ -2150,7 +2150,7 @@
       "title": "Creative Commons Legal Code"
     },
     {
-      "bytes": 34666,
+      "bytes": 34674,
       "group": "root",
       "headings": [
         {
@@ -2227,7 +2227,7 @@
       ],
       "lines": 543,
       "path": "README.md",
-      "sha256": "b51b3ba162bc98ba7b6f31c175abd9b4478a6142d967e90e8713a6cd778248f4",
+      "sha256": "cef340916e12102aa6effe127b8444853dea99d752d955c2638d8c161d8d4f93",
       "symbols": [],
       "title": "Mininet"
     },
@@ -45478,7 +45478,7 @@
       "title": "mod catchup;"
     },
     {
-      "bytes": 117502,
+      "bytes": 117829,
       "group": "crate:mini-consensus",
       "headings": [],
       "keywords": [
@@ -45507,9 +45507,9 @@
         "catch-up",
         "address"
       ],
-      "lines": 3059,
+      "lines": 3066,
       "path": "crates/mini-consensus/src/mesh.rs",
-      "sha256": "1e8eeacd43d32206fd63819cf16c589cc51fbefb0130015428af01d352d85485",
+      "sha256": "876d10637d5fc46dbdf2257623671b6ed98cfd635ad5f492da2feefc6cd5b3c3",
       "symbols": [
         {
           "kind": "struct",
@@ -46103,242 +46103,242 @@
         },
         {
           "kind": "fn",
-          "line": 2141,
+          "line": 2148,
           "name": "run"
         },
         {
           "kind": "fn",
-          "line": 2200,
+          "line": 2207,
           "name": "process_message"
         },
         {
           "kind": "fn",
-          "line": 2215,
+          "line": 2222,
           "name": "handle_emits"
         },
         {
           "kind": "fn",
-          "line": 2242,
+          "line": 2249,
           "name": "run_node"
         },
         {
           "kind": "mod",
-          "line": 2253,
+          "line": 2260,
           "name": "tests"
         },
         {
           "kind": "const",
-          "line": 2264,
+          "line": 2271,
           "name": "NET"
         },
         {
           "kind": "struct",
-          "line": 2267,
+          "line": 2274,
           "name": "Directory"
         },
         {
           "kind": "impl",
-          "line": 2268,
+          "line": 2275,
           "name": "ValidatorOracle"
         },
         {
           "kind": "fn",
-          "line": 2269,
+          "line": 2276,
           "name": "kel"
         },
         {
           "kind": "fn",
-          "line": 2274,
+          "line": 2281,
           "name": "seed"
         },
         {
           "kind": "fn",
-          "line": 2278,
+          "line": 2285,
           "name": "keys"
         },
         {
           "kind": "fn",
-          "line": 2291,
+          "line": 2298,
           "name": "device"
         },
         {
           "kind": "struct",
-          "line": 2298,
+          "line": 2305,
           "name": "Fx"
         },
         {
           "kind": "fn",
-          "line": 2305,
+          "line": 2312,
           "name": "fx"
         },
         {
           "kind": "fn",
-          "line": 2324,
+          "line": 2331,
           "name": "limits"
         },
         {
           "kind": "fn",
-          "line": 2335,
+          "line": 2342,
           "name": "mesh"
         },
         {
           "kind": "fn",
-          "line": 2357,
+          "line": 2364,
           "name": "pump"
         },
         {
           "kind": "fn",
-          "line": 2371,
+          "line": 2378,
           "name": "linked_pair"
         },
         {
           "kind": "fn",
-          "line": 2381,
+          "line": 2388,
           "name": "configuration_is_validated_fail_closed"
         },
         {
           "kind": "fn",
-          "line": 2415,
+          "line": 2422,
           "name": "attack_victim"
         },
         {
           "kind": "fn",
-          "line": 2430,
+          "line": 2437,
           "name": "raw_link"
         },
         {
           "kind": "fn",
-          "line": 2435,
+          "line": 2442,
           "name": "admission_for"
         },
         {
           "kind": "fn",
-          "line": 2452,
+          "line": 2459,
           "name": "send_attestation"
         },
         {
           "kind": "fn",
-          "line": 2463,
+          "line": 2470,
           "name": "a_non_validator_dialer_is_refused"
         },
         {
           "kind": "fn",
-          "line": 2485,
+          "line": 2492,
           "name": "an_attestation_for_another_channel_is_refused"
         },
         {
           "kind": "fn",
-          "line": 2500,
+          "line": 2507,
           "name": "a_replayed_attestation_from_an_earlier_channel_is_refused"
         },
         {
           "kind": "fn",
-          "line": 2524,
+          "line": 2531,
           "name": "a_validator_impersonating_another_validator_is_refused"
         },
         {
           "kind": "fn",
-          "line": 2544,
+          "line": 2551,
           "name": "a_missing_attestation_and_a_wrong_network_are_refused"
         },
         {
           "kind": "fn",
-          "line": 2567,
+          "line": 2574,
           "name": "a_genuine_validator_is_admitted_and_a_duplicate_link_is_resolved"
         },
         {
           "kind": "fn",
-          "line": 2575,
+          "line": 2582,
           "name": "pex_poisoning_is_bounded_and_unroutable_addresses_are_dropped"
         },
         {
           "kind": "fn",
-          "line": 2643,
+          "line": 2650,
           "name": "an_announce_for_a_third_party_address_is_rejected"
         },
         {
           "kind": "fn",
-          "line": 2656,
+          "line": 2663,
           "name": "equivocation"
         },
         {
           "kind": "fn",
-          "line": 2665,
+          "line": 2672,
           "name": "triangle"
         },
         {
           "kind": "fn",
-          "line": 2676,
+          "line": 2683,
           "name": "valid_evidence_is_verified_recorded_relayed_and_deduplicated"
         },
         {
           "kind": "fn",
-          "line": 2696,
+          "line": 2703,
           "name": "fabricated_evidence_is_rejected_not_recorded_not_relayed"
         },
         {
           "kind": "struct",
-          "line": 2735,
+          "line": 2742,
           "name": "Suppress"
         },
         {
           "kind": "impl",
-          "line": 2736,
+          "line": 2743,
           "name": "ExclusionPolicy"
         },
         {
           "kind": "fn",
-          "line": 2737,
+          "line": 2744,
           "name": "decide"
         },
         {
           "kind": "fn",
-          "line": 2743,
+          "line": 2750,
           "name": "a_caller_policy_may_suppress_local_votes_but_never_changes_the_set"
         },
         {
           "kind": "fn",
-          "line": 2772,
+          "line": 2779,
           "name": "a_sync_page_is_a_contiguous_prefix_bounded_by_bytes"
         },
         {
           "kind": "fn",
-          "line": 2785,
+          "line": 2792,
           "name": "mesh_on"
         },
         {
           "kind": "fn",
-          "line": 2814,
+          "line": 2821,
           "name": "mutually_bootstrapped_validators_do_not_redial_forever"
         },
         {
           "kind": "fn",
-          "line": 2848,
+          "line": 2855,
           "name": "a_prefix_saturated_candidate_does_not_block_other_candidates"
         },
         {
           "kind": "fn",
-          "line": 2890,
+          "line": 2897,
           "name": "stalled_inbound_handshakes_cannot_starve_outbound_dials"
         },
         {
           "kind": "fn",
-          "line": 2938,
+          "line": 2945,
           "name": "prefix_keys_carry_the_whole_ipv6_32_and_ipv4_16_prefix"
         },
         {
           "kind": "fn",
-          "line": 2953,
+          "line": 2960,
           "name": "repeating_known_hints_does_not_exhaust_the_source_quota"
         },
         {
           "kind": "fn",
-          "line": 2991,
+          "line": 2998,
           "name": "pex_is_not_marked_outstanding_when_the_queue_drops_it_and_expires_when_unanswered"
         },
         {
           "kind": "fn",
-          "line": 3043,
+          "line": 3050,
           "name": "sync_budgets_throttle_sustained_work_and_recover_over_time"
         }
       ],
@@ -138229,7 +138229,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1862948,
+      "bytes": 1872534,
       "group": "docs",
       "headings": [
         {
@@ -138637,15 +138637,15 @@
         "accepted",
         "proposed",
         "real",
-        "issue",
         "founder",
+        "issue",
         "implementation",
         "shipped",
         "track",
         "beta",
         "android",
-        "slice",
         "direction",
+        "slice",
         "gate",
         "audited",
         "review",
@@ -138659,9 +138659,9 @@
         "batch",
         "signed"
       ],
-      "lines": 27560,
+      "lines": 27595,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "c1683af5a4129c59365d6c070617ef5202dd1e0551558512cc09b6c0dd9cb6f9",
+      "sha256": "9296891ba2cfa502ec9f863099df9b849739171f79ba4828dd3b64c5dd77c1ae",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -139758,7 +139758,7 @@
       "title": "Mininet roadmap: from two-phone proof to self-governed network"
     },
     {
-      "bytes": 27451,
+      "bytes": 27464,
       "group": "docs",
       "headings": [
         {
@@ -139834,7 +139834,7 @@
         {
           "level": 3,
           "line": 260,
-          "text": "R9 \u2014 KEL freshness and witnesses (M3) \u00b7 `active`"
+          "text": "R9 \u2014 KEL freshness and witnesses (M3) \u00b7 `done`"
         },
         {
           "level": 3,
@@ -139935,7 +139935,7 @@
       ],
       "lines": 467,
       "path": "docs/ROADMAP_TO_RELEASE.md",
-      "sha256": "be46148d7a4687ee3475f8f05fe7bb4505fd48b44736cfef274628442a1d835f",
+      "sha256": "c7956dcf466783aa8ec95fc8b915a8c60f8e7de9636a2446c985add0f110803a",
       "symbols": [],
       "title": "The road to release"
     },
@@ -140074,7 +140074,7 @@
       "title": "Mininet social network product contract"
     },
     {
-      "bytes": 254111,
+      "bytes": 255258,
       "group": "docs",
       "headings": [
         {
@@ -140316,6 +140316,11 @@
           "level": 2,
           "line": 3688,
           "text": "R9 close-out: assurance gate and false-attestation consequence (D-0740)"
+        },
+        {
+          "level": 2,
+          "line": 3704,
+          "text": "Founder directives of 2026-12-09 and the approvals record (D-0770, D-0771)"
         }
       ],
       "keywords": [
@@ -140330,6 +140335,7 @@
         "real",
         "built",
         "path",
+        "founder",
         "node",
         "beta",
         "mini-anon",
@@ -140341,12 +140347,11 @@
         "writes",
         "temporaries",
         "proposed",
-        "audit",
-        "release"
+        "audit"
       ],
-      "lines": 3703,
+      "lines": 3707,
       "path": "docs/STATUS.md",
-      "sha256": "d541110f8e90a8cee34e2b858321e29b74918d4422248c8b3bfd04b82ae22865",
+      "sha256": "6cd8dbbf82039285c1361e5f261a95bbef547dca5cfc02c4825547bdbb94a990",
       "symbols": [],
       "title": "Implementation status"
     },
@@ -145130,6 +145135,42 @@
       "sha256": "28478ba716db0ade544134dec5b1463f7dcc329a865d2abc1dafd1f3b866ea6b",
       "symbols": [],
       "title": "Team leaders and architects welcome pack"
+    },
+    {
+      "bytes": 18171,
+      "group": "docs",
+      "headings": [],
+      "keywords": [
+        "founder",
+        "approved_by",
+        "approved_at",
+        "recorded_in",
+        "d-0771",
+        "basis",
+        "direction",
+        "chat",
+        "d-0770",
+        "items",
+        "decision-approvals",
+        "json",
+        "schema",
+        "approvals",
+        "d-0101",
+        "d-0207",
+        "d-0373",
+        "d-0377",
+        "d-0408",
+        "d-0409",
+        "d-0413",
+        "d-0414",
+        "d-0415",
+        "d-0416"
+      ],
+      "lines": 657,
+      "path": "docs/decision-approvals.json",
+      "sha256": "9cbd3cea584a1954b52f36638d4611506f40110b1bbe65867518ca152c475310",
+      "symbols": [],
+      "title": "{"
     },
     {
       "bytes": 8870,
@@ -172178,7 +172219,7 @@
       "title": "\"\"\"Validate Beta interchange JSON before constructing a signed Rust object."
     },
     {
-      "bytes": 12014,
+      "bytes": 13015,
       "group": "tools",
       "headings": [
         {
@@ -172218,9 +172259,9 @@
         "root",
         "errors"
       ],
-      "lines": 292,
+      "lines": 316,
       "path": "tools/check_decisions.py",
-      "sha256": "b9d3392c8d567b8b98f58fae239554f637d8daa9f144ab4c5586806c6c957334",
+      "sha256": "ed7c6ffbdd722f5bd88db1471fb34b89866cf29c77d605c0b5715874182e443a",
       "symbols": [],
       "title": "`### D-0123 \u2014 Title  \u00b7  *Status*`"
     },
@@ -172527,6 +172568,68 @@
       "sha256": "c7634d76eafd1bf37937ccb12909a771da08e686f7be81af839b697a4c52307e",
       "symbols": [],
       "title": "One-line, faithful distillations of each directive's own text below \u2014"
+    },
+    {
+      "bytes": 11169,
+      "group": "tools",
+      "headings": [
+        {
+          "level": 1,
+          "line": 49,
+          "text": "`**Supersedes:** D-0019 (...)` / `**Supersedes / superseded by:** supersedes D-0019`."
+        },
+        {
+          "level": 1,
+          "line": 50,
+          "text": "Conservative on purpose: only ids named right after a supersede/replace/reject"
+        },
+        {
+          "level": 1,
+          "line": 51,
+          "text": "verb in a Supersedes line count, so \"supersedes nothing\" and \"builds on D-0100\""
+        },
+        {
+          "level": 1,
+          "line": 52,
+          "text": "never mark anything."
+        },
+        {
+          "level": 1,
+          "line": 59,
+          "text": "`**Supersedes:** D-0019 (...)` \u2014 the label itself is the verb."
+        }
+      ],
+      "keywords": [
+        "supersedes",
+        "str",
+        "text",
+        "did",
+        "approvals",
+        "verb",
+        "line",
+        "heading",
+        "path",
+        "d-0019",
+        "status",
+        "record",
+        "list",
+        "import",
+        "schema",
+        "return",
+        "def",
+        "never",
+        "decision",
+        "compile",
+        "dict",
+        "group",
+        "finditer",
+        "found"
+      ],
+      "lines": 261,
+      "path": "tools/decision_status.py",
+      "sha256": "8959dda0e75965eec5df335d9ef6d15df8ef12f439d4b1d3305652f39b16f712",
+      "symbols": [],
+      "title": "`**Supersedes:** D-0019 (...)` / `**Supersedes / superseded by:** supersedes D-0019`."
     },
     {
       "bytes": 7654,
@@ -173353,6 +173456,68 @@
       "sha256": "f2f8ae3642ac7de37de20771a16516b2cd056be0ab1f24e965684a4eadaec7ad",
       "symbols": [],
       "title": "R1 \u2014 First thing \u00b7 `active`"
+    },
+    {
+      "bytes": 5894,
+      "group": "tools",
+      "headings": [
+        {
+          "level": 3,
+          "line": 16,
+          "text": "D-0001 \u2014 Old idea  \u00b7  *Proposed*"
+        },
+        {
+          "level": 3,
+          "line": 20,
+          "text": "D-0002 \u2014 Replacement  \u00b7  *Accepted*"
+        },
+        {
+          "level": 3,
+          "line": 24,
+          "text": "D-0003 \u2014 Live proposal  \u00b7  *Proposed*"
+        },
+        {
+          "level": 3,
+          "line": 28,
+          "text": "D-0004 \u2014 Another live one  \u00b7  *Proposed (founder veto open)*"
+        },
+        {
+          "level": 3,
+          "line": 32,
+          "text": "D-0005 \u2014 Approval record  \u00b7  *Accepted*"
+        }
+      ],
+      "keywords": [
+        "root",
+        "self",
+        "none",
+        "d-0004",
+        "tmp",
+        "approval",
+        "log",
+        "path",
+        "def",
+        "approvals",
+        "import",
+        "d-0001",
+        "later",
+        "proposed",
+        "superseded",
+        "tempfile",
+        "supersedes",
+        "write",
+        "assertequal",
+        "accepted",
+        "d-0003",
+        "temporarydirectory",
+        "d-0005",
+        "record"
+      ],
+      "lines": 152,
+      "path": "tools/test_decision_status.py",
+      "sha256": "873bffc6f6b82bf3c88618ede92b9650e7d0a8324212a085505a1a4a23b3aa08",
+      "symbols": [],
+      "title": "D-0001 \u2014 Old idea  \u00b7  *Proposed*"
     },
     {
       "bytes": 6436,
