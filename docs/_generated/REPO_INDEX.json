@@ -1,8 +1,8 @@
 {
   "counts": {
     "crates": 106,
-    "files": 1493,
-    "headings": 4678,
+    "files": 1489,
+    "headings": 4688,
     "rust_symbols": 18835
   },
   "crates": {
@@ -2391,91 +2391,6 @@
       "sha256": "dd8523a50991b1587b5b20b06d6588568638212298b8663dc21aa43e814ffd2c",
       "symbols": [],
       "title": "The Mininet Whitepaper"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "checksums",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/9.5.0/checksums/checksums.lock",
-      "sha256": "eebd5db0a8d207dc5f66f503d3d72855f3bb5b4879a2c65fa4e183a8f12ddbca",
-      "symbols": [],
-      "title": "checksums.lock"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "filehashes",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/9.5.0/fileHashes/fileHashes.lock",
-      "sha256": "21ffdd520cf72af87a036a252b2cb605bd1c89e20d61a9d281b635ad1981802d",
-      "symbols": [],
-      "title": "fileHashes.lock"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "kotlin-dsl-plugin-entries",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/9.5.0/kotlin-dsl-plugin-entries/kotlin-dsl-plugin-entries.lock",
-      "sha256": "cc0baf0e8bc298edb744b955a4408c8d6318b4c00b70e2b83843bb83fe182814",
-      "symbols": [],
-      "title": "kotlin-dsl-plugin-entries.lock"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "signature-verification",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/9.5.0/signature-verification/signature-verification.lock",
-      "sha256": "d993ef7299d9b05b48e13f1931879b9a908aca5e6c4969e064ff20895557c93e",
-      "symbols": [],
-      "title": "signature-verification.lock"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "buildoutputcleanup",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/buildOutputCleanup/buildOutputCleanup.lock",
-      "sha256": "2c50c5a83ffb6e365031f317d89fad7b395b3e5e13a5c34ea3ec9e69216c2379",
-      "symbols": [],
-      "title": "buildOutputCleanup.lock"
     },
     {
       "bytes": 1162,
@@ -38557,7 +38472,7 @@
       "title": "use std::fs;"
     },
     {
-      "bytes": 6649,
+      "bytes": 7009,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
@@ -38586,9 +38501,9 @@
         "env",
         "args"
       ],
-      "lines": 203,
+      "lines": 210,
       "path": "crates/mini-cli/tests/diag_cli.rs",
-      "sha256": "7296ef62d7f3d2c5002c4de9a6a1e48b16aff8aad347fd4692f3c73fd9928c81",
+      "sha256": "abd9e89c9f4f8a938888b04055ee6e27cff7b880f103687f52133a9f98e79a34",
       "symbols": [
         {
           "kind": "const",
@@ -38612,7 +38527,7 @@
         },
         {
           "kind": "fn",
-          "line": 186,
+          "line": 193,
           "name": "nothing_is_recorded_unless_the_tester_opts_in"
         }
       ],
@@ -133665,7 +133580,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1780101,
+      "bytes": 1787896,
       "group": "docs",
       "headings": [
         {
@@ -134078,8 +133993,8 @@
         "track",
         "founder",
         "beta",
-        "android",
         "implementation",
+        "android",
         "slice",
         "gate",
         "direction",
@@ -134095,9 +134010,9 @@
         "design",
         "release"
       ],
-      "lines": 27260,
+      "lines": 27280,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "1cd9dca38762a4579ae7b10b49c59d230904727ecd2876101772c52dcf901b06",
+      "sha256": "3070fe336ad2ecf3d14592705daca998489c901a95294a56c0b6e202694d14db",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -135194,7 +135109,7 @@
       "title": "Mininet roadmap: from two-phone proof to self-governed network"
     },
     {
-      "bytes": 25129,
+      "bytes": 25707,
       "group": "docs",
       "headings": [
         {
@@ -135239,107 +135154,107 @@
         },
         {
           "level": 3,
-          "line": 111,
+          "line": 119,
           "text": "R4 \u2014 Fees, change, and multi-output claims \u00b7 `done`"
         },
         {
           "level": 3,
-          "line": 132,
+          "line": 140,
           "text": "R5 \u2014 Chain-backed private ledger view \u00b7 `done`"
         },
         {
           "level": 3,
-          "line": 150,
+          "line": 158,
           "text": "R6 \u2014 Amount disclosure for accounts that choose it \u00b7 `done`"
         },
         {
           "level": 3,
-          "line": 166,
+          "line": 174,
           "text": "R7 \u2014 Decoy weights fitted to real traffic \u00b7 `blocked`"
         },
         {
           "level": 1,
-          "line": 174,
+          "line": 182,
           "text": "Phase 3 \u2014 Make the network a network"
         },
         {
           "level": 3,
-          "line": 176,
+          "line": 184,
           "text": "R8 \u2014 Consensus production gaps \u00b7 `active`"
         },
         {
           "level": 3,
-          "line": 241,
+          "line": 249,
           "text": "R9 \u2014 KEL freshness and witnesses (M3) \u00b7 `active`"
         },
         {
           "level": 3,
-          "line": 309,
+          "line": 317,
           "text": "R10 \u2014 BLE and local-radio transport \u00b7 `outside`"
         },
         {
           "level": 3,
-          "line": 330,
+          "line": 338,
           "text": "R11 \u2014 A client application people can actually use \u00b7 `ready`"
         },
         {
           "level": 1,
-          "line": 339,
+          "line": 347,
           "text": "Phase 4 \u2014 The gates code cannot close"
         },
         {
           "level": 3,
-          "line": 346,
+          "line": 354,
           "text": "R12 \u2014 External cryptography audit \u00b7 `outside`"
         },
         {
           "level": 3,
-          "line": 357,
+          "line": 365,
           "text": "R13 \u2014 FROST DKG audit \u00b7 `outside`"
         },
         {
           "level": 3,
-          "line": 363,
+          "line": 371,
           "text": "R14 \u2014 Legal counsel review \u00b7 `outside`"
         },
         {
           "level": 3,
-          "line": 367,
+          "line": 375,
           "text": "R15 \u2014 Sybil resistance and personhood \u00b7 `outside`"
         },
         {
           "level": 3,
-          "line": 379,
+          "line": 387,
           "text": "R16 \u2014 Tokenomics validation \u00b7 `outside`"
         },
         {
           "level": 1,
-          "line": 387,
+          "line": 395,
           "text": "Phase 5 \u2014 Release engineering"
         },
         {
           "level": 3,
-          "line": 389,
+          "line": 397,
           "text": "R17 \u2014 Adversarial testing at real-world scale \u00b7 `blocked`"
         },
         {
           "level": 3,
-          "line": 396,
+          "line": 404,
           "text": "R18 \u2014 Genesis, validator set, and activation \u00b7 `blocked`"
         },
         {
           "level": 3,
-          "line": 403,
+          "line": 411,
           "text": "R19 \u2014 Release, install, and rollback on real targets \u00b7 `ready`"
         },
         {
           "level": 3,
-          "line": 411,
+          "line": 419,
           "text": "R20 \u2014 The honest launch statement \u00b7 `blocked`"
         },
         {
           "level": 2,
-          "line": 424,
+          "line": 432,
           "text": "What is deliberately *not* on this list"
         }
       ],
@@ -135369,9 +135284,9 @@
         "pull",
         "again"
       ],
-      "lines": 436,
+      "lines": 444,
       "path": "docs/ROADMAP_TO_RELEASE.md",
-      "sha256": "598d7f2a03d90be21d34f57b029051ecfca2ff3a604bdb9b5f3ac39275431e97",
+      "sha256": "5d56ad6c7e8a48dc156c66aab25fab5fdff73bb1ebdda29ca3250c6897f17af6",
       "symbols": [],
       "title": "The road to release"
     },
@@ -135510,7 +135425,7 @@
       "title": "Mininet social network product contract"
     },
     {
-      "bytes": 245703,
+      "bytes": 246153,
       "group": "docs",
       "headings": [
         {
@@ -135535,202 +135450,202 @@
         },
         {
           "level": 2,
-          "line": 109,
+          "line": 116,
           "text": "Proposed offline credit and account primitives (D-0529)"
         },
         {
           "level": 2,
-          "line": 119,
+          "line": 126,
           "text": "PR #332 audit correction (2026-09-09)"
         },
         {
           "level": 2,
-          "line": 123,
+          "line": 130,
           "text": "The road to release (D-0453)"
         },
         {
           "level": 2,
-          "line": 136,
+          "line": 143,
           "text": "Top development priority (2026-07-18 founder direction)"
         },
         {
           "level": 2,
-          "line": 192,
+          "line": 199,
           "text": "1. Voice / value"
         },
         {
           "level": 2,
-          "line": 299,
+          "line": 306,
           "text": "2. Personhood"
         },
         {
           "level": 2,
-          "line": 391,
+          "line": 398,
           "text": "3. Identity & key custody"
         },
         {
           "level": 2,
-          "line": 643,
+          "line": 650,
           "text": "4. Money & finality"
         },
         {
           "level": 2,
-          "line": 1177,
+          "line": 1184,
           "text": "5. Updates & forks"
         },
         {
           "level": 2,
-          "line": 1226,
+          "line": 1233,
           "text": "6. Privacy"
         },
         {
           "level": 2,
-          "line": 1459,
+          "line": 1466,
           "text": "7. Storage"
         },
         {
           "level": 2,
-          "line": 1686,
+          "line": 1693,
           "text": "8. Networking"
         },
         {
           "level": 2,
-          "line": 1811,
+          "line": 1818,
           "text": "9. AI & audit gates"
         },
         {
           "level": 2,
-          "line": 1841,
+          "line": 1848,
           "text": "10. Self-hosted forge spine (D-0066, tracking issue #102)"
         },
         {
           "level": 2,
-          "line": 2226,
+          "line": 2233,
           "text": "11. Discovery / search"
         },
         {
           "level": 2,
-          "line": 2783,
+          "line": 2790,
           "text": "Client coverage"
         },
         {
           "level": 2,
-          "line": 2923,
+          "line": 2930,
           "text": "12. Edge / provider layer (Founder Directive 18, D-0352)"
         },
         {
           "level": 2,
-          "line": 3003,
+          "line": 3010,
           "text": "13. Airdrop eligibility (D-0354)"
         },
         {
           "level": 2,
-          "line": 3103,
+          "line": 3110,
           "text": "Where to look for more detail"
         },
         {
           "level": 2,
-          "line": 3120,
+          "line": 3127,
           "text": "Privacy transport runtime convergence \u2014 D-0377 and proposed D-0438"
         },
         {
           "level": 2,
-          "line": 3156,
+          "line": 3163,
           "text": "Node deployment \u2014 Mininet Node Appliance (D-0446)"
         },
         {
           "level": 2,
-          "line": 3237,
+          "line": 3244,
           "text": "Day-0 release code hardening \u2014 D-0442/D-0443 proposal"
         },
         {
           "level": 2,
-          "line": 3273,
+          "line": 3280,
           "text": "Connected desktop beta \u2014 2026-09-15 (D-0523)"
         },
         {
           "level": 2,
-          "line": 3293,
+          "line": 3300,
           "text": "Service tickets and the seedable Library \u2014 2026-09-15 (D-0524)"
         },
         {
           "level": 2,
-          "line": 3304,
+          "line": 3311,
           "text": "Shorts, Watch and in-app playback \u2014 2026-09-15 (D-0525)"
         },
         {
           "level": 2,
-          "line": 3311,
+          "line": 3318,
           "text": "Limits closed \u2014 2026-09-15 (D-0526)"
         },
         {
           "level": 2,
-          "line": 3320,
+          "line": 3327,
           "text": "Search my peers \u2014 2026-09-15 (D-0527, D-0528)"
         },
         {
           "level": 2,
-          "line": 3328,
+          "line": 3335,
           "text": "Abuse handling: `mini-safety` \u2014 2026-09-21 (D-0533, issue #76)"
         },
         {
           "level": 3,
-          "line": 3347,
+          "line": 3354,
           "text": "Owner-controlled seed runtime (draft branch)"
         },
         {
           "level": 3,
-          "line": 3393,
+          "line": 3400,
           "text": "Resident desktop reviewed local edits (draft)"
         },
         {
           "level": 3,
-          "line": 3417,
+          "line": 3424,
           "text": "Native source snapshot review (draft)"
         },
         {
           "level": 2,
-          "line": 3440,
+          "line": 3447,
           "text": "Proposed integrated runtime delivery slice"
         },
         {
           "level": 3,
-          "line": 3458,
+          "line": 3465,
           "text": "`mini-anon` Tor provider (D-0568)"
         },
         {
           "level": 3,
-          "line": 3470,
+          "line": 3477,
           "text": "`mini-anon` local browser adapter (D-0569)"
         },
         {
           "level": 3,
-          "line": 3481,
+          "line": 3488,
           "text": "`mini-anon` node wiring (D-0570)"
         },
         {
           "level": 3,
-          "line": 3500,
+          "line": 3507,
           "text": "Beta-only diagnostics (D-0579)"
         },
         {
           "level": 3,
-          "line": 3504,
+          "line": 3511,
           "text": "Beta identity-root standing: vouch store, `mini vouch`, real vote standing (D-0640)"
         },
         {
           "level": 3,
-          "line": 3508,
+          "line": 3515,
           "text": "`mini-anon-node` on the system Tor \u2014 Tails / Linux beta kit (D-0578)"
         },
         {
           "level": 3,
-          "line": 3512,
+          "line": 3519,
           "text": "`mini-anon` beta operations (D-0571; PR #448, merged)"
         },
         {
           "level": 2,
-          "line": 3590,
+          "line": 3597,
           "text": "Anonymous transport for the `mini` CLI (D-0700)"
         }
       ],
@@ -135760,9 +135675,9 @@
         "audit",
         "release"
       ],
-      "lines": 3603,
+      "lines": 3610,
       "path": "docs/STATUS.md",
-      "sha256": "c03dfb2f1562461d99092ec24f867334b8e2f947003f2fde11f758b69469db49",
+      "sha256": "cfaca3be4bd0951cce98f9372116ceb2deaf16be807668cae611a458b6c63b80",
       "symbols": [],
       "title": "Implementation status"
     },
@@ -145864,6 +145779,93 @@
       "sha256": "20ef3f14ed03c86571d037cef20f131e8f9046f3de4636b4cf235fe6fa074641",
       "symbols": [],
       "title": "Resident AI"
+    },
+    {
+      "bytes": 16894,
+      "group": "docs",
+      "headings": [
+        {
+          "level": 1,
+          "line": 1,
+          "text": "Retiring the transparent payment path (roadmap R3, D-0710)"
+        },
+        {
+          "level": 2,
+          "line": 12,
+          "text": "1. What \"the transparent path\" is"
+        },
+        {
+          "level": 2,
+          "line": 26,
+          "text": "2. Survey: every use, by crate"
+        },
+        {
+          "level": 2,
+          "line": 55,
+          "text": "3. Verification that no real value exists"
+        },
+        {
+          "level": 2,
+          "line": 73,
+          "text": "4. Issuance: how value enters a shielded-only ledger"
+        },
+        {
+          "level": 2,
+          "line": 117,
+          "text": "5. Frozen-invariant equivalence (stop condition 1)"
+        },
+        {
+          "level": 2,
+          "line": 145,
+          "text": "6. Voice/value wall (stop condition 2)"
+        },
+        {
+          "level": 2,
+          "line": 176,
+          "text": "7. Migration design, crate by crate"
+        },
+        {
+          "level": 2,
+          "line": 216,
+          "text": "8. What remains transparent, and why"
+        },
+        {
+          "level": 2,
+          "line": 228,
+          "text": "9. Honest limits"
+        }
+      ],
+      "keywords": [
+        "claim",
+        "transparent",
+        "paymentclaim",
+        "path",
+        "payer",
+        "survey",
+        "value",
+        "ledger",
+        "payee",
+        "sequence",
+        "doc",
+        "list",
+        "canonicalledgerview",
+        "claims",
+        "leaf",
+        "mini-bounty",
+        "design",
+        "roadmap",
+        "what",
+        "every",
+        "real",
+        "stop",
+        "condition",
+        "migration"
+      ],
+      "lines": 235,
+      "path": "docs/design/retire-transparent-payment.md",
+      "sha256": "358e24d24230c5f723a8ad7e2c42004ff4968f90fb48846f92ee0b4e94cdf6b9",
+      "symbols": [],
+      "title": "Retiring the transparent payment path (roadmap R3, D-0710)"
     },
     {
       "bytes": 6717,
@@ -172695,11 +172697,6 @@
     "README.md",
     "SECURITY.md",
     "WHITEPAPER.md",
-    "app/android/.gradle/9.5.0/checksums/checksums.lock",
-    "app/android/.gradle/9.5.0/fileHashes/fileHashes.lock",
-    "app/android/.gradle/9.5.0/kotlin-dsl-plugin-entries/kotlin-dsl-plugin-entries.lock",
-    "app/android/.gradle/9.5.0/signature-verification/signature-verification.lock",
-    "app/android/.gradle/buildOutputCleanup/buildOutputCleanup.lock",
     "app/android/gradle/libs.versions.toml",
     "app/android/scripts/build-rust.sh",
     "deny.toml",

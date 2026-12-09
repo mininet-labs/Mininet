@@ -94,6 +94,13 @@ prepared claim can never honestly be `ExpiredFinal`), a production finality view
 node certificates, an externally backed anchor (a same-disk file anchor protects
 nothing), merchant receipts/API. Unaudited.
 
+**Transparent-path retirement (D-0710, Founder direction 2026-12-09): decided,
+staged, not yet coded.** The survey and migration design are in
+[retire-transparent-payment](design/retire-transparent-payment.md). Until the code
+stages land, `mini_settlement::PaymentClaim` and the transparent execution path still
+exist and R3 stays open. The survey found the consensus wire does not yet carry
+shielded nullifier records, so that gap is closed first.
+
 **Shipped as code, not activated, unaudited:** `mini-shielded-verify` now has a V3
 evidence pool and `ClaimVerifier` behind the existing canonical execution boundary,
 proven through real quorum certificates, replay and snapshot restore

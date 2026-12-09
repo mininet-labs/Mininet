@@ -105,7 +105,15 @@ decision rather than a missing capability: whether the transparent path is
 deleted outright or deprecated first, and what happens to claims already
 settled under it. That is a founder call with a D-number, not something to
 pick unilaterally while touching five crates' public APIs.
-**Closed by:** the five crates settling only through `mini-private-payment`,
+**Founder call made (2026-12-09), recorded as D-0710:** delete outright, no
+deprecation period, because Mininet follows Monero's privacy model. No live
+network or persisted real-value claim exists (real value is NO-GO), so there is
+nothing to migrate. The survey in
+[retire-transparent-payment](design/retire-transparent-payment.md) corrects the
+crate list: `mini-bounty` and `mini-chain` do not settle through `PaymentClaim`;
+`mini-consensus`, `mini-chain-node`, `mini-cli`, `mini-selftest`, `mini-attest`
+and `mini-airdrop-treasury` do. The row stays `ready` until the code lands.
+**Closed by:** the crates settling only through `mini-private-payment`,
 with a decision recording what each lost or kept.
 
 ### R4 — Fees, change, and multi-output claims · `done`
