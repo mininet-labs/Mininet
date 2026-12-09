@@ -73,6 +73,7 @@ pub mod torcontrol;
 
 mod inventory;
 mod socks5;
+pub use socks5::dial_host_via_socks;
 
 pub use adapter::{serve_loopback, Adapter, Command, LocalCore};
 pub use did_mini::Did;

@@ -4,7 +4,7 @@
 //! endpoints; content signatures remain an independent trust boundary.
 use std::fs;
 use std::io::Read;
-use std::net::{IpAddr, Shutdown, SocketAddr, TcpListener, TcpStream};
+use std::net::{IpAddr, Shutdown, SocketAddr, TcpStream};
 use std::path::Path;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -208,7 +208,7 @@ fn run(
     let _owner = mini_durable::try_lock_exclusive(&home.join("service.lock"))
         .map_err(|e| CliError::Io(format!("service already running or lock unavailable: {e}")))?;
     quota::initialize(store).map_err(|e| CliError::Store(e.to_string()))?;
-    let listener = TcpListener::bind(addr).map_err(io)?;
+    let listener = crate::transport::bind(&addr.to_string())?;
     listener.set_nonblocking(true).map_err(io)?;
     let mut state = State {
         address: listener.local_addr().map_err(io)?.to_string(),

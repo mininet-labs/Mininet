@@ -28,6 +28,7 @@ fs4 = { version = "1.1.0", features = ["sync"] }
 mini-beta = { path = "../mini-beta" }
 mini-beta-exec = { path = "../mini-beta-exec" }
 mini-beta-grants = { path = "../mini-beta-grants" }
+mini-anon = { path = "../mini-anon" }
 mini-bearer = { path = "../mini-bearer" }
 mini-crypto = { path = "../mini-crypto" }
 mini-transport-security = { path = "../mini-transport-security" }

@@ -2880,6 +2880,7 @@ dependencies = [
  "blake3",
  "did-mini",
  "fs4",
+ "mini-anon",
  "mini-bearer",
  "mini-beta",
  "mini-beta-exec",

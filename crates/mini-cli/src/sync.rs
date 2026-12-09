@@ -15,7 +15,6 @@
 //! needs the daemon this crate's own docs already name as deferred
 //! (`crate` module docs).
 
-use std::net::TcpListener;
 use std::path::Path;
 
 use mini_bearer::{Bearer, Initiator, Responder, TcpBearer};
@@ -74,6 +73,79 @@ fn format_report(peer: &str, report: &IngestReport) -> String {
 /// `mini sync listen`); `0` is treated the same as `1` here, so this
 /// function alone can never block forever with no peer served at all.
 pub fn listen(home: &Path, store_path: &Path, addr: &str, times: u32) -> Result<String> {
+    let listener = crate::transport::bind(addr)?;
+    serve_listener(home, store_path, listener, times)
+}
+
+/// Where the system Tor's control port is, for `sync listen --onion`.
+pub struct OnionOptions {
+    /// Loopback control address (e.g. `127.0.0.1:9051`).
+    pub control: std::net::SocketAddr,
+    /// Cookie file for control authentication; `None` means null auth.
+    pub cookie: Option<std::path::PathBuf>,
+    /// The onion service's virtual port.
+    pub virtual_port: u16,
+}
+
+/// `mini sync listen --onion --tor-control ADDR [--tor-cookie FILE]`: serve on
+/// an ephemeral loopback listener published as a Tor v3 onion service created
+/// through the system Tor's control port. The service is ephemeral (Tor
+/// discards its key) and disappears when this command exits or is killed,
+/// because it lives only as long as the control connection. The locator is
+/// printed before the first peer is awaited. Nothing here is audited and no
+/// anonymity is claimed: the Tor implementation, its control port and the
+/// owner's behaviour are trusted, and the peer still learns this identity root.
+pub fn listen_onion(
+    home: &Path,
+    store_path: &Path,
+    times: u32,
+    options: &OnionOptions,
+) -> Result<String> {
+    use std::io::Write as _;
+    let auth = match &options.cookie {
+        Some(path) => mini_anon::ControlAuth::cookie_from_file(path),
+        None => Ok(mini_anon::ControlAuth::Null),
+    }
+    .map_err(|e| CliError::Sync(format!("tor control credentials: {e}")))?;
+    let mut control =
+        mini_anon::TorControl::connect(options.control, &auth, std::time::Duration::from_secs(30))
+            .map_err(|e| CliError::Sync(format!("tor control connection failed: {e}")))?;
+    let progress = control
+        .bootstrap_progress()
+        .map_err(|e| CliError::Sync(format!("tor control: {e}")))?;
+    if progress < 100 {
+        return Err(CliError::Sync(format!(
+            "tor is not fully bootstrapped ({progress}%); refusing to publish"
+        )));
+    }
+    let listener =
+        std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| CliError::Io(e.to_string()))?;
+    let port = listener
+        .local_addr()
+        .map_err(|e| CliError::Io(e.to_string()))?
+        .port();
+    let endpoint = control
+        .add_onion(options.virtual_port, port)
+        .map_err(|e| CliError::Sync(format!("tor control: {e}")))?;
+    // Printed now, not at exit: the owner must be able to hand it to a peer.
+    println!(
+        "onion service: {}:{}\n(ephemeral; closed when this command exits; Tor is not audited here and this is not an anonymity guarantee)",
+        endpoint.hostname(),
+        endpoint.port()
+    );
+    let _ = std::io::stdout().flush();
+    // `control` stays alive for the whole serve: dropping it removes the service.
+    let result = serve_listener(home, store_path, listener, times);
+    control.close();
+    result
+}
+
+fn serve_listener(
+    home: &Path,
+    store_path: &Path,
+    listener: std::net::TcpListener,
+    times: u32,
+) -> Result<String> {
     let identity = crate::identity::load_or_init(home)?;
     let mut store = open_store(store_path)?;
     seed_own_kel_carriers(&identity, &mut store)?;
@@ -82,7 +154,6 @@ pub fn listen(home: &Path, store_path: &Path, addr: &str, times: u32) -> Result<
         .hydrate_from_store(&store)
         .map_err(|e| CliError::Sync(e.to_string()))?;
 
-    let listener = TcpListener::bind(addr).map_err(|e| CliError::Io(e.to_string()))?;
     let mut reports = Vec::with_capacity(times.max(1) as usize);
     // One meter across the repeat loop: a source that reconnects repeatedly
     // pays escalating work (see `admission_gate`).
@@ -115,6 +186,29 @@ pub fn listen(home: &Path, store_path: &Path, addr: &str, times: u32) -> Result<
     Ok(reports.join("\n"))
 }
 
+/// Open the outbound bearer for `addr`. In anonymous mode (`--anon-socks`) the
+/// dial goes through the loopback SOCKS5 proxy by name and any failure is an
+/// error: there is no direct fallback. Otherwise the legacy bounded direct dial.
+fn open_bearer(addr: &str) -> Result<TcpBearer> {
+    let sync_err = |e: std::io::Error| CliError::Sync(e.to_string());
+    let timeouts = std::time::Duration::from_secs(30);
+    if let Some(stream) = crate::transport::anon_dial(addr)? {
+        stream.set_read_timeout(Some(timeouts)).map_err(sync_err)?;
+        stream.set_write_timeout(Some(timeouts)).map_err(sync_err)?;
+        return TcpBearer::from_stream(stream).map_err(|e| CliError::Sync(e.to_string()));
+    }
+    if let Ok(address) = addr.parse::<std::net::SocketAddr>() {
+        let stream =
+            std::net::TcpStream::connect_timeout(&address, std::time::Duration::from_secs(10))
+                .map_err(sync_err)?;
+        stream.set_read_timeout(Some(timeouts)).map_err(sync_err)?;
+        stream.set_write_timeout(Some(timeouts)).map_err(sync_err)?;
+        TcpBearer::from_stream(stream).map_err(|e| CliError::Sync(e.to_string()))
+    } else {
+        TcpBearer::connect(addr).map_err(|e| CliError::Sync(e.to_string()))
+    }
+}
+
 /// `mini sync connect <host:port>` — dial exactly one peer and sync as
 /// [`SyncRole::Initiator`] (pulls first, then serves the peer's pull).
 pub fn connect(home: &Path, store_path: &Path, addr: &str) -> Result<String> {
@@ -134,20 +228,7 @@ pub fn connect_report(home: &Path, store_path: &Path, addr: &str) -> Result<Inge
 
     // Saved endpoints are numeric addresses: bound connection and stalled-peer
     // I/O without introducing DNS or changing the legacy hostname path.
-    let mut bearer = if let Ok(address) = addr.parse::<std::net::SocketAddr>() {
-        let stream =
-            std::net::TcpStream::connect_timeout(&address, std::time::Duration::from_secs(10))
-                .map_err(|e| CliError::Sync(e.to_string()))?;
-        stream
-            .set_read_timeout(Some(std::time::Duration::from_secs(30)))
-            .map_err(|e| CliError::Sync(e.to_string()))?;
-        stream
-            .set_write_timeout(Some(std::time::Duration::from_secs(30)))
-            .map_err(|e| CliError::Sync(e.to_string()))?;
-        TcpBearer::from_stream(stream).map_err(|e| CliError::Sync(e.to_string()))?
-    } else {
-        TcpBearer::connect(addr).map_err(|e| CliError::Sync(e.to_string()))?
-    };
+    let mut bearer = open_bearer(addr)?;
     let (init, hello) = Initiator::start().map_err(|e| CliError::Sync(e.to_string()))?;
     bearer
         .send(&hello)
@@ -210,20 +291,7 @@ pub fn retrieve_release(
     // Bound connection and stalled-peer I/O the way ordinary sync does, so a
     // peer that accepts and then goes silent cannot hold the one-shot
     // retrieval open indefinitely.
-    let mut bearer = if let Ok(address) = addr.parse::<std::net::SocketAddr>() {
-        let stream =
-            std::net::TcpStream::connect_timeout(&address, std::time::Duration::from_secs(10))
-                .map_err(|e| CliError::Sync(e.to_string()))?;
-        stream
-            .set_read_timeout(Some(std::time::Duration::from_secs(30)))
-            .map_err(|e| CliError::Sync(e.to_string()))?;
-        stream
-            .set_write_timeout(Some(std::time::Duration::from_secs(30)))
-            .map_err(|e| CliError::Sync(e.to_string()))?;
-        TcpBearer::from_stream(stream).map_err(|e| CliError::Sync(e.to_string()))?
-    } else {
-        TcpBearer::connect(addr).map_err(|e| CliError::Sync(e.to_string()))?
-    };
+    let mut bearer = open_bearer(addr)?;
     let (init, hello) = Initiator::start().map_err(|e| CliError::Sync(e.to_string()))?;
     bearer
         .send(&hello)
@@ -263,7 +331,7 @@ pub fn retrieve_release(
 /// bounded framing, and verified transfer composition.
 pub fn serve_release(store_path: &Path, addr: &str) -> Result<ServeReleaseReport> {
     let store = open_store(store_path)?;
-    let listener = TcpListener::bind(addr).map_err(|e| CliError::Io(e.to_string()))?;
+    let listener = crate::transport::bind(addr)?;
     let (stream, peer) = listener.accept().map_err(|e| CliError::Io(e.to_string()))?;
     // A client that connects and then stalls must not hold the one-shot
     // serving session open forever.
@@ -464,11 +532,16 @@ pub fn connect_authenticated_report(
     expected_peer: &did_mini::Did,
 ) -> Result<IngestReport> {
     let identity = crate::identity::load(home)?;
-    let address: std::net::SocketAddr = addr
-        .parse()
-        .map_err(|_| CliError::Usage("authenticated sync requires numeric IP:port".into()))?;
-    let stream = std::net::TcpStream::connect_timeout(&address, std::time::Duration::from_secs(10))
-        .map_err(|e| CliError::Sync(e.to_string()))?;
+    let stream = match crate::transport::anon_dial(addr)? {
+        Some(stream) => stream,
+        None => {
+            let address: std::net::SocketAddr = addr.parse().map_err(|_| {
+                CliError::Usage("authenticated sync requires numeric IP:port".into())
+            })?;
+            std::net::TcpStream::connect_timeout(&address, std::time::Duration::from_secs(10))
+                .map_err(|e| CliError::Sync(e.to_string()))?
+        }
+    };
     stream
         .set_read_timeout(Some(std::time::Duration::from_secs(30)))
         .map_err(|e| CliError::Sync(e.to_string()))?;

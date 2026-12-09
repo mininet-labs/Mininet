@@ -732,12 +732,16 @@ fn remaining(deadline: Instant) -> Result<Duration> {
         .ok_or_else(|| err("operation deadline exhausted"))
 }
 fn connect_until(home: &Path, address: &str, peer: &Did, deadline: Instant) -> Result<Session> {
-    let address = address
-        .parse()
-        .map_err(|_| err("numeric IP:port required"))?;
-    let stream =
-        TcpStream::connect_timeout(&address, remaining(deadline)?.min(Duration::from_secs(10)))
-            .map_err(err)?;
+    let stream = match crate::transport::anon_dial(address)? {
+        Some(stream) => stream,
+        None => {
+            let address = address
+                .parse()
+                .map_err(|_| err("numeric IP:port required"))?;
+            TcpStream::connect_timeout(&address, remaining(deadline)?.min(Duration::from_secs(10)))
+                .map_err(err)?
+        }
+    };
     stream
         .set_read_timeout(Some(Duration::from_secs(30)))
         .map_err(err)?;

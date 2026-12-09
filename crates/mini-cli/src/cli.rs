@@ -68,6 +68,14 @@ fn dirs_home() -> Option<PathBuf> {
 pub fn run(raw_args: &[String]) -> Result<String> {
     let mut args: Vec<String> = raw_args.to_vec();
     let json = extract_bool_flag(&mut args, "--json");
+    // `--anon-socks HOST:PORT` (or MININET_ANON_SOCKS): route outbound dials
+    // through a loopback SOCKS5 proxy, never falling back to a direct dial.
+    // Always reset first so one invocation never inherits another's mode.
+    let anon_flag = extract_flag(&mut args, "--anon-socks");
+    if anon_flag.is_none() && args.iter().any(|a| a == "--anon-socks") {
+        crate::transport::configure(Some(String::new()))?;
+    }
+    crate::transport::configure(anon_flag)?;
     let home = extract_flag(&mut args, "--home")
         .map(PathBuf::from)
         .unwrap_or_else(default_home);
@@ -878,8 +886,11 @@ fn dispatch_sync(home: &Path, store_path: &Path, mut args: Vec<String>) -> Resul
     let noun = next(&mut args, "sync")?;
     match noun.as_str() {
         "listen" => {
-            let addr = extract_flag(&mut args, "--addr")
-                .ok_or_else(|| CliError::Usage("--addr required".to_string()))?;
+            let onion = extract_bool_flag(&mut args, "--onion");
+            let control = extract_flag(&mut args, "--tor-control");
+            let cookie = extract_flag(&mut args, "--tor-cookie");
+            let onion_port = extract_flag(&mut args, "--onion-port");
+            let addr = extract_flag(&mut args, "--addr");
             let repeat: u32 = extract_flag(&mut args, "--repeat")
                 .map(|s| {
                     s.parse()
@@ -887,6 +898,47 @@ fn dispatch_sync(home: &Path, store_path: &Path, mut args: Vec<String>) -> Resul
                 })
                 .transpose()?
                 .unwrap_or(1);
+            if onion {
+                if addr.is_some() {
+                    return Err(CliError::Usage(
+                        "--onion serves on its own loopback listener; do not pass --addr".into(),
+                    ));
+                }
+                let control = control
+                    .ok_or_else(|| {
+                        CliError::Usage("--onion needs --tor-control 127.0.0.1:PORT".into())
+                    })?
+                    .parse::<std::net::SocketAddr>()
+                    .map_err(|_| {
+                        CliError::Usage("--tor-control must be a numeric loopback address".into())
+                    })?;
+                let virtual_port = onion_port
+                    .map(|p| {
+                        p.parse::<u16>()
+                            .ok()
+                            .filter(|p| *p != 0)
+                            .ok_or_else(|| CliError::Usage("bad --onion-port".into()))
+                    })
+                    .transpose()?
+                    .unwrap_or(4455);
+                return sync::listen_onion(
+                    home,
+                    store_path,
+                    repeat,
+                    &sync::OnionOptions {
+                        control,
+                        cookie: cookie.map(PathBuf::from),
+                        virtual_port,
+                    },
+                );
+            }
+            if control.is_some() || cookie.is_some() || onion_port.is_some() {
+                return Err(CliError::Usage(
+                    "--tor-control, --tor-cookie and --onion-port need --onion".into(),
+                ));
+            }
+            let addr =
+                addr.ok_or_else(|| CliError::Usage("--addr required (or --onion)".to_string()))?;
             sync::listen(home, store_path, &addr, repeat)
         }
         "connect" => {
