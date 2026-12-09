@@ -2111,6 +2111,13 @@ impl NodeRunner {
         self.resync = None;
         match node.apply_state_sync(response) {
             Ok(emits) => {
+                if node.finalized_height() == requested_from {
+                    // Valid but empty: no progress. Rotate to another source.
+                    *self
+                        .resync_failures
+                        .entry(from.scid().to_string())
+                        .or_insert(0) += 1;
+                }
                 self.handle_emits(emits, mesh);
                 // Progress may reveal more to fetch; ask again after a pause.
                 self.next_resync_at = Some(Instant::now() + RESYNC_COOLDOWN);
