@@ -470,15 +470,16 @@ fn address_ok(addr: SocketAddr, limits: &MeshLimits) -> bool {
     }
 }
 
-fn prefix_key(ip: IpAddr) -> [u8; 4] {
+/// Family discriminator plus the whole prefix: IPv4 /16, IPv6 /32.
+fn prefix_key(ip: IpAddr) -> [u8; 5] {
     match ip {
         IpAddr::V4(v4) => {
             let o = v4.octets();
-            [4, o[0], o[1], 0]
+            [4, o[0], o[1], 0, 0]
         }
         IpAddr::V6(v6) => {
             let o = v6.octets();
-            [6, o[0], o[1], o[2]]
+            [6, o[0], o[1], o[2], o[3]]
         }
     }
 }
@@ -513,6 +514,9 @@ struct PeerLink {
     dialed_addr: Option<SocketAddr>,
     last_pex_request: Option<Instant>,
     pex_outstanding: bool,
+    /// When an unanswered PEX request expires (a dropped request or response
+    /// must not disable later refreshes).
+    pex_expires: Option<Instant>,
     last_pex_served: Option<Instant>,
     last_sync_served: Option<Instant>,
     announced: bool,
@@ -559,7 +563,7 @@ pub struct DynamicMesh {
     dialing_roots: HashSet<String>,
     /// Pending handshakes per (prefix, outbound?) so inbound can never
     /// consume the prefix allowance of our own dials.
-    pending_prefix: HashMap<([u8; 4], bool), usize>,
+    pending_prefix: HashMap<([u8; 5], bool), usize>,
     tx: Sender<Outcome>,
     rx: Receiver<Outcome>,
     last_dial: Option<Instant>,
@@ -808,7 +812,7 @@ impl DynamicMesh {
 
     // ---- maintenance -----------------------------------------------------
 
-    fn prefix_load(&self, key: [u8; 4], outbound: bool) -> usize {
+    fn prefix_load(&self, key: [u8; 5], outbound: bool) -> usize {
         let linked = self
             .links
             .iter()
@@ -1002,6 +1006,7 @@ impl DynamicMesh {
             dialed_addr,
             last_pex_request: None,
             pex_outstanding: false,
+            pex_expires: None,
             last_pex_served: None,
             last_sync_served: None,
             announced: false,
@@ -1044,9 +1049,13 @@ impl DynamicMesh {
             }
         }
         if let Ok(bytes) = encode_frame_bytes(&Frame::Pex(PexMessage::Request(local_id))) {
-            peer.link.queue(&bytes);
-            peer.last_pex_request = Some(now);
-            peer.pex_outstanding = true;
+            // Only a frame the bounded outbound queue actually took can be
+            // awaiting an answer.
+            if peer.link.queue(&bytes) {
+                peer.last_pex_request = Some(now);
+                peer.pex_outstanding = true;
+                peer.pex_expires = Some(now + self.limits.pex_interval * 8);
+            }
         }
     }
 
@@ -1166,6 +1175,12 @@ impl DynamicMesh {
         self.schedule_dial(now);
         // Round-robin PEX refresh on links whose interval has elapsed.
         for idx in 0..self.links.len() {
+            if self.links[idx].pex_outstanding
+                && self.links[idx].pex_expires.is_some_and(|t| t <= now)
+            {
+                self.links[idx].pex_outstanding = false;
+                self.links[idx].pex_expires = None;
+            }
             let due = self.links[idx]
                 .last_pex_request
                 .is_none_or(|t| now.duration_since(t) >= self.limits.pex_interval * 4);
@@ -1311,11 +1326,6 @@ impl DynamicMesh {
                 self.links[idx].pex_outstanding = false;
                 let source = self.links[idx].root.scid().to_string();
                 for record in records.iter().take(MAX_PEX_RECORDS) {
-                    let used = self.hints_from.entry(source.clone()).or_insert(0);
-                    if *used >= self.limits.max_hints_per_source {
-                        self.stats.hints_rejected += 1;
-                        continue;
-                    }
                     let Some(root) = self.id_to_root.get(&record.id) else {
                         self.stats.hints_rejected += 1; // not a pinned validator
                         continue;
@@ -1324,20 +1334,37 @@ impl DynamicMesh {
                         self.stats.hints_rejected += 1;
                         continue;
                     }
-                    *used += 1;
                     let scid = root.scid().to_string();
                     // First-seen wins and an announced address is never
                     // overridden; a *hint* that has already failed twice to
                     // dial is replaceable, so one poisoned hint cannot pin a
                     // validator unreachable forever.
                     let replaceable = |e: &PeerEntry| !e.announced && e.failures >= 2;
+                    let installs = match self.peers.get(&scid) {
+                        Some(entry) => replaceable(entry) && entry.addr != record.addr,
+                        None => true,
+                    };
+                    if !installs {
+                        // Re-hearing a known address (or one that may not
+                        // replace) changes nothing and costs no quota.
+                        continue;
+                    }
+                    // Only a newly installed or replaced hint is charged, so
+                    // an honest peer repeating what we know never exhausts its
+                    // budget, while a source feeding us changing addresses is
+                    // still bounded.
+                    let used = self.hints_from.entry(source.clone()).or_insert(0);
+                    if *used >= self.limits.max_hints_per_source {
+                        self.stats.hints_rejected += 1;
+                        continue;
+                    }
+                    *used += 1;
                     match self.peers.get_mut(&scid) {
-                        Some(entry) if replaceable(entry) => {
+                        Some(entry) => {
                             entry.addr = record.addr;
                             entry.failures = 0;
                             entry.next_dial = now;
                         }
-                        Some(_) => {}
                         None => {
                             self.peers.insert(
                                 scid,
@@ -2516,6 +2543,111 @@ mod tests {
             victim.in_flight_in.load(Ordering::SeqCst),
             2,
             "pool stayed full"
+        );
+    }
+
+    #[test]
+    fn prefix_keys_carry_the_whole_ipv6_32_and_ipv4_16_prefix() {
+        let k = |s: &str| prefix_key(s.parse::<IpAddr>().unwrap());
+        // IPv6: differing only in the 4th octet => different /32 buckets.
+        assert_ne!(k("2001:db8:aa00::1"), k("2001:db9:aa00::1"));
+        assert_ne!(k("2001:0d01::1"), k("2001:0d02::1"));
+        assert_ne!(k("2001:0d00:0100::1"), k("2001:0d01:0100::1"));
+        // Same /32 => same bucket.
+        assert_eq!(k("2001:db8:1::1"), k("2001:db8:ffff::9"));
+        // IPv4 /16 unchanged, and families never collide.
+        assert_eq!(k("10.1.2.3"), k("10.1.200.9"));
+        assert_ne!(k("10.1.2.3"), k("10.2.2.3"));
+        assert_ne!(k("10.1.2.3"), k("a01:0:0:0::1"));
+    }
+
+    #[test]
+    fn repeating_known_hints_does_not_exhaust_the_source_quota() {
+        let fx = fx();
+        let mut lim = limits();
+        lim.max_hints_per_source = 2;
+        let (mut a, _b) = linked_pair(&fx, 0, 1, lim);
+        let rec = |id: PeerId, addr: &str| PeerRecord {
+            id,
+            addr: addr.parse().unwrap(),
+        };
+        let v2 = peer_id_for(&fx.roots[2]);
+        let v3 = peer_id_for(&fx.roots[3]);
+        for _ in 0..10 {
+            a.links[0].pex_outstanding = true;
+            a.handle_pex(0, PexMessage::Response(vec![rec(v2, "10.0.0.2:9000")]));
+        }
+        assert_eq!(
+            a.hints_from.values().copied().sum::<usize>(),
+            1,
+            "charged once"
+        );
+        // A later newcomer is still learned.
+        a.links[0].pex_outstanding = true;
+        a.handle_pex(0, PexMessage::Response(vec![rec(v3, "10.0.0.3:9000")]));
+        assert!(a.peers.contains_key(fx.roots[3].scid()));
+        // Flooding with new bogus ids stays bounded: none is installed, none
+        // charged.
+        for i in 0..20u8 {
+            a.links[0].pex_outstanding = true;
+            a.handle_pex(
+                0,
+                PexMessage::Response(vec![rec(PeerId([i + 100; 32]), "10.0.1.1:9")]),
+            );
+        }
+        assert!(a.peers.len() < fx.set.len());
+        assert_eq!(a.hints_from.values().copied().sum::<usize>(), 2);
+    }
+
+    #[test]
+    fn pex_is_not_marked_outstanding_when_the_queue_drops_it_and_expires_when_unanswered() {
+        let fx = fx();
+        let mut lim = limits();
+        lim.max_invalid_frames = u32::MAX;
+        lim.pex_interval = Duration::from_millis(40);
+        let (mut a, mut b) = linked_pair(&fx, 0, 1, lim);
+        // Fill a's bounded outbound buffer toward a peer that is not polled.
+        let junk = {
+            let mut v = vec![0xFFu8];
+            v.resize(1024 * 1024, 0);
+            v
+        };
+        let mut full = false;
+        for _ in 0..200 {
+            if !a.links[0].link.queue(&junk) {
+                full = true;
+                break;
+            }
+        }
+        assert!(full, "the outbound queue must fill");
+        // Top up with small frames until even a PEX-sized frame no longer fits.
+        while a.links[0].link.queue(&[0xFFu8; 16]) {}
+        a.links[0].pex_outstanding = false;
+        a.links[0].last_pex_request = None;
+        a.request_pex(0, Instant::now());
+        assert!(
+            !a.links[0].pex_outstanding,
+            "a dropped request is not outstanding"
+        );
+        assert!(a.links[0].last_pex_request.is_none());
+        // Drain: b reads and discards the junk; a's PEX then resumes.
+        let end = Instant::now() + Duration::from_secs(20);
+        while Instant::now() < end && a.links[0].last_pex_request.is_none() {
+            a.poll();
+            b.poll();
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert!(
+            a.links[0].last_pex_request.is_some(),
+            "PEX resumed after the drain"
+        );
+        // An unanswered exchange expires instead of disabling PEX forever.
+        a.links[0].pex_outstanding = true;
+        a.links[0].pex_expires = Some(Instant::now() - Duration::from_millis(1));
+        a.maintain();
+        assert!(
+            !a.links[0].pex_outstanding
+                || a.links[0].pex_expires.is_some_and(|t| t > Instant::now())
         );
     }
 }
