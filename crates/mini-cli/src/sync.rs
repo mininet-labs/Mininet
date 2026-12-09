@@ -101,6 +101,19 @@ pub fn listen_onion(
     times: u32,
     options: &OnionOptions,
 ) -> Result<String> {
+    with_onion_listener(options, |listener| {
+        serve_listener(home, store_path, listener, times)
+    })
+}
+
+/// Publish an ephemeral Tor v3 onion service through the system Tor's control
+/// port, run `serve` on its loopback listener, then close the service. Shared
+/// by `sync listen --onion` and `swarm host --onion`. The locator is printed
+/// before `serve` runs.
+pub(crate) fn with_onion_listener<T>(
+    options: &OnionOptions,
+    serve: impl FnOnce(std::net::TcpListener) -> Result<T>,
+) -> Result<T> {
     use std::io::Write as _;
     let auth = match &options.cookie {
         Some(path) => mini_anon::ControlAuth::cookie_from_file(path),
@@ -135,7 +148,7 @@ pub fn listen_onion(
     );
     let _ = std::io::stdout().flush();
     // `control` stays alive for the whole serve: dropping it removes the service.
-    let result = serve_listener(home, store_path, listener, times);
+    let result = serve(listener);
     control.close();
     result
 }

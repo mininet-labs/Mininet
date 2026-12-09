@@ -136,6 +136,17 @@ It requires Tor to report 100% bootstrapped, prints
 the command exits. Give that locator to the other tester. Peers reaching you
 through it all look like 127.0.0.1 to the admission gate.
 
+Encrypted piece swarm (D-0720, unaudited). The publisher runs
+`mini swarm publish FILE --out DIR --data 3 --parity 2` (offline), gives each of
+five hosts one `DIR/host-N` directory, and gives the reader the manifest id and,
+over a different channel, the capability string. Each host runs
+`mini swarm host --dir host-N --onion --tor-control 127.0.0.1:9051` and reports
+its locator. The reader saves the capability in a file and runs
+`mini --anon-socks 127.0.0.1:9050 swarm fetch --manifest ID --capability-file cap --peer <a>.onion:4455 ... --out file`.
+Every piece is its own SOCKS connection. Hosts see piece ids, sizes and timing,
+never the key. Without `--anon-socks` the fetch refuses to run. No real Tor run
+has been done by us.
+
 Check a signed contact file before importing it, and print a persona link:
 
 ```
