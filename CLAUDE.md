@@ -17,10 +17,8 @@ current: when a convention changes, change it in the same proposal.
 ## What this project is
 
 Mininet: a constitutional P2P protocol — identity, personhood, money,
-storage, governance — built in Rust as about 100 crates under `crates/` (the generated
-`docs/_generated/REPO_MAP.md` lists every one; several build binaries, among
-them `mini-cli`, `mini-desktop`, `mini-app-service`, `mini-anon-node`,
-`mini-chain-node` and `mini-v3-wallet`), designed to
+storage, governance — built in Rust as ~33 `mini-*` crates (two,
+`mini-cli` and `mini-build-runner-wasmtime`, are binaries), designed to
 outlive its creators (think in centuries, not releases). The founder may give
 engineering direction via chat and currently performs the mechanical GitHub
 PR merge action under the active bootstrap operating decision. Chat direction
@@ -44,8 +42,7 @@ not authority precedence.
    Two "hard, temporary limitations" at its top must never be papered over:
    identity-root ≠ verified human (Sybil unsolved), and proof-of-space-time
    proves possession, not replication uniqueness.
-3. `docs/DECISION_LOG.md` — append-only. D-0001 onward (several hundred entries; the log's header explains the banded
-   number allocation, and the log itself, not this file, is the count). **Never edit
+3. `docs/DECISION_LOG.md` — append-only. D-0001–D-0084 so far. **Never edit
    old entries**; supersede with a new one. From D-0045 on, entries use the
    7-field template (Decision/Reason/Constitutional impact/Implementation
    status/Failure point/Required follow-up/Supersedes). Constitutional impact
@@ -143,10 +140,7 @@ what's activated vs. staged vs. founder-only),
 - `mini-chain` — BFT finality verification, equal weight per identity root.
   `mini-settlement` — offline payment claims, M1/M2/M3 (D-0055).
   `mini-execution` — chain-backed `CanonicalLedgerView` tying the two
-  together (D-0061, closes #40). `mini-consensus` (D-0200+, #114) implements
-  networked multi-round consensus as a library, and `mini-chain-node` (D-0600) is
-  a runnable **follower** (not a validator): no validator binary, key custody
-  or live network exists yet.
+  together (D-0061, closes #40); still not networked consensus (#36-#45).
 - `mini-value` — stealth addresses, ring signatures, Bulletproofs (D-0036
   prototypes). `mini-bounty` composes them for anonymous dev bounties.
 - `mini-treasury` — FROST threshold custody; real DKG + resharing now
@@ -255,27 +249,13 @@ personhood #21, DTN #28) — is a priority call for the founder to make,
 not something to pick unilaterally; see the design doc for what each
 entails.
 
-## What a beta tester can and cannot run
-
-`docs/BETA_TEST_SURFACE.md` lists what is runnable and what is library-only;
-`docs/BETA_INTEGRATION_AUDIT.md` is the reachability review behind it. Several
-crates are described as "shipped" in STATUS because the library exists, not
-because anything a user can launch reaches them. Say so when you write about
-them.
-
 ## Current launch blockers (keep these in view as horizontal work resumes)
 
 1. Sybil/personhood economics — #18, the sharpest open question.
-2. KEL freshness/witnesses (M3) — the witness protocol, journal and gossip have
-   shipped (#320–#329) and `mini witness` / `mini kel freshness` (D-0680) run
-   them with a fail-closed verdict, but there is no decentralised witness
-   network and witness keys are pinned by hand; the stale-KEL revocation gap
-   (audit #12 F4) is narrowed, not closed.
+2. KEL freshness/witnesses (M3) — stale-KEL revocation gap, audit #12 F4.
 3. FROST DKG — implemented and tested (D-0059/D-0060); external audit still
    open, #93 (P0, D-0048).
-4. BLE/phone evidence — the Rust BLE bearer, FFI radio callback and mesh relay
-   have shipped (#259, #260, #333) and an Android shell builds in CI, but none
-   of it is verified on physical devices; that needs hardware, not startable here.
+4. Real BLE transport + client app — needs hardware, not startable here.
 5. External crypto audit — #72, gates everything value-bearing (D-0047).
 
 ## Session hygiene for the agent
