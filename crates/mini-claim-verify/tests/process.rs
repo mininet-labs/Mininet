@@ -9,7 +9,7 @@ use std::process::{Command, Stdio};
 use mini_execution::process_wire::{
     decode_effects, decode_genesis_text, decode_plan_text, PlanStep, ProcessRequest,
 };
-use mini_execution::NullifierRecord;
+use mini_execution::{NullifierRecord, ShieldedGenesisAllocation};
 use tempfile::TempDir;
 
 const BIN: &str = env!("CARGO_BIN_EXE_mini-claim-verify");
@@ -73,7 +73,10 @@ fn mint_request(step: &PlanStep) -> ProcessRequest {
     };
     ProcessRequest::Mint {
         network_id: NETWORK,
-        mint: mint.clone(),
+        commitment: ShieldedGenesisAllocation {
+            output: mint.output.clone(),
+            amount_micro: mint.amount_micro,
+        },
     }
 }
 
@@ -207,11 +210,13 @@ fn genesis_and_a_public_amount_mint_are_accepted_a_hostile_mint_is_not() {
     let PlanStep::Mint(m) = mint else {
         unreachable!()
     };
-    let mut lie = m.clone();
-    lie.amount_micro += 1;
     let request = ProcessRequest::Mint {
         network_id: NETWORK,
-        mint: lie,
+        commitment: ShieldedGenesisAllocation {
+            output: m.output.clone(),
+            // A lie about the public amount.
+            amount_micro: m.amount_micro + 1,
+        },
     };
     assert_eq!(ask(&evidence, &request.encode()).0, Some(1));
 }

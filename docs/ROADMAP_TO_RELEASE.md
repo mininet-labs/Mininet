@@ -116,10 +116,12 @@ seen failing against a deliberately broken version.
 **What it did not close:** the offline credit receivables
 (`mini_settlement::credit_permit`) are still transparent (a stable issuer key
 and a cleartext limit); a mint's amount and one-time key, genesis amounts, and a
-claim's fee and input/output counts are public by construction; **who may mint,
-and when, is not decided** (a mint is bounded by finalized unallocated issuance
-and publicly auditable, but inclusion is a validator-set decision and vesting is
-not enforced by the ledger); a follower gets claim evidence as operator-supplied
+claim's fee and input/output counts are public by construction; **who may mint was
+open here and is now closed by D-0772** (a mint needs an unlock signed by a
+standing allocation key configured in the pinned genesis, bounded per unlock
+period, which opens once per finalized monetary epoch; with no allowance
+configured, no mint is accepted; the allocation holders themselves and the
+epoch cadence remain network configuration for the Founder to set); a follower gets claim evidence as operator-supplied
 files, not over the network; and none of it is audited (R12). Real value stays
 NO-GO.
 

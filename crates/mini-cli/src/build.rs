@@ -245,7 +245,7 @@ pub fn serve(addr: &str, work_dir: &Path) -> Result<CommandResult> {
     let mut bearer = TcpBearer::from_stream(stream).map_err(|e| CliError::Build(e.to_string()))?;
     let hello = bearer.recv().map_err(|e| CliError::Build(e.to_string()))?;
     let (mut channel, response) =
-        Responder::respond(&hello).map_err(|e| CliError::Build(e.to_string()))?;
+        Responder::respond_default(&hello).map_err(|e| CliError::Build(e.to_string()))?;
     bearer
         .send(&response)
         .map_err(|e| CliError::Build(e.to_string()))?;
@@ -324,7 +324,8 @@ pub fn dispatch(
         None => crate::transport::observe_direct(TcpBearer::connect(peer))
             .map_err(|e| CliError::Build(e.to_string()))?,
     };
-    let (initiator, hello) = Initiator::start().map_err(|e| CliError::Build(e.to_string()))?;
+    let (initiator, hello) =
+        Initiator::start_default().map_err(|e| CliError::Build(e.to_string()))?;
     bearer
         .send(&hello)
         .map_err(|e| CliError::Build(e.to_string()))?;

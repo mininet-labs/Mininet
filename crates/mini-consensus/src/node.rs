@@ -520,6 +520,35 @@ impl<O: ValidatorOracle> ConsensusNode<O> {
         Ok(())
     }
 
+    /// Who authentically authored `msg`, and the height it is for: a pure
+    /// check that reads only the pinned validator set and the oracle and
+    /// changes no state.
+    ///
+    /// A proposal counts only if it comes from the designated proposer for its
+    /// `(height, round)`; a vote only if its validator root is in the pinned
+    /// set and its signature verifies for a delegated device of that root. This
+    /// is what lets a node that is behind *notice* it is behind (an
+    /// authenticated validator participating at a higher height) without
+    /// trusting any single peer: the observation only prompts a verified state
+    /// sync, never changes the chain.
+    pub fn authenticated_participation(&self, msg: &ConsensusMessage) -> Option<(Did, u64)> {
+        match msg {
+            ConsensusMessage::Proposal(p) => self
+                .proposal_is_authentic(p)
+                .then(|| (p.proposer_root.clone(), p.header.height)),
+            ConsensusMessage::Vote(v) => {
+                if !self.validators.contains(&v.validator_root) {
+                    return None;
+                }
+                let root_kel = self.oracle.kel(&v.validator_root)?;
+                let device_kel = self.oracle.kel(&v.validator_device)?;
+                mini_chain::verify_vote(v, root_kel, device_kel)
+                    .ok()
+                    .map(|()| (v.validator_root.clone(), v.height))
+            }
+        }
+    }
+
     /// Whether `p` really comes from `(height, round)`'s designated proposer:
     /// its `proposer_root` is exactly [`proposer_for`]'s selection for that
     /// slot, and its signature verifies as a `VOTE`-capable device of that

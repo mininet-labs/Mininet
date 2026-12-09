@@ -405,6 +405,7 @@ mod tests {
 
     /// Genesis, one spend that pays a fee, and a mint of that fee.
     fn populated_state() -> LedgerState {
+        let key = mini_crypto::SigningKey::from_seed(&[0x77; 32]);
         let genesis = LedgerState::with_shielded_genesis(
             [1; 32],
             vec![ShieldedGenesisAllocation {
@@ -413,13 +414,26 @@ mod tests {
             }],
             &AcceptAll,
         )
+        .unwrap()
+        .with_mint_allocations(vec![crate::MintAllocation {
+            key: key.verifying_key().to_bytes().try_into().unwrap(),
+            per_epoch_micro: 100,
+        }])
         .unwrap();
         let spend = SettlementBlockBody::default()
             .with_nullifiers(vec![NullifierRecord::new(vec![3; 32], [0xa1; 32])]);
         let after_spend = apply_block_with_verifier(&genesis, &spend, Some(&AcceptAll)).unwrap();
+        let unlock = crate::MintUnlockRequest {
+            network_id: [1; 32],
+            epoch: 0,
+            output: out(0x40),
+            amount_micro: 5,
+        }
+        .sign(&key);
         let mint = SettlementBlockBody::default().with_mints(vec![ShieldedMint {
             output: out(0x40),
             amount_micro: 5,
+            unlock,
         }]);
         apply_block_with_verifier(&after_spend, &mint, Some(&AcceptAll)).unwrap()
     }

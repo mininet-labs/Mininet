@@ -8,10 +8,11 @@
 
 use std::sync::Arc;
 
+use mini_crypto::SigningKey;
 use mini_economy::Amount;
 use mini_execution::{
-    apply_block_with_verifier, ClaimVerifier, ExecutionError, LedgerState, SettlementBlockBody,
-    ShieldedMint, ShieldedOutput,
+    apply_block_with_verifier, ClaimVerifier, ExecutionError, LedgerState, MintAllocation,
+    MintUnlockRequest, SettlementBlockBody, ShieldedMint, ShieldedOutput,
 };
 use mini_shielded_verify::{
     ClaimEvidencePool, ClaimEvidencePoolV3, ShieldedClaimVerifier, ShieldedClaimVerifierV3,
@@ -27,13 +28,29 @@ fn key() -> Vec<u8> {
         .to_vec()
 }
 
+fn allocation_key() -> SigningKey {
+    SigningKey::from_seed(&[0x77; 32])
+}
+
+/// A mint carrying a valid period-0 unlock from the test allocation: the real
+/// verifier ignores the unlock (execution checks it), so these tests exercise
+/// only the commitment, while the state test below needs the unlock to be real.
 fn mint_with(commitment: [u8; 32], amount_micro: u64) -> ShieldedMint {
-    ShieldedMint {
-        output: ShieldedOutput {
-            public_key: key(),
-            amount_commitment: commitment.to_vec(),
-        },
+    let output = ShieldedOutput {
+        public_key: key(),
+        amount_commitment: commitment.to_vec(),
+    };
+    let unlock = MintUnlockRequest {
+        network_id: NETWORK,
+        epoch: 0,
+        output: output.clone(),
         amount_micro,
+    }
+    .sign(&allocation_key());
+    ShieldedMint {
+        output,
+        amount_micro,
+        unlock,
     }
 }
 
@@ -71,7 +88,16 @@ fn the_v3_verifier_accepts_only_the_v3_basis() {
 
 #[test]
 fn a_real_verifier_mint_moves_unallocated_issuance_into_the_pool() {
-    let state = LedgerState::with_network_and_genesis_supply(NETWORK, Amount::from_micro(1_000));
+    let state = LedgerState::with_network_and_genesis_supply(NETWORK, Amount::from_micro(1_000))
+        .with_mint_allocations(vec![MintAllocation {
+            key: allocation_key()
+                .verifying_key()
+                .to_bytes()
+                .try_into()
+                .unwrap(),
+            per_epoch_micro: 1_000,
+        }])
+        .unwrap();
     let verifier = v1();
     let body = SettlementBlockBody::default()
         .with_mints(vec![mint_with(public_amount_commitment(600), 600)]);

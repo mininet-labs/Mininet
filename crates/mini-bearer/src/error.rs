@@ -24,6 +24,9 @@ pub enum BearerError {
     BadHandshake,
     /// A handshake advertised an unsupported protocol version.
     UnsupportedVersion(u8),
+    /// A classical (CH1) handshake was offered to, or answered at, a link that
+    /// requires the hybrid CH2: refused rather than downgraded (D-0775).
+    DowngradeRefused,
     /// The per-direction message counter is exhausted; the channel must be torn
     /// down and re-established (a nonce must never repeat under one key).
     CounterExhausted,
@@ -75,6 +78,10 @@ impl core::fmt::Display for BearerError {
             }
             BearerError::Truncated => write!(f, "framed stream ended mid-frame"),
             BearerError::BadHandshake => write!(f, "malformed handshake message"),
+            BearerError::DowngradeRefused => write!(
+                f,
+                "classical handshake refused: this link requires the hybrid post-quantum handshake"
+            ),
             BearerError::UnsupportedVersion(v) => {
                 write!(f, "unsupported channel protocol version {v}")
             }

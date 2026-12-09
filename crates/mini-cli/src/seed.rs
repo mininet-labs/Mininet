@@ -702,7 +702,7 @@ pub(crate) fn serve_stream(
     let mut b = TcpBearer::from_stream(stream).map_err(err)?;
     let hello = b.recv().map_err(err)?;
     gate.check(&mut b, &hello)?;
-    let (mut c, response) = Responder::respond(&hello).map_err(err)?;
+    let (mut c, response) = Responder::respond_default(&hello).map_err(err)?;
     b.send(&response).map_err(err)?;
     let transcript = crate::sync::session_transcript(&hello, &response);
     let peer = crate::sync::receive_session_proof(
@@ -884,7 +884,7 @@ fn connect_until(home: &Path, address: &str, peer: &Did, deadline: Instant) -> R
         .map_err(err)?;
     let identity = crate::identity::load(home)?;
     let mut b = TcpBearer::from_stream(stream).map_err(err)?;
-    let (initiator, hello) = Initiator::start().map_err(err)?;
+    let (initiator, hello) = Initiator::start_default().map_err(err)?;
     b.send(&hello).map_err(err)?;
     let response = crate::admission_gate::client_response(&mut b, &hello)?;
     let mut c = initiator.finish(&response).map_err(err)?;

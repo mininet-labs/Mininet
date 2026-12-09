@@ -110,7 +110,7 @@ fn accept_relay(
     let (stream, _) = listener.accept().unwrap();
     let mut bearer = TcpBearer::from_stream(stream).unwrap();
     let hello = bearer.recv().unwrap();
-    let (channel, response) = Responder::respond(&hello).unwrap();
+    let (channel, response) = Responder::respond_default(&hello).unwrap();
     bearer.send(&response).unwrap();
     let mut freshness = FreshnessPins::new();
     let mut replay = ReplayCache::new(32).unwrap();

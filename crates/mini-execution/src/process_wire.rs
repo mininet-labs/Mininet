@@ -38,9 +38,12 @@ pub enum ProcessRequest {
         network_id: [u8; 32],
         allocation: ShieldedGenesisAllocation,
     },
+    /// Is this mint's commitment its public amount with zero blinding? Only the
+    /// commitment crosses the verifier boundary: the unlock (allocation key,
+    /// epoch, signature) is checked by execution itself, never by the value stack.
     Mint {
         network_id: [u8; 32],
-        mint: ShieldedMint,
+        commitment: ShieldedGenesisAllocation,
     },
 }
 
@@ -114,12 +117,15 @@ impl ProcessRequest {
                 put_field(&mut out, &allocation.output.amount_commitment);
                 out.extend_from_slice(&allocation.amount_micro.to_be_bytes());
             }
-            ProcessRequest::Mint { network_id, mint } => {
+            ProcessRequest::Mint {
+                network_id,
+                commitment,
+            } => {
                 out.push(TAG_MINT);
                 out.extend_from_slice(network_id);
-                put_field(&mut out, &mint.output.public_key);
-                put_field(&mut out, &mint.output.amount_commitment);
-                out.extend_from_slice(&mint.amount_micro.to_be_bytes());
+                put_field(&mut out, &commitment.output.public_key);
+                put_field(&mut out, &commitment.output.amount_commitment);
+                out.extend_from_slice(&commitment.amount_micro.to_be_bytes());
             }
         }
         out
@@ -167,7 +173,7 @@ impl ProcessRequest {
                 } else {
                     ProcessRequest::Mint {
                         network_id,
-                        mint: ShieldedMint {
+                        commitment: ShieldedGenesisAllocation {
                             output,
                             amount_micro,
                         },
@@ -258,13 +264,36 @@ pub fn encode_genesis_text(allocations: &[ShieldedGenesisAllocation]) -> String 
         .collect()
 }
 
-pub fn decode_genesis_text(text: &str) -> Option<Vec<ShieldedGenesisAllocation>> {
-    let mut out = Vec::new();
-    for line in text
-        .lines()
+/// `genesis.txt` lines: `PUBKEY COMMITMENT AMOUNT` for a funded output, and
+/// `mint-allowance ALLOCATION_KEY PER_EPOCH_MICRO` for a standing mint allowance
+/// (D-0772). Both live in the pinned genesis file, so both are network
+/// configuration that every node must agree on up front.
+pub fn encode_genesis_text_with_allowances(
+    allocations: &[ShieldedGenesisAllocation],
+    allowances: &[crate::MintAllocation],
+) -> String {
+    let mut out = encode_genesis_text(allocations);
+    for a in allowances {
+        out.push_str(&format!(
+            "mint-allowance {} {}\n",
+            hex(&a.key),
+            a.per_epoch_micro
+        ));
+    }
+    out
+}
+
+fn genesis_lines(text: &str) -> impl Iterator<Item = &str> {
+    text.lines()
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
-    {
+}
+
+/// The funded outputs in a `genesis.txt`; `mint-allowance` lines are skipped
+/// here and read by [`decode_mint_allowances_text`].
+pub fn decode_genesis_text(text: &str) -> Option<Vec<ShieldedGenesisAllocation>> {
+    let mut out = Vec::new();
+    for line in genesis_lines(text).filter(|l| !l.starts_with("mint-allowance ")) {
         let mut parts = line.split(' ');
         let public_key = unhex(parts.next()?)?;
         let amount_commitment = unhex(parts.next()?)?;
@@ -278,6 +307,26 @@ pub fn decode_genesis_text(text: &str) -> Option<Vec<ShieldedGenesisAllocation>>
                 amount_commitment,
             },
             amount_micro,
+        });
+    }
+    Some(out)
+}
+
+/// The standing mint allowances in a `genesis.txt` (possibly none, in which
+/// case no mint is ever accepted).
+pub fn decode_mint_allowances_text(text: &str) -> Option<Vec<crate::MintAllocation>> {
+    let mut out = Vec::new();
+    for line in genesis_lines(text).filter(|l| l.starts_with("mint-allowance ")) {
+        let mut parts = line.split(' ');
+        parts.next()?;
+        let key: [u8; 32] = unhex(parts.next()?)?.try_into().ok()?;
+        let per_epoch_micro = parts.next()?.parse().ok()?;
+        if parts.next().is_some() || out.len() >= crate::MAX_MINT_ALLOCATIONS {
+            return None;
+        }
+        out.push(crate::MintAllocation {
+            key,
+            per_epoch_micro,
         });
     }
     Some(out)
@@ -316,8 +365,9 @@ impl PlanStep {
     }
 }
 
-/// `plan.txt`: `spend DIGEST IMAGE[,IMAGE...]`, `mint PUBKEY COMMITMENT AMOUNT`
-/// or `empty`, one block per line, in height order.
+/// `plan.txt`: `spend DIGEST IMAGE[,IMAGE...]`,
+/// `mint PUBKEY COMMITMENT AMOUNT ALLOCATION_KEY EPOCH SIGNATURE` or `empty`,
+/// one block per line, in height order.
 pub fn encode_plan_text(steps: &[PlanStep]) -> String {
     steps
         .iter()
@@ -332,10 +382,13 @@ pub fn encode_plan_text(steps: &[PlanStep]) -> String {
                     .join(",")
             ),
             PlanStep::Mint(m) => format!(
-                "mint {} {} {}\n",
+                "mint {} {} {} {} {} {}\n",
                 hex(&m.output.public_key),
                 hex(&m.output.amount_commitment),
-                m.amount_micro
+                m.amount_micro,
+                hex(&m.unlock.allocation_key),
+                m.unlock.epoch,
+                hex(&m.unlock.signature)
             ),
             PlanStep::Empty => "empty\n".to_string(),
         })
@@ -367,6 +420,11 @@ pub fn decode_plan_text(text: &str) -> Option<Vec<PlanStep>> {
                     amount_commitment: unhex(parts.next()?)?,
                 },
                 amount_micro: parts.next()?.parse().ok()?,
+                unlock: crate::MintUnlock {
+                    allocation_key: unhex(parts.next()?)?.try_into().ok()?,
+                    epoch: parts.next()?.parse().ok()?,
+                    signature: unhex(parts.next()?)?,
+                },
             }),
             _ => return None,
         };
@@ -397,7 +455,7 @@ mod tests {
         }];
         assert_eq!(
             decode_genesis_text(&encode_genesis_text(&genesis)),
-            Some(genesis)
+            Some(genesis.clone())
         );
         let plan = vec![
             PlanStep::Spend {
@@ -407,6 +465,11 @@ mod tests {
             PlanStep::Mint(ShieldedMint {
                 output: out(6),
                 amount_micro: 9,
+                unlock: crate::MintUnlock {
+                    allocation_key: [7; 32],
+                    epoch: 3,
+                    signature: vec![8; 64],
+                },
             }),
             PlanStep::Empty,
         ];
@@ -414,6 +477,18 @@ mod tests {
         assert!(decode_plan_text("spend zz 00").is_none());
         assert!(decode_plan_text("launch").is_none());
         assert!(decode_genesis_text("00 11").is_none());
+
+        // Mint allowances share the file, and neither reader trips on the other.
+        let allowances = vec![crate::MintAllocation {
+            key: [3; 32],
+            per_epoch_micro: 12_345,
+        }];
+        let text = encode_genesis_text_with_allowances(&genesis, &allowances);
+        assert_eq!(decode_genesis_text(&text), Some(genesis));
+        assert_eq!(decode_mint_allowances_text(&text), Some(allowances));
+        assert_eq!(decode_mint_allowances_text("# none\n"), Some(Vec::new()));
+        assert!(decode_mint_allowances_text("mint-allowance zz 1").is_none());
+        assert!(decode_mint_allowances_text("mint-allowance 00 1").is_none());
     }
 
     #[test]
@@ -437,7 +512,7 @@ mod tests {
             },
             ProcessRequest::Mint {
                 network_id: [1; 32],
-                mint: ShieldedMint {
+                commitment: ShieldedGenesisAllocation {
                     output: out(6),
                     amount_micro: 88,
                 },
@@ -476,7 +551,7 @@ mod tests {
     fn requests_with_unknown_tags_empty_groups_or_trailing_bytes_are_refused() {
         let mut bytes = ProcessRequest::Mint {
             network_id: [1; 32],
-            mint: ShieldedMint {
+            commitment: ShieldedGenesisAllocation {
                 output: out(6),
                 amount_micro: 1,
             },

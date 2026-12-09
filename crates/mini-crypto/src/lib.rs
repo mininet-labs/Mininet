@@ -34,6 +34,7 @@ pub mod encoding;
 pub mod error;
 pub mod hash;
 pub mod kdf;
+pub mod kem;
 pub mod keys;
 pub mod multihash;
 pub mod random;
@@ -44,6 +45,10 @@ pub use agreement::{AgreementPublicKey, AgreementSecretKey, KeyAgreementSuite, S
 pub use error::{CryptoError, Result};
 pub use hash::{HashAlgorithm, IncrementalHash, DEFAULT_HASH};
 pub use kdf::KdfSuite;
+pub use kem::{
+    MlKem768Ciphertext, MlKem768DecapsKey, MlKem768EncapsKey, MlKem768SharedSecret,
+    ML_KEM_768_CT_LEN, ML_KEM_768_EK_LEN, ML_KEM_768_SS_LEN,
+};
 pub use keys::{Signature, SigningKey, VerifyingKey};
 pub use multihash::Multihash;
 pub use random::random_32;
