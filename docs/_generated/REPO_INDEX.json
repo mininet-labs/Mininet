@@ -2142,7 +2142,7 @@
       "title": "Creative Commons Legal Code"
     },
     {
-      "bytes": 34568,
+      "bytes": 34560,
       "group": "root",
       "headings": [
         {
@@ -2219,7 +2219,7 @@
       ],
       "lines": 543,
       "path": "README.md",
-      "sha256": "c6f2667279287e8fa514437f8cee7da6c0593c8c3134d2ced9e8749b70777a3d",
+      "sha256": "ddacb00b0fc3e660ad64e65f3d62578bbbceb448397300ccfed2abd87e87022a",
       "symbols": [],
       "title": "Mininet"
     },
@@ -136623,7 +136623,7 @@
       "title": "Mininet roadmap: from two-phone proof to self-governed network"
     },
     {
-      "bytes": 26015,
+      "bytes": 26017,
       "group": "docs",
       "headings": [
         {
@@ -136699,7 +136699,7 @@
         {
           "level": 3,
           "line": 241,
-          "text": "R9 \u2014 KEL freshness and witnesses (M3) \u00b7 `done`"
+          "text": "R9 \u2014 KEL freshness and witnesses (M3) \u00b7 `active`"
         },
         {
           "level": 3,
@@ -136773,9 +136773,9 @@
         }
       ],
       "keywords": [
-        "done",
         "outside",
         "what",
+        "done",
         "real",
         "closed",
         "row",
@@ -136800,7 +136800,7 @@
       ],
       "lines": 448,
       "path": "docs/ROADMAP_TO_RELEASE.md",
-      "sha256": "733d8bc6255781aa87cf63a01cf2776df3f5564f3d1b875e4f4d06b3f6239f83",
+      "sha256": "054eed36ddaf171d2189bdf9c2d4295006c43bad8ebdcfc21585506a8fa7eaaf",
       "symbols": [],
       "title": "The road to release"
     },

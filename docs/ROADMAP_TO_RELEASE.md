@@ -238,7 +238,7 @@ and weak-device/partition evidence must be assessed separately. The
 [current audit matrix](audits/PR332_REMEDIATION_STATUS.md) records the actual
 PARTIAL findings; the existence of helpers is not their closure.
 
-### R9 — KEL freshness and witnesses (M3) · `done`
+### R9 — KEL freshness and witnesses (M3) · `active`
 The stale-KEL revocation gap, audit #12 finding F4. A device whose delegation
 was revoked can still be accepted by a peer holding an old key event log.
 **Why it blocks:** it is a live identity-security hole, not a design question —
