@@ -3634,3 +3634,14 @@ hosts are not authenticated, sizes and timing are visible, and nothing is audite
   (every deployed primitive and its quantum exposure; ML-DSA-65 exists in `mini-crypto` but is not activated in any
   identity; the bearer handshake is classical with no negotiation). `crates/mini-cli/tests/pilot_journey.rs` drives
   the real binary; contact, message, block and recovery commands do not exist and are asserted as gaps.
+
+## Pilot milestone 2: process tests, blocklist command, admission analysis (D-0763, D-0764, D-0765)
+
+- **Follower convergence over real processes (D-0763).** `follower_convergence_processes.rs`: followers through
+  different peers and orders, a killed-and-revived follower, and a no-quorum peer, all with the real binaries.
+  A conflicting-spend run over processes is **not** driven here and the file says exactly why; it awaits the R3 stack.
+- **`mini safety block|unblock|list` (D-0764).** A viewer-local blocklist, persisted and process-tested. Nothing
+  consults it yet. Contact-grant exchange, private messages, pseudonymous posts and key recovery from the CLI remain
+  gaps with documented design reasons.
+- **Validator admission and checkpoint trust (D-0765).** Analysis only, with options and Founder questions;
+  nothing implemented.

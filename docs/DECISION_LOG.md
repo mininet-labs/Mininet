@@ -27333,3 +27333,63 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** Close the journey gaps (contact grant, message, block, key recovery from the CLI; a pseudonymous post path); an independent review of the inventory and of a hybrid handshake design; Founder questions listed in the pull request.
 
 **Supersedes / superseded by:** extends D-0700 and D-0720; supersedes nothing.
+
+### D-0763 — Real-process follower convergence tests; a conflicting-spend run over processes is recorded as not drivable on the pre-R3 tree  ·  *Accepted for implementation; test evidence only; superseded in scope when the R3 stack lands*
+
+**Date:** 2026-12-09 · **Refs:** D-0600 (follower), D-0760, roadmap R3 and R5, [#92](../../issues/92).
+
+**Decision:** Add `crates/mini-chain-node/tests/follower_convergence_processes.rs`, driving the real `mini-chain-devnet` and `mini-chain-node` binaries as separate processes over loopback TCP: followers through different serving peers and in a different delivery order (a short chain first, then the full one) reach the identical verified head and state commitment; a follower process killed mid-watch leaves a head a fresh process re-verifies, with the same state; a peer certified by no pinned quorum leaves every follower at height 0. The file's header states exactly why a conflicting-spend run is not driven on this tree: the devnet producer builds only transparent bodies and its genesis funds nobody, so no claim ever finalizes; the follower binary installs no shielded claim verifier; no standalone claim-verify binary exists; `mini-v3-wallet` runs on a simulated ledger; and a funded genesis would change the archive-backed follower's trust model.
+
+**Reason:** Deliverable E asked for the conflicting-spend run over real processes. An attempt with a conflicting same-slot transparent pair was made and abandoned for the reasons above, and the dev-only flag it needed was reverted rather than left unused.
+
+**Constitutional impact:** P1 and Directive 16 (no value edge: the tests only use the existing node and devnet binaries), V1 (the pinned quorum is the only finality rule exercised), Directive 14. No Tier-F row is touched.
+
+**Implementation status:** Two tests, passing; clippy clean on `mini-chain-node`.
+
+**Not built, and what this does not prove:** No conflicting spend is exercised over processes by this entry. The in-process `offline_conflict` suite (D-0760) remains the evidence for conflicts. Loopback on one machine, a four-validator devnet with public deterministic seeds. Not a deployed-network claim.
+
+**Failure point:** A reader could take "followers converge" as a conflict-resolution result. It is a verification-and-persistence result under an honest pinned quorum.
+
+**Required follow-up:** Redo the conflicting-spend run on the R3 stack (shielded-only execution, the claim-verify process, the follower's claim-evidence options and the fixture's double-spend plan), once it is on main.
+
+**Supersedes / superseded by:** extends D-0600 and D-0760; supersedes nothing.
+
+### D-0764 — `mini safety block | unblock | list`: a viewer-local blocklist command; the other journey gaps are recorded with their design reasons, not faked  ·  *Accepted for implementation; local only; not wired to any inbox or feed*
+
+**Date:** 2026-12-09 · **Refs:** D-0761, D-0762, Constitution principles 7 and 10, `mini-safety`.
+
+**Decision:** Add `mini safety block DID [--reason TEXT] | unblock DID | list`, a thin wiring of the existing `mini-safety::SafetyProfile` (typed block and unblock requests), persisted as `<home>/safety.lines` through `mini-durable`'s atomic replace, with `--json` refused cleanly like the other commands without JSON support. `mini-cli` gains one dependency, `mini-safety`, which itself depends only on `did-mini`. Four journey steps are deliberately **not** wired and are documented with their reasons in `docs/design/pilot-three-phone-journey.md`: contact grant exchange (no decided carrier between two homes), private message exchange (the conversation-key distribution protocol does not exist; `mini-messaging` says so), pseudonymous post (no persisted per-scope device delegation or KEL for a pseudonym), and recovery or device revoke (the CLI identity file stores only the original seeds and cannot represent a rotated identity). The journey test keeps asserting each of these as a gap and gains a positive test for the blocklist.
+
+**Reason:** The wiring that needs no new protocol or persistence format was done; the rest each need a design decision the repository has not made, and implementing them would be inventing a protocol (Directive 14).
+
+**Constitutional impact:** Principles 7 and 10 and P1: a block changes only what this device renders and never network access; no value crate is linked (`cargo tree` check). Directive 16: the scope limits are stated in the command's own output and docs. No Tier-F row is touched.
+
+**Implementation status:** One new process-level test (real binary, separate processes) and the updated gap test, passing.
+
+**Not built, and what this does not prove:** The blocklist is not consulted by any command (there is no feed, inbox or message command), does not revoke any grant and sends nothing to the blocked party, so "after block, delivery is refused and the sender sees a degraded signal" is **not** achieved. `mini-inbox-policy` is still not wired into any networked runtime.
+
+**Failure point:** A user could read "blocked" as "cannot reach me". The command's output says nothing was sent and the list is local.
+
+**Required follow-up:** Founder decisions on the contact-grant carrier, the conversation-key protocol and the persisted format for scoped personas and full KELs; then the four deferred steps.
+
+**Supersedes / superseded by:** extends D-0762; supersedes nothing.
+
+### D-0765 — Validator admission and checkpoint trust analysis (documentation only; open questions recorded, no policy decided)  ·  *Accepted; analysis; no implementation*
+
+**Date:** 2026-12-09 · **Refs:** D-0207, D-0460, D-0600, D-0730, `docs/INVARIANTS.md` (the identity-root limitation, V1, P1, P2, M3).
+
+**Decision:** Record `docs/design/validator-admission-and-checkpoint-trust.md`: what a fresh client trusts today (a pinned validator set, its KELs and a chosen genesis, with every certificate and state commitment re-verified locally), what is missing for a client returning after a long absence (epochs and authenticated set transitions, checkpoints, a weak-subjectivity bound, KEL freshness, peer selection, an external anchor for the head), the Byzantine-weight and timing assumptions behind each claim (quoted where stated and marked unstated where not), the capture-of-electorate risk under equal weight per identity root, three options with trade-offs (pinned genesis plus signed checkpoints, social checkpoint, set transitions through QC-finalized blocks), a sequencing recommendation, and six Founder questions.
+
+**Reason:** The case study named validator admission and checkpoint trust as the pilot's weakest assumption. The repository states pieces of it across crate docs but nowhere in one place.
+
+**Constitutional impact:** V1 and P1 (equal weight per root; no balance, stake or payment in any admission rule), P2 and the INVARIANTS temporary limitation (identity root is not a verified human; no text here reads as one human one vote), M3 (the freshness gap is named, not closed). Directive 16. No Tier-F row is touched or weakened.
+
+**Implementation status:** Documentation only.
+
+**Not built, and what this does not prove:** Nothing is implemented. No adversary is modelled and no network measured. The synchrony model and the Byzantine bound in terms of identity roots are not stated anywhere in the repository and the document says so.
+
+**Failure point:** A reader could treat the recommendation as a decision. It is a sequencing recommendation for the Founder; any set-transition mechanism is Tier-F territory and needs the lawful amendment path and its own Decision.
+
+**Required follow-up:** The Founder's answers to the six questions in the document; a reviewed design for set transitions if Option 3 is chosen.
+
+**Supersedes / superseded by:** extends D-0730 and D-0460; supersedes nothing.
