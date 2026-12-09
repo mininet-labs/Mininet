@@ -282,6 +282,16 @@ impl CanonicalLedgerView for LedgerState {
     }
 }
 
+/// The chain-backed finality view for shielded payments: a key image is
+/// finalized exactly when the canonical nullifier set holds it. Coordination
+/// crates reconcile a `mini_settlement::SettlementRef` against this without
+/// linking the value stack.
+impl mini_settlement::FinalityView for LedgerState {
+    fn finalized_claim(&self, key_image: &[u8]) -> Option<[u8; 32]> {
+        self.finalized_nullifier(key_image)
+    }
+}
+
 impl LedgerState {
     /// Independently validate every shielded claim retained in a checkpoint.
     /// Decoding and a finality certificate do not establish spend validity.

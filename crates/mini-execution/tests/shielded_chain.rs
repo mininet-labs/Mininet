@@ -321,3 +321,29 @@ fn a_mint_cannot_bypass_finality_either() {
         .shielded_outputs()
         .contains_key(&out(0x40, 0x41).public_key));
 }
+
+#[test]
+fn a_settlement_reference_reconciles_against_the_chain_without_the_value_stack() {
+    // The coordination crates (engagement, attest, payout journal) hold only a
+    // `SettlementRef`. Against real finalized blocks it is pending until its
+    // key images are finalized, final exactly when this claim took them, and
+    // lost when a different claim did (M2, M3).
+    use mini_settlement::{SettlementRef, SettlementState};
+    let fx = fixture();
+    let mut chain = genesis();
+    let winner = SettlementRef::new(NETWORK, CLAIM_A, vec![vec![1; 32]], u64::MAX).unwrap();
+    let loser = SettlementRef::new(NETWORK, CLAIM_B, vec![vec![1; 32]], u64::MAX).unwrap();
+    assert_eq!(
+        winner.reconcile(chain.state(), 1).unwrap(),
+        SettlementState::PendingCanonical
+    );
+    fx.finalize(&mut chain, &spend(1, CLAIM_A)).unwrap();
+    assert_eq!(
+        winner.reconcile(chain.state(), 1).unwrap(),
+        SettlementState::Finalized
+    );
+    assert_eq!(
+        loser.reconcile(chain.state(), 1).unwrap(),
+        SettlementState::RejectedConflict
+    );
+}

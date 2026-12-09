@@ -24,6 +24,12 @@ pub enum SettlementError {
     MalformedClaim,
     /// A claim or one of its opaque fields exceeded the protocol bound.
     ClaimTooLarge,
+    /// A shielded settlement reference had no inputs, too many, an empty or
+    /// oversized key image, or a duplicate.
+    MalformedReference,
+    /// A finality view reported only some of a claim's inputs finalized. A
+    /// claim is atomic; this is not a state, so it is not turned into money.
+    IncompleteFinality,
 }
 
 impl fmt::Display for SettlementError {
@@ -47,6 +53,10 @@ impl fmt::Display for SettlementError {
             ),
             SettlementError::MalformedClaim => write!(f, "malformed payment claim"),
             SettlementError::ClaimTooLarge => write!(f, "payment claim exceeds protocol bounds"),
+            SettlementError::MalformedReference => write!(f, "malformed settlement reference"),
+            SettlementError::IncompleteFinality => {
+                write!(f, "canonical view finalized only part of an atomic claim")
+            }
         }
     }
 }
