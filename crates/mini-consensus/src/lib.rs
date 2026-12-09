@@ -127,6 +127,11 @@
 //!   construction `mini-presence` already uses for device co-presence — but
 //!   it is not required by or wired into `TcpMesh` itself, whose links stay
 //!   anonymous by the same design just described.
+//! - **[`mesh`] is the opt-in alternative (D-0730).** [`mesh::DynamicMesh`]
+//!   composes the validator attestation, PEX discovery, startup catch-up and
+//!   equivocation-evidence gossip described above into one bootstrap-list
+//!   mesh; it is unaudited, loopback-tested, and excludes nobody by default.
+//!   The bullet above still describes `TcpMesh` itself.
 //! - **Not gated behind D-0047.** No new cryptography: this composes
 //!   `mini-chain`'s existing vote/finality verification, `did_mini`'s
 //!   delegation/signing, and `mini-settlement`'s claim verification. The only

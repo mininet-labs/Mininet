@@ -671,6 +671,24 @@ given time.
   on who has been proven faulty is a governance question; and re-admission
   is undecided. 13 tests, most of them about accusations that must fail.
 
+- **shipped (D-0730)** — `mini-consensus::mesh` wires D-0207/D-0460/D-0462/D-0463
+  into an **opt-in, identity-gated dynamic mesh** (`TcpMesh::establish` is
+  unchanged). Links are admitted only after the frozen anonymous handshake
+  plus the validator attestation for a pinned validator, and fail closed
+  otherwise; topology comes from a bootstrap list, announced addresses and
+  in-band PEX with a lower-id-dials rule and bounded tables, dials,
+  handshakes and per-prefix load; `NodeRunner` does bounded, verified,
+  fail-closed catch-up before any round; detected equivocation becomes a
+  verified, deduplicated, gossiped `EquivocationProof`. **Nothing excludes a
+  validator by default**: `RecordOnly` is the default policy and adopting an
+  exclusion is a governance matter (recommendation in D-0730). Tested over
+  real loopback TCP, including refused non-validator, replayed, impersonating
+  and wrong-network dialers, PEX poisoning, fabricated evidence and
+  catch-up from a bad-QC peer. Honest limits: unaudited, loopback only,
+  pinned static validator set, no retransmission, startup-only catch-up
+  served from bounded in-memory history, coarse prefix cap, a Byzantine
+  validator can still misdirect hints. R8 stays `active`.
+
 - **shipped (D-0463)** — `mini-consensus` gains a **validator-authenticated
   bearer handshake**, closing R8's last remaining named gap.
   `validator_channel::ValidatorHandshakeAttestation` lets a validator device
