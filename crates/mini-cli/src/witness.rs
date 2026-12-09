@@ -1434,12 +1434,22 @@ fn decode_proof_hex(text: &str) -> Result<FalseAttestationProof> {
 }
 
 /// Equivocation proofs this home holds, as a did-mini registry.
-fn duplicity_registry(home: &Path) -> Result<DuplicityRegistry> {
+///
+/// A proof counts only if it verifies under the CURRENTLY pinned key for its
+/// witness (as `mini_witness_service::freshness` does); a proof signed under
+/// a since-replaced pin is ignored and counted, never trusted.
+fn duplicity_registry(home: &Path) -> Result<(DuplicityRegistry, usize)> {
+    let resolve = resolver(load_trust(home)?);
     let mut dup = DuplicityRegistry::new();
+    let mut ignored = 0usize;
     for proof in load_proofs(home)? {
-        dup.record_witness_equivocation(proof);
+        if resolve(&proof.witness_id).is_some_and(|k| proof.verify(&k).is_ok()) {
+            dup.record_witness_equivocation(proof);
+        } else {
+            ignored += 1;
+        }
     }
-    Ok(dup)
+    Ok((dup, ignored))
 }
 
 /// Replays every stored proof through `record` (re-verifying each).
@@ -1493,7 +1503,7 @@ fn cmd_false_attestation(home: &Path, mut args: Vec<String>) -> Result<CommandRe
             let proof = decode_proof_hex(&proof_hex)?;
             let _guard = state_lock(home)?;
             let resolve = resolver(load_trust(home)?);
-            let dup = duplicity_registry(home)?;
+            let (dup, _) = duplicity_registry(home)?;
             let identity = proof.attestation.identity.clone();
             let witness = proof.attestation.witness_id.0.clone();
             if sub == "verify" {
@@ -1545,7 +1555,7 @@ fn cmd_false_attestation(home: &Path, mut args: Vec<String>) -> Result<CommandRe
         "status" => {
             no_more(&args, "witness false-attestation status")?;
             let _guard = state_lock(home)?;
-            let dup = duplicity_registry(home)?;
+            let (dup, _) = duplicity_registry(home)?;
             let reg = load_false_attestations(home, &dup)?;
             Ok(CommandResult::new(format!(
                 "false-attestation proofs held: {} across {} identit(ies)",
@@ -1594,23 +1604,34 @@ fn stored_certificate(
     let policy = kel.declared_witness_policy()?;
     let head = kel.events().last()?;
     let digest = head.digest();
+    // Every valid candidate for this exact head, freshest first; then only
+    // as many distinct witnesses as the threshold needs, so an unneeded
+    // stale receipt can never turn a recent quorum into a merely witnessed one.
+    let mut candidates: Vec<&WitnessReceipt> = receipts
+        .iter()
+        .filter(|r| {
+            let s = &r.statement;
+            s.identity == kel.did()
+                && s.sequence == head.sn
+                && s.event_digest == digest
+                && s.witness_policy_generation == policy.generation
+                && policy.contains(&s.witness_id)
+                && resolve(&s.witness_id).is_some_and(|k| r.verify(&k).is_ok())
+        })
+        .collect();
+    candidates.sort_by_key(|r| std::cmp::Reverse(r.statement.observed_epoch));
     let mut chosen: Vec<WitnessReceipt> = Vec::new();
-    for r in receipts {
-        let s = &r.statement;
-        if s.identity != kel.did()
-            || s.sequence != head.sn
-            || s.event_digest != digest
-            || s.witness_policy_generation != policy.generation
-            || !policy.contains(&s.witness_id)
-            || chosen
-                .iter()
-                .any(|c| c.statement.witness_id == s.witness_id)
+    for r in candidates {
+        if chosen.len() >= usize::from(policy.threshold) {
+            break;
+        }
+        if chosen
+            .iter()
+            .any(|c| c.statement.witness_id == r.statement.witness_id)
         {
             continue;
         }
-        if resolve(&s.witness_id).is_some_and(|k| r.verify(&k).is_ok()) {
-            chosen.push(r.clone());
-        }
+        chosen.push(r.clone());
     }
     // Partial evidence must not suppress a lower level the KEL otherwise
     // meets: supply a certificate only once the declared threshold is met.
@@ -1663,7 +1684,7 @@ pub fn cmd_gate(home: &Path, mut args: Vec<String>) -> Result<CommandResult> {
     let _guard = state_lock(home)?;
     let trust = load_trust(home)?;
     let (receipts, _) = load_receipts(home)?;
-    let dup = duplicity_registry(home)?;
+    let (dup, ignored_proofs) = duplicity_registry(home)?;
     let fa = load_false_attestations(home, &dup)?;
     let mut pins = load_pins(home, kel.scid())?;
     let before = pins.pinned_sn(kel.scid());
@@ -1698,6 +1719,10 @@ pub fn cmd_gate(home: &Path, mut args: Vec<String>) -> Result<CommandResult> {
         .field("decision", JsonValue::str("admit"))
         .field("required", JsonValue::str(level_name(required)))
         .field("assurance", JsonValue::str(level_name(actual)))
+        .field(
+            "ignored_equivocation_proofs",
+            JsonValue::num(ignored_proofs as u64),
+        )
         .field("identity", JsonValue::str(kel.did().as_str()))),
         GateDecision::Refuse(r) => Err(refuse(
             r.reason.code(),
@@ -1819,6 +1844,111 @@ mod tests {
         // One valid receipt of a two-witness threshold: no certificate, so a
         // lower level the KEL meets is not suppressed by partial evidence.
         assert!(stored_certificate(&kel, &[r1], &resolve).is_none());
+    }
+
+    fn one_of_two_fixture() -> (Kel, WitnessId, SigningKey, WitnessId, SigningKey) {
+        let w1 = WitnessId(Controller::incept_single().unwrap().did());
+        let w2 = WitnessId(Controller::incept_single().unwrap().did());
+        let mut c = Controller::incept_single().unwrap();
+        c.appoint_witnesses(vec![w1.0.clone(), w2.0.clone()], 1)
+            .unwrap();
+        (
+            c.kel(),
+            w1,
+            SigningKey::generate().unwrap(),
+            w2,
+            SigningKey::generate().unwrap(),
+        )
+    }
+
+    fn receipt_at(kel: &Kel, w: &WitnessId, k: &SigningKey, epoch: u64) -> WitnessReceipt {
+        match did_mini::WitnessJournal::new()
+            .observe_declared(kel, w.clone(), k, epoch)
+            .unwrap()
+        {
+            did_mini::WitnessObservation::Accepted(r) => r,
+            o => panic!("{o:?}"),
+        }
+    }
+
+    #[test]
+    fn a_stale_second_receipt_does_not_change_a_recent_quorum_gate_result() {
+        let (kel, w1, k1, w2, k2) = one_of_two_fixture();
+        let (v1, v2) = (k1.verifying_key(), k2.verifying_key());
+        let (i1, i2) = (w1.clone(), w2.clone());
+        let resolve = move |id: &WitnessId| {
+            if *id == i1 {
+                Some(v1.clone())
+            } else if *id == i2 {
+                Some(v2.clone())
+            } else {
+                None
+            }
+        };
+        let fresh = receipt_at(&kel, &w1, &k1, 995);
+        let stale = receipt_at(&kel, &w2, &k2, 100);
+        let level = |receipts: &[WitnessReceipt]| {
+            let cert = stored_certificate(&kel, receipts, &resolve).expect("threshold met");
+            let ev = WitnessEvidence {
+                certificate: &cert,
+                resolve_witness_key: &resolve,
+                now_epoch: 1000,
+                max_epoch_age: 10,
+            };
+            let policy = AssurancePolicy::new(KelAssurance::WitnessedRecent, 1000, 10).unwrap();
+            evaluate_assurance_gate(
+                &policy,
+                &kel,
+                VerifierState {
+                    pins: &mut FreshnessPins::new(),
+                    duplicity: &DuplicityRegistry::new(),
+                    false_attestations: &FalseAttestationRegistry::new(),
+                },
+                Some(ev),
+            )
+        };
+        let before = level(std::slice::from_ref(&fresh));
+        assert_eq!(before, GateDecision::Admit(KelAssurance::WitnessedRecent));
+        // Importing the older valid receipt (either order) changes nothing.
+        assert_eq!(level(&[fresh.clone(), stale.clone()]), before);
+        assert_eq!(level(&[stale, fresh]), before);
+    }
+
+    #[test]
+    fn equivocation_proofs_count_only_under_the_currently_pinned_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().to_path_buf();
+        let (kel, w1, k1, _w2, _k2) = one_of_two_fixture();
+        let ra = receipt_at(&kel, &w1, &k1, 10);
+        let mut st = ra.statement.clone();
+        st.event_digest = vec![0x1e, 0x20, 7];
+        let rb = did_mini::sign_witness_receipt(st, &k1);
+        let proof = WitnessEquivocationProof::assemble(ra, rb).unwrap();
+        ensure_dir(&proofs_dir(&home)).unwrap();
+        write_private(&proofs_dir(&home).join("a.proof"), &proof.encode()).unwrap();
+
+        save_trust(&home, &[(w1.clone(), k1.verifying_key())]).unwrap();
+        let (dup, ignored) = duplicity_registry(&home).unwrap();
+        assert!(dup.witness_equivocation_for(&w1).is_some());
+        assert_eq!(ignored, 0);
+
+        // The operator corrects the pin: the old-key proof is no longer trusted.
+        let k_new = SigningKey::generate().unwrap();
+        save_trust(&home, &[(w1.clone(), k_new.verifying_key())]).unwrap();
+        let (dup, ignored) = duplicity_registry(&home).unwrap();
+        assert!(dup.witness_equivocation_for(&w1).is_none());
+        assert_eq!(ignored, 1);
+
+        // A proof valid under the current pin still counts.
+        let ra = receipt_at(&kel, &w1, &k_new, 10);
+        let mut st = ra.statement.clone();
+        st.event_digest = vec![0x1e, 0x20, 8];
+        let rb = did_mini::sign_witness_receipt(st, &k_new);
+        let good = WitnessEquivocationProof::assemble(ra, rb).unwrap();
+        write_private(&proofs_dir(&home).join("b.proof"), &good.encode()).unwrap();
+        let (dup, ignored) = duplicity_registry(&home).unwrap();
+        assert!(dup.witness_equivocation_for(&w1).is_some());
+        assert_eq!(ignored, 1);
     }
 
     #[test]
