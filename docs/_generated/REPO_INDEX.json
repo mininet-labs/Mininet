@@ -172448,7 +172448,7 @@
       "title": "One-line, faithful distillations of each directive's own text below \u2014"
     },
     {
-      "bytes": 10705,
+      "bytes": 11169,
       "group": "tools",
       "headings": [
         {
@@ -172503,9 +172503,9 @@
         "finditer",
         "found"
       ],
-      "lines": 251,
+      "lines": 261,
       "path": "tools/decision_status.py",
-      "sha256": "dfd5d15405fa141a8fa7c7c7dc60b97ba5a0fe2ae314ef9dfe77922ab438dade",
+      "sha256": "8959dda0e75965eec5df335d9ef6d15df8ef12f439d4b1d3305652f39b16f712",
       "symbols": [],
       "title": "`**Supersedes:** D-0019 (...)` / `**Supersedes / superseded by:** supersedes D-0019`."
     },
@@ -173336,7 +173336,7 @@
       "title": "R1 \u2014 First thing \u00b7 `active`"
     },
     {
-      "bytes": 4413,
+      "bytes": 5894,
       "group": "tools",
       "headings": [
         {
@@ -173368,32 +173368,32 @@
       "keywords": [
         "root",
         "self",
-        "approval",
         "none",
-        "log",
         "d-0004",
         "tmp",
+        "approval",
+        "log",
         "path",
         "def",
-        "d-0003",
         "approvals",
-        "errors",
-        "d-0001",
         "import",
-        "write",
+        "d-0001",
+        "later",
         "proposed",
+        "superseded",
         "tempfile",
         "supersedes",
+        "write",
         "assertequal",
-        "validate",
         "accepted",
-        "superseded",
-        "unittest",
-        "temporarydirectory"
+        "d-0003",
+        "temporarydirectory",
+        "d-0005",
+        "record"
       ],
-      "lines": 121,
+      "lines": 152,
       "path": "tools/test_decision_status.py",
-      "sha256": "7d408e0b855df4b29d0372fe9a41b8ec2ad7189983d84b932aa407d1b3a88766",
+      "sha256": "873bffc6f6b82bf3c88618ede92b9650e7d0a8324212a085505a1a4a23b3aa08",
       "symbols": [],
       "title": "D-0001 \u2014 Old idea  \u00b7  *Proposed*"
     },

@@ -76,6 +76,37 @@ class ApproveTests(unittest.TestCase):
             self.assertEqual(ds.validate(root, LOG), [])
 
 
+class EffectiveAndListTests(unittest.TestCase):
+    def test_a_later_supersession_shows_even_for_an_approved_entry(self) -> None:
+        later = LOG + "\n### D-0006 — Later change  ·  *Accepted*\n\n**Supersedes:** D-0004.\n"
+        record = {"schema": 1, "approvals": [approval("D-0004")]}
+        eff = ds.effective(later, record)
+        self.assertTrue(eff["D-0004"].startswith("Superseded by D-0006"))
+        self.assertIn("approved earlier in D-0005", eff["D-0004"])
+        # Its approval is still valid history, not an error.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root, [approval("D-0004")])
+            self.assertEqual(ds.validate(root, later), [])
+
+    def test_mixed_status_headings_are_listed_as_outstanding(self) -> None:
+        mixed = LOG + "\n### D-0007 — Mixed  ·  *Shipped (code); decisions Proposed*\n\nbody\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root, None)
+            (root / ds.DECISION_LOG).write_text(mixed, encoding="utf-8")
+            import io
+            from contextlib import redirect_stdout
+
+            buffer = io.StringIO()
+            with redirect_stdout(buffer):
+                ds.cmd_list(root, True)
+            listed = buffer.getvalue()
+            self.assertIn("D-0007", listed)
+            self.assertIn("D-0003", listed)
+            self.assertNotIn("D-0001", listed)  # superseded, not outstanding
+
+
 class ValidateTests(unittest.TestCase):
     def test_approving_a_superseded_decision_is_an_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

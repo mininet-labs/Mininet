@@ -150,13 +150,18 @@ def validate(root: Path, text: str, canonical_record: dict | None = None) -> lis
 
 
 def effective(text: str, record: dict) -> dict[str, str]:
+    """Current status of every entry. A later supersession always shows, even
+    for an approved entry: the approval stays valid history (see `validate`),
+    but the entry is no longer what the log currently stands on."""
     approved = {a["id"]: a for a in record.get("approvals", [])}
     superseded = supersessions(text)
     out: dict[str, str] = {}
     for did, status in entries(text).items():
-        if did in superseded and (did not in approved or
-                                  superseded[did] <= int(approved[did]["recorded_in"][2:])):
-            out[did] = f"Superseded by D-{superseded[did]:04d} (heading says: {status or 'none'})"
+        if did in superseded:
+            note = ""
+            if did in approved:
+                note = f"; approved earlier in {approved[did]['recorded_in']}"
+            out[did] = f"Superseded by D-{superseded[did]:04d}{note} (heading: {status or 'none'})"
         elif did in approved:
             out[did] = "Approved (Founder, recorded)"
         else:
@@ -169,7 +174,12 @@ def cmd_list(root: Path, only_proposed: bool) -> int:
     base = entries(text)
     eff = effective(text, load(root))
     for did in sorted(eff):
-        if only_proposed and not (is_proposed(base[did]) and eff[did].startswith("Proposed")):
+        # Outstanding = the heading says Proposed (in any form, for example
+        # "Shipped (code); decisions Proposed") and the entry is neither
+        # approved nor superseded.
+        if only_proposed and not (
+            is_proposed(base[did]) and not eff[did].startswith(("Approved", "Superseded"))
+        ):
             continue
         print(f"{did}\t{eff[did]}")
     return 0
