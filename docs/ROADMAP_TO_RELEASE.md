@@ -208,19 +208,23 @@ validator is on the other end of an already-established channel.
 catch-up/state-sync primitives: QC-bound exact execution snapshots, a local
 journaled archive, bounded recent history, and encrypted snapshot-plus-suffix
 transfer.
-**What none of the four automatically does:** none of D-0207/D-0460/D-0462/
-D-0463 is wired into `net::TcpMesh::establish` itself. That constructor's
-deadlock-free dial/accept convention still needs one consistent,
-fully-resolved address list every node agrees on up front, and its links
-stay anonymous by their own existing, documented design (consensus messages
-already self-identify at the payload level). All four are real, tested,
-callable primitives a caller reaches for — a validator-authenticated link,
-a discovered peer set, a caught-up node, an excluded equivocator — not
-capabilities the mesh performs on its own. Turning any of them into the
-mesh's default behavior (identity-gated admission, dynamic topology,
-automatic catch-up on startup, automatic exclusion adoption) is separate,
-later, host/deployment-level work — named here rather than hidden.
-**R8 remains active.** These primitives do not close deployed admission,
+**What the four did not do on their own, and what D-0730 now wires (opt-in):**
+`net::TcpMesh::establish` and `establish_topology` are unchanged and still need
+one agreed, fully-resolved address list. D-0730 adds `mini_consensus::mesh`
+(`DynamicMesh`, `NodeRunner`), an opt-in alternative that starts from a
+bootstrap list: every link runs the D-0463 attestation and is admitted only for
+a pinned validator (fail closed); topology grows from PEX and announced
+addresses with a lower-id-dials rule and bounded tables, dial rates and
+handshakes; a node runs bounded, verified, fail-closed state-sync catch-up
+before it takes part in a round; and detected double-votes become
+self-verifying `EquivocationProof`s that are verified, deduplicated and
+gossiped. **Adopting an exclusion is still not automatic:** the default
+`RecordOnly` policy excludes nobody, a caller policy can at most stop feeding
+an offender's votes to the local node, and the validator-set change itself
+(recommended: a QC-finalized block carrying the proof) is a governance and
+Tier-F matter left to the Founder. Loopback-tested, unaudited; no mid-run
+re-sync, no retransmission, pinned static set.
+**R8 remains active.** These primitives and the D-0730 wiring do not close deployed admission,
 freshness, recovery and accountability requirements. PR #332 follow-up makes
 shielded verification fail closed: a missing verifier rejects a shielded body.
 Verification checks canonical key/commitment membership and applies outputs,
