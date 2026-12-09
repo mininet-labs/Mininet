@@ -560,7 +560,7 @@ fn with_op(
 pub(crate) fn dispatch(home: &Path, mut args: Vec<String>) -> Result<Out> {
     if args.is_empty() {
         return Err(WalletError::usage(
-            "commands: init | status | address | fees | fund | balance | intent create|approve|show|list | history | claim build|export|verify | submit | identity show|export-kel|trust-kel | receive import|scan|list",
+            "commands: init | status | address | fees | fund | balance | intent create|approve|show|list | history | claim build|export|verify|inspect | submit | identity show|export-kel|trust-kel | receive import|scan|list",
         ));
     }
     let noun = args.remove(0);
@@ -611,6 +611,7 @@ pub(crate) fn dispatch(home: &Path, mut args: Vec<String>) -> Result<Out> {
                 "build" => claim_build(&w, args),
                 "export" => claim_export(&w, args),
                 "verify" => claim_verify(&w, args),
+                "inspect" => claim_inspect(&w, args),
                 other => Err(WalletError::usage(format!(
                     "unknown claim command {other:?}"
                 ))),
@@ -1158,6 +1159,62 @@ fn claim_verify(w: &Wallet, mut args: Vec<String>) -> Result<Out> {
     .with("fee_policy_id", hex(&claim.fee_policy_id))
     .with("registry_policy_id", hex(&policy))
     .with("epoch", epoch)
+    .with("chain_membership_checked", false))
+}
+
+/// `claim inspect --file F`: verify a claim file and report, WITHOUT storing
+/// anything, what a service provider needs to accept it as payment: the
+/// network, the key images (the replay-protection key), and which outputs
+/// this wallet's view key recognises, with their amounts. Added for paid
+/// seeding (R3): `mini` cannot link the value stack, so it spawns this.
+fn claim_inspect(w: &Wallet, mut args: Vec<String>) -> Result<Out> {
+    let epoch = epoch_arg(&mut args)?;
+    let file = require_flag(&mut args, "--file", "claim inspect")?;
+    no_more(args, "claim inspect")?;
+    let bytes = read_small(Path::new(&file))?
+        .ok_or_else(|| WalletError::usage("claim file does not exist"))?;
+    if Wallet::canonical_claim_id(&bytes).is_none() {
+        return Err(WalletError::new(
+            "claim_malformed",
+            "not a canonically encoded V3 claim (or over the size limit)",
+        ));
+    }
+    let verified = w.verify_claim_bytes(&bytes, epoch)?;
+    let mut key_images: Vec<String> = verified.key_images().map(hex).collect();
+    key_images.sort();
+    let (payments, unreadable) = match scan_one_v3(&w.view_secret, &w.spend_public, &verified) {
+        Ok(found) => (found, false),
+        Err(_) => (Vec::new(), true),
+    };
+    let rows: Vec<Value> = payments
+        .iter()
+        .map(|p| {
+            json!({
+                "output_index": p.output_index,
+                "amount_micro": p.note.amount_micro,
+                "invoice_id": hex(&p.note.purpose.reference),
+            })
+        })
+        .collect();
+    let total: u64 = payments.iter().map(|p| p.note.amount_micro).sum();
+    Ok(Out::new(format!(
+        "claim {} verifies on network {}; {} key image(s); {} output(s) recognised for this wallet ({total} micro)\n\
+         Nothing was stored. Ring membership is NOT checked against any chain.",
+        hex(verified.claim_id()),
+        hex(&w.network),
+        key_images.len(),
+        rows.len(),
+    ))
+    .with("claim_id", hex(verified.claim_id()))
+    .with("network", hex(&w.network))
+    .with("address", w.address())
+    .with(
+        "key_images",
+        Value::Array(key_images.into_iter().map(Value::String).collect()),
+    )
+    .with("payments", Value::Array(rows))
+    .with("total_micro", total)
+    .with("unreadable_to_me", unreadable)
     .with("chain_membership_checked", false))
 }
 

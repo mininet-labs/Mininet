@@ -309,7 +309,9 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
     ),
     (
         "mini-settlement",
-        Coverage::Exercised { area: "settlement" },
+        Coverage::Gap {
+            reason: "the transparent signed-claim path was removed (R3): what remains is shared settlement-state vocabulary and the credit-permit receivable, with no user-run diagnostic. Payment itself is the shielded V3 layer, checked by the value binary",
+        },
     ),
     (
         "mini-dtn",
@@ -320,7 +322,7 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
     (
         "mini-execution",
         Coverage::Gap {
-            reason: "a canonical ledger view needs finalized blocks from a running chain; the claim half it consumes is covered by the settlement area",
+            reason: "a canonical ledger view needs finalized blocks from a running chain; the shielded claim half it consumes is covered by the value checks",
         },
     ),
     (

@@ -55,7 +55,7 @@ code, and frozen. A full, code-mapped register is in
 - **Offline money is a signed promise, never final ownership** until canonical
   consensus accepts it — so a network partition can never manufacture a
   double-spend ([`crates/mini-settlement`](crates/mini-settlement), whose
-  height-anchored `PaymentClaimV2` and the new
+  height-anchored `PaymentClaimV2` (the transparent claim path is being retired by R3/D-0710 in favour of shielded V3 claims) and the new
   [`crates/mini-dtn`](crates/mini-dtn) store-carry-forward scaffold extend
   that same rule to disaster/satellite-scale delay — D-0513 — without
   ever letting a partitioned region finalize canonical money on its own).
