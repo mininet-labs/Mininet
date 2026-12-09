@@ -1,7 +1,7 @@
 [package]
 name = "mini-execution"
 version = "0.0.1"
-description = "The smallest deterministic state machine that ties mini-chain's finality verification to mini-settlement's offline-payment reconciliation -- a real, chain-backed CanonicalLedgerView. No networking, no proposer rotation: those stay mini-chain's and mini-net's job."
+description = "The smallest deterministic state machine that ties mini-chain's finality verification to a ledger of shielded payments -- a real, chain-backed mini_settlement::FinalityView (no transparent claim or balance exists, D-0710). No networking, no proposer rotation: those stay mini-chain's and mini-net's job."
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

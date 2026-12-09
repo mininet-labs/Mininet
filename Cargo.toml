@@ -108,6 +108,7 @@ members = [
     "crates/mini-storage-fraud",
     "crates/mini-claim-transport",
     "crates/mini-v3-wallet",
+    "crates/mini-claim-verify",
     "crates/mini-shielded-verify",
     "crates/mini-mesh",
 ]

@@ -7,7 +7,7 @@ use mini_engagement::{
 };
 use mini_objects::ObjectId;
 use mini_provider::EngagementGrant;
-use mini_settlement::{claim_digest, CanonicalLedgerView};
+use mini_settlement::FinalityView;
 
 use crate::codec::{Reader, Writer};
 use crate::{AttestError, HolderCommitment, Result};
@@ -208,7 +208,7 @@ impl EngagementCompletionReceiptV1 {
 /// Inputs needed to issue a receipt. The provider signs only after the
 /// engagement is independently reconciled against `ledger`.
 #[derive(Debug)]
-pub struct Tier0ReceiptContext<'a, L: CanonicalLedgerView> {
+pub struct Tier0ReceiptContext<'a, L: FinalityView> {
     pub engagement: &'a Engagement,
     pub grant: &'a EngagementGrant,
     pub ledger: &'a L,
@@ -219,7 +219,7 @@ pub struct Tier0ReceiptContext<'a, L: CanonicalLedgerView> {
 }
 
 pub fn issue_tier0_receipt(
-    context: &Tier0ReceiptContext<'_, impl CanonicalLedgerView>,
+    context: &Tier0ReceiptContext<'_, impl FinalityView>,
     provider: &Controller,
 ) -> Result<EngagementCompletionReceiptV1> {
     context.grant.check_wellformed()?;
@@ -229,7 +229,7 @@ pub fn issue_tier0_receipt(
     let completed_at_epoch = validate_epoch_window(context, completed_at_ms, context.now_ms)?;
     ensure_canonical_completion(context.engagement, context.ledger, context.now_ms)?;
 
-    let settlement_digest = claim_digest(&context.engagement.escrow_claim);
+    let settlement_digest = *context.engagement.escrow.settlement().claim_digest();
     let engagement_id = engagement_id(context.engagement);
     let mut receipt = EngagementCompletionReceiptV1 {
         engagement_id,
@@ -254,7 +254,7 @@ pub fn issue_tier0_receipt(
 
 pub fn verify_tier0_receipt(
     receipt: &EngagementCompletionReceiptV1,
-    context: &Tier0ReceiptContext<'_, impl CanonicalLedgerView>,
+    context: &Tier0ReceiptContext<'_, impl FinalityView>,
     provider_kel: &Kel,
 ) -> Result<ReceiptId> {
     context.grant.check_wellformed()?;
@@ -289,7 +289,7 @@ pub fn verify_tier0_receipt(
     if receipt.engagement_id != expected_engagement_id {
         return Err(AttestError::EngagementMismatch);
     }
-    let settlement_digest = claim_digest(&context.engagement.escrow_claim);
+    let settlement_digest = *context.engagement.escrow.settlement().claim_digest();
     if receipt.settlement_reference != SettlementReference::CanonicalClaimDigest(settlement_digest)
     {
         return Err(AttestError::SettlementReferenceMismatch);
@@ -308,7 +308,7 @@ pub fn engagement_id(engagement: &Engagement) -> [u8; 32] {
     writer.bytes(engagement.terms.as_str().as_bytes());
     writer.bytes(engagement.payer.as_str().as_bytes());
     writer.bytes(engagement.performer.as_str().as_bytes());
-    writer.raw(&claim_digest(&engagement.escrow_claim));
+    writer.raw(engagement.escrow.settlement().claim_digest());
     writer.u64(engagement.deadline_ms);
     HashAlgorithm::Blake3.digest(&writer.finish())
 }
@@ -356,7 +356,7 @@ fn ensure_grant_active_at_completion(grant: &EngagementGrant, completed_at_ms: u
 }
 
 fn validate_epoch_window(
-    context: &Tier0ReceiptContext<'_, impl CanonicalLedgerView>,
+    context: &Tier0ReceiptContext<'_, impl FinalityView>,
     completed_at_ms: u64,
     now_ms: u64,
 ) -> Result<u64> {
@@ -379,7 +379,7 @@ fn validate_epoch_window(
 
 fn ensure_canonical_completion(
     engagement: &Engagement,
-    ledger: &impl CanonicalLedgerView,
+    ledger: &impl FinalityView,
     now_ms: u64,
 ) -> Result<()> {
     let status = canonical_completion_status(engagement, ledger, now_ms)?;

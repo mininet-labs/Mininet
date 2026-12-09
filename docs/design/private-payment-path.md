@@ -1,5 +1,7 @@
 # The private payment path: shielded settlement, and the social vertical it serves
 
+> **R3 (D-0710) status note.** The transparent `mini_settlement::PaymentClaim` path this document describes is being deleted outright (Founder direction 2026-12-09; no live value existed, no compatibility reader). Payment moves only as shielded V3 claims (`mini-private-payment`; see `docs/design/retire-transparent-payment.md`). The text below is retained as design history and no longer describes a supported path. Unaudited; real value stays NO-GO (D-0037, D-0047).
+
 **Decisions:** D-0447 (see `docs/DECISION_LOG.md`)
 **Status:** **Proposed.** Prototype cryptography, unaudited, gated behind D-0047/[#72](../../issues/72). Nothing here may carry real value until an external cryptographic audit says otherwise.
 **Refs:** D-0036/D-0040 (`mini-value`'s stealth addresses, ring signatures, Bulletproofs); D-0045/D-0055 (M1/M2/M3, `mini-settlement`); D-0061 (`mini-execution::LedgerChain`); D-0417 (`mini-contribution`); D-0402 (`mini-engagement`); D-0033 (`Store::note_view`, PR2); Directives 1, 9, 11, 13, 14, 16, 17; invariants P1, P5, PR2, V2, V3, M1, M2, M3.

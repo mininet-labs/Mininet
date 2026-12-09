@@ -103,7 +103,7 @@ fn a_genuine_claim_is_approved_end_to_end() {
     );
     let previous =
         mini_execution::LedgerState::with_shielded_genesis(NETWORK, genesis, &verifier).unwrap();
-    let body = mini_execution::SettlementBlockBody::new(vec![]).with_nullifiers(group.clone());
+    let body = mini_execution::SettlementBlockBody::new().with_nullifiers(group.clone());
     assert_eq!(
         mini_execution::apply_block(&previous, &body),
         Err(mini_execution::ExecutionError::MissingClaimVerifier)

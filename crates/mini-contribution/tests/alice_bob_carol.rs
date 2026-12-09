@@ -1,7 +1,7 @@
 //! Vertical slice 1 (D-0417): Alice publishes, Bob seeds, Carol requests,
 //! Bob delivers verified chunks, and Alice/Bob are both paid real,
-//! finalized MINI -- funded entirely from Carol's own genesis balance, no
-//! new issuance.
+//! finalized through one shielded claim -- funded entirely from Carol's own
+//! shielded output, no new issuance, no transparent claim (D-0710).
 //!
 //! Every step composes already-real primitives: `mini_media::publish_media`
 //! for the content manifest, `mini_provider::ProviderDeclaration` for
@@ -21,19 +21,68 @@ use mini_chain::{
     sign_vote, BlockHeader, QuorumCertificate, ValidatorOracle, ValidatorSet, VoteKind,
 };
 use mini_contribution::{bind_delivery_evidence, settle_completed_engagement, RewardSplit};
-use mini_crypto::{HashAlgorithm, SigningKey};
-use mini_engagement::{accept, complete, Engagement};
-use mini_execution::{LedgerChain, SettlementBlockBody};
+use mini_crypto::HashAlgorithm;
+use mini_engagement::{
+    accept, canonical_completion_status, complete, CanonicalCompletionStatus, Engagement,
+    EscrowTerms,
+};
+use mini_execution::{
+    apply_block_with_verifier, ClaimVerifier, LedgerChain, NullifierRecord, SettlementBlockBody,
+    ShieldedClaimEffects, ShieldedGenesisAllocation, ShieldedOutput,
+};
 use mini_media::publish_media;
 use mini_provider::{
     CustodyPosture, DeathDisposition, ExitTerms, FreezePowers, ProviderDeclaration, ServiceClass,
 };
-use mini_settlement::sign_claim_for_network;
+use mini_settlement::{SettlementRef, MININET_NETWORK_ID};
 use mini_storage::{
     verify_serve, FreshnessPolicy, InMemoryReplayGuard, ReceiptFields, ServeReceipt, VerifyContext,
     RECEIPT_VERSION,
 };
 use mini_store::{MemoryBackend, Store};
+
+/// The one shielded claim the (stand-in) wallet builds for this slice.
+const WALLET_CLAIM: [u8; 32] = [0xc1; 32];
+const SPENT_IMAGE: [u8; 32] = [0x91; 32];
+
+/// This crate cannot link the value stack, so the chain-side verifier is a
+/// stand-in that vouches for exactly the claim the "wallet" built and returns
+/// one new output per payee share. What is under test is that the coordinator
+/// produces the right instructions and that the engagement reads real
+/// finality; the cryptography is `mini-shielded-verify`'s own suite.
+struct WalletStandIn {
+    outputs: Vec<ShieldedOutput>,
+}
+
+impl ClaimVerifier for WalletStandIn {
+    fn verify_claim(
+        &self,
+        _network: &[u8; 32],
+        digest: &[u8; 32],
+        _group: &[NullifierRecord],
+    ) -> Option<ShieldedClaimEffects> {
+        (*digest == WALLET_CLAIM).then(|| ShieldedClaimEffects {
+            ring_members: vec![funding_output()],
+            outputs: self.outputs.clone(),
+            fee_micro: 0,
+        })
+    }
+    fn verify_genesis_allocation(&self, _: &[u8; 32], _: &ShieldedGenesisAllocation) -> bool {
+        true
+    }
+}
+
+fn funding_output() -> ShieldedOutput {
+    ShieldedOutput {
+        public_key: vec![0x07; 32],
+        amount_commitment: vec![0x08; 32],
+    }
+}
+
+/// An opaque recipient address, as a wallet would publish it.
+fn recipient(seed: u8) -> Vec<u8> {
+    vec![seed; 32]
+}
 
 /// A deterministic, non-secret 32-byte test nonce, routed through a
 /// parameter rather than a literal argument to `HashAlgorithm::digest`
@@ -77,10 +126,6 @@ fn declaration(declarant: Did, role: &str, expires_at_ms: u64) -> ProviderDeclar
     }
 }
 
-fn account(key: &SigningKey) -> Vec<u8> {
-    key.verifying_key().to_bytes().to_vec()
-}
-
 fn validator(seed: u8) -> (Controller, Controller) {
     let mut root = Controller::incept_single_from_seeds(&[seed; 32], &[seed + 1; 32]).unwrap();
     let device =
@@ -122,21 +167,17 @@ fn alice_publishes_bob_seeds_carol_requests_and_both_are_paid_from_carols_balanc
     let validator_set =
         ValidatorSet::new(validators.iter().map(|(r, _)| r.did()).collect()).unwrap();
 
-    let carol_key = SigningKey::from_seed(&[0x42; 32]);
-    let bob_key = SigningKey::from_seed(&[0x43; 32]);
-    let alice_key = SigningKey::from_seed(&[0x44; 32]);
-
-    let carol_account = account(&carol_key);
-    let bob_account = account(&bob_key);
-    let alice_account = account(&alice_key);
+    let bob_address = recipient(0x43);
+    let alice_address = recipient(0x44);
 
     let genesis_micro = 10_000u64;
-    let mut chain = LedgerChain::genesis_with_balances(
-        mini_economy::Amount::from(genesis_micro),
-        vec![(
-            carol_account.clone(),
-            mini_economy::Amount::from(genesis_micro),
-        )],
+    let mut chain = LedgerChain::genesis_with_shielded_allocations(
+        MININET_NETWORK_ID,
+        vec![ShieldedGenesisAllocation {
+            output: funding_output(),
+            amount_micro: genesis_micro,
+        }],
+        &WalletStandIn { outputs: vec![] },
     )
     .unwrap();
 
@@ -168,24 +209,21 @@ fn alice_publishes_bob_seeds_carol_requests_and_both_are_paid_from_carols_balanc
     assert_eq!(chosen.declarant, bob_root.did());
 
     // ---- 5. Request: Carol proposes an engagement naming Bob and the
-    // manifest, with a real (not-yet-submitted) escrow claim. ----
+    // manifest. The escrow records the agreed amount and an opaque handle on
+    // the shielded payment her wallet will build (digest + key images). ----
     let price_micro = 1_001u64;
-    let escrow_claim = sign_claim_for_network(
-        &carol_key,
-        &bob_account,
-        price_micro,
-        0,
+    let settlement = SettlementRef::new(
+        MININET_NETWORK_ID,
+        WALLET_CLAIM,
+        vec![SPENT_IMAGE.to_vec()],
         1_000_000,
-        &mini_settlement::MININET_NETWORK_ID,
-        b"genesis",
-        1_500,
     )
     .unwrap();
     let engagement = Engagement::offer(
         manifest.id.clone(),
         carol_root.did(),
         bob_root.did(),
-        escrow_claim,
+        EscrowTerms::new(price_micro, settlement).unwrap(),
         1_000_000,
     );
 
@@ -229,51 +267,67 @@ fn alice_publishes_bob_seeds_carol_requests_and_both_are_paid_from_carols_balanc
     let verdict = verify_serve(&receipt, &ctx, &mut replay).unwrap();
 
     // ---- 9. Settle: bind the verdict to the engagement, mark it locally
-    // complete, and build the split claims -- creator share to Alice,
-    // seeder share to Bob, both signed by Carol. ----
+    // complete, and compute the payee shares -- creator share to Alice,
+    // seeder share to Bob. These are instructions for Carol's wallet, not a
+    // payment: nothing here can move value. ----
     let evidence = bind_delivery_evidence(&engagement, verdict).unwrap();
     let engagement = complete(engagement, 1_800).unwrap();
 
+    // Locally complete is not canonically complete: the payment has not
+    // reached the ledger (M2).
+    assert_eq!(
+        canonical_completion_status(&engagement, chain.state(), 1_800).unwrap(),
+        CanonicalCompletionStatus::Pending
+    );
+
     let split = RewardSplit::new(3_000, 7_000).unwrap(); // 30% creator, 70% seeder
-    let claims = settle_completed_engagement(
+    let shares = settle_completed_engagement(
         &engagement,
         &evidence,
-        &carol_key,
         split,
-        alice_account.clone(),
-        bob_account.clone(),
-        1, // start_sequence; 0 was escrow_claim's, never submitted
-        1_000_000,
-        b"genesis",
-        1_800,
+        alice_address.clone(),
+        bob_address.clone(),
     )
     .unwrap();
     assert_eq!(
-        claims.len(),
+        shares.len(),
         2,
         "both shares are non-zero for this split/amount"
     );
-    let creator_claim = claims
+    let creator = shares
         .iter()
-        .find(|c| c.payee == alice_account)
-        .expect("creator share claim");
-    let seeder_claim = claims
+        .find(|s| s.account == alice_address)
+        .expect("creator share");
+    let seeder = shares
         .iter()
-        .find(|c| c.payee == bob_account)
-        .expect("seeder share claim");
-    assert_eq!(creator_claim.amount_micro, 300); // 1_001 * 3_000 / 10_000
-    assert_eq!(seeder_claim.amount_micro, 700); // 1_001 * 7_000 / 10_000
+        .find(|s| s.account == bob_address)
+        .expect("seeder share");
+    assert_eq!(creator.amount_micro, 300); // 1_001 * 3_000 / 10_000
+    assert_eq!(seeder.amount_micro, 700); // 1_001 * 7_000 / 10_000
     assert_eq!(
-        creator_claim.amount_micro + seeder_claim.amount_micro,
+        creator.amount_micro + seeder.amount_micro,
         1_000,
         "1 micro-MINI of the 1_001 total is the deliberately undistributed division remainder"
     );
 
-    // Finalize both claims in one real, quorum-certified block -- the same
-    // apply_block -> BlockHeader -> QuorumCertificate ->
-    // apply_finalized_block path `mini-execution`'s own end-to-end tests use.
-    let body = SettlementBlockBody::new(claims);
-    let next_state = mini_execution::apply_block(chain.state(), &body).unwrap();
+    // The wallet builds ONE multi-output claim, one output per share; its
+    // chain-side effects are modeled by the stand-in verifier. Finalize it in
+    // a real, quorum-certified block.
+    let verifier = WalletStandIn {
+        outputs: shares
+            .iter()
+            .enumerate()
+            .map(|(i, _)| ShieldedOutput {
+                public_key: vec![0xa0 + i as u8; 32],
+                amount_commitment: vec![0xb0 + i as u8; 32],
+            })
+            .collect(),
+    };
+    let body = SettlementBlockBody::default().with_nullifiers(vec![NullifierRecord::new(
+        SPENT_IMAGE.to_vec(),
+        WALLET_CLAIM,
+    )]);
+    let next_state = apply_block_with_verifier(chain.state(), &body, Some(&verifier)).unwrap();
     let header = BlockHeader {
         height: 1,
         prev_hash: chain.tip_hash(),
@@ -293,22 +347,28 @@ fn alice_publishes_bob_seeds_carol_requests_and_both_are_paid_from_carols_balanc
             .collect(),
     };
     chain
-        .apply_finalized_block(&header, &body, &qc, &validator_set, &oracle)
+        .apply_finalized_block_with_verifier(
+            &header,
+            &body,
+            &qc,
+            &validator_set,
+            &oracle,
+            Some(&verifier),
+        )
         .unwrap();
 
-    // ---- 10. Reward: query real finalized balances. ----
+    // ---- 10. Reward: the engagement now reads real canonical finality, and
+    // the ledger conserved supply (a private payment creates no value). ----
     assert_eq!(
-        chain.state().balance(&carol_account),
-        mini_economy::Amount::from(genesis_micro - 1_000),
-        "Carol paid exactly the sum of both shares; the 1 micro-MINI remainder stayed with her"
+        canonical_completion_status(&engagement, chain.state(), 1_800).unwrap(),
+        CanonicalCompletionStatus::CanonicallyCompleted
     );
+    assert_eq!(chain.state().nullifier_count(), 1);
+    assert_eq!(chain.state().shielded_outputs().len(), 1 + shares.len());
     assert_eq!(
-        chain.state().balance(&alice_account),
-        mini_economy::Amount::from(300)
-    );
-    assert_eq!(
-        chain.state().balance(&bob_account),
-        mini_economy::Amount::from(700)
+        chain.state().shielded_pool().as_micro(),
+        u128::from(genesis_micro),
+        "a private payment moves value inside the pool; it neither creates nor destroys any"
     );
     chain.state().verify_supply_conservation().unwrap();
 }
@@ -334,17 +394,11 @@ fn settlement_is_refused_before_the_engagement_locally_completes() {
     )
     .unwrap();
 
-    let carol_key = SigningKey::from_seed(&[0x50; 32]);
-    let bob_key = SigningKey::from_seed(&[0x51; 32]);
-    let escrow_claim = sign_claim_for_network(
-        &carol_key,
-        &account(&bob_key),
-        100,
-        0,
+    let settlement = SettlementRef::new(
+        MININET_NETWORK_ID,
+        WALLET_CLAIM,
+        vec![SPENT_IMAGE.to_vec()],
         1_000_000,
-        &mini_settlement::MININET_NETWORK_ID,
-        b"genesis",
-        0,
     )
     .unwrap();
     // Engagement stays `Offered` -- never accepted or completed.
@@ -352,7 +406,7 @@ fn settlement_is_refused_before_the_engagement_locally_completes() {
         manifest.id.clone(),
         carol_root.did(),
         bob_root.did(),
-        escrow_claim,
+        EscrowTerms::new(100, settlement).unwrap(),
         1_000_000,
     );
 
@@ -368,14 +422,9 @@ fn settlement_is_refused_before_the_engagement_locally_completes() {
     let err = settle_completed_engagement(
         &engagement,
         &evidence,
-        &carol_key,
         split,
-        account(&SigningKey::from_seed(&[0x52; 32])),
-        account(&bob_key),
-        1,
-        1_000_000,
-        b"genesis",
-        100,
+        recipient(0x52),
+        recipient(0x51),
     )
     .unwrap_err();
     assert_eq!(

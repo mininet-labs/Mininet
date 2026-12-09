@@ -89,24 +89,39 @@ real value moves. It is worth much more if what it reviews is a *complete*
 path rather than a promising set of pieces. These rows exist to make the audit
 scope a whole system.
 
-### R3 — Retire the transparent payment path · `ready`
-`mini-contribution`, `mini-engagement`, `mini-bounty`, `mini-execution` and
-`mini-chain` still settle through `mini_settlement::PaymentClaim`, with a
-stable payer key, a cleartext amount, and a per-payer `sequence` counter — a
-complete public transaction graph.
-**Why it blocks:** D-0451 established that if both a transparent and a private
+### R3 — Retire the transparent payment path · `done`
+`mini_settlement::PaymentClaim` (a stable payer key, a cleartext amount, a
+per-payer `sequence` counter) and its V2 sibling were a complete public
+transaction graph, and `mini-execution`, `mini-consensus`, `mini-chain-node`,
+`mini-cli`, `mini-engagement`, `mini-contribution`, `mini-attest` and
+`mini-airdrop-treasury` settled through it. (The row originally named
+`mini-bounty` and `mini-chain`; neither ever did.)
+**Why it blocked:** D-0451 established that if both a transparent and a private
 format exist, *choosing* the private one is itself a signal. Until the
-transparent path is gone, privacy is opt-in, and opt-in privacy is privacy for
+transparent path was gone, privacy was opt-in, and opt-in privacy is privacy for
 nobody.
-**No longer blocked.** R4 shipped the change and fee model these crates
-needed and R5 shipped the finality they settle against, so the shielded path
-can now do everything the transparent one does. What remains is a migration
-decision rather than a missing capability: whether the transparent path is
-deleted outright or deprecated first, and what happens to claims already
-settled under it. That is a founder call with a D-number, not something to
-pick unilaterally while touching five crates' public APIs.
-**Closed by:** the five crates settling only through `mini-private-payment`,
-with a decision recording what each lost or kept.
+**Founder call (2026-12-09):** delete outright, no deprecation period, because
+Mininet follows Monero's privacy model. No live network or persisted real-value
+claim exists (real value is NO-GO), so there was nothing to migrate.
+**Closed by:** D-0710 (decision, survey, design and what each crate lost or
+kept), D-0711 (public-amount zero-blinding mints; shielded records on the
+consensus wire), D-0712 (an opaque `SettlementRef` and one shared key-image
+reconciliation rule for the coordination crates), D-0713 (shielded-only
+execution; the process-boundary verifier a chain follower spawns), D-0714 (the
+`mini-settlement` trim and the M1/M2/M3 Enforced-by update). Exit criterion
+met: no crate settles through anything but `mini-private-payment`, and a search
+of the tree finds no transparent claim type, signing function, balance map or
+sequence counter. M1/M2/M3 rule text is unchanged; each shielded enforcement was
+seen failing against a deliberately broken version.
+**What it did not close:** the offline credit receivables
+(`mini_settlement::credit_permit`) are still transparent (a stable issuer key
+and a cleartext limit); a mint's amount and one-time key, genesis amounts, and a
+claim's fee and input/output counts are public by construction; **who may mint,
+and when, is not decided** (a mint is bounded by finalized unallocated issuance
+and publicly auditable, but inclusion is a validator-set decision and vesting is
+not enforced by the ledger); a follower gets claim evidence as operator-supplied
+files, not over the network; and none of it is audited (R12). Real value stays
+NO-GO.
 
 ### R4 — Fees, change, and multi-output claims · `done`
 A private claim now spends up to 16 inputs and creates up to 16 outputs, and

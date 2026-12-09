@@ -11,10 +11,9 @@ use mini_economy::{
     Amount, Channel, HumanSnapshot, MonetaryLedger, MonetaryLedgerSnapshot, VestingPosition,
     VestingSubject, MAX_SNAPSHOT_BENEFICIARY_BYTES, MAX_VESTING_POSITIONS,
 };
-use mini_settlement::CanonicalRejection;
 
 use crate::error::{ExecutionError, Result};
-use crate::state::{is_supported_account, LedgerState};
+use crate::state::LedgerState;
 
 /// Maximum bytes in one exact ledger-state snapshot.
 ///
@@ -26,24 +25,18 @@ pub const MAX_LEDGER_SNAPSHOT_BYTES: usize = 8 * 1024 * 1024;
 /// Maximum rows in each map encoded by one snapshot.
 pub const MAX_LEDGER_SNAPSHOT_ENTRIES: usize = 65_536;
 
-// v2 adds the shielded-spend map. A v1 snapshot must not decode under it:
-// a state restored without its nullifiers would treat every shielded output
-// it had already finalized as unspent, which is a replay of every private
-// payment the chain had ever seen.
-const DOMAIN: &[u8] = b"mini-execution/ledger-snapshot/v3";
+// v4 removes the transparent maps (per-payer finalized/rejected and cleartext
+// balances, D-0710). An older snapshot must not decode under it: a state
+// restored without its nullifiers would treat every shielded output it had
+// already finalized as unspent, which is a replay of every private payment
+// the chain had ever seen.
+const DOMAIN: &[u8] = b"mini-execution/ledger-snapshot/v4";
 
 impl LedgerState {
     /// Encode the entire deterministic state in one canonical byte sequence.
     pub fn to_snapshot_bytes(&self) -> Result<Vec<u8>> {
-        for count in [
-            self.finalized.len(),
-            self.rejected.len(),
-            self.nullifiers.len(),
-            self.balances.len(),
-        ] {
-            if count > MAX_LEDGER_SNAPSHOT_ENTRIES {
-                return Err(ExecutionError::SnapshotTooLarge);
-            }
+        if self.nullifiers.len() > MAX_LEDGER_SNAPSHOT_ENTRIES {
+            return Err(ExecutionError::SnapshotTooLarge);
         }
 
         let monetary = self.monetary.export_snapshot();
@@ -56,19 +49,6 @@ impl LedgerState {
         out.extend_from_slice(DOMAIN);
         out.extend_from_slice(&self.network_id);
 
-        put_count(&mut out, self.finalized.len())?;
-        for (payer, (sequence, digest)) in &self.finalized {
-            put_bytes(&mut out, payer)?;
-            out.extend_from_slice(&sequence.to_be_bytes());
-            out.extend_from_slice(digest);
-        }
-
-        put_count(&mut out, self.rejected.len())?;
-        for (digest, reason) in &self.rejected {
-            out.extend_from_slice(digest);
-            out.push(rejection_tag(*reason));
-        }
-
         put_count(&mut out, self.nullifiers.len())?;
         for (key_image, claim_digest) in &self.nullifiers {
             put_bytes(&mut out, key_image)?;
@@ -78,12 +58,6 @@ impl LedgerState {
         put_bytes(&mut out, &self.shielded.to_bytes())?;
         encode_monetary(&mut out, &monetary)?;
 
-        put_count(&mut out, self.balances.len())?;
-        for (account, amount) in &self.balances {
-            put_bytes(&mut out, account)?;
-            out.extend_from_slice(&amount.as_micro().to_be_bytes());
-        }
-        out.extend_from_slice(&self.allocated_circulating.as_micro().to_be_bytes());
         out.extend_from_slice(&self.unallocated_circulating.as_micro().to_be_bytes());
 
         if out.len() != exact_len {
@@ -102,32 +76,6 @@ impl LedgerState {
             return Err(ExecutionError::SnapshotMalformed);
         }
         let network_id = reader.array_32()?;
-
-        let finalized_count = reader.count(MAX_LEDGER_SNAPSHOT_ENTRIES)?;
-        let mut finalized = BTreeMap::new();
-        let mut previous_account: Option<Vec<u8>> = None;
-        for _ in 0..finalized_count {
-            let payer = reader.bytes(crate::MAX_ACCOUNT_BYTES)?.to_vec();
-            if !is_supported_account(&payer) || !strictly_after(&previous_account, &payer) {
-                return Err(ExecutionError::SnapshotMalformed);
-            }
-            previous_account = Some(payer.clone());
-            let sequence = reader.u64()?;
-            let digest = reader.array_32()?;
-            finalized.insert(payer, (sequence, digest));
-        }
-
-        let rejected_count = reader.count(MAX_LEDGER_SNAPSHOT_ENTRIES)?;
-        let mut rejected = BTreeMap::new();
-        let mut previous_digest: Option<[u8; 32]> = None;
-        for _ in 0..rejected_count {
-            let digest = reader.array_32()?;
-            if previous_digest.is_some_and(|previous| previous >= digest) {
-                return Err(ExecutionError::SnapshotMalformed);
-            }
-            previous_digest = Some(digest);
-            rejected.insert(digest, decode_rejection(reader.u8()?)?);
-        }
 
         let nullifier_count = reader.count(MAX_LEDGER_SNAPSHOT_ENTRIES)?;
         let mut nullifiers = BTreeMap::new();
@@ -151,22 +99,6 @@ impl LedgerState {
         let monetary = MonetaryLedger::import_snapshot(monetary_snapshot)
             .map_err(ExecutionError::InvalidMonetaryEpoch)?;
 
-        let balance_count = reader.count(MAX_LEDGER_SNAPSHOT_ENTRIES)?;
-        let mut balances = BTreeMap::new();
-        previous_account = None;
-        for _ in 0..balance_count {
-            let account = reader.bytes(crate::MAX_ACCOUNT_BYTES)?.to_vec();
-            if !is_supported_account(&account) || !strictly_after(&previous_account, &account) {
-                return Err(ExecutionError::SnapshotMalformed);
-            }
-            previous_account = Some(account.clone());
-            let amount = Amount::from_micro(reader.u128()?);
-            if amount == Amount::ZERO {
-                return Err(ExecutionError::SnapshotMalformed);
-            }
-            balances.insert(account, amount);
-        }
-        let allocated_circulating = Amount::from_micro(reader.u128()?);
         let unallocated_circulating = Amount::from_micro(reader.u128()?);
         if !reader.finished() {
             return Err(ExecutionError::SnapshotMalformed);
@@ -174,17 +106,12 @@ impl LedgerState {
 
         let state = LedgerState {
             network_id,
-            finalized,
-            rejected,
             nullifiers,
             monetary,
             shielded,
-            balances,
-            allocated_circulating,
             unallocated_circulating,
         };
         state.verify_supply_conservation()?;
-        state.verify_balance_map_total()?;
 
         // Re-encoding proves the input was the one canonical representation,
         // not merely one of several byte strings that decode to the same maps.
@@ -198,22 +125,6 @@ impl LedgerState {
 fn snapshot_encoded_len(state: &LedgerState, monetary: &MonetaryLedgerSnapshot) -> Result<usize> {
     let mut length = 0usize;
     add_snapshot_len(&mut length, DOMAIN.len() + 32)?;
-
-    add_snapshot_len(&mut length, 4)?;
-    for payer in state.finalized.keys() {
-        let _ = u32::try_from(payer.len()).map_err(|_| ExecutionError::SnapshotTooLarge)?;
-        add_snapshot_len(&mut length, 4 + payer.len() + 8 + 32)?;
-    }
-
-    add_snapshot_len(&mut length, 4)?;
-    add_snapshot_len(
-        &mut length,
-        state
-            .rejected
-            .len()
-            .checked_mul(33)
-            .ok_or(ExecutionError::SnapshotTooLarge)?,
-    )?;
 
     add_snapshot_len(&mut length, 4)?;
     for key_image in state.nullifiers.keys() {
@@ -246,12 +157,7 @@ fn snapshot_encoded_len(state: &LedgerState, monetary: &MonetaryLedgerSnapshot) 
         add_snapshot_len(&mut length, 1 + 16 + 16 + 8)?;
     }
 
-    add_snapshot_len(&mut length, 4)?;
-    for account in state.balances.keys() {
-        let _ = u32::try_from(account.len()).map_err(|_| ExecutionError::SnapshotTooLarge)?;
-        add_snapshot_len(&mut length, 4 + account.len() + 16)?;
-    }
-    add_snapshot_len(&mut length, 16 + 16)?;
+    add_snapshot_len(&mut length, 16)?;
     Ok(length)
 }
 
@@ -370,31 +276,6 @@ fn decode_channel(tag: u8) -> Result<Channel> {
     }
 }
 
-fn rejection_tag(reason: CanonicalRejection) -> u8 {
-    match reason {
-        CanonicalRejection::WrongNetwork => 0,
-        CanonicalRejection::UnsupportedPayee => 1,
-        CanonicalRejection::StaleSequence => 2,
-        CanonicalRejection::InsufficientFunds => 3,
-        // Gate #28, D-0513: a PaymentClaimV2 anchored to chain state that
-        // never became canonical. Appended, never renumbering 0-3, so an
-        // existing persisted snapshot's tags keep meaning what they always
-        // meant.
-        CanonicalRejection::UnrecognizedAnchor => 4,
-    }
-}
-
-fn decode_rejection(tag: u8) -> Result<CanonicalRejection> {
-    match tag {
-        0 => Ok(CanonicalRejection::WrongNetwork),
-        1 => Ok(CanonicalRejection::UnsupportedPayee),
-        2 => Ok(CanonicalRejection::StaleSequence),
-        3 => Ok(CanonicalRejection::InsufficientFunds),
-        4 => Ok(CanonicalRejection::UnrecognizedAnchor),
-        _ => Err(ExecutionError::SnapshotMalformed),
-    }
-}
-
 fn strictly_after(previous: &Option<Vec<u8>>, current: &[u8]) -> bool {
     previous.as_deref().is_none_or(|prior| prior < current)
 }
@@ -486,29 +367,61 @@ impl<'a> Reader<'a> {
 
 #[cfg(test)]
 mod tests {
-    use mini_crypto::SigningKey;
-    use mini_settlement::sign_claim;
-
     use super::*;
-    use crate::{apply_block, SettlementBlockBody};
+    use crate::{
+        apply_block_with_verifier, ClaimVerifier, NullifierRecord, SettlementBlockBody,
+        ShieldedClaimEffects, ShieldedGenesisAllocation, ShieldedMint, ShieldedOutput,
+    };
 
-    fn account(seed: u8) -> Vec<u8> {
-        SigningKey::from_seed(&[seed; 32])
-            .verifying_key()
-            .to_bytes()
-            .to_vec()
+    /// Accepts every claim (the snapshot codec is under test, not validity).
+    struct AcceptAll;
+    impl ClaimVerifier for AcceptAll {
+        fn verify_claim(
+            &self,
+            _: &[u8; 32],
+            digest: &[u8; 32],
+            _: &[NullifierRecord],
+        ) -> Option<ShieldedClaimEffects> {
+            Some(ShieldedClaimEffects {
+                ring_members: vec![out(7)],
+                outputs: vec![ShieldedOutput {
+                    public_key: digest.to_vec(),
+                    amount_commitment: vec![9; 32],
+                }],
+                fee_micro: 5,
+            })
+        }
+        fn verify_genesis_allocation(&self, _: &[u8; 32], _: &ShieldedGenesisAllocation) -> bool {
+            true
+        }
     }
 
+    fn out(key: u8) -> ShieldedOutput {
+        ShieldedOutput {
+            public_key: vec![key; 32],
+            amount_commitment: vec![8; 32],
+        }
+    }
+
+    /// Genesis, one spend that pays a fee, and a mint of that fee.
     fn populated_state() -> LedgerState {
-        let payer = SigningKey::from_seed(&[11; 32]);
-        let payer_account = payer.verifying_key().to_bytes().to_vec();
-        let genesis = LedgerState::with_genesis_balances(
-            Amount::from_micro(1_000),
-            vec![(payer_account, Amount::from_micro(1_000))],
+        let genesis = LedgerState::with_shielded_genesis(
+            [1; 32],
+            vec![ShieldedGenesisAllocation {
+                output: out(7),
+                amount_micro: 1_000,
+            }],
+            &AcceptAll,
         )
         .unwrap();
-        let claim = sign_claim(&payer, &account(12), 250, 0, 10_000, b"snapshot-test", 0).unwrap();
-        apply_block(&genesis, &SettlementBlockBody::new(vec![claim])).unwrap()
+        let spend = SettlementBlockBody::default()
+            .with_nullifiers(vec![NullifierRecord::new(vec![3; 32], [0xa1; 32])]);
+        let after_spend = apply_block_with_verifier(&genesis, &spend, Some(&AcceptAll)).unwrap();
+        let mint = SettlementBlockBody::default().with_mints(vec![ShieldedMint {
+            output: out(0x40),
+            amount_micro: 5,
+        }]);
+        apply_block_with_verifier(&after_spend, &mint, Some(&AcceptAll)).unwrap()
     }
 
     #[test]
@@ -546,10 +459,22 @@ mod tests {
     fn supply_tampering_is_rejected() {
         let mut bytes = populated_state().to_snapshot_bytes().unwrap();
         // The final byte is part of unallocated_circulating. Changing
-        // it breaks balances + unallocated == circulating supply.
+        // it breaks pool + unallocated == circulating supply.
         let last = bytes.len() - 1;
         bytes[last] ^= 1;
         assert!(LedgerState::from_snapshot_bytes(&bytes).is_err());
+    }
+
+    #[test]
+    fn a_pre_shielded_only_snapshot_domain_is_refused() {
+        let mut bytes = populated_state().to_snapshot_bytes().unwrap();
+        let version = DOMAIN.len() - 1;
+        assert_eq!(bytes[version], b'4');
+        bytes[version] = b'3';
+        assert_eq!(
+            LedgerState::from_snapshot_bytes(&bytes),
+            Err(ExecutionError::SnapshotMalformed)
+        );
     }
 
     #[test]

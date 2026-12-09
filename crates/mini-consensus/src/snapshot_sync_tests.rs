@@ -84,12 +84,12 @@ fn node_config(fixture: &Fixture) -> NodeConfig<Directory> {
         device,
         validators: fixture.validators.clone(),
         oracle: fixture.oracle.clone(),
-        body_source: Box::new(|_| SettlementBlockBody::new(Vec::new())),
+        body_source: Box::new(|_| SettlementBlockBody::default()),
     }
 }
 
 fn finalized_block(chain: &LedgerChain, height: u64, fixture: &Fixture) -> FinalizedBlock {
-    let body = SettlementBlockBody::new(Vec::new());
+    let body = SettlementBlockBody::default();
     let next = apply_block(chain.state(), &body).unwrap();
     let header = BlockHeader {
         height,

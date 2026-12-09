@@ -48,7 +48,7 @@ fn image(tag: u8) -> Vec<u8> {
 }
 
 fn body(records: Vec<NullifierRecord>) -> SettlementBlockBody {
-    SettlementBlockBody::new(Vec::new()).with_nullifiers(records)
+    SettlementBlockBody::default().with_nullifiers(records)
 }
 
 #[test]
@@ -231,7 +231,7 @@ fn shielded_spends_change_the_state_commitment() {
 
 #[test]
 fn the_body_hash_covers_the_shielded_records() {
-    let without = SettlementBlockBody::new(Vec::new());
+    let without = SettlementBlockBody::default();
     let with = body(vec![NullifierRecord::new(image(1), CLAIM_A)]);
     assert_ne!(without.hash(), with.hash());
 
