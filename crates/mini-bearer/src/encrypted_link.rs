@@ -42,7 +42,7 @@ impl<B: Bearer> EncryptedLink<B> {
     /// other handshake asymmetry in this tree (dialer initiates, accepter
     /// responds).
     pub fn dial(mut bearer: B) -> Result<Self> {
-        let (initiator, hello) = Initiator::start()?;
+        let (initiator, hello) = Initiator::start_default()?;
         bearer.send(&hello)?;
         let response = bearer.recv()?;
         let channel = initiator.finish(&response)?;
@@ -55,7 +55,7 @@ impl<B: Bearer> EncryptedLink<B> {
     /// connected to, a TCP listener's accepted stream.
     pub fn accept(mut bearer: B) -> Result<Self> {
         let hello = bearer.recv()?;
-        let (channel, response) = Responder::respond(&hello)?;
+        let (channel, response) = Responder::respond_default(&hello)?;
         bearer.send(&response)?;
         Ok(EncryptedLink { bearer, channel })
     }

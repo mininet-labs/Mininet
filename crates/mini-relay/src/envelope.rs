@@ -133,8 +133,8 @@ mod tests {
     use mini_bearer::{Initiator, Responder};
 
     fn linked_channels() -> (Channel, Channel) {
-        let (initiator, hello_i) = Initiator::start().unwrap();
-        let (responder_channel, hello_r) = Responder::respond(&hello_i).unwrap();
+        let (initiator, hello_i) = Initiator::start_default().unwrap();
+        let (responder_channel, hello_r) = Responder::respond_default(&hello_i).unwrap();
         let initiator_channel = initiator.finish(&hello_r).unwrap();
         // Sanity: both ends agree on the channel binding before any test uses them.
         assert_eq!(

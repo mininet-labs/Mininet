@@ -178,7 +178,7 @@ fn evil_host() -> EvilHost {
             thread::spawn(move || {
                 let mut b = TcpBearer::from_stream(stream).unwrap();
                 let Ok(hello) = b.recv() else { return };
-                let (mut c, resp) = Responder::respond(&hello).unwrap();
+                let (mut c, resp) = Responder::respond_default(&hello).unwrap();
                 b.send(&resp).unwrap();
                 let Ok(frame) = b.recv() else { return };
                 let Ok(plain) = c.open(&frame, WIRE_AAD) else {

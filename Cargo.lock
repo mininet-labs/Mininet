@@ -1469,6 +1469,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5baebc0774151f905a1a2cc41989300b1e6fbb29aff0ceffa1064fdd3088d582"
 
 [[package]]
+name = "fips203"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "602e37d80ffd53e1b6037a91bbc471d94bd18a6d1f86493b721b7ef4609a013c"
+dependencies = [
+ "rand_core 0.6.4",
+ "sha3",
+ "subtle",
+ "zeroize",
+]
+
+[[package]]
 name = "fips204"
 version = "0.4.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2878,6 +2890,7 @@ dependencies = [
 name = "mini-claim-verify"
 version = "0.0.1"
 dependencies = [
+ "mini-crypto",
  "mini-execution",
  "mini-private-payment",
  "mini-settlement",
@@ -3019,6 +3032,7 @@ dependencies = [
  "bs58",
  "chacha20poly1305",
  "ed25519-dalek",
+ "fips203",
  "fips204",
  "getrandom 0.2.17",
  "hkdf",
@@ -5137,6 +5151,7 @@ checksum = "77fd7028345d415a4034cf8777cd4f8ab1851274233b45f84e3d955502d93874"
 dependencies = [
  "digest 0.10.7",
  "keccak",
+ "zeroize",
 ]
 
 [[package]]

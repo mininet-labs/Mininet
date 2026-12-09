@@ -558,7 +558,7 @@ fn serve_connection(dir: &Path, stream: TcpStream) -> Result<()> {
     stream.set_write_timeout(Some(IO_TIMEOUT)).map_err(iofail)?;
     let mut bearer = TcpBearer::from_stream(stream).map_err(netfail)?;
     let hello = bearer.recv().map_err(netfail)?;
-    let (mut chan, response) = Responder::respond(&hello).map_err(netfail)?;
+    let (mut chan, response) = Responder::respond_default(&hello).map_err(netfail)?;
     bearer.send(&response).map_err(netfail)?;
     let frame = bearer.recv().map_err(netfail)?;
     let request = open(&mut chan, &frame, 64)?;
@@ -669,7 +669,7 @@ fn request_blob(
     stream.set_read_timeout(Some(io)).map_err(|e| bad(&e))?;
     stream.set_write_timeout(Some(io)).map_err(|e| bad(&e))?;
     let mut bearer = TcpBearer::from_stream(stream).map_err(|e| bad(&e))?;
-    let (initiator, hello) = Initiator::start().map_err(|e| bad(&e))?;
+    let (initiator, hello) = Initiator::start_default().map_err(|e| bad(&e))?;
     bearer.send(&hello).map_err(|e| bad(&e))?;
     let response = bearer.recv().map_err(|e| bad(&e))?;
     let mut chan = initiator.finish(&response).map_err(|e| bad(&e))?;

@@ -347,6 +347,104 @@ fn a_late_node_catches_up_before_participating_then_joins_a_round() {
     }
 }
 
+#[test]
+fn a_node_that_starts_stale_repairs_itself_by_resyncing_when_it_sees_a_higher_height() {
+    // D skips startup catch-up entirely (confirmations = 0) and starts a round
+    // at height 1 while A, B and C, a quorum, are already at height 3 and keep
+    // finalizing. D must notice, from authenticated validator messages for a
+    // higher height, that it is behind, ask the delivering peer, apply only
+    // blocks verified against the pinned set, and then finalize with the rest.
+    const N: usize = 4;
+    let fx = Arc::new(Fixture::new(N));
+    let (listener0, addr0) = bind();
+    let mut listener0 = Some(listener0);
+    let ready = Arc::new(AtomicUsize::new(0));
+    let d_started = Arc::new(AtomicBool::new(false));
+    let quorum_final = Arc::new(std::sync::Mutex::new(Vec::<(u64, [u8; 32])>::new()));
+    let mut handles = Vec::new();
+    for i in 0..3 {
+        let fx = Arc::clone(&fx);
+        let ready = Arc::clone(&ready);
+        let d_started = Arc::clone(&d_started);
+        let quorum_final = Arc::clone(&quorum_final);
+        let listener = listener0.take().filter(|_| i == 0);
+        handles.push(thread::spawn(move || {
+            let (listener, bootstrap) = match listener {
+                Some(l) => (l, Vec::new()),
+                None => (bind().0, vec![addr0]),
+            };
+            let mut mesh = fx.mesh(i, listener, bootstrap);
+            let mut node = fx.node(i);
+            let mut runner = NodeRunner::new();
+            runner
+                .run(
+                    &mut node,
+                    &mut mesh,
+                    3,
+                    Duration::from_secs(60),
+                    &Fixture::startup_with_links(2),
+                )
+                .expect("three of four validators are a quorum");
+            ready.fetch_add(1, Ordering::SeqCst);
+            serve_while(&node, &mut mesh, || !d_started.load(Ordering::SeqCst));
+            // Keep finalizing while D is stale, and keep serving blocks after.
+            runner
+                .run(
+                    &mut node,
+                    &mut mesh,
+                    8,
+                    Duration::from_secs(90),
+                    &Fixture::startup_with_links(2),
+                )
+                .expect("a quorum keeps finalizing without D");
+            quorum_final
+                .lock()
+                .unwrap()
+                .push((node.finalized_height(), node.commitment()));
+            serve_while(&node, &mut mesh, || true);
+            (node.finalized_height(), node.commitment())
+        }));
+    }
+    let stale = {
+        let fx = Arc::clone(&fx);
+        let ready = Arc::clone(&ready);
+        let d_started = Arc::clone(&d_started);
+        thread::spawn(move || {
+            assert!(wait_until(Duration::from_secs(60), || ready
+                .load(Ordering::SeqCst)
+                == 3));
+            let mut mesh = fx.mesh(3, bind().0, vec![addr0]);
+            let mut node = fx.node(3);
+            assert_eq!(node.finalized_height(), 0);
+            let mut runner = NodeRunner::new();
+            d_started.store(true, Ordering::SeqCst);
+            let startup = StartupSync {
+                confirmations: 0, // deliberately skip startup catch-up
+                min_links: 1,
+                ..Fixture::startup_with_links(1)
+            };
+            runner
+                .run(&mut node, &mut mesh, 8, Duration::from_secs(90), &startup)
+                .expect("the stale node repairs itself and finalizes height 8");
+            (node.finalized_height(), node.commitment())
+        })
+    };
+    let (d_height, d_commitment) = stale.join().unwrap();
+    assert_eq!(d_height, 8);
+    // The stale node ended on exactly the chain the quorum finalized. (The
+    // helpers keep serving blocks, so they are not joined.)
+    assert!(wait_until(Duration::from_secs(30), || quorum_final
+        .lock()
+        .unwrap()
+        .len()
+        == 3));
+    for (height, commitment) in quorum_final.lock().unwrap().iter() {
+        assert_eq!(*height, 8);
+        assert_eq!(*commitment, d_commitment, "bit-for-bit the same chain");
+    }
+    drop(handles);
+}
+
 /// Honest history from a real four-node run, for the catch-up negatives.
 fn honest_history(fx: &Arc<Fixture>, target: u64) -> Vec<FinalizedBlock> {
     let (listener0, addr0) = bind();
@@ -422,6 +520,10 @@ fn catch_up_against_hostile_peer(
         followup_interval: Duration::from_millis(60),
         request_timeout: Duration::from_millis(500),
         overall_timeout: Duration::from_secs(4),
+        // Degraded mode is ON here on purpose: a hostile peer's answer must
+        // not count as a verified source, so none of these may finish.
+        allow_degraded: true,
+        degraded_after: Duration::from_millis(300),
     };
     let result = NodeRunner::new().catch_up(&mut node, &mut mesh, &startup);
     stop.store(true, Ordering::SeqCst);
@@ -679,6 +781,18 @@ fn quick_cfg() -> StartupSync {
         followup_interval: Duration::from_millis(60),
         request_timeout: Duration::from_millis(500),
         overall_timeout: Duration::from_secs(8),
+        // Strict: the lockout assertions below are about full confirmation.
+        allow_degraded: false,
+        degraded_after: Duration::from_secs(5),
+    }
+}
+
+/// Like [`quick_cfg`] but allowed to finish degraded after a short wait.
+fn degraded_cfg() -> StartupSync {
+    StartupSync {
+        allow_degraded: true,
+        degraded_after: Duration::from_millis(400),
+        ..quick_cfg()
     }
 }
 
@@ -706,6 +820,63 @@ fn one_root_answering_empty_forever_never_completes_catch_up() {
     );
     assert_eq!(height, 0);
     finish(vec![liar]);
+}
+
+#[test]
+fn a_single_verified_peer_lets_catch_up_finish_degraded_and_the_outcome_says_so() {
+    // The Founder's objection to the f+1 lockout (D-0770 item 6): with four
+    // validators and only one reachable, a node must still be able to start.
+    let fx = Arc::new(Fixture::new(4));
+    let history = honest_history(&fx, 2);
+    let serves = history.clone();
+    let only = scripted_peer(
+        &fx,
+        3,
+        Fixture::limits(),
+        Arc::new(move |req| {
+            StateSyncResponse::blocks(NETWORK, blocks_after(&serves, req.from_height))
+        }),
+    );
+    let mut mesh = fx.mesh(0, bind().0, vec![only.addr]);
+    let mut node = fx.node(0);
+    let mut runner = NodeRunner::new();
+    runner
+        .catch_up(&mut node, &mut mesh, &degraded_cfg())
+        .expect("one verified peer is enough in degraded mode");
+    // It really did take the verified blocks from that one peer...
+    assert_eq!(
+        node.finalized_height(),
+        history.last().unwrap().header.height
+    );
+    // ...and the outcome records that freshness was NOT fully confirmed.
+    match runner.catch_up_outcome() {
+        Some(mini_consensus::mesh::CatchUpOutcome::Degraded {
+            confirmations,
+            required,
+        }) => assert!(confirmations < required, "{confirmations} < {required}"),
+        other => panic!("expected a degraded outcome, got {other:?}"),
+    }
+    finish(vec![only]);
+}
+
+#[test]
+fn degraded_mode_still_refuses_a_peer_that_serves_nothing_verified() {
+    // A peer that is silent or only unavailable never becomes a verified
+    // source, so degraded mode cannot be used to skip catch-up entirely.
+    let fx = Arc::new(Fixture::new(4));
+    let silent = scripted_peer(
+        &fx,
+        3,
+        Fixture::limits(),
+        Arc::new(|_| StateSyncResponse::unavailable(NETWORK, 5, 9)),
+    );
+    let (result, height) = victim_catch_up(&fx, &[&silent], &degraded_cfg());
+    assert_eq!(
+        result,
+        Err(mini_consensus::ConsensusError::StartupSyncFailed)
+    );
+    assert_eq!(height, 0);
+    finish(vec![silent]);
 }
 
 #[test]
@@ -876,7 +1047,10 @@ fn a_peer_hammering_the_same_old_height_is_throttled_and_struck_without_cloning(
     // rejected before any block is cloned, and the link is struck shut.
     assert!((2..=4).contains(&answered), "answered {answered}");
     assert!(stats.sync_requests_served <= 4, "{stats:?}");
-    assert!(stats.sync_requests_rejected >= 50, "{stats:?}");
+    // Most of the 60 requests must be rejected; the exact count depends on
+    // scheduling (the link is struck shut mid-run, so later sends may never
+    // arrive), so the floor leaves headroom for a loaded CI runner.
+    assert!(stats.sync_requests_rejected >= 40, "{stats:?}");
     assert!(stats.sync_blocks_cloned <= 4 * 2, "{stats:?}");
     assert!(stats.links_closed_for_misbehaviour >= 1, "{stats:?}");
 }

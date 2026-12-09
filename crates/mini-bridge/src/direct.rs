@@ -75,7 +75,7 @@ impl PluggableTransport for DirectBridgeTransport {
             .map_err(|e| BridgeError::Bearer(e.into()))?;
         let mut tcp_bearer = TcpBearer::from_stream(stream).map_err(BridgeError::Bearer)?;
 
-        let (initiator, hello) = Initiator::start().map_err(BridgeError::Bearer)?;
+        let (initiator, hello) = Initiator::start_default().map_err(BridgeError::Bearer)?;
         tcp_bearer.send(&hello).map_err(BridgeError::Bearer)?;
         let response = tcp_bearer.recv().map_err(BridgeError::Bearer)?;
         let channel = initiator.finish(&response).map_err(BridgeError::Bearer)?;
@@ -123,7 +123,7 @@ mod tests {
             let (stream, _) = listener.accept().unwrap();
             let mut server_bearer = TcpBearer::from_stream(stream).unwrap();
             let hello = server_bearer.recv().unwrap();
-            let (mut channel, response) = Responder::respond(&hello).unwrap();
+            let (mut channel, response) = Responder::respond_default(&hello).unwrap();
             server_bearer.send(&response).unwrap();
             let frame = server_bearer.recv().unwrap();
             channel.open(&frame, b"").unwrap()

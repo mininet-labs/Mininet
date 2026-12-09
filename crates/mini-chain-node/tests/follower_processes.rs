@@ -199,6 +199,8 @@ fn follower_verifies_persists_and_survives_restart_across_processes() {
     let genesis_outputs = fs::read_to_string(fx().join("genesis.txt"))
         .unwrap()
         .lines()
+        // The standing mint allowance (D-0772) is configuration, not a funded output.
+        .filter(|line| !line.starts_with("mint-allowance "))
         .count();
     assert_eq!(
         field(&view, "shielded_outputs"),

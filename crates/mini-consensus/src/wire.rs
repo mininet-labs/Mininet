@@ -27,12 +27,12 @@ use crate::error::{ConsensusError, Result};
 
 /// Domain tag: bump the version to evolve the format without ever letting a
 /// v1 message be mistaken for a later one.
-const DOMAIN: &[u8] = b"mini-consensus/msg/v5";
+const DOMAIN: &[u8] = b"mini-consensus/msg/v6";
 
 /// Domain tag for the bytes a proposer signs — distinct from the message
 /// framing tag so a proposal signature can never be confused with any other
 /// signed object in this tree.
-const PROPOSAL_SIGN_DOMAIN: &[u8] = b"mini-consensus/proposal/v5";
+const PROPOSAL_SIGN_DOMAIN: &[u8] = b"mini-consensus/proposal/v6";
 
 /// Hard cap on device signatures in one proposal. Mirrors
 /// `did_mini::MAX_SIGNATURES` (F-10) rather than restating a smaller
@@ -316,6 +316,9 @@ pub(crate) fn encode_body(w: &mut Vec<u8>, b: &SettlementBlockBody) {
         put_bytes(w, &mint.output.public_key);
         put_bytes(w, &mint.output.amount_commitment);
         w.extend_from_slice(&mint.amount_micro.to_be_bytes());
+        w.extend_from_slice(&mint.unlock.allocation_key);
+        w.extend_from_slice(&mint.unlock.epoch.to_be_bytes());
+        put_bytes(w, &mint.unlock.signature);
     }
 }
 
@@ -351,12 +354,21 @@ pub(crate) fn decode_body(r: &mut Reader<'_>) -> Result<SettlementBlockBody> {
         let public_key = r.bytes(MAX_OPAQUE_FIELD_BYTES)?.to_vec();
         let amount_commitment = r.bytes(MAX_OPAQUE_FIELD_BYTES)?.to_vec();
         let amount_micro = r.u64()?;
+        let mut allocation_key = [0u8; 32];
+        allocation_key.copy_from_slice(r.take(32)?);
+        let epoch = r.u64()?;
+        let signature = r.bytes(MAX_OPAQUE_FIELD_BYTES)?.to_vec();
         mints.push(ShieldedMint {
             output: ShieldedOutput {
                 public_key,
                 amount_commitment,
             },
             amount_micro,
+            unlock: mini_execution::MintUnlock {
+                allocation_key,
+                epoch,
+                signature,
+            },
         });
     }
     Ok(SettlementBlockBody::new()
@@ -514,6 +526,11 @@ mod tests {
                     amount_commitment: vec![0x44; 32],
                 },
                 amount_micro: 123,
+                unlock: mini_execution::MintUnlock {
+                    allocation_key: [0x55; 32],
+                    epoch: 0,
+                    signature: vec![0x66; 64],
+                },
             }])
     }
 
@@ -574,6 +591,11 @@ mod tests {
                     amount_commitment: vec![0x54; 32],
                 },
                 amount_micro: 321,
+                unlock: mini_execution::MintUnlock {
+                    allocation_key: [0x55; 32],
+                    epoch: 0,
+                    signature: vec![0x66; 64],
+                },
             }]);
         let original = signed(0, -1, header(), shielded.clone());
         let bytes = ConsensusMessage::Proposal(original.clone()).to_wire_bytes();
@@ -729,8 +751,8 @@ mod tests {
     fn the_previous_message_version_without_shielded_records_is_rejected() {
         let mut bytes = ConsensusMessage::Proposal(signed(0, -1, header(), body())).to_wire_bytes();
         let version = DOMAIN.len() - 1;
-        assert_eq!(bytes[version], b'5');
-        bytes[version] = b'4';
+        assert_eq!(bytes[version], b'6');
+        bytes[version] = b'5';
         assert_eq!(
             ConsensusMessage::from_wire_bytes(&bytes).unwrap_err(),
             ConsensusError::Malformed
