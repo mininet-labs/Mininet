@@ -3,7 +3,7 @@
     "crates": 106,
     "files": 1500,
     "headings": 4680,
-    "rust_symbols": 19089
+    "rust_symbols": 19097
   },
   "crates": {
     "askama_derive": {
@@ -2694,7 +2694,7 @@
       "title": "did-mini"
     },
     {
-      "bytes": 17126,
+      "bytes": 19297,
       "group": "crate:did-mini",
       "headings": [],
       "keywords": [
@@ -2723,9 +2723,9 @@
         "one",
         "research"
       ],
-      "lines": 402,
+      "lines": 452,
       "path": "crates/did-mini/src/assurance.rs",
-      "sha256": "a83d710b105861f8b21b78518e6aa963d305b84a69fd2d1393dbe0f076fe84da",
+      "sha256": "e7f0e8370ba06c0b8e4e5735ca778d1d14d1985e1244914169bad83866ee5294",
       "symbols": [
         {
           "kind": "enum",
@@ -2748,68 +2748,88 @@
           "name": "fmt"
         },
         {
+          "kind": "const",
+          "line": 115,
+          "name": "RECEIPT_FUTURE_SKEW_EPOCHS"
+        },
+        {
           "kind": "fn",
-          "line": 121,
+          "line": 127,
           "name": "assess_kel_assurance"
         },
         {
           "kind": "mod",
-          "line": 176,
+          "line": 188,
           "name": "tests"
         },
         {
           "kind": "fn",
-          "line": 182,
+          "line": 194,
           "name": "a_witness"
         },
         {
           "kind": "fn",
-          "line": 193,
+          "line": 205,
           "name": "an_identity_with_witnesses"
         },
         {
           "kind": "fn",
-          "line": 208,
+          "line": 220,
           "name": "certificate_for_head"
         },
         {
           "kind": "fn",
-          "line": 241,
+          "line": 253,
           "name": "first_check_with_no_witnessing_is_direct"
         },
         {
           "kind": "fn",
-          "line": 249,
+          "line": 261,
           "name": "a_second_check_of_the_same_scid_is_pinned"
         },
         {
           "kind": "fn",
-          "line": 260,
+          "line": 272,
           "name": "a_valid_recent_certificate_yields_witnessed_recent"
         },
         {
           "kind": "fn",
-          "line": 282,
+          "line": 293,
+          "name": "assurance_at"
+        },
+        {
+          "kind": "fn",
+          "line": 313,
+          "name": "a_future_dated_receipt_is_never_recent"
+        },
+        {
+          "kind": "fn",
+          "line": 323,
+          "name": "a_receipt_at_now_or_within_the_skew_allowance_is_still_recent"
+        },
+        {
+          "kind": "fn",
+          "line": 332,
           "name": "a_valid_but_stale_certificate_yields_witnessed_not_recent"
         },
         {
           "kind": "fn",
-          "line": 304,
+          "line": 354,
           "name": "known_duplicity_overrides_a_valid_certificate"
         },
         {
           "kind": "fn",
-          "line": 326,
+          "line": 376,
           "name": "a_certificate_for_a_different_identity_is_rejected"
         },
         {
           "kind": "fn",
-          "line": 358,
+          "line": 408,
           "name": "an_internally_invalid_kel_is_rejected_before_any_assurance_is_computed"
         },
         {
           "kind": "fn",
-          "line": 370,
+          "line": 420,
           "name": "a_stale_kel_is_rejected_even_with_a_valid_certificate_for_its_old_head"
         }
       ],
@@ -4527,14 +4547,14 @@
       "title": "use mini_crypto::VerifyingKey;"
     },
     {
-      "bytes": 6446,
+      "bytes": 6481,
       "group": "crate:did-mini",
       "headings": [],
       "keywords": [
         "kel",
         "did",
-        "scid",
         "event",
+        "scid",
         "spec-01",
         "controller",
         "delegation",
@@ -4556,9 +4576,9 @@
         "witness_protocol",
         "witness_rotation"
       ],
-      "lines": 173,
+      "lines": 175,
       "path": "crates/did-mini/src/lib.rs",
-      "sha256": "21dfbaeb988d4e150f9c02182b73a6ac0f92683d6d4e8d50a8f14c6b5927bc87",
+      "sha256": "c988b775ce216fa0eca880253c5cc53e46582678c3f6765cfcd4e039f0271bd0",
       "symbols": [
         {
           "kind": "mod",
@@ -4657,52 +4677,52 @@
         },
         {
           "kind": "const",
-          "line": 115,
+          "line": 117,
           "name": "METHOD"
         },
         {
           "kind": "struct",
-          "line": 122,
-          "name": "Did"
-        },
-        {
-          "kind": "impl",
           "line": 124,
           "name": "Did"
         },
         {
+          "kind": "impl",
+          "line": 126,
+          "name": "Did"
+        },
+        {
           "kind": "fn",
-          "line": 127,
+          "line": 129,
           "name": "from_scid"
         },
         {
           "kind": "fn",
-          "line": 137,
+          "line": 139,
           "name": "parse"
         },
         {
           "kind": "fn",
-          "line": 148,
+          "line": 150,
           "name": "scid"
         },
         {
           "kind": "fn",
-          "line": 153,
+          "line": 155,
           "name": "as_str"
         },
         {
           "kind": "impl",
-          "line": 158,
+          "line": 160,
           "name": "core::fmt::Display"
         },
         {
           "kind": "fn",
-          "line": 159,
+          "line": 161,
           "name": "fmt"
         },
         {
           "kind": "fn",
-          "line": 164,
+          "line": 166,
           "name": "validate_scid"
         }
       ],
@@ -37725,7 +37745,7 @@
       "title": "use crate::error::{CliError, Result};"
     },
     {
-      "bytes": 76693,
+      "bytes": 82318,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
@@ -37754,9 +37774,9 @@
         "pinned",
         "verify"
       ],
-      "lines": 1906,
+      "lines": 2036,
       "path": "crates/mini-cli/src/witness.rs",
-      "sha256": "688a954a760158064ee6b6988ebc5ad06e5ad7e5679bd16157a61e5d8978bf67",
+      "sha256": "ca5453b61ab866964ba43975ef50d4c329b6b4358e807d5f45da970ebb33598e",
       "symbols": [
         {
           "kind": "const",
@@ -38105,97 +38125,117 @@
         },
         {
           "kind": "fn",
-          "line": 1437,
+          "line": 1441,
           "name": "duplicity_registry"
         },
         {
           "kind": "fn",
-          "line": 1448,
+          "line": 1458,
           "name": "load_false_attestations"
         },
         {
           "kind": "fn",
-          "line": 1485,
+          "line": 1495,
           "name": "cmd_false_attestation"
         },
         {
           "kind": "fn",
-          "line": 1564,
+          "line": 1574,
           "name": "parse_level"
         },
         {
           "kind": "fn",
-          "line": 1576,
+          "line": 1586,
           "name": "level_name"
         },
         {
           "kind": "fn",
-          "line": 1589,
+          "line": 1599,
           "name": "stored_certificate"
         },
         {
           "kind": "fn",
-          "line": 1624,
+          "line": 1645,
           "name": "cmd_gate"
         },
         {
           "kind": "fn",
-          "line": 1716,
+          "line": 1741,
           "name": "take_first"
         },
         {
           "kind": "fn",
-          "line": 1723,
+          "line": 1748,
           "name": "flag"
         },
         {
           "kind": "fn",
-          "line": 1734,
+          "line": 1759,
           "name": "flag_multi"
         },
         {
           "kind": "fn",
-          "line": 1742,
+          "line": 1767,
           "name": "bool_flag"
         },
         {
           "kind": "fn",
-          "line": 1752,
+          "line": 1777,
           "name": "no_more"
         },
         {
           "kind": "fn",
-          "line": 1761,
+          "line": 1786,
           "name": "dispatch"
         },
         {
           "kind": "mod",
-          "line": 1779,
+          "line": 1804,
           "name": "tests"
         },
         {
           "kind": "fn",
-          "line": 1783,
+          "line": 1808,
           "name": "list_files_limited_reads_what_the_default_limit_refuses"
         },
         {
           "kind": "fn",
-          "line": 1802,
+          "line": 1827,
           "name": "stored_certificate_waits_for_the_declared_threshold"
         },
         {
           "kind": "fn",
-          "line": 1825,
+          "line": 1849,
+          "name": "one_of_two_fixture"
+        },
+        {
+          "kind": "fn",
+          "line": 1864,
+          "name": "receipt_at"
+        },
+        {
+          "kind": "fn",
+          "line": 1875,
+          "name": "a_stale_second_receipt_does_not_change_a_recent_quorum_gate_result"
+        },
+        {
+          "kind": "fn",
+          "line": 1918,
+          "name": "equivocation_proofs_count_only_under_the_currently_pinned_key"
+        },
+        {
+          "kind": "fn",
+          "line": 1955,
           "name": "an_over_limit_subject_advance_is_refused_and_persisted_state_is_unchanged"
         },
         {
           "kind": "fn",
-          "line": 1848,
+          "line": 1978,
           "name": "a_full_proof_store_refuses_before_publishing_and_stays_readable"
         },
         {
           "kind": "fn",
-          "line": 1890,
+          "line": 2020,
           "name": "concurrent_first_run_key_creation_yields_one_key"
         }
       ],
@@ -135194,7 +135234,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1801984,
+      "bytes": 1802422,
       "group": "docs",
       "headings": [
         {
@@ -135624,9 +135664,9 @@
         "design",
         "release"
       ],
-      "lines": 27311,
+      "lines": 27313,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "66b5c34734e8c06f8fad495e159172852bb303e71a9316bc47a4f4f26a04e084",
+      "sha256": "65ea079b7a05192ee692065cadf016a4101cb94c10bc9db5ae7df679547892d0",
       "symbols": [],
       "title": "Decision Log"
     },

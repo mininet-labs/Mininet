@@ -69,7 +69,9 @@ mod witness_state;
 
 use mini_crypto::{encoding, Multihash};
 
-pub use assurance::{assess_kel_assurance, KelAssurance, WitnessEvidence};
+pub use assurance::{
+    assess_kel_assurance, KelAssurance, WitnessEvidence, RECEIPT_FUTURE_SKEW_EPOCHS,
+};
 pub use assurance_policy::{
     evaluate_assurance_gate, AssurancePolicy, GateAction, GateDecision, GateRefusal,
     GateRefusalReason, VerifierState,
