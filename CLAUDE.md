@@ -141,12 +141,16 @@ what's activated vs. staged vs. founder-only),
 - `mini-presence` / `mini-uniqueness` — co-presence attestation / personhood
   signal fusion (Sybil resistance = THE open question, roadmap #18).
 - `mini-chain` — BFT finality verification, equal weight per identity root.
-  `mini-settlement` — offline payment claims, M1/M2/M3 (D-0055).
-  `mini-execution` — chain-backed `CanonicalLedgerView` tying the two
-  together (D-0061, closes #40). `mini-consensus` (D-0200+, #114) implements
-  networked multi-round consensus as a library, and `mini-chain-node` (D-0600) is
-  a runnable **follower** (not a validator): no validator binary, key custody
-  or live network exists yet.
+  `mini-settlement` — after R3 (D-0710–D-0714) only the shielded vocabulary
+  (`SettlementRef`, `FinalityView`, `reconcile_images`, `credit_permit`/
+  `credit_journal`); the transparent `PaymentClaim`/V2 path is deleted, and
+  M1/M2/M3 (D-0055) are now enforced over key images. `mini-execution` is
+  shielded-only: it asks a `ClaimVerifier` (fail closed) and the verifier
+  runs in a separate `mini-claim-verify` process, so no value crate is linked
+  into the node. `mini-consensus` (D-0200+, #114) implements networked
+  multi-round consensus as a library, including an opt-in identity-gated
+  `mesh` (D-0730); `mini-chain-node` (D-0600) is a runnable **follower** (not
+  a validator): no validator binary, key custody or live network exists yet.
 - `mini-value` — stealth addresses, ring signatures, Bulletproofs (D-0036
   prototypes). `mini-bounty` composes them for anonymous dev bounties.
 - `mini-treasury` — FROST threshold custody; real DKG + resharing now
