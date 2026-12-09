@@ -1,11 +1,10 @@
 //! [`LedgerChain`]: the one thing this crate exists to guarantee — a
 //! [`LedgerState`] only ever advances behind a real, verified quorum
 //! certificate ([`mini_chain::verify_finality`]). Nothing in this module
-//! can apply a block's claims without first proving that block is final;
+//! can apply a block's spends without first proving that block is final;
 //! there is no "preview" or "tentative apply" path, on purpose (M2:
-//! offline/local acceptance is a *risk decision* elsewhere in this tree
-//! — `mini_settlement::evaluate_local_acceptance` — never something this
-//! crate, the canonical-truth layer, blurs with finality).
+//! offline/local acceptance is a *risk decision* for a wallet, never
+//! something this crate, the canonical-truth layer, blurs with finality).
 
 use mini_chain::{verify_finality, BlockHeader, QuorumCertificate, ValidatorOracle, ValidatorSet};
 use mini_economy::Amount;
@@ -46,34 +45,6 @@ impl LedgerChain {
             tip_hash: [0u8; 32],
             state: LedgerState::with_network_and_genesis_supply(network_id, genesis_circulating),
         }
-    }
-
-    /// Start from a fully allocated transparent Tier-0 genesis balance set.
-    pub fn genesis_with_balances(
-        genesis_circulating: Amount,
-        allocations: Vec<(Vec<u8>, Amount)>,
-    ) -> Result<Self> {
-        Self::genesis_with_network_balances(
-            mini_settlement::MININET_NETWORK_ID,
-            genesis_circulating,
-            allocations,
-        )
-    }
-
-    pub fn genesis_with_network_balances(
-        network_id: [u8; 32],
-        genesis_circulating: Amount,
-        allocations: Vec<(Vec<u8>, Amount)>,
-    ) -> Result<Self> {
-        Ok(LedgerChain {
-            height: 0,
-            tip_hash: [0u8; 32],
-            state: LedgerState::with_network_and_genesis_balances(
-                network_id,
-                genesis_circulating,
-                allocations,
-            )?,
-        })
     }
 
     pub fn genesis_with_shielded_allocations(
@@ -132,7 +103,6 @@ impl LedgerChain {
         }
         state.verify_shielded_claims(claim_verifier)?;
         state.verify_supply_conservation()?;
-        state.verify_balance_map_total()?;
         verify_finality(qc, validators, oracle)?;
         if header.height == 0
             || header.timestamp_ms != header.height
@@ -200,8 +170,8 @@ impl LedgerChain {
     ) -> Result<[u8; 32]> {
         // Reject attacker-controlled oversized or substituted bodies before
         // spending work on quorum-signature verification.
-        if body.claims.len() > crate::MAX_CLAIMS_PER_BLOCK {
-            return Err(ExecutionError::TooManyClaims);
+        if body.mints.len() > crate::MAX_MINTS_PER_BLOCK {
+            return Err(ExecutionError::TooManyMints);
         }
         if body.monetary_epochs.len() > crate::MAX_MONETARY_EPOCHS_PER_BLOCK {
             return Err(ExecutionError::TooManyMonetaryEpochs);

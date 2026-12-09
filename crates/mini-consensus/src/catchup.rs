@@ -44,10 +44,10 @@ use crate::wire::{decode_body, decode_header, encode_body, encode_header, put_by
 /// single block is verified.
 pub const MAX_CATCHUP_BLOCKS: usize = 1024;
 
-const DOMAIN: &[u8] = b"mini-consensus/catchup/v3";
+const DOMAIN: &[u8] = b"mini-consensus/catchup/v4";
 const TAG_REQUEST: u8 = 0;
 const TAG_RESPONSE: u8 = 1;
-const FINALIZED_BLOCK_DOMAIN: &[u8] = b"mini-consensus/finalized-block/v3";
+const FINALIZED_BLOCK_DOMAIN: &[u8] = b"mini-consensus/finalized-block/v4";
 
 /// One already-finalized block: everything
 /// [`mini_execution::LedgerChain::apply_finalized_block`] needs to
@@ -233,7 +233,6 @@ mod tests {
     use super::*;
     use did_mini::{Capabilities, Controller};
     use mini_chain::{sign_vote, VoteKind};
-    use mini_settlement::sign_claim;
 
     fn header(height: u64) -> BlockHeader {
         let root = Controller::incept_single_from_seeds(&[1u8; 32], &[2u8; 32]).unwrap();
@@ -248,9 +247,19 @@ mod tests {
     }
 
     fn body() -> SettlementBlockBody {
-        let payer = mini_crypto::SigningKey::from_seed(&[9u8; 32]);
-        let claim = sign_claim(&payer, b"payee", 100, 0, 10_000, b"chain", 0).unwrap();
-        SettlementBlockBody::new(vec![claim])
+        // Serialization-only fixture: spends and a mint, never executed here.
+        SettlementBlockBody::new()
+            .with_nullifiers(vec![
+                mini_execution::NullifierRecord::new(vec![0x11; 32], [0xa1; 32]),
+                mini_execution::NullifierRecord::new(vec![0x22; 32], [0xa1; 32]),
+            ])
+            .with_mints(vec![mini_execution::ShieldedMint {
+                output: mini_execution::ShieldedOutput {
+                    public_key: vec![0x33; 32],
+                    amount_commitment: vec![0x44; 32],
+                },
+                amount_micro: 123,
+            }])
     }
 
     fn qc(height: u64) -> QuorumCertificate {
@@ -343,8 +352,8 @@ mod tests {
     fn the_previous_catchup_and_archive_versions_are_rejected() {
         let mut request = CatchupRequest { from_height: 42 }.to_wire_bytes();
         let version = DOMAIN.len() - 1;
-        assert_eq!(request[version], b'3');
-        request[version] = b'2';
+        assert_eq!(request[version], b'4');
+        request[version] = b'3';
         assert_eq!(
             CatchupRequest::from_wire_bytes(&request).unwrap_err(),
             ConsensusError::Malformed
@@ -357,8 +366,8 @@ mod tests {
         };
         let mut archive_bytes = finalized.to_wire_bytes().unwrap();
         let archive_version = FINALIZED_BLOCK_DOMAIN.len() - 1;
-        assert_eq!(archive_bytes[archive_version], b'3');
-        archive_bytes[archive_version] = b'2';
+        assert_eq!(archive_bytes[archive_version], b'4');
+        archive_bytes[archive_version] = b'3';
         assert_eq!(
             FinalizedBlock::from_wire_bytes(&archive_bytes).unwrap_err(),
             ConsensusError::Malformed

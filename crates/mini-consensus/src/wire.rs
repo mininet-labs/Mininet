@@ -19,21 +19,19 @@ use mini_chain::{BlockHeader, Vote};
 use mini_crypto::{Signature, SignatureSuite};
 use mini_economy::ScalableEpochPlan;
 use mini_execution::{
-    NullifierRecord, SettlementBlockBody, ShieldedMint, ShieldedOutput, MAX_CLAIMS_PER_BLOCK,
-    MAX_MINTS_PER_BLOCK, MAX_MONETARY_EPOCHS_PER_BLOCK, MAX_NULLIFIERS_PER_BLOCK,
+    NullifierRecord, SettlementBlockBody, ShieldedMint, ShieldedOutput, MAX_MINTS_PER_BLOCK, MAX_MONETARY_EPOCHS_PER_BLOCK, MAX_NULLIFIERS_PER_BLOCK,
 };
-use mini_settlement::PaymentClaim;
 
 use crate::error::{ConsensusError, Result};
 
 /// Domain tag: bump the version to evolve the format without ever letting a
 /// v1 message be mistaken for a later one.
-const DOMAIN: &[u8] = b"mini-consensus/msg/v4";
+const DOMAIN: &[u8] = b"mini-consensus/msg/v5";
 
 /// Domain tag for the bytes a proposer signs — distinct from the message
 /// framing tag so a proposal signature can never be confused with any other
 /// signed object in this tree.
-const PROPOSAL_SIGN_DOMAIN: &[u8] = b"mini-consensus/proposal/v4";
+const PROPOSAL_SIGN_DOMAIN: &[u8] = b"mini-consensus/proposal/v5";
 
 /// Hard cap on device signatures in one proposal. Mirrors
 /// `did_mini::MAX_SIGNATURES` (F-10) rather than restating a smaller
@@ -303,18 +301,6 @@ pub(crate) fn decode_header(r: &mut Reader<'_>) -> Result<BlockHeader> {
 }
 
 pub(crate) fn encode_body(w: &mut Vec<u8>, b: &SettlementBlockBody) {
-    w.extend_from_slice(&(b.claims.len() as u32).to_be_bytes());
-    for c in &b.claims {
-        w.extend_from_slice(&c.network_id);
-        put_bytes(w, &c.payer);
-        put_bytes(w, &c.payee);
-        w.extend_from_slice(&c.amount_micro.to_be_bytes());
-        w.extend_from_slice(&c.sequence.to_be_bytes());
-        w.extend_from_slice(&c.valid_until_ms.to_be_bytes());
-        put_bytes(w, &c.last_known_chain);
-        w.push(c.signature.suite().tag());
-        w.extend_from_slice(&c.signature.to_bytes());
-    }
     w.extend_from_slice(&(b.nullifiers.len() as u32).to_be_bytes());
     for record in &b.nullifiers {
         put_bytes(w, &record.key_image);
@@ -333,39 +319,6 @@ pub(crate) fn encode_body(w: &mut Vec<u8>, b: &SettlementBlockBody) {
 }
 
 pub(crate) fn decode_body(r: &mut Reader<'_>) -> Result<SettlementBlockBody> {
-    let count = r.u32()? as usize;
-    if count > MAX_CLAIMS_PER_BLOCK {
-        return Err(ConsensusError::TooLarge);
-    }
-    // `count` is bounded above, but it is still attacker-supplied: reserve
-    // only a modest amount up front and let the Vec grow, so a lone frame
-    // claiming the maximum cannot force a large speculative allocation before
-    // the (much smaller) real bytes are even read.
-    let mut claims = Vec::with_capacity(count.min(64));
-    for _ in 0..count {
-        let mut network_id = [0u8; 32];
-        network_id.copy_from_slice(r.take(32)?);
-        let payer = r.bytes(MAX_OPAQUE_FIELD_BYTES)?.to_vec();
-        let payee = r.bytes(MAX_OPAQUE_FIELD_BYTES)?.to_vec();
-        let amount_micro = r.u64()?;
-        let sequence = r.u64()?;
-        let valid_until_ms = r.u64()?;
-        let last_known_chain = r.bytes(MAX_OPAQUE_FIELD_BYTES)?.to_vec();
-        let suite = SignatureSuite::from_tag(r.u8()?).map_err(|_| ConsensusError::Malformed)?;
-        let sig_bytes = r.take(suite.signature_len())?;
-        let signature =
-            Signature::from_suite_bytes(suite, sig_bytes).map_err(|_| ConsensusError::Malformed)?;
-        claims.push(PaymentClaim {
-            network_id,
-            payer,
-            payee,
-            amount_micro,
-            sequence,
-            valid_until_ms,
-            last_known_chain,
-            signature,
-        });
-    }
     let nullifier_count = r.u32()? as usize;
     if nullifier_count > MAX_NULLIFIERS_PER_BLOCK {
         return Err(ConsensusError::TooLarge);
@@ -405,7 +358,7 @@ pub(crate) fn decode_body(r: &mut Reader<'_>) -> Result<SettlementBlockBody> {
             amount_micro,
         });
     }
-    Ok(SettlementBlockBody::new(claims)
+    Ok(SettlementBlockBody::new()
         .with_nullifiers(nullifiers)
         .with_monetary_epochs(monetary_epochs)
         .with_mints(mints))
@@ -513,7 +466,6 @@ mod tests {
     use did_mini::{Capabilities, Controller};
     use mini_chain::{sign_vote, VoteKind};
     use mini_crypto::SigningKey;
-    use mini_settlement::sign_claim;
 
     fn monetary_plan() -> ScalableEpochPlan {
         mini_economy::plan_scalable_epoch(
@@ -549,10 +501,19 @@ mod tests {
     }
 
     fn body() -> SettlementBlockBody {
-        let payer = SigningKey::from_seed(&[9u8; 32]);
-        let c1 = sign_claim(&payer, b"payee-one", 500, 0, 10_000, b"chain-1", 0).unwrap();
-        let c2 = sign_claim(&payer, b"payee-two", 750, 1, 10_000, b"chain-1", 0).unwrap();
-        SettlementBlockBody::new(vec![c1, c2])
+        // Serialization-only fixture: spends and a mint, never executed here.
+        SettlementBlockBody::new()
+            .with_nullifiers(vec![
+                mini_execution::NullifierRecord::new(vec![0x11; 32], [0xa1; 32]),
+                mini_execution::NullifierRecord::new(vec![0x22; 32], [0xa1; 32]),
+            ])
+            .with_mints(vec![mini_execution::ShieldedMint {
+                output: mini_execution::ShieldedOutput {
+                    public_key: vec![0x33; 32],
+                    amount_commitment: vec![0x44; 32],
+                },
+                amount_micro: 123,
+            }])
     }
 
     /// A proposer identity: root + `VOTE`-capable delegated device.
@@ -601,17 +562,17 @@ mod tests {
         // a body with shielded records decoded to a *different* body whose
         // hash no longer matched the header: shielded spends could not cross
         // networked consensus at all.
-        let shielded = body()
+        let shielded = SettlementBlockBody::new()
             .with_nullifiers(vec![
-                NullifierRecord::new(vec![0x11; 32], [0xa1; 32]),
-                NullifierRecord::new(vec![0x22; 32], [0xa1; 32]),
+                NullifierRecord::new(vec![0x51; 32], [0xb1; 32]),
+                NullifierRecord::new(vec![0x52; 32], [0xb1; 32]),
             ])
             .with_mints(vec![ShieldedMint {
                 output: ShieldedOutput {
-                    public_key: vec![0x33; 32],
-                    amount_commitment: vec![0x44; 32],
+                    public_key: vec![0x53; 32],
+                    amount_commitment: vec![0x54; 32],
                 },
-                amount_micro: 123,
+                amount_micro: 321,
             }]);
         let original = signed(0, -1, header(), shielded.clone());
         let bytes = ConsensusMessage::Proposal(original.clone()).to_wire_bytes();
@@ -628,14 +589,12 @@ mod tests {
     #[test]
     fn an_oversized_nullifier_or_mint_count_is_refused_before_allocation() {
         let mut w = Vec::new();
-        w.extend_from_slice(&0u32.to_be_bytes()); // claims
         w.extend_from_slice(&((MAX_NULLIFIERS_PER_BLOCK as u32) + 1).to_be_bytes());
         assert_eq!(
             decode_body(&mut Reader::new(&w)).unwrap_err(),
             ConsensusError::TooLarge
         );
         let mut w = Vec::new();
-        w.extend_from_slice(&0u32.to_be_bytes());
         w.extend_from_slice(&0u32.to_be_bytes()); // nullifiers
         w.extend_from_slice(&0u32.to_be_bytes()); // epochs
         w.extend_from_slice(&((MAX_MINTS_PER_BLOCK as u32) + 1).to_be_bytes());
@@ -670,7 +629,7 @@ mod tests {
 
     #[test]
     fn an_empty_body_proposal_round_trips() {
-        let original = signed(0, -1, header(), SettlementBlockBody::new(vec![]));
+        let original = signed(0, -1, header(), SettlementBlockBody::default());
         let bytes = ConsensusMessage::Proposal(original.clone()).to_wire_bytes();
         let ConsensusMessage::Proposal(p) = ConsensusMessage::from_wire_bytes(&bytes).unwrap()
         else {
@@ -681,7 +640,7 @@ mod tests {
 
     #[test]
     fn a_monetary_epoch_round_trips_without_losing_any_issuance_field() {
-        let body = SettlementBlockBody::new(vec![]).with_monetary_epochs(vec![monetary_plan()]);
+        let body = SettlementBlockBody::default().with_monetary_epochs(vec![monetary_plan()]);
         let mut header = header();
         header.body_root = body.hash();
         let original = signed(0, -1, header, body);
@@ -708,12 +667,12 @@ mod tests {
         tampered.round = 3;
         assert!(verify_proposal(&tampered, &root.kel(), &device.kel()).is_err());
 
-        // The state root alone does not bind claims that execution drops (for
-        // example an invalid signature). The proposal transcript must bind
-        // the exact body so an intermediary cannot add/remove such claims
+        // The state root alone does not bind spends that execution drops (for
+        // example a losing double spend). The proposal transcript must bind
+        // the exact body so an intermediary cannot add/remove such records
         // while preserving the signed header.
         let mut tampered_body = p.clone();
-        tampered_body.body.claims[0].amount_micro += 1;
+        tampered_body.body.mints[0].amount_micro += 1;
         assert!(verify_proposal(&tampered_body, &root.kel(), &device.kel()).is_err());
 
         // A different validator's KELs must not verify this proposal.
@@ -756,7 +715,7 @@ mod tests {
     #[test]
     fn trailing_bytes_are_rejected() {
         let mut bytes =
-            ConsensusMessage::Proposal(signed(0, -1, header(), SettlementBlockBody::new(vec![])))
+            ConsensusMessage::Proposal(signed(0, -1, header(), SettlementBlockBody::default()))
                 .to_wire_bytes();
         bytes.push(0xFF);
         assert_eq!(
@@ -769,8 +728,8 @@ mod tests {
     fn the_previous_message_version_without_shielded_records_is_rejected() {
         let mut bytes = ConsensusMessage::Proposal(signed(0, -1, header(), body())).to_wire_bytes();
         let version = DOMAIN.len() - 1;
-        assert_eq!(bytes[version], b'4');
-        bytes[version] = b'3';
+        assert_eq!(bytes[version], b'5');
+        bytes[version] = b'4';
         assert_eq!(
             ConsensusMessage::from_wire_bytes(&bytes).unwrap_err(),
             ConsensusError::Malformed
@@ -780,7 +739,7 @@ mod tests {
     #[test]
     fn an_absurd_claim_count_is_rejected_on_the_bound() {
         let mut bytes =
-            ConsensusMessage::Proposal(signed(0, -1, header(), SettlementBlockBody::new(vec![])))
+            ConsensusMessage::Proposal(signed(0, -1, header(), SettlementBlockBody::default()))
                 .to_wire_bytes();
         // Layout after the (empty) body is the trailing signature block: a
         // single-key device signs with exactly one IndexedSig, so the tail is
