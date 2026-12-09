@@ -3673,6 +3673,18 @@ hosts are not authenticated, sizes and timing are visible, and nothing is audite
   (every deployed primitive and its quantum exposure; ML-DSA-65 exists in `mini-crypto` but is not activated in any
   identity; the bearer handshake is classical with no negotiation). `crates/mini-cli/tests/pilot_journey.rs` drives
   the real binary; contact, message, block and recovery commands do not exist and are asserted as gaps.
+
+## Pilot milestone 2: process tests, blocklist command, admission analysis (D-0763, D-0764, D-0765)
+
+- **Conflicting spends over real processes (D-0763).** `conflicting_spend_processes.rs` and
+  `follower_convergence_processes.rs`: the real devnet, follower and claim-verify binaries; two conflicting V3 spends of one
+  output (the first owns the key image for every follower), followers through different peers, a killed-and-revived
+  follower, evidence in different orders, a no-quorum peer, a missing verifier. The wallet-journal half is still in-process only.
+- **`mini safety block|unblock|list` (D-0764).** A viewer-local blocklist, persisted and process-tested. Nothing
+  consults it yet. Contact-grant exchange, private messages, pseudonymous posts and key recovery from the CLI remain
+  gaps with documented design reasons.
+- **Validator admission and checkpoint trust (D-0765).** Analysis only, with options and Founder questions;
+  nothing implemented.
 ## R9 close-out: assurance gate and false-attestation consequence (D-0740)
 
 `did-mini::AssurancePolicy` is an opt-in, fail-closed gate over `KelAssurance`; `mini-forge`'s

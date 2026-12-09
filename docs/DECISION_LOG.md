@@ -27410,6 +27410,66 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** Close the journey gaps (contact grant, message, block, key recovery from the CLI; a pseudonymous post path); an independent review of the inventory and of a hybrid handshake design; Founder questions listed in the pull request.
 
 **Supersedes / superseded by:** extends D-0700 and D-0720; supersedes nothing.
+
+### D-0763 — Conflicting-spend and follower-convergence tests over real processes (devnet, followers, claim-verify) on the shielded-only stack  ·  *Accepted for implementation; test evidence only; not audited*
+
+**Date:** 2026-12-09 · **Refs:** D-0600 (follower), D-0710 (process verifier), D-0760, roadmap R3 and R5, [#92](../../issues/92).
+
+**Decision:** Add `crates/mini-chain-node/tests/conflicting_spend_processes.rs` and `follower_convergence_processes.rs`, driving the real `mini-chain-devnet`, `mini-chain-node` and `mini-claim-verify` binaries as separate processes over loopback TCP. Using the `mini-claim-verify fixture` claims (`A` and `C` spend the same genesis output to different recipients, `B` spends another; the plan finalizes `A` in block 1): two followers fed through different serving peers give the identical `status --key-image` answer, naming `A` and never `C`, with identical state commitment, nullifier count and pool total; a follower process killed mid-watch leaves a head a fresh process re-verifies with the same answer; evidence delivered in different orders (the loser's claim first, then `A`, then `B`; or all at once with the loser last) leaves the follower pending, never final and never `C`, until the blocks verify, then identical; a peer certified by no pinned quorum leaves both claims pending at height 0; a missing verifier binary never lets a follower advance. The convergence file also covers followers through different peers and orders, a killed follower and a no-quorum peer on a chain without spends.
+
+**Reason:** Deliverable E asked for the conflicting-spend scenario over real processes. It could not be driven on the pre-R3 tree (transparent-only devnet whose genesis funds nobody, no shielded verifier, no claim-verify process); the R3 stack made it possible.
+
+**Constitutional impact:** P1 and Directive 16 (no value edge: the tests reach the value-side verifier only as a separate process, as the node does), V1 (the pinned quorum is the only finality rule exercised), Directive 14. No Tier-F row is touched.
+
+**Implementation status:** Six process-level tests passing (four conflicting-spend, two convergence); clippy clean on `mini-chain-node`.
+
+**Not built, and what this does not prove:** Both conflicting claims are never proposed in competing blocks: with an honest quorum one body finalizes and a conflicting body is refused wholesale (tested in `process_verifier.rs` and in-process in D-0760). The wallet-journal half (a recipient's `Pending` then `RejectedFinal`) is **still in-process only**: `mini-v3-wallet` runs on a simulated local ledger not connected to any follower, so no process-level wallet reads these followers. A hung verifier is covered by the existing library and binary tests (30 s default timeout), not re-run here. Loopback on one machine, public deterministic devnet seeds. Not a deployed-network claim.
+
+**Failure point:** A reader could take the tests as showing two competing quorums resolving a fork. They show one honest quorum, with the conflicting claim's key image owned by the first spend for every follower, under varied peers, restarts and evidence orders.
+
+**Required follow-up:** Connect a process-level wallet to a follower so the journal states are driven over processes; a Byzantine-quorum equivocation run.
+
+**Supersedes / superseded by:** extends D-0600, D-0710 and D-0760; supersedes nothing.
+
+### D-0764 — `mini safety block | unblock | list`: a viewer-local blocklist command; the other journey gaps are recorded with their design reasons, not faked  ·  *Accepted for implementation; local only; not wired to any inbox or feed*
+
+**Date:** 2026-12-09 · **Refs:** D-0761, D-0762, Constitution principles 7 and 10, `mini-safety`.
+
+**Decision:** Add `mini safety block DID [--reason TEXT] | unblock DID | list`, a thin wiring of the existing `mini-safety::SafetyProfile` (typed block and unblock requests), persisted as `<home>/safety.lines` through `mini-durable`'s atomic replace, with `--json` refused cleanly like the other commands without JSON support. `mini-cli` gains one dependency, `mini-safety`, which itself depends only on `did-mini`. Four journey steps are deliberately **not** wired and are documented with their reasons in `docs/design/pilot-three-phone-journey.md`: contact grant exchange (no decided carrier between two homes), private message exchange (the conversation-key distribution protocol does not exist; `mini-messaging` says so), pseudonymous post (no persisted per-scope device delegation or KEL for a pseudonym), and recovery or device revoke (the CLI identity file stores only the original seeds and cannot represent a rotated identity). The journey test keeps asserting each of these as a gap and gains a positive test for the blocklist.
+
+**Reason:** The wiring that needs no new protocol or persistence format was done; the rest each need a design decision the repository has not made, and implementing them would be inventing a protocol (Directive 14).
+
+**Constitutional impact:** Principles 7 and 10 and P1: a block changes only what this device renders and never network access; no value crate is linked (`cargo tree` check). Directive 16: the scope limits are stated in the command's own output and docs. No Tier-F row is touched.
+
+**Implementation status:** One new process-level test (real binary, separate processes) and the updated gap test, passing.
+
+**Not built, and what this does not prove:** The blocklist is not consulted by any command (there is no feed, inbox or message command), does not revoke any grant and sends nothing to the blocked party, so "after block, delivery is refused and the sender sees a degraded signal" is **not** achieved. `mini-inbox-policy` is still not wired into any networked runtime.
+
+**Failure point:** A user could read "blocked" as "cannot reach me". The command's output says nothing was sent and the list is local.
+
+**Required follow-up:** Founder decisions on the contact-grant carrier, the conversation-key protocol and the persisted format for scoped personas and full KELs; then the four deferred steps.
+
+**Supersedes / superseded by:** extends D-0762; supersedes nothing.
+
+### D-0765 — Validator admission and checkpoint trust analysis (documentation only; open questions recorded, no policy decided)  ·  *Accepted; analysis; no implementation*
+
+**Date:** 2026-12-09 · **Refs:** D-0207, D-0460, D-0600, D-0730, `docs/INVARIANTS.md` (the identity-root limitation, V1, P1, P2, M3).
+
+**Decision:** Record `docs/design/validator-admission-and-checkpoint-trust.md`: what a fresh client trusts today (a pinned validator set, its KELs and a chosen genesis, with every certificate and state commitment re-verified locally), what is missing for a client returning after a long absence (epochs and authenticated set transitions, checkpoints, a weak-subjectivity bound, KEL freshness, peer selection, an external anchor for the head), the Byzantine-weight and timing assumptions behind each claim (quoted where stated and marked unstated where not), the capture-of-electorate risk under equal weight per identity root, three options with trade-offs (pinned genesis plus signed checkpoints, social checkpoint, set transitions through QC-finalized blocks), a sequencing recommendation, and six Founder questions.
+
+**Reason:** The case study named validator admission and checkpoint trust as the pilot's weakest assumption. The repository states pieces of it across crate docs but nowhere in one place.
+
+**Constitutional impact:** V1 and P1 (equal weight per root; no balance, stake or payment in any admission rule), P2 and the INVARIANTS temporary limitation (identity root is not a verified human; no text here reads as one human one vote), M3 (the freshness gap is named, not closed). Directive 16. No Tier-F row is touched or weakened.
+
+**Implementation status:** Documentation only.
+
+**Not built, and what this does not prove:** Nothing is implemented. No adversary is modelled and no network measured. The synchrony model and the Byzantine bound in terms of identity roots are not stated anywhere in the repository and the document says so.
+
+**Failure point:** A reader could treat the recommendation as a decision. It is a sequencing recommendation for the Founder; any set-transition mechanism is Tier-F territory and needs the lawful amendment path and its own Decision.
+
+**Required follow-up:** The Founder's answers to the six questions in the document; a reviewed design for set transitions if Option 3 is chosen.
+
+**Supersedes / superseded by:** extends D-0730 and D-0460; supersedes nothing.
 ### D-0714 — Trim `mini-settlement` to the shielded vocabulary; re-point M1, M2 and M3 Enforced-by cells (R3 stage 4: root)  ·  *Accepted for implementation (under D-0710, Founder direction 2026-12-09); unaudited; real value NO-GO*
 
 **Decision:** (1) `mini-settlement` loses `PaymentClaim`, `PaymentClaimV2`, `ChainAnchorV2`, their signing, verification, digest and wire functions, `reconcile`, `reconcile_v2`, `evaluate_local_acceptance*`, `LocalAcceptancePolicy`, `CanonicalLedgerView`, `InMemoryLedgerView`, `ClaimWatcher` and `InMemoryClaimWatcher`, and the transparent offline-outage test. It keeps `SettlementState`, `WalletLabel`, `CanonicalRejection` (reduced to `WrongNetwork`, the only reason the shielded path can know), `SettlementError` (reduced to `MalformedReference` and `IncompleteFinality`), `MININET_NETWORK_ID`, `SettlementRef`/`FinalityView`/`reconcile_images`/`InMemoryFinalityView`, and `credit_permit`/`credit_journal`. (2) `docs/INVARIANTS.md` rows M1, M2 and M3: **rule text unchanged, Enforced-by cells re-pointed** at the shielded enforcement and the tests that fail without it. (3) Roadmap R3 is marked `done`; the README summary, STATUS and the design document are updated; D-0710 carries the final per-crate account.

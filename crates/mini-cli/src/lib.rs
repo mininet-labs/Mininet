@@ -68,6 +68,7 @@ mod release;
 mod remote;
 mod repo;
 mod resident;
+mod safety;
 mod search;
 mod seed;
 mod selftest;

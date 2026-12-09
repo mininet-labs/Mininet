@@ -6,7 +6,8 @@
 //! identity across processes, a published post through the intake bridge, and
 //! the fact that no secret leaks into the store. What the CLI does NOT have is
 //! recorded as asserted gaps (below) rather than faked: there is no contact
-//! grant, private message, block-sender or key-recovery subcommand. See
+//! grant, private message, pseudonymous post or key-recovery subcommand. A
+//! viewer-local `safety block` list exists (and nothing consults it yet). See
 //! `docs/design/pilot-three-phone-journey.md`.
 
 use std::fs;
@@ -174,6 +175,35 @@ fn a_published_post_reaches_the_store_and_no_secret_does() {
 }
 
 #[test]
+fn a_viewer_local_blocklist_persists_across_processes_and_is_honest_about_scope() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("home");
+    let home = home.to_str().unwrap();
+    // Any well-formed did:mini identifier can be blocked; take a real one.
+    let other = dir.path().join("other");
+    let target = did_in(&ok(&[
+        "--home",
+        other.to_str().unwrap(),
+        "identity",
+        "init",
+    ]));
+    let blocked = ok(&[
+        "--home", home, "safety", "block", &target, "--reason", "spam",
+    ]);
+    assert!(blocked.contains("blocked") && blocked.contains("nothing was sent"));
+    // A fresh process sees it; blocking twice is reported, not an error.
+    let listed = ok(&["--home", home, "safety", "list"]);
+    assert!(listed.contains("blocked=1") && listed.contains(&target));
+    assert!(ok(&["--home", home, "safety", "block", &target]).contains("already blocked"));
+    assert!(ok(&["--home", home, "safety", "unblock", &target]).contains("unblocked"));
+    assert!(ok(&["--home", home, "safety", "list"]).contains("blocked=0"));
+    // Bad input and the --json flag are refused cleanly.
+    assert!(!fails(&["--home", home, "safety", "block", "not-a-did"]).is_empty());
+    let json = fails(&["--json", "--home", home, "safety", "list"]);
+    assert!(json.contains("--json is not yet supported"), "{json}");
+}
+
+#[test]
 fn losing_the_device_loses_the_identity_there_is_no_cli_recovery_yet() {
     // ASSERTED GAP, not a feature: `did-mini` has `recover_from_kel` as a
     // library call, but no `mini` subcommand reaches it. A user who loses the
@@ -189,7 +219,7 @@ fn losing_the_device_loses_the_identity_there_is_no_cli_recovery_yet() {
     assert!(!fails(&["--home", home, "identity", "show"]).is_empty());
     let reborn = did_in(&ok(&["--home", home, "identity", "init"]));
     assert_ne!(reborn, did, "recovery is not possible from the CLI today");
-    for missing in ["recover", "contact", "message", "block", "post"] {
+    for missing in ["recover", "contact", "message", "post"] {
         let out = fails(&["--home", home, missing]);
         assert!(
             out.to_lowercase().contains("unknown") || out.to_lowercase().contains("usage"),

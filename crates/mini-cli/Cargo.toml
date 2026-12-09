@@ -47,6 +47,7 @@ mini-intake-types = { path = "../mini-intake-types" }
 mini-keystone = { path = "../mini-keystone" }
 mini-media = { path = "../mini-media" }
 mini-objects = { path = "../mini-objects" }
+mini-safety = { path = "../mini-safety" }
 mini-presence = { path = "../mini-presence" }
 # Only for the Capability/ResourceLimits request types and the
 # ExecutionRequest/ExecutionResult wire framing `mini build run` speaks to

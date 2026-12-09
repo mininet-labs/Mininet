@@ -180,6 +180,10 @@ fn dispatch(home: &Path, store_path: &Path, mut args: Vec<String>, json: bool) -
             reject_json(json, "intake")?;
             dispatch_intake(home, store_path, args)
         }
+        "safety" => {
+            reject_json(json, "safety")?;
+            crate::safety::dispatch(home, args)
+        }
         "search" => dispatch_search(home, args, json),
         "build" => dispatch_build(args, json),
         "release" => dispatch_release(home, store_path, args, json),
