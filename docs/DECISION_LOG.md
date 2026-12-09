@@ -27411,25 +27411,25 @@ retirement; fuzz targets; a multiprocess partition test.
 
 **Supersedes / superseded by:** extends D-0700 and D-0720; supersedes nothing.
 
-### D-0763 — Real-process follower convergence tests; a conflicting-spend run over processes is recorded as not drivable on the pre-R3 tree  ·  *Accepted for implementation; test evidence only; superseded in scope when the R3 stack lands*
+### D-0763 — Conflicting-spend and follower-convergence tests over real processes (devnet, followers, claim-verify) on the shielded-only stack  ·  *Accepted for implementation; test evidence only; not audited*
 
-**Date:** 2026-12-09 · **Refs:** D-0600 (follower), D-0760, roadmap R3 and R5, [#92](../../issues/92).
+**Date:** 2026-12-09 · **Refs:** D-0600 (follower), D-0710 (process verifier), D-0760, roadmap R3 and R5, [#92](../../issues/92).
 
-**Decision:** Add `crates/mini-chain-node/tests/follower_convergence_processes.rs`, driving the real `mini-chain-devnet` and `mini-chain-node` binaries as separate processes over loopback TCP: followers through different serving peers and in a different delivery order (a short chain first, then the full one) reach the identical verified head and state commitment; a follower process killed mid-watch leaves a head a fresh process re-verifies, with the same state; a peer certified by no pinned quorum leaves every follower at height 0. The file's header states exactly why a conflicting-spend run is not driven on this tree: the devnet producer builds only transparent bodies and its genesis funds nobody, so no claim ever finalizes; the follower binary installs no shielded claim verifier; no standalone claim-verify binary exists; `mini-v3-wallet` runs on a simulated ledger; and a funded genesis would change the archive-backed follower's trust model.
+**Decision:** Add `crates/mini-chain-node/tests/conflicting_spend_processes.rs` and `follower_convergence_processes.rs`, driving the real `mini-chain-devnet`, `mini-chain-node` and `mini-claim-verify` binaries as separate processes over loopback TCP. Using the `mini-claim-verify fixture` claims (`A` and `C` spend the same genesis output to different recipients, `B` spends another; the plan finalizes `A` in block 1): two followers fed through different serving peers give the identical `status --key-image` answer, naming `A` and never `C`, with identical state commitment, nullifier count and pool total; a follower process killed mid-watch leaves a head a fresh process re-verifies with the same answer; evidence delivered in different orders (the loser's claim first, then `A`, then `B`; or all at once with the loser last) leaves the follower pending, never final and never `C`, until the blocks verify, then identical; a peer certified by no pinned quorum leaves both claims pending at height 0; a missing verifier binary never lets a follower advance. The convergence file also covers followers through different peers and orders, a killed follower and a no-quorum peer on a chain without spends.
 
-**Reason:** Deliverable E asked for the conflicting-spend run over real processes. An attempt with a conflicting same-slot transparent pair was made and abandoned for the reasons above, and the dev-only flag it needed was reverted rather than left unused.
+**Reason:** Deliverable E asked for the conflicting-spend scenario over real processes. It could not be driven on the pre-R3 tree (transparent-only devnet whose genesis funds nobody, no shielded verifier, no claim-verify process); the R3 stack made it possible.
 
-**Constitutional impact:** P1 and Directive 16 (no value edge: the tests only use the existing node and devnet binaries), V1 (the pinned quorum is the only finality rule exercised), Directive 14. No Tier-F row is touched.
+**Constitutional impact:** P1 and Directive 16 (no value edge: the tests reach the value-side verifier only as a separate process, as the node does), V1 (the pinned quorum is the only finality rule exercised), Directive 14. No Tier-F row is touched.
 
-**Implementation status:** Two tests, passing; clippy clean on `mini-chain-node`.
+**Implementation status:** Six process-level tests passing (four conflicting-spend, two convergence); clippy clean on `mini-chain-node`.
 
-**Not built, and what this does not prove:** No conflicting spend is exercised over processes by this entry. The in-process `offline_conflict` suite (D-0760) remains the evidence for conflicts. Loopback on one machine, a four-validator devnet with public deterministic seeds. Not a deployed-network claim.
+**Not built, and what this does not prove:** Both conflicting claims are never proposed in competing blocks: with an honest quorum one body finalizes and a conflicting body is refused wholesale (tested in `process_verifier.rs` and in-process in D-0760). The wallet-journal half (a recipient's `Pending` then `RejectedFinal`) is **still in-process only**: `mini-v3-wallet` runs on a simulated local ledger not connected to any follower, so no process-level wallet reads these followers. A hung verifier is covered by the existing library and binary tests (30 s default timeout), not re-run here. Loopback on one machine, public deterministic devnet seeds. Not a deployed-network claim.
 
-**Failure point:** A reader could take "followers converge" as a conflict-resolution result. It is a verification-and-persistence result under an honest pinned quorum.
+**Failure point:** A reader could take the tests as showing two competing quorums resolving a fork. They show one honest quorum, with the conflicting claim's key image owned by the first spend for every follower, under varied peers, restarts and evidence orders.
 
-**Required follow-up:** Redo the conflicting-spend run on the R3 stack (shielded-only execution, the claim-verify process, the follower's claim-evidence options and the fixture's double-spend plan), once it is on main.
+**Required follow-up:** Connect a process-level wallet to a follower so the journal states are driven over processes; a Byzantine-quorum equivocation run.
 
-**Supersedes / superseded by:** extends D-0600 and D-0760; supersedes nothing.
+**Supersedes / superseded by:** extends D-0600, D-0710 and D-0760; supersedes nothing.
 
 ### D-0764 — `mini safety block | unblock | list`: a viewer-local blocklist command; the other journey gaps are recorded with their design reasons, not faked  ·  *Accepted for implementation; local only; not wired to any inbox or feed*
 

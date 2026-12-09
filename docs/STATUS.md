@@ -3676,9 +3676,10 @@ hosts are not authenticated, sizes and timing are visible, and nothing is audite
 
 ## Pilot milestone 2: process tests, blocklist command, admission analysis (D-0763, D-0764, D-0765)
 
-- **Follower convergence over real processes (D-0763).** `follower_convergence_processes.rs`: followers through
-  different peers and orders, a killed-and-revived follower, and a no-quorum peer, all with the real binaries.
-  A conflicting-spend run over processes is **not** driven here and the file says exactly why; it awaits the R3 stack.
+- **Conflicting spends over real processes (D-0763).** `conflicting_spend_processes.rs` and
+  `follower_convergence_processes.rs`: the real devnet, follower and claim-verify binaries; two conflicting V3 spends of one
+  output (the first owns the key image for every follower), followers through different peers, a killed-and-revived
+  follower, evidence in different orders, a no-quorum peer, a missing verifier. The wallet-journal half is still in-process only.
 - **`mini safety block|unblock|list` (D-0764).** A viewer-local blocklist, persisted and process-tested. Nothing
   consults it yet. Contact-grant exchange, private messages, pseudonymous posts and key recovery from the CLI remain
   gaps with documented design reasons.

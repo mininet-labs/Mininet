@@ -1,34 +1,15 @@
 //! Follower convergence over REAL processes under peer changes, restarts and
-//! a no-quorum peer (pilot milestone 2, deliverable E).
+//! a no-quorum peer (pilot milestone 2, deliverable E), on a chain with no
+//! shielded spends (no fixture). The conflicting-spend scenario itself is
+//! driven in `conflicting_spend_processes.rs`, on the shielded-only R3 stack
+//! with the `mini-claim-verify` fixture's double-spend claims.
 //!
-//! **This is NOT a conflicting-spend run, and the reason is exact.** The
-//! conflicting-spend scenario (two recipients each holding a locally
-//! acceptable claim of conflicting spends of one output) cannot be driven
-//! over today's processes:
-//!
-//! 1. The shielded V3 path: the devnet producer builds only transparent
-//!    `mini-settlement` claim bodies; the follower binary installs no shielded
-//!    claim verifier, so it refuses any shielded body (fail closed); no
-//!    standalone claim-verify binary exists in this tree; and `mini-v3-wallet`
-//!    runs on a simulated local ledger not connected to any follower.
-//! 2. The transparent path: the devnet genesis funds nobody, so every claim
-//!    is canonically rejected for insufficient funds and none ever finalizes
-//!    (the existing `follower_processes.rs` asserts exactly that), and the
-//!    archive-backed follower can only start from that default genesis, so a
-//!    funded genesis cannot be supplied to producer and follower alike
-//!    without changing the follower's trust model (see
-//!    `docs/design/validator-admission-and-checkpoint-trust.md`).
-//!
-//! The in-process conflicting-spend suite therefore stays authoritative:
-//! `mini-shielded-verify/tests/canonical_chain_v3.rs::offline_conflict`.
-//!
-//! What IS driven here, with real `mini-chain-devnet` and `mini-chain-node`
-//! processes over loopback TCP: followers reach the identical verified head
-//! and state commitment through different serving peers and in a different
-//! delivery order (a short peer first, then a longer one); a follower process
-//! killed mid-watch leaves a head a fresh process re-verifies and then
-//! converges to the same state; and a peer certified by no pinned quorum
-//! leaves every follower at height 0 (nothing finalizes).
+//! Driven here: followers reach the identical verified head and state
+//! commitment through different serving peers and in a different delivery
+//! order (a short chain first, then the full one); a follower process killed
+//! mid-watch leaves a head a fresh process re-verifies and then converges to
+//! the same state; and a peer certified by no pinned quorum leaves every
+//! follower at height 0.
 
 use std::fs;
 use std::io::{BufRead, BufReader};
