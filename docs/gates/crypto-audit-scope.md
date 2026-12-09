@@ -13,7 +13,7 @@ and unaudited.
 |---|---|---|
 | `mini-value` | Stealth addresses, linkable ring signatures, Bulletproofs confidential amounts | D-0036, D-0040 |
 | `mini-treasury` | FROST threshold signing (trusted-dealer keygen today — see `dkg-audit-scope.md` for the separate DKG scope) | D-0041 |
-| `mini-settlement` | Offline payment claims, reconciliation state machine (composes `mini-crypto` only — no new primitives, but the *composition* should still be reviewed) | D-0055 |
+| `mini-settlement` | (R3, D-0710: the transparent claim and its `reconcile()` are being removed; the scope below is the shielded `mini-private-payment` reconcile and the retained state vocabulary) Offline payment claims, reconciliation state machine (composes `mini-crypto` only — no new primitives, but the *composition* should still be reviewed) | D-0055 |
 | `mini-bounty` | Anonymous bounty claims (ring signature + stealth address reuse, zero new primitives) | D-0049 |
 
 ## The questions an auditor must answer

@@ -29,6 +29,16 @@ fn wallet_binary_path() -> PathBuf {
             if candidate.is_file() {
                 return candidate;
             }
+            // Cargo test binaries live in `<profile>/deps`; the sibling
+            // binaries are one level up.
+            if dir.file_name().is_some_and(|n| n == "deps") {
+                if let Some(up) = dir.parent() {
+                    let candidate = up.join(WALLET_BIN_NAME);
+                    if candidate.is_file() {
+                        return candidate;
+                    }
+                }
+            }
         }
     }
     PathBuf::from(WALLET_BIN_NAME)
