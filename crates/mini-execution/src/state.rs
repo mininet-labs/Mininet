@@ -99,6 +99,18 @@ impl LedgerState {
         Ok(state)
     }
 
+    /// Configure the standing mint allowances for this network (D-0772). Part
+    /// of genesis configuration: set once, bound into the state commitment and
+    /// every snapshot. With none configured, **no mint is ever accepted**, so a
+    /// proposer cannot place unallocated issuance anywhere.
+    pub fn with_mint_allocations(
+        mut self,
+        allocations: Vec<crate::MintAllocation>,
+    ) -> Result<Self> {
+        self.shielded = std::mem::take(&mut self.shielded).with_allocations(allocations)?;
+        Ok(self)
+    }
+
     pub fn shielded_genesis_commitment(&self) -> [u8; 32] {
         self.shielded.genesis_commitment()
     }
@@ -181,8 +193,12 @@ impl LedgerState {
         &self,
         verifier: Option<&dyn crate::ClaimVerifier>,
     ) -> Result<()> {
-        self.shielded
-            .verify_replay(&self.network_id, &self.nullifiers, verifier)
+        self.shielded.verify_replay(
+            &self.network_id,
+            &self.nullifiers,
+            self.monetary.last_epoch(),
+            verifier,
+        )
     }
 }
 
@@ -242,7 +258,8 @@ pub fn apply_block_with_verifier(
             .checked_add(newly_circulating)
             .map_err(|_| ExecutionError::AmountOverflow)?;
     }
-    apply_mints(&mut next, &body.mints, claim_verifier)?;
+    let last_epoch = next.monetary.last_epoch();
+    apply_mints(&mut next, &body.mints, last_epoch, claim_verifier)?;
     next.verify_supply_conservation()?;
     Ok(next)
 }
@@ -257,6 +274,7 @@ pub fn apply_block_with_verifier(
 fn apply_mints(
     state: &mut LedgerState,
     mints: &[crate::ShieldedMint],
+    last_epoch: Option<u64>,
     claim_verifier: Option<&dyn crate::ClaimVerifier>,
 ) -> Result<()> {
     if mints.is_empty() {
@@ -269,7 +287,9 @@ fn apply_mints(
             .unallocated_circulating
             .checked_sub(amount)
             .map_err(|_| ExecutionError::MintExceedsUnallocated)?;
-        state.shielded.mint(&state.network_id, mint, verifier)?;
+        state
+            .shielded
+            .mint(&state.network_id, mint, last_epoch, verifier)?;
     }
     Ok(())
 }

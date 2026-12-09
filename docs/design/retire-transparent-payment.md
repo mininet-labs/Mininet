@@ -252,3 +252,33 @@ citation that has not been seen failing is not evidence.
 | M2 | shared rule treats pending as final | 15 across the same crates |
 | M1 | shared rule turns partial finalization into money | 2: `a_view_that_finalized_only_some_inputs_is_an_error_not_money`, `partial_multi_input_finality_is_an_error_not_money` |
 
+
+
+## 11. Update (D-0772): mints are authorized by allocation keys
+
+Section 4 left "who may mint" as a validator-set decision. The Founder answered
+(D-0770): issuance is epoch-based and bound to allocations, so no proposer can
+place unallocated issuance at a key of its choosing, and the recipient of every
+mint stays a one-time stealth key. Built as follows.
+
+- **Standing allowance.** The pinned genesis configures zero or more
+  `MintAllocation { key, per_epoch_micro }` (`mint-allowance KEYHEX N` lines in
+  `genesis.txt`). The key is a bare Ed25519 key unrelated to any identity root.
+  With none configured no mint is ever accepted.
+- **Unlock.** A mint carries `MintUnlock { allocation_key, epoch, signature }`,
+  the key's signature over a typed `MintUnlockRequest` (network, key, period,
+  amount, output key, output commitment). The signature binds the exact output
+  and amount, so a proposer that sees a mint cannot redirect or inflate it.
+- **Periods.** Period 0 is the genesis period; period n + 1 opens when monetary
+  epoch n is finalized, so an allowance accrues once per epoch (weekly or
+  monthly: `SettlementCadence::weekly` / `monthly`) and cannot be drawn ahead of
+  it. Within a period the allocation may unlock up to `per_epoch_micro`,
+  across blocks, remembered in snapshots.
+- **Still bounded by supply.** Every mint also remains bounded by finalized,
+  unallocated issuance and by the public-amount, zero-blinding commitment check
+  that the separate verifier process performs. The unlock is checked by
+  execution itself with `mini-crypto`'s Ed25519; no value crate is linked.
+- **What it does not do.** It does not decide who the allocation holders are or
+  how large the allowances are (network configuration); amounts of mints and
+  genesis allocations stay public for supply audit; unlocking reveals which
+  allocation key signed, which is a pseudonymous key, not an identity.

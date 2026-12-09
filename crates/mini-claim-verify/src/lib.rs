@@ -95,10 +95,18 @@ pub fn answer(evidence_dir: &Path, request: &ProcessRequest) -> Option<Vec<u8>> 
                 .verify_genesis_allocation(network_id, allocation)
                 .then(Vec::new)
         }
-        ProcessRequest::Mint { network_id, mint } => {
+        ProcessRequest::Mint {
+            network_id,
+            commitment,
+        } => {
+            // Only the commitment crosses this boundary: a mint's commitment must
+            // be its public amount with zero blinding, exactly like genesis. The
+            // unlock (allocation key, period, signature) is checked by execution.
             let verifier =
                 ShieldedClaimVerifierV3::new(*network_id, Arc::new(ClaimEvidencePoolV3::new()));
-            verifier.verify_mint(network_id, mint).then(Vec::new)
+            verifier
+                .verify_genesis_allocation(network_id, commitment)
+                .then(Vec::new)
         }
     }
 }

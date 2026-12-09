@@ -59,6 +59,22 @@ impl LedgerChain {
         })
     }
 
+    /// Genesis with a funded shielded pool **and** the standing mint allowances
+    /// (D-0772). Without allowances no mint is ever accepted.
+    pub fn genesis_with_shielded_allocations_and_mint_allowances(
+        network_id: [u8; 32],
+        allocations: Vec<crate::ShieldedGenesisAllocation>,
+        mint_allowances: Vec<crate::MintAllocation>,
+        verifier: &dyn crate::ClaimVerifier,
+    ) -> Result<Self> {
+        Ok(Self {
+            height: 0,
+            tip_hash: [0; 32],
+            state: LedgerState::with_shielded_genesis(network_id, allocations, verifier)?
+                .with_mint_allocations(mint_allowances)?,
+        })
+    }
+
     /// Restore a chain from a complete state whose commitment is bound to
     /// one locally-verified quorum-finalized header. This is the only state-
     /// replacement path; an unsigned state blob can never become canonical.
