@@ -471,7 +471,7 @@ impl Follower {
         root.delegate_device(&device.did(), Capabilities::primary())
             .map_err(|e| NodeError::Storage(e.to_string()))?;
 
-        let genesis = if trust.genesis.is_empty() {
+        let genesis = if trust.genesis.is_empty() && trust.mint_allowances.is_empty() {
             LedgerChain::genesis()
         } else {
             let verifier = verifier.as_deref().ok_or_else(|| {

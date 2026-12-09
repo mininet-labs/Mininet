@@ -209,7 +209,10 @@ fn run() -> Result<(), String> {
                 oracle,
                 body_source: Box::new(move |h| block_body(&plan, h, salt)),
             };
-            let genesis = match (&verifier, genesis_allocations.is_empty()) {
+            let genesis = match (
+                &verifier,
+                genesis_allocations.is_empty() && mint_allowances.is_empty(),
+            ) {
                 (Some(v), false) => {
                     LedgerChain::genesis_with_shielded_allocations_and_mint_allowances(
                         mini_settlement::MININET_NETWORK_ID,

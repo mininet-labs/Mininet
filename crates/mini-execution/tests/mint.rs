@@ -634,3 +634,27 @@ fn a_snapshot_whose_stored_unlock_was_tampered_cannot_replay() {
         .verify_shielded_claims(Some(&verifier()))
         .unwrap();
 }
+
+#[test]
+fn a_genesis_with_allowances_but_no_funded_outputs_still_installs_them() {
+    // The allowance table is part of the configured genesis even when no
+    // output is funded at height 0: it must not be silently dropped.
+    let chain = LedgerChain::genesis_with_shielded_allocations_and_mint_allowances(
+        mini_settlement::MININET_NETWORK_ID,
+        Vec::new(),
+        vec![MintAllocation {
+            key: allocation_key()
+                .verifying_key()
+                .to_bytes()
+                .try_into()
+                .unwrap(),
+            per_epoch_micro: 5,
+        }],
+        &verifier(),
+    )
+    .unwrap();
+    assert_ne!(
+        chain.state().commitment(),
+        LedgerChain::genesis().state().commitment()
+    );
+}

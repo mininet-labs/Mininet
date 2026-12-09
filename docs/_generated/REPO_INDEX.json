@@ -3,7 +3,7 @@
     "crates": 108,
     "files": 1523,
     "headings": 4719,
-    "rust_symbols": 19583
+    "rust_symbols": 19584
   },
   "crates": {
     "askama_derive": {
@@ -28075,7 +28075,7 @@
       "title": "Dev-only fixture producer: deterministic, PUBLIC seeds, in-process multi-validator"
     },
     {
-      "bytes": 11674,
+      "bytes": 11751,
       "group": "crate:mini-chain-node",
       "headings": [],
       "keywords": [
@@ -28104,9 +28104,9 @@
         "u64",
         "parse"
       ],
-      "lines": 275,
+      "lines": 278,
       "path": "crates/mini-chain-node/src/devnet_main.rs",
-      "sha256": "7a2b0a23a50de55fe3cbbb180e152aaac4109e61214b413b54a1dbe33d8ab8cc",
+      "sha256": "e56af9be9c2faad090611bf677aafc973e200b16914eaba07a0e508236d42863",
       "symbols": [
         {
           "kind": "fn",
@@ -28130,14 +28130,14 @@
         },
         {
           "kind": "fn",
-          "line": 266,
+          "line": 269,
           "name": "main"
         }
       ],
       "title": "use std::collections::BTreeSet;"
     },
     {
-      "bytes": 24843,
+      "bytes": 24879,
       "group": "crate:mini-chain-node",
       "headings": [],
       "keywords": [
@@ -28168,7 +28168,7 @@
       ],
       "lines": 611,
       "path": "crates/mini-chain-node/src/lib.rs",
-      "sha256": "aa46c552079a0f60fea067f326744b5039277571a0debb45bdb26685b2733071",
+      "sha256": "97a6cd1fee4106669e4d423f874b2cc325cbcadea3f67899791000758516576c",
       "symbols": [
         {
           "kind": "mod",
@@ -66607,7 +66607,7 @@
       "title": "use std::collections::BTreeMap;"
     },
     {
-      "bytes": 21367,
+      "bytes": 22123,
       "group": "crate:mini-execution",
       "headings": [],
       "keywords": [
@@ -66636,9 +66636,9 @@
         "self",
         "unwrap"
       ],
-      "lines": 637,
+      "lines": 661,
       "path": "crates/mini-execution/tests/mint.rs",
-      "sha256": "5e48173a51c99cca3e5548671eca6bbd9af6851eb6ee2e25471d6706b43bf22a",
+      "sha256": "f86e207ecf83acfa5d8e7b1e5e8206c416de7075409a450344568a7896ba5ca5",
       "symbols": [
         {
           "kind": "const",
@@ -66849,6 +66849,11 @@
           "kind": "fn",
           "line": 616,
           "name": "a_snapshot_whose_stored_unlock_was_tampered_cannot_replay"
+        },
+        {
+          "kind": "fn",
+          "line": 639,
+          "name": "a_genesis_with_allowances_but_no_funded_outputs_still_installs_them"
         }
       ],
       "title": "use mini_crypto::SigningKey;"
