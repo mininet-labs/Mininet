@@ -3615,3 +3615,22 @@ whole-payload digest, and only then writes the output. Tested with the real bina
 and misbehaving hosts only. **Not anonymity:** nothing ran over real Tor, peers are given by hand (no discovery),
 hosts are not authenticated, sizes and timing are visible, and nothing is audited. Not built: repair, incentives,
 `mini-seed`/`mini-store` integration, resumable fetch.
+
+## Pilot milestone 1: convergence suite, inbox policy experiment, journey and crypto inventory (D-0760, D-0761, D-0762)
+
+- **Offline-payment convergence (D-0760).** `canonical_chain_v3.rs::offline_conflict`: two conflicting V3 spends of one
+  output, every delivery order of block and evidence per wallet, wallets on independent replicas, restarts between
+  steps, no-quorum (both stay pending, no local-clock decision), a follower with an exhausted evidence pool (pending,
+  not rejected), fee and change conservation from chain state. In-process, pinned validator set; not a network test.
+  The wallet status (`mini_payment_intent::Stage`) already existed.
+- **Inbox policy experiment (D-0761).** New leaf crate `mini-inbox-policy`: bounded invited/pass/open lanes,
+  budgeted revocable expiring grants, invitations, introducer budgets, an explicit lane-full signal, a `PassVerifier`
+  seam (test double only; no blind-signature cryptography), and a deterministic simulation reporting unwanted delivery
+  and newcomer success per class. A policy that silences spam by stranding isolated newcomers fails the placeholder
+  threshold; the mixed policy still leaves low-end newcomers with no introducer or pass unreachable under a flood.
+  Simulation, not field evidence; not wired to any runtime.
+- **Journey, observer matrix and crypto inventory (D-0762).** `docs/design/pilot-three-phone-journey.md` (stage plan,
+  what the CLI supports, observer matrix, cross-context checklist) and `docs/design/crypto-and-quantum-inventory.md`
+  (every deployed primitive and its quantum exposure; ML-DSA-65 exists in `mini-crypto` but is not activated in any
+  identity; the bearer handshake is classical with no negotiation). `crates/mini-cli/tests/pilot_journey.rs` drives
+  the real binary; contact, message, block and recovery commands do not exist and are asserted as gaps.
