@@ -37,7 +37,8 @@ impl RewardSplit {
     }
 }
 
-/// One payee's share of a split payment.
+/// One payee's share of a split payment. `account` is an opaque recipient
+/// address, not a ledger account.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PayeeShare {
     pub role: DeliveryRole,
@@ -51,7 +52,7 @@ pub struct PayeeShare {
 /// "leave the remainder unissued" discipline `mini_economy::plan_human_share`
 /// already uses for a different split. A zero-bps (or zero-amount-after-
 /// division) share is simply omitted from the result rather than producing
-/// a zero-amount claim, since `mini-settlement` rejects those outright.
+/// a zero-amount output, since a payment must move real value.
 pub fn split_amount(
     total_micro: u64,
     split: RewardSplit,
@@ -110,7 +111,7 @@ mod tests {
     }
 
     #[test]
-    fn a_zero_bps_share_is_omitted_rather_than_a_zero_amount_claim() {
+    fn a_zero_bps_share_is_omitted_rather_than_a_zero_amount_output() {
         let split = RewardSplit::new(10_000, 0).unwrap();
         let shares = split_amount(500, split, vec![1], vec![2]);
         assert_eq!(shares.len(), 1);

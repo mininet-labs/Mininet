@@ -26,28 +26,15 @@ use mini_settlement::{CanonicalRejection, SettlementState};
 use crate::claim::VerifiedPrivateClaim;
 use crate::error::Result;
 
-/// The canonical ledger, as a private payment needs to see it.
-///
-/// Deliberately narrow: two questions, one keyed on a key image and one on
-/// a claim digest, and nothing that would require the ledger to reveal
-/// amounts or recipients to answer. A multi-input claim asks the first
-/// question once per input — see [`reconcile`] for why every input has to
-/// be asked about rather than one standing in for the rest.
-pub trait PrivateLedgerView {
-    /// The digest of the claim canonically finalized against `key_image`,
-    /// if any.
-    fn finalized_claim(&self, key_image: &[u8]) -> Option<[u8; 32]>;
-
-    /// A canonical rejection recorded for this exact claim digest.
-    fn rejected_claim(&self, _digest: &[u8; 32]) -> Option<CanonicalRejection> {
-        None
-    }
-}
+/// The canonical ledger, as a private payment needs to see it. This is
+/// `mini_settlement::FinalityView`, re-exported under its historical name so
+/// that wallets and coordination crates ask one trait one question.
+pub use mini_settlement::FinalityView as PrivateLedgerView;
 
 /// Reconcile a verified private claim against the canonical ledger.
 ///
 /// `now_ms` is a device clock; expiry is therefore a local judgement, the
-/// same honest limitation `mini_settlement::reconcile` carries. A claim is
+/// same honest limitation `mini_settlement::reconcile_images` carries. A claim is
 /// only reported [`SettlementState::Expired`] when the ledger has not
 /// finalized it — a finalized claim stays finalized regardless of what any
 /// device's clock now says, because value that moved cannot un-move.
@@ -56,51 +43,17 @@ pub fn reconcile(
     ledger: &impl PrivateLedgerView,
     now_ms: u64,
 ) -> Result<SettlementState> {
-    let digest = *claim.transcript_digest();
-
-    if let Some(reason) = ledger.rejected_claim(&digest) {
-        return Ok(SettlementState::RejectedCanonical(reason));
-    }
-
-    // **Every** input is asked about, not just the first. A multi-input
-    // claim conflicts if *any* of its outputs was already spent by a
-    // different claim, and the overlap need not be at the same position:
-    // claim A spending {X, Y} and claim B spending {Z, Y} conflict on Y
-    // alone. Asking about one input would report B as merely pending and
-    // let a wallet show a double-spend as awaiting inclusion.
-    //
-    // A conflict on any input therefore beats a finalization on any other.
-    // The claim is all-or-nothing -- there is no state in which some of a
-    // claim's inputs moved and the rest did not, and inventing one would be
-    // the merge M1 forbids, spelled differently.
-    let mut finalized_here = 0;
-    let mut inputs = 0;
-    for key_image in claim.key_images() {
-        inputs += 1;
-        match ledger.finalized_claim(key_image) {
-            // The ledger finalized a *different* claim against this key
-            // image. M3 in action -- this claim loses outright. It is never
-            // merged, netted, retried, or partially honored.
-            Some(finalized) if finalized != digest => {
-                return Ok(SettlementState::RejectedConflict);
-            }
-            Some(_) => finalized_here += 1,
-            None => {}
-        }
-    }
-
-    if finalized_here == inputs && inputs > 0 {
-        return Ok(SettlementState::Finalized);
-    }
-    if finalized_here > 0 {
-        // A truncated/inconsistent view is not an atomic canonical inclusion.
-        // Do not turn it into spendable credit, expiry or a retryable payment.
-        return Err(crate::PrivatePaymentError::IncompleteFinality);
-    }
-    if claim.claim().valid_until_ms < now_ms {
-        return Ok(SettlementState::Expired);
-    }
-    Ok(SettlementState::PendingCanonical)
+    // One implementation of the rule, shared with every crate that holds
+    // only a `SettlementRef`: see `mini_settlement::reconcile_images`.
+    mini_settlement::reconcile_images(
+        claim.transcript_digest(),
+        claim.key_images(),
+        claim.claim().valid_until_ms,
+        ledger,
+        now_ms,
+    )
+    // The only error the shared rule can return is a partial finalization.
+    .map_err(|_| crate::PrivatePaymentError::IncompleteFinality)
 }
 
 /// A [`PrivateLedgerView`] backed by whatever the canonical chain actually
@@ -212,7 +165,7 @@ where
 /// **Not a ledger.** It finalizes whatever it is told to finalize, with no
 /// consensus behind it. Production needs a chain-execution-backed
 /// implementation the way `mini_execution::LedgerChain` backs
-/// `mini_settlement::CanonicalLedgerView`; nothing here should be mistaken
+/// `mini_settlement::FinalityView`; nothing here should be mistaken
 /// for one.
 #[derive(Debug, Default)]
 pub struct InMemoryPrivateLedger {

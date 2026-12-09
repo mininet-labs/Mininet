@@ -1,5 +1,7 @@
 # Day-0 monetary chain integration
 
+> **R3 (D-0710) status note.** The transparent `mini_settlement::PaymentClaim` path this document describes is being deleted outright (Founder direction 2026-12-09; no live value existed, no compatibility reader). Payment moves only as shielded V3 claims (`mini-private-payment`; see `docs/design/retire-transparent-payment.md`). The text below is retained as design history and no longer describes a supported path. Unaudited; real value stays NO-GO (D-0037, D-0047).
+
 **Status:** proposed, tested by source/CI evidence; not activated
 **Decision:** proposed D-0414
 **Depends on:** D-0074, D-0413, roadmap #18, #48, #50, A1

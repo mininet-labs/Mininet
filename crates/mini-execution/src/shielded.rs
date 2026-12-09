@@ -32,6 +32,29 @@ pub struct ShieldedGenesisAllocation {
     pub amount_micro: u64,
 }
 
+/// A post-genesis issuance: new supply placed in the shielded pool as an output
+/// whose amount is **public at creation**, with a deterministic (zero) blinding,
+/// so total issuance stays auditable as a sum of public numbers (the Monero
+/// coinbase shape). The injected verifier checks the commitment equals the
+/// public amount; execution bounds the amount by finalized, unallocated
+/// issuance. A mint is not a transaction and carries no spending authority.
+/// Which mints a network permits is a governance question this type does not
+/// answer; see `docs/design/retire-transparent-payment.md` section 4.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShieldedMint {
+    pub output: ShieldedOutput,
+    pub amount_micro: u64,
+}
+
+impl ShieldedMint {
+    pub(crate) fn as_allocation(&self) -> ShieldedGenesisAllocation {
+        ShieldedGenesisAllocation {
+            output: self.output.clone(),
+            amount_micro: self.amount_micro,
+        }
+    }
+}
+
 /// Effects returned only after verifying the claim's complete cryptographic
 /// transcript. Execution independently checks canonical membership and output
 /// uniqueness before applying these effects and the claim's nullifiers together.
@@ -49,6 +72,9 @@ pub(crate) struct ShieldedLedger {
     genesis: Vec<ShieldedGenesisAllocation>,
     outputs: BTreeMap<Vec<u8>, Vec<u8>>,
     applied: Vec<[u8; 32]>,
+    /// Post-genesis mints, each tagged with how many claims had been applied
+    /// when it was, so replay reproduces the exact interleaving.
+    minted: Vec<(u32, ShieldedGenesisAllocation)>,
     pool_micro: u128,
 }
 
@@ -83,6 +109,35 @@ impl ShieldedLedger {
         }
         ledger.genesis = allocations;
         Ok(ledger)
+    }
+
+    pub(crate) fn mint(
+        &mut self,
+        network: &[u8; 32],
+        mint: &ShieldedMint,
+        verifier: &dyn ClaimVerifier,
+    ) -> Result<()> {
+        if !mint.output.well_formed()
+            || mint.amount_micro == 0
+            || self.outputs.contains_key(&mint.output.public_key)
+            || self.outputs.len() >= MAX_OUTPUTS
+            || self.minted.len() >= MAX_OUTPUTS
+            || !verifier.verify_mint(network, mint)
+        {
+            return Err(ExecutionError::InvalidShieldedMint);
+        }
+        let pool = self
+            .pool_micro
+            .checked_add(u128::from(mint.amount_micro))
+            .ok_or(ExecutionError::AmountOverflow)?;
+        let at = u32::try_from(self.applied.len()).map_err(|_| ExecutionError::SnapshotTooLarge)?;
+        self.outputs.insert(
+            mint.output.public_key.clone(),
+            mint.output.amount_commitment.clone(),
+        );
+        self.minted.push((at, mint.as_allocation()));
+        self.pool_micro = pool;
+        Ok(())
     }
 
     pub(crate) fn pool_micro(&self) -> u128 {
@@ -163,7 +218,22 @@ impl ShieldedLedger {
                 .or_default()
                 .push(NullifierRecord::new(image.clone(), *digest));
         }
-        for digest in &self.applied {
+        let mut mints = self.minted.iter().peekable();
+        for (index, digest) in self.applied.iter().enumerate() {
+            while let Some((at, mint)) = mints.peek() {
+                if *at as usize != index {
+                    break;
+                }
+                replay.mint(
+                    network,
+                    &ShieldedMint {
+                        output: mint.output.clone(),
+                        amount_micro: mint.amount_micro,
+                    },
+                    verifier,
+                )?;
+                mints.next();
+            }
             let group = groups
                 .remove(digest)
                 .ok_or(ExecutionError::InvalidShieldedClaim)?;
@@ -172,6 +242,16 @@ impl ShieldedLedger {
                 .ok_or(ExecutionError::InvalidShieldedClaim)?;
             replay.apply(*digest, effects)?;
         }
+        for (_, mint) in mints {
+            replay.mint(
+                network,
+                &ShieldedMint {
+                    output: mint.output.clone(),
+                    amount_micro: mint.amount_micro,
+                },
+                verifier,
+            )?;
+        }
         if !groups.is_empty() || replay != *self {
             return Err(ExecutionError::InvalidShieldedClaim);
         }
@@ -179,7 +259,7 @@ impl ShieldedLedger {
     }
 
     pub(crate) fn to_bytes(&self) -> Vec<u8> {
-        let mut out = b"mini-execution/shielded-ledger/v1".to_vec();
+        let mut out = b"mini-execution/shielded-ledger/v2".to_vec();
         out.extend_from_slice(&(self.genesis.len() as u32).to_be_bytes());
         for allocation in &self.genesis {
             out.extend_from_slice(&allocation.output.public_key);
@@ -194,6 +274,13 @@ impl ShieldedLedger {
         out.extend_from_slice(&(self.applied.len() as u32).to_be_bytes());
         for digest in &self.applied {
             out.extend_from_slice(digest);
+        }
+        out.extend_from_slice(&(self.minted.len() as u32).to_be_bytes());
+        for (at, mint) in &self.minted {
+            out.extend_from_slice(&at.to_be_bytes());
+            out.extend_from_slice(&mint.output.public_key);
+            out.extend_from_slice(&mint.output.amount_commitment);
+            out.extend_from_slice(&mint.amount_micro.to_be_bytes());
         }
         out.extend_from_slice(&self.pool_micro.to_be_bytes());
         out
@@ -215,8 +302,8 @@ impl ShieldedLedger {
             }
             Ok(count)
         }
-        if take(&mut bytes, b"mini-execution/shielded-ledger/v1".len())?
-            != b"mini-execution/shielded-ledger/v1"
+        if take(&mut bytes, b"mini-execution/shielded-ledger/v2".len())?
+            != b"mini-execution/shielded-ledger/v2"
         {
             return Err(ExecutionError::SnapshotMalformed);
         }
@@ -251,6 +338,27 @@ impl ShieldedLedger {
                 return Err(ExecutionError::SnapshotMalformed);
             }
             ledger.applied.push(digest);
+        }
+        let mut last_at = 0u32;
+        for _ in 0..count(&mut bytes)? {
+            let at = u32::from_be_bytes(take(&mut bytes, 4)?.try_into().unwrap());
+            if at < last_at || at as usize > ledger.applied.len() {
+                return Err(ExecutionError::SnapshotMalformed);
+            }
+            last_at = at;
+            let public_key = take(&mut bytes, 32)?.to_vec();
+            let amount_commitment = take(&mut bytes, 32)?.to_vec();
+            let amount_micro = u64::from_be_bytes(take(&mut bytes, 8)?.try_into().unwrap());
+            ledger.minted.push((
+                at,
+                ShieldedGenesisAllocation {
+                    output: ShieldedOutput {
+                        public_key,
+                        amount_commitment,
+                    },
+                    amount_micro,
+                },
+            ));
         }
         ledger.pool_micro = u128::from_be_bytes(take(&mut bytes, 16)?.try_into().unwrap());
         if !bytes.is_empty() {

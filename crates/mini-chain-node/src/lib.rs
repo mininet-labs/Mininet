@@ -50,6 +50,7 @@ use std::fmt;
 use std::fs;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use did_mini::{Capabilities, Controller, Did, Kel};
 use mini_chain::{ValidatorOracle, ValidatorSet};
@@ -57,13 +58,20 @@ use mini_consensus::net::fetch_state_sync_over_tcp;
 use mini_consensus::{
     ConsensusArchive, ConsensusArchiveConfig, ConsensusError, ConsensusNode, StateSyncPayload,
 };
-use mini_execution::SettlementBlockBody;
-use mini_settlement::CanonicalLedgerView;
+use mini_execution::{ClaimVerifier, LedgerChain, SettlementBlockBody};
+use mini_settlement::FinalityView;
+
+pub mod process_verifier;
+pub use process_verifier::{locate_binary, ProcessClaimVerifier};
 
 /// File listing validator identity roots, one `did:mini:...` per line.
 pub const VALIDATORS_FILE: &str = "validators.txt";
 /// Directory of `*.kel` files holding every validator root and device KEL.
 pub const KELS_DIR: &str = "kels";
+/// Optional file with the shielded genesis (`public_key commitment amount` per
+/// line, hex). Absent means an empty genesis.
+pub const GENESIS_FILE: &str = "genesis.txt";
+const MAX_GENESIS_FILE_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_KEL_FILES: usize = 512;
 const MAX_KEL_FILE_BYTES: u64 = 1024 * 1024;
 const MAX_VALIDATORS_FILE_BYTES: u64 = 64 * 1024;
@@ -188,6 +196,10 @@ pub struct Trust {
     pub validators: ValidatorSet,
     /// Verified KELs for validator roots and delegated devices.
     pub oracle: KelDirectory,
+    /// The shielded genesis the operator pinned (empty if none). Each entry is
+    /// independently verified through the claim verifier before the follower
+    /// starts, so a trust directory cannot invent funded outputs.
+    pub genesis: Vec<mini_execution::ShieldedGenesisAllocation>,
 }
 
 impl Trust {
@@ -240,7 +252,21 @@ impl Trust {
                 )));
             }
         }
-        Ok(Trust { validators, oracle })
+        let genesis = match read_bounded(&dir.join(GENESIS_FILE), MAX_GENESIS_FILE_BYTES) {
+            Ok(bytes) => {
+                let text = String::from_utf8(bytes)
+                    .map_err(|_| NodeError::Trust(format!("{GENESIS_FILE} is not UTF-8")))?;
+                mini_execution::process_wire::decode_genesis_text(&text)
+                    .ok_or_else(|| NodeError::Trust(format!("{GENESIS_FILE} is malformed")))?
+            }
+            Err(_) if !dir.join(GENESIS_FILE).exists() => Vec::new(),
+            Err(e) => return Err(e),
+        };
+        Ok(Trust {
+            validators,
+            oracle,
+            genesis,
+        })
     }
 
     /// Write a trust directory (used by the dev-only devnet fixture).
@@ -347,17 +373,30 @@ pub struct Status {
     pub network_id: [u8; 32],
     /// Number of pinned validator identity roots.
     pub validators: usize,
+    /// Finalized shielded spends (key images) recorded.
+    pub nullifiers: usize,
+    /// Outputs in canonical shielded membership.
+    pub shielded_outputs: usize,
+    /// Public total of the shielded pool, micro-MINI (a sum of public numbers:
+    /// genesis, mints and fees; never an individual balance).
+    pub shielded_pool_micro: u128,
+    /// Finalized issuance not yet placed in the pool, micro-MINI.
+    pub unallocated_micro: u128,
 }
 
 impl Status {
     /// `key=value` lines, stable and easy to script against.
     pub fn render(&self) -> String {
         format!(
-            "head_height={}\nstate_commitment={}\nnetwork_id={}\npinned_validators={}\nrole=follower\nvalidator=false\n",
+            "head_height={}\nstate_commitment={}\nnetwork_id={}\npinned_validators={}\nnullifiers={}\nshielded_outputs={}\nshielded_pool_micro={}\nunallocated_micro={}\nrole=follower\nvalidator=false\n",
             self.height,
             hex(&self.commitment),
             hex(&self.network_id),
-            self.validators
+            self.validators,
+            self.nullifiers,
+            self.shielded_outputs,
+            self.shielded_pool_micro,
+            self.unallocated_micro
         )
     }
 }
@@ -393,7 +432,16 @@ impl Follower {
     /// Open (creating if needed) `state_dir`, recover the persisted verified
     /// head by re-verifying it against `trust`, and refuse to start if the
     /// archive is behind the durably recorded head.
-    pub fn open(state_dir: &Path, trust: Trust) -> Result<Self, NodeError> {
+    ///
+    /// `verifier` independently checks every shielded spend, mint and genesis
+    /// allocation; a body carrying any of them is refused without one (a QC
+    /// proves ordering, not validity). It is required whenever the trust
+    /// directory pins a shielded genesis.
+    pub fn open(
+        state_dir: &Path,
+        trust: Trust,
+        verifier: Option<Arc<dyn ClaimVerifier>>,
+    ) -> Result<Self, NodeError> {
         fs::create_dir_all(state_dir).map_err(|e| NodeError::Storage(e.to_string()))?;
         let archive = ConsensusArchive::open(
             state_dir.join(ARCHIVE_DIR),
@@ -412,16 +460,34 @@ impl Follower {
         root.delegate_device(&device.did(), Capabilities::primary())
             .map_err(|e| NodeError::Storage(e.to_string()))?;
 
-        let node = ConsensusNode::new_with_archive(
+        let genesis = if trust.genesis.is_empty() {
+            LedgerChain::genesis()
+        } else {
+            let verifier = verifier.as_deref().ok_or_else(|| {
+                NodeError::Trust(
+                    "the trust directory pins a shielded genesis, which must be verified: supply a claim verifier"
+                        .to_string(),
+                )
+            })?;
+            LedgerChain::genesis_with_shielded_allocations(
+                mini_settlement::MININET_NETWORK_ID,
+                trust.genesis,
+                verifier,
+            )
+            .map_err(|e| NodeError::Trust(format!("shielded genesis: {e}")))?
+        };
+        let node = ConsensusNode::new_with_genesis(
             mini_consensus::NodeConfig {
                 root: root.did(),
                 device,
                 validators: trust.validators,
                 oracle: trust.oracle,
-                body_source: Box::new(|_| SettlementBlockBody::new(Vec::new())),
+                body_source: Box::new(|_| SettlementBlockBody::default()),
             },
-            archive,
+            genesis,
+            verifier,
         )
+        .and_then(|node| node.recover_archive(archive))
         .map_err(classify)?;
 
         if let Some(recorded) = HeadRecord::read(state_dir)? {
@@ -458,28 +524,24 @@ impl Follower {
 
     /// The verified head.
     pub fn status(&self) -> Status {
+        let state = self.node.state();
         Status {
             height: self.node.finalized_height(),
             commitment: self.node.commitment(),
-            network_id: self.node.state().network_id(),
+            network_id: state.network_id(),
             validators: self.validators,
+            nullifiers: state.nullifier_count(),
+            shielded_outputs: state.shielded_outputs().len(),
+            shielded_pool_micro: state.shielded_pool().as_micro(),
+            unallocated_micro: state.unallocated_circulating().as_micro(),
         }
     }
 
-    /// Read the locally verified canonical ledger through the settlement
-    /// crate's [`CanonicalLedgerView`]: highest finalized claim sequence and
-    /// that claim's digest for a payer public key.
-    pub fn claim_view(
-        &self,
-        payer: &[u8],
-        sequence: Option<u64>,
-    ) -> (Option<u64>, Option<[u8; 32]>) {
-        let state = self.node.state();
-        let latest = state.finalized_sequence(payer);
-        let digest = sequence
-            .or(latest)
-            .and_then(|s| state.finalized_claim_digest(payer, s));
-        (latest, digest)
+    /// Read the locally verified canonical ledger through
+    /// [`mini_settlement::FinalityView`]: the digest of the claim that first
+    /// took `key_image`, if any. A key image says nothing about who paid whom.
+    pub fn claim_for_key_image(&self, key_image: &[u8]) -> Option<[u8; 32]> {
+        self.node.state().finalized_claim(key_image)
     }
 
     /// Pull from `peer` until it offers nothing newer, verifying everything

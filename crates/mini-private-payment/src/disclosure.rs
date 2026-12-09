@@ -64,8 +64,8 @@
 //!   and no cryptography can prove that. "The treasury disclosed a view key"
 //!   means what that account received is checkable, never that the treasury
 //!   has only one account.
-//! - **It carries no identity binding.** Like `mini_settlement::PaymentClaim`
-//!   and its opaque payer bytes, this crate takes no position on who an
+//! - **It carries no identity binding.** Like the shared settlement vocabulary,
+//!   this crate takes no position on who an
 //!   account belongs to. Binding a disclosure to a `did:mini` root is the
 //!   caller's business, and keeping it out avoids an identity dependency in
 //!   a value crate.

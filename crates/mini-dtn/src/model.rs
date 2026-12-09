@@ -122,7 +122,7 @@ pub enum Priority {
     /// narrowly-defined safety objects).
     P0,
     /// Human-control / canonical-submission traffic (governance votes,
-    /// canonical transaction submissions, `PaymentClaimV2` delivery).
+    /// canonical transaction submissions, shielded payment claim delivery).
     P1,
     /// Interactive traffic (direct messages, CRDT ops, ordinary posts).
     P2,
@@ -200,7 +200,7 @@ impl LifetimeClass {
 /// itself; callers supply `now`/age from whatever source they trust
 /// (device clock, contact-derived counter, or a real Bundle Age chain),
 /// exactly the same caller-supplied-time discipline
-/// `mini_settlement::reconcile` already uses.
+/// `mini_settlement::reconcile_images` already uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct BundleAge(pub u64);
 

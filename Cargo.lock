@@ -2875,6 +2875,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mini-claim-verify"
+version = "0.0.1"
+dependencies = [
+ "mini-execution",
+ "mini-private-payment",
+ "mini-settlement",
+ "mini-shielded-verify",
+ "mini-value",
+ "tempfile",
+]
+
+[[package]]
 name = "mini-cli"
 version = "0.0.1"
 dependencies = [
@@ -2912,7 +2924,6 @@ dependencies = [
  "mini-search-federation-net",
  "mini-seed",
  "mini-selftest",
- "mini-settlement",
  "mini-standing",
  "mini-storage",
  "mini-store",
@@ -3101,7 +3112,6 @@ name = "mini-engagement"
 version = "0.0.1"
 dependencies = [
  "did-mini",
- "mini-crypto",
  "mini-objects",
  "mini-settlement",
 ]
@@ -3542,7 +3552,6 @@ dependencies = [
  "mini-replication-policy",
  "mini-resource-pricing",
  "mini-reward",
- "mini-settlement",
  "mini-social",
  "mini-spacetime",
  "mini-store",
@@ -3577,6 +3586,7 @@ dependencies = [
  "mini-consensus",
  "mini-crypto",
  "mini-durable",
+ "mini-economy",
  "mini-execution",
  "mini-fee-policy",
  "mini-payment-intent",

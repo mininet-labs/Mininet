@@ -44,7 +44,7 @@
 //! No correctness property in this crate ever produces canonical monetary
 //! or governance finality: a `mini-dtn` queue may drop, delay, duplicate,
 //! or reorder a parcel; it can never forge, finalize, or authorize one.
-//! See `mini_settlement::reconcile_v2` for the only place money can
+//! See `mini_settlement::reconcile_images` for the only place money can
 //! actually become final, and [`crate::model::DeferredStatus`]'s docs for
 //! exactly where this crate's authority ends.
 
