@@ -76,7 +76,7 @@ mod socks5;
 pub use socks5::dial_host_via_socks;
 
 pub use adapter::{serve_loopback, Adapter, Command, LocalCore};
-pub use did_mini::Did;
+pub use did_mini::{Did, FreshnessPins};
 pub use error::{AnonError, Result};
 pub use export::{
     serve_objects, verify_public_batch, EvidenceSet, ExportPolicyHandle, ObjectRead,

@@ -7,8 +7,8 @@ to break it, not to assert that it does.
 
 This covers `mini-anon-node` (the anonymous public node) and `mini-anon-owner`
 (the offline persona-root tool). It does not cover `mininet-desktop` or the
-`mini` CLI: neither uses `mini-anon` today (see
-`docs/BETA_INTEGRATION_AUDIT.md` when it lands). Do not use them over Tor and
+`mini` CLI except through the explicit proxy option in section 4b; the
+desktop client does not use `mini-anon`. Do not use anything else over Tor and
 expect the anonymous-only guarantees below.
 
 ## 1. What is built and what is not
@@ -104,6 +104,50 @@ closes and Tor removes the onion service.
 
 If the launcher's `check` fails, nothing else is attempted: fix Tor first.
 
+## 4b. The `mini` CLI through the system Tor (beta, unaudited)
+
+The `mini` binary is **not in the Tails bundle yet**: build it
+(`cargo build --release -p mini-cli`) and verify and copy it the same way as the
+bundle. By default it dials directly, which Tails blocks. To reach a peer, name
+the system Tor's SOCKS port explicitly (loopback only; anything else is
+refused), or export `MININET_ANON_SOCKS=127.0.0.1:9050`:
+
+```
+mini --anon-socks 127.0.0.1:9050 sync connect <peer-onion>.onion:4455
+mini --anon-socks 127.0.0.1:9050 remote add friend <peer-onion>.onion:4455
+mini --anon-socks 127.0.0.1:9050 remote sync friend
+```
+
+In this mode there is **no fallback**: if the proxy is down, refuses, or does
+not answer within 60 seconds (`MININET_ANON_DIAL_TIMEOUT_SECS` changes it) the
+command fails and nothing is dialed directly. The onion name goes to Tor as a
+name; this machine never resolves it. A non-loopback listener is refused in this
+mode, and a `.onion` peer without the option is refused rather than looked up.
+
+To receive, publish one ephemeral onion service through the control port (same
+filtered port as section 4; add `--tor-cookie FILE` if yours needs one):
+
+```
+mini sync listen --onion --tor-control 127.0.0.1:9051 [--onion-port 4455] [--repeat N]
+```
+
+It requires Tor to report 100% bootstrapped, prints
+`onion service: <name>.onion:<port>` before waiting, and the service is gone when
+the command exits. Give that locator to the other tester. Peers reaching you
+through it all look like 127.0.0.1 to the admission gate.
+
+Check a signed contact file before importing it, and print a persona link:
+
+```
+./mini-anon-owner verify-contact --file contact.bin --network-id <64 hex>
+./mini-anon-owner link --persona <did>
+```
+
+This keeps no rollback pins; importing with `--contact` does. Limits: Tor is not
+audited here, the proxy and control port are trusted, timing and volume are
+visible, and your peer still sees your identity root. **This is not an anonymity
+claim.** Record what you saw; a real Tails run is exactly the evidence missing.
+
 ## 5. Two-machine test (publisher and reader)
 
 1. Machine A (publisher) runs step 4 and copies `locator.bin` to machine B by a
@@ -179,6 +223,12 @@ owner-only permissions.
 ./mini-anon-node --print-diagnostics ~/Persistent/mininet-diag   # read it before sharing
 ./mini-anon-node --clear-diagnostics ~/Persistent/mininet-diag   # delete it
 ```
+
+The `mini` CLI, when built with `--features beta-diagnostics` and given
+`MININET_BETA_DIAGNOSTICS_DIR`, adds two more event kinds in the same closed
+vocabulary: `sync_connect route=direct|via_proxy outcome=connected|refused|
+timeout|failed` and `storage_guard before=... after=...` (ok, low, critical).
+It records no peer, address, onion name, port or path.
 
 Event counts and timing still say something about what a machine did, which is
 why this is beta-only and opt-in. Share a report only if you choose to. On

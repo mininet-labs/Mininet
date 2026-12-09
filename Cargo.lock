@@ -2689,6 +2689,7 @@ dependencies = [
  "mini-objects",
  "mini-store",
  "sha3",
+ "tempfile",
 ]
 
 [[package]]

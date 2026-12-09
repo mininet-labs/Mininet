@@ -349,10 +349,9 @@ fn seed_dials_also_fail_closed_through_a_refusing_proxy() {
         .and_then(|l| l.split_whitespace().nth(1))
         .unwrap()
         .to_string();
-    for args in [vec!["seed", "peers", "--addr", &t, "--peer", &did]] {
-        let out = mini(&b, &["--anon-socks", &p], &args);
-        assert!(!out.status.success(), "{args:?}: {}", text(&out));
-    }
+    let args = ["seed", "peers", "--addr", &t, "--peer", &did];
+    let out = mini(&b, &["--anon-socks", &p], &args);
+    assert!(!out.status.success(), "{args:?}: {}", text(&out));
     quiet();
     assert_eq!(direct.load(Ordering::SeqCst), 0);
     assert!(
