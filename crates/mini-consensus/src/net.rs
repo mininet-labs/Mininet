@@ -418,7 +418,7 @@ fn serve_chunk_sync_over_tcp_with_timeout(
 /// [`Channel`] — domain separation so a ciphertext produced for this purpose
 /// can never be replayed as if it meant something else, the same discipline
 /// `mini-sync`'s `SYNC_AAD` already follows for its own channel traffic.
-const CONSENSUS_AAD: &[u8] = b"mini-consensus/channel/v1";
+pub(crate) const CONSENSUS_AAD: &[u8] = b"mini-consensus/channel/v1";
 
 /// Bound on how long the initial (blocking) `Channel` handshake may take
 /// before a link gives up — a peer that connects but never completes the
@@ -445,12 +445,12 @@ const MAX_LINK_OUTBOUND_BYTES: usize = 8 * 1024 * 1024;
 /// How many recently-seen message ids the re-gossip dedup remembers. Bounded
 /// so a flood of distinct messages cannot grow it without limit (the same
 /// stance `mini-net`'s `GossipRouter` takes toward its own seen-cache).
-const MAX_SEEN_MESSAGES: usize = 65_536;
+pub(crate) const MAX_SEEN_MESSAGES: usize = 65_536;
 
 /// A content id for a consensus message: the BLAKE3 digest of its canonical
 /// wire bytes. Re-encoding is deterministic, so two copies of the same message
 /// — whoever relayed it — hash identically and dedup.
-fn message_id(msg: &ConsensusMessage) -> [u8; 32] {
+pub(crate) fn message_id(msg: &ConsensusMessage) -> [u8; 32] {
     mini_crypto::HashAlgorithm::Blake3.digest(&msg.to_wire_bytes())
 }
 
@@ -459,14 +459,14 @@ fn message_id(msg: &ConsensusMessage) -> [u8; 32] {
 /// repeat (dropped). Oldest ids are evicted once the cap is reached — the same
 /// "forward once, then drop duplicates" shape gossipsub's message cache uses.
 #[derive(Debug)]
-struct SeenCache {
+pub(crate) struct SeenCache {
     seen: std::collections::HashSet<[u8; 32]>,
     order: std::collections::VecDeque<[u8; 32]>,
     capacity: usize,
 }
 
 impl SeenCache {
-    fn new(capacity: usize) -> Self {
+    pub(crate) fn new(capacity: usize) -> Self {
         SeenCache {
             seen: std::collections::HashSet::new(),
             order: std::collections::VecDeque::new(),
@@ -476,7 +476,7 @@ impl SeenCache {
 
     /// Record `id`. Returns `true` the first time (forward it), `false` on a
     /// repeat (already gossiped — drop it).
-    fn insert(&mut self, id: [u8; 32]) -> bool {
+    pub(crate) fn insert(&mut self, id: [u8; 32]) -> bool {
         if !self.seen.insert(id) {
             return false;
         }
@@ -500,14 +500,19 @@ const READ_CHUNK_BYTES: usize = 16 * 1024;
 /// through `channel`, established by a blocking handshake in [`Link::new`]
 /// before the socket ever switches to non-blocking mode.
 #[derive(Debug)]
-struct Link {
-    stream: TcpStream,
+pub(crate) struct Link {
+    pub(crate) stream: TcpStream,
     reader: FrameReader,
-    channel: Channel,
+    pub(crate) channel: Channel,
     /// Pending outbound bytes, already sealed and frame-encoded; `out_pos`
     /// is how many from the front have been written.
     outbound: Vec<u8>,
     out_pos: usize,
+    /// Set once the link is unusable (peer closed, hard I/O error, or a
+    /// frame that failed to open, which desynchronizes the AEAD counters).
+    /// The static mesh ignores this; the dynamic mesh ([`crate::mesh`])
+    /// uses it to drop dead links and allow a redial.
+    pub(crate) closed: bool,
 }
 
 impl Link {
@@ -519,9 +524,23 @@ impl Link {
     /// must agree, or the handshake deadlocks each waiting for the other's
     /// hello.
     fn new(stream: TcpStream, is_initiator: bool) -> Result<Self> {
+        Self::new_with_timeout(stream, is_initiator, HANDSHAKE_TIMEOUT)
+    }
+
+    /// [`Link::new`] with a caller-chosen handshake read/write bound (the
+    /// dynamic mesh uses a tighter one so a silent dialer holds a bounded
+    /// handshake slot only briefly).
+    pub(crate) fn new_with_timeout(
+        stream: TcpStream,
+        is_initiator: bool,
+        handshake_timeout: Duration,
+    ) -> Result<Self> {
         let _ = stream.set_nodelay(true);
         stream
-            .set_read_timeout(Some(HANDSHAKE_TIMEOUT))
+            .set_write_timeout(Some(handshake_timeout))
+            .map_err(mini_bearer::BearerError::from)?;
+        stream
+            .set_read_timeout(Some(handshake_timeout))
             .map_err(mini_bearer::BearerError::from)?;
         let mut reader = FrameReader::new();
         let channel = if is_initiator {
@@ -544,6 +563,7 @@ impl Link {
             channel,
             outbound: Vec::new(),
             out_pos: 0,
+            closed: false,
         })
     }
 
@@ -553,7 +573,7 @@ impl Link {
     /// us without bound or block us — sized *before* sealing (see
     /// [`CIPHERTEXT_FRAME_OVERHEAD`]'s doc), so a dropped message is never
     /// sealed at all and the channel's ordered counters never desync.
-    fn queue(&mut self, frame: &[u8]) {
+    pub(crate) fn queue(&mut self, frame: &[u8]) {
         let pending = self.outbound.len() - self.out_pos;
         if pending + frame.len() + CIPHERTEXT_FRAME_OVERHEAD > MAX_LINK_OUTBOUND_BYTES {
             return;
@@ -580,6 +600,7 @@ impl Link {
                 Err(_) => {
                     self.outbound.clear();
                     self.out_pos = 0;
+                    self.closed = true;
                     return;
                 }
             }
@@ -598,6 +619,19 @@ impl Link {
     /// Flush pending outbound, then drain every complete frame available right
     /// now (non-blocking) into `out`, opening each through `channel` first.
     fn service(&mut self, out: &mut Vec<ConsensusMessage>) {
+        let mut plaintexts = Vec::new();
+        self.service_plaintexts(&mut plaintexts);
+        for plaintext in plaintexts {
+            if let Ok(msg) = ConsensusMessage::from_wire_bytes(&plaintext) {
+                out.push(msg);
+            }
+        }
+    }
+
+    /// Like [`Link::service`] but hands back each opened plaintext frame
+    /// undecoded, for callers (the dynamic mesh) that multiplex more than one
+    /// message kind over a link.
+    pub(crate) fn service_plaintexts(&mut self, out: &mut Vec<Vec<u8>>) {
         self.flush();
         loop {
             match self.reader.next_frame() {
@@ -610,26 +644,35 @@ impl Link {
                     // Safety never depends on this: consensus payloads are
                     // still independently self-authenticating.
                     let Ok(plaintext) = self.channel.open(&frame, CONSENSUS_AAD) else {
+                        self.closed = true;
                         break;
                     };
-                    if let Ok(msg) = ConsensusMessage::from_wire_bytes(&plaintext) {
-                        out.push(msg);
-                    }
+                    out.push(plaintext);
                     continue;
                 }
                 Ok(None) => {}
-                Err(_) => break,
+                Err(_) => {
+                    self.closed = true;
+                    break;
+                }
             }
             let mut buf = [0u8; READ_CHUNK_BYTES];
             match self.stream.read(&mut buf) {
-                Ok(0) => break, // peer closed
+                Ok(0) => {
+                    self.closed = true;
+                    break; // peer closed
+                }
                 Ok(n) => {
                     if self.reader.push(&buf[..n]).is_err() {
+                        self.closed = true;
                         break;
                     }
                 }
                 Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
-                Err(_) => break,
+                Err(_) => {
+                    self.closed = true;
+                    break;
+                }
             }
         }
     }
@@ -660,9 +703,9 @@ impl std::fmt::Debug for MeshAdmission<'_> {
     }
 }
 
-const MESH_ADMISSION_AAD: &[u8] = b"mini-consensus/mesh-admission/v1";
+pub(crate) const MESH_ADMISSION_AAD: &[u8] = b"mini-consensus/mesh-admission/v1";
 
-fn mesh_admission_binding(channel: &Channel, admission: &MeshAdmission<'_>) -> [u8; 32] {
+pub(crate) fn mesh_admission_binding(channel: &Channel, admission: &MeshAdmission<'_>) -> [u8; 32] {
     let mut transcript = MESH_ADMISSION_AAD.to_vec();
     transcript.extend_from_slice(&channel.channel_binding());
     transcript.extend_from_slice(&admission.network_id);
@@ -674,7 +717,7 @@ fn mesh_admission_binding(channel: &Channel, admission: &MeshAdmission<'_>) -> [
     mini_crypto::hash::blake3_256(&transcript)
 }
 
-fn authenticate_mesh_link(
+pub(crate) fn authenticate_mesh_link(
     link: &mut Link,
     initiator: bool,
     admission: &MeshAdmission<'_>,
@@ -894,7 +937,7 @@ impl TcpMesh {
 /// the raw stream since a [`Link`] does not construct a `TcpBearer` of its
 /// own). `stream` must still be in blocking mode (before [`Link::new`]
 /// switches it to non-blocking).
-fn handshake_send(mut stream: &TcpStream, msg: &[u8]) -> Result<()> {
+pub(crate) fn handshake_send(mut stream: &TcpStream, msg: &[u8]) -> Result<()> {
     let encoded = encode_frame(msg)?;
     stream
         .write_all(&encoded)
@@ -907,7 +950,7 @@ fn handshake_send(mut stream: &TcpStream, msg: &[u8]) -> Result<()> {
 /// [`HANDSHAKE_TIMEOUT`] before calling this). The link retains this reader
 /// across anonymous handshake, admission, and application frames so a TCP read
 /// coalescing adjacent phases cannot discard bytes or desynchronize AEAD counters.
-fn handshake_recv(mut stream: &TcpStream, reader: &mut FrameReader) -> Result<Vec<u8>> {
+pub(crate) fn handshake_recv(mut stream: &TcpStream, reader: &mut FrameReader) -> Result<Vec<u8>> {
     loop {
         if let Some(frame) = reader.next_frame()? {
             return Ok(frame);
@@ -946,15 +989,15 @@ fn connect_with_retry(addr: &SocketAddr) -> Result<TcpStream> {
 /// timeouts until it makes progress — the standard Tendermint liveness knob.
 /// Tuned short here for loopback tests; a real deployment would pick larger,
 /// network-appropriate values.
-const TIMEOUT_BASE: Duration = Duration::from_millis(300);
+pub(crate) const TIMEOUT_BASE: Duration = Duration::from_millis(300);
 
 /// A pending consensus timer the mesh driver is holding.
 #[derive(Debug)]
-struct Timer {
-    fires_at: Instant,
-    height: u64,
-    round: u32,
-    step: crate::round::Step,
+pub(crate) struct Timer {
+    pub(crate) fires_at: Instant,
+    pub(crate) height: u64,
+    pub(crate) round: u32,
+    pub(crate) step: crate::round::Step,
 }
 
 /// Drive `node` over `mesh` until its finalized height reaches
