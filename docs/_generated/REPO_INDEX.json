@@ -1,8 +1,8 @@
 {
   "counts": {
     "crates": 108,
-    "files": 1523,
-    "headings": 4719,
+    "files": 1526,
+    "headings": 4730,
     "rust_symbols": 19584
   },
   "crates": {
@@ -2150,7 +2150,7 @@
       "title": "Creative Commons Legal Code"
     },
     {
-      "bytes": 34666,
+      "bytes": 34674,
       "group": "root",
       "headings": [
         {
@@ -2227,7 +2227,7 @@
       ],
       "lines": 543,
       "path": "README.md",
-      "sha256": "b51b3ba162bc98ba7b6f31c175abd9b4478a6142d967e90e8713a6cd778248f4",
+      "sha256": "e03e8d75a60ed6b97234f8b91862a165b7e348dc84b3468b29e1f066e87af93e",
       "symbols": [],
       "title": "Mininet"
     },
@@ -138379,7 +138379,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1864255,
+      "bytes": 1873841,
       "group": "docs",
       "headings": [
         {
@@ -138787,15 +138787,15 @@
         "accepted",
         "proposed",
         "real",
-        "issue",
         "founder",
+        "issue",
         "implementation",
         "shipped",
         "track",
         "beta",
         "android",
-        "slice",
         "direction",
+        "slice",
         "gate",
         "audited",
         "review",
@@ -138809,9 +138809,9 @@
         "claim",
         "batch"
       ],
-      "lines": 27560,
+      "lines": 27595,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "1f1638a8266268a0614ae337e8b63ec70aec292817e057f74c65435810216996",
+      "sha256": "66172731b290bb3fe4e61d72a09503dc35bca50ae9b9c349bd0022182e3839b6",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -139908,7 +139908,7 @@
       "title": "Mininet roadmap: from two-phone proof to self-governed network"
     },
     {
-      "bytes": 27633,
+      "bytes": 27646,
       "group": "docs",
       "headings": [
         {
@@ -139984,7 +139984,7 @@
         {
           "level": 3,
           "line": 262,
-          "text": "R9 \u2014 KEL freshness and witnesses (M3) \u00b7 `active`"
+          "text": "R9 \u2014 KEL freshness and witnesses (M3) \u00b7 `done`"
         },
         {
           "level": 3,
@@ -140085,7 +140085,7 @@
       ],
       "lines": 469,
       "path": "docs/ROADMAP_TO_RELEASE.md",
-      "sha256": "76d7d56d22842927aac43e61d85f76b0ca5d98b64f51cc3747b5b9215f768f43",
+      "sha256": "ea999ecccfb109f1fce976e67a41d2537bd4452c81c4d03ec68c99a1e85c95d9",
       "symbols": [],
       "title": "The road to release"
     },
@@ -140224,7 +140224,7 @@
       "title": "Mininet social network product contract"
     },
     {
-      "bytes": 254761,
+      "bytes": 255907,
       "group": "docs",
       "headings": [
         {
@@ -140471,6 +140471,11 @@
           "level": 2,
           "line": 3704,
           "text": "Mint authorization (D-0772)"
+        },
+        {
+          "level": 2,
+          "line": 3707,
+          "text": "Founder directives of 2026-12-09 and the approvals record (D-0770, D-0771)"
         }
       ],
       "keywords": [
@@ -140485,6 +140490,7 @@
         "real",
         "built",
         "path",
+        "founder",
         "node",
         "beta",
         "mini-anon",
@@ -140496,12 +140502,11 @@
         "writes",
         "temporaries",
         "proposed",
-        "audit",
-        "release"
+        "audit"
       ],
-      "lines": 3707,
+      "lines": 3710,
       "path": "docs/STATUS.md",
-      "sha256": "45d7bb73af5e80f223d8b5aa647a8a945ad1a620363b69ceed94d4604ed42479",
+      "sha256": "3b138c68343279875ab4be238f233f7150caf32d5f0c4d63de01805f600163b3",
       "symbols": [],
       "title": "Implementation status"
     },
@@ -145285,6 +145290,42 @@
       "sha256": "28478ba716db0ade544134dec5b1463f7dcc329a865d2abc1dafd1f3b866ea6b",
       "symbols": [],
       "title": "Team leaders and architects welcome pack"
+    },
+    {
+      "bytes": 18171,
+      "group": "docs",
+      "headings": [],
+      "keywords": [
+        "founder",
+        "approved_by",
+        "approved_at",
+        "recorded_in",
+        "d-0771",
+        "basis",
+        "direction",
+        "chat",
+        "d-0770",
+        "items",
+        "decision-approvals",
+        "json",
+        "schema",
+        "approvals",
+        "d-0101",
+        "d-0207",
+        "d-0373",
+        "d-0377",
+        "d-0408",
+        "d-0409",
+        "d-0413",
+        "d-0414",
+        "d-0415",
+        "d-0416"
+      ],
+      "lines": 657,
+      "path": "docs/decision-approvals.json",
+      "sha256": "9cbd3cea584a1954b52f36638d4611506f40110b1bbe65867518ca152c475310",
+      "symbols": [],
+      "title": "{"
     },
     {
       "bytes": 8870,
@@ -172276,7 +172317,7 @@
       "title": "\"\"\"Validate Beta interchange JSON before constructing a signed Rust object."
     },
     {
-      "bytes": 12014,
+      "bytes": 13015,
       "group": "tools",
       "headings": [
         {
@@ -172316,9 +172357,9 @@
         "root",
         "errors"
       ],
-      "lines": 292,
+      "lines": 316,
       "path": "tools/check_decisions.py",
-      "sha256": "b9d3392c8d567b8b98f58fae239554f637d8daa9f144ab4c5586806c6c957334",
+      "sha256": "ed7c6ffbdd722f5bd88db1471fb34b89866cf29c77d605c0b5715874182e443a",
       "symbols": [],
       "title": "`### D-0123 \u2014 Title  \u00b7  *Status*`"
     },
@@ -172625,6 +172666,68 @@
       "sha256": "c7634d76eafd1bf37937ccb12909a771da08e686f7be81af839b697a4c52307e",
       "symbols": [],
       "title": "One-line, faithful distillations of each directive's own text below \u2014"
+    },
+    {
+      "bytes": 11169,
+      "group": "tools",
+      "headings": [
+        {
+          "level": 1,
+          "line": 49,
+          "text": "`**Supersedes:** D-0019 (...)` / `**Supersedes / superseded by:** supersedes D-0019`."
+        },
+        {
+          "level": 1,
+          "line": 50,
+          "text": "Conservative on purpose: only ids named right after a supersede/replace/reject"
+        },
+        {
+          "level": 1,
+          "line": 51,
+          "text": "verb in a Supersedes line count, so \"supersedes nothing\" and \"builds on D-0100\""
+        },
+        {
+          "level": 1,
+          "line": 52,
+          "text": "never mark anything."
+        },
+        {
+          "level": 1,
+          "line": 59,
+          "text": "`**Supersedes:** D-0019 (...)` \u2014 the label itself is the verb."
+        }
+      ],
+      "keywords": [
+        "supersedes",
+        "str",
+        "text",
+        "did",
+        "approvals",
+        "verb",
+        "line",
+        "heading",
+        "path",
+        "d-0019",
+        "status",
+        "record",
+        "list",
+        "import",
+        "schema",
+        "return",
+        "def",
+        "never",
+        "decision",
+        "compile",
+        "dict",
+        "group",
+        "finditer",
+        "found"
+      ],
+      "lines": 261,
+      "path": "tools/decision_status.py",
+      "sha256": "8959dda0e75965eec5df335d9ef6d15df8ef12f439d4b1d3305652f39b16f712",
+      "symbols": [],
+      "title": "`**Supersedes:** D-0019 (...)` / `**Supersedes / superseded by:** supersedes D-0019`."
     },
     {
       "bytes": 7654,
@@ -173451,6 +173554,68 @@
       "sha256": "f2f8ae3642ac7de37de20771a16516b2cd056be0ab1f24e965684a4eadaec7ad",
       "symbols": [],
       "title": "R1 \u2014 First thing \u00b7 `active`"
+    },
+    {
+      "bytes": 5894,
+      "group": "tools",
+      "headings": [
+        {
+          "level": 3,
+          "line": 16,
+          "text": "D-0001 \u2014 Old idea  \u00b7  *Proposed*"
+        },
+        {
+          "level": 3,
+          "line": 20,
+          "text": "D-0002 \u2014 Replacement  \u00b7  *Accepted*"
+        },
+        {
+          "level": 3,
+          "line": 24,
+          "text": "D-0003 \u2014 Live proposal  \u00b7  *Proposed*"
+        },
+        {
+          "level": 3,
+          "line": 28,
+          "text": "D-0004 \u2014 Another live one  \u00b7  *Proposed (founder veto open)*"
+        },
+        {
+          "level": 3,
+          "line": 32,
+          "text": "D-0005 \u2014 Approval record  \u00b7  *Accepted*"
+        }
+      ],
+      "keywords": [
+        "root",
+        "self",
+        "none",
+        "d-0004",
+        "tmp",
+        "approval",
+        "log",
+        "path",
+        "def",
+        "approvals",
+        "import",
+        "d-0001",
+        "later",
+        "proposed",
+        "superseded",
+        "tempfile",
+        "supersedes",
+        "write",
+        "assertequal",
+        "accepted",
+        "d-0003",
+        "temporarydirectory",
+        "d-0005",
+        "record"
+      ],
+      "lines": 152,
+      "path": "tools/test_decision_status.py",
+      "sha256": "873bffc6f6b82bf3c88618ede92b9650e7d0a8324212a085505a1a4a23b3aa08",
+      "symbols": [],
+      "title": "D-0001 \u2014 Old idea  \u00b7  *Proposed*"
     },
     {
       "bytes": 6436,

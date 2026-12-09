@@ -259,7 +259,7 @@ and weak-device/partition evidence must be assessed separately. The
 [current audit matrix](audits/PR332_REMEDIATION_STATUS.md) records the actual
 PARTIAL findings; the existence of helpers is not their closure.
 
-### R9 — KEL freshness and witnesses (M3) · `active`
+### R9 — KEL freshness and witnesses (M3) · `done`
 The stale-KEL revocation gap, audit #12 finding F4. A device whose delegation
 was revoked can still be accepted by a peer holding an old key event log.
 **Why it blocks:** it is a live identity-security hole, not a design question —
@@ -332,8 +332,8 @@ that witness's own receipt inside the claimed window) caps the identity's
 assurance at `Direct` and refuses its dead-witness recovery: a loss of
 assurance only, never a penalty (D-0460). **Read before treating this as
 safe:** every default (gated decision, levels, actions, cap, 1-epoch skew
-margin, registry bounds, permanence) is a *recommendation awaiting Founder
-confirmation* (D-0740 items 1-11); the gate is opt-in and not yet exposed on
+margin, registry bounds, permanence) was **confirmed by the Founder on
+2026-12-09** (D-0740 items 1-11, recorded in D-0770); the gate is opt-in and not yet exposed on
 `mini release verify`/`mini installer`; a compromised witness or a leaked
 retired key can frame a controller (stated limit, no rebuttal path); the
 registry is local; and it is unaudited (D-0047), so the stale-KEL replay
