@@ -15,7 +15,20 @@
 //! witness import-receipt --receipt HEX
 //! kel freshness [--kel-hex HEX | --identity] [--now-epoch N] [--max-age N]
 //!               [--require-fresh]
+//! kel gate --require direct|pinned|witnessed|witnessed-recent
+//!          [--kel-hex HEX | --identity] [--now-epoch N] [--max-age N]
+//!          [--refuse-proven-false-attesters]
+//! witness false-attestation verify --proof-hex HEX [--margin N]
+//! witness false-attestation record --proof-hex HEX [--margin N]
+//! witness false-attestation status
 //! ```
+//!
+//! `kel gate` (R9, D-0740) evaluates did-mini's opt-in `AssurancePolicy`
+//! against one KEL using ONLY this home's own state (pins, pinned witness
+//! keys, stored receipts, stored equivocation and false-attestation
+//! proofs); a refusal exits non-zero with the gate's typed reason as the
+//! `error_code`. It is a tester surface for the same gate `mini-forge`
+//! applies to release attesters; it changes nothing about any other command.
 //!
 //! The wire protocol is did-mini's existing `SubmitEventForWitnessing` /
 //! `FetchWitnessReceipt` messages, one request and one response per TCP
@@ -65,9 +78,12 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use did_mini::{
-    Controller, Did, FetchWitnessReceiptRequest, FetchWitnessReceiptResponse, FreshnessPins, Kel,
+    evaluate_assurance_gate, AssurancePolicy, Controller, Did, DuplicityRegistry,
+    FalseAttestationProof, FalseAttestationRegistry, FetchWitnessReceiptRequest,
+    FetchWitnessReceiptResponse, FreshnessPins, GateDecision, Kel, KelAssurance, RecordOutcome,
     RejectionReason, SubmitEventForWitnessingRequest, SubmitEventForWitnessingResponse,
-    WitnessEquivocationProof, WitnessId, WitnessReceipt,
+    VerifierState, WitnessEquivocationProof, WitnessEvidence, WitnessId, WitnessReceipt,
+    WitnessedEventCertificate, FALSE_ATTESTATION_MIN_SKEW_MARGIN_EPOCHS,
 };
 use mini_bearer::{EncryptedLink, TcpBearer};
 use mini_crypto::{HashAlgorithm, SignatureSuite, SigningKey, VerifyingKey};
@@ -1389,6 +1405,296 @@ pub fn cmd_freshness(home: &Path, mut args: Vec<String>) -> Result<CommandResult
     Ok(freshness_result(&report, source, unreadable))
 }
 
+// ------------------------------------------- R9: gate and false attestation --
+
+fn false_attestation_dir(home: &Path) -> PathBuf {
+    wdir(home).join("false-attestation")
+}
+
+fn margin_flag(args: &mut Vec<String>) -> Result<u64> {
+    Ok(flag(args, "--margin")?
+        .map(|s| {
+            s.parse::<u64>()
+                .map_err(|_| usage("--margin must be a non-negative integer"))
+        })
+        .transpose()?
+        .unwrap_or(FALSE_ATTESTATION_MIN_SKEW_MARGIN_EPOCHS))
+}
+
+fn decode_proof_hex(text: &str) -> Result<FalseAttestationProof> {
+    let bytes = crate::identity::hex_decode(text.trim())?;
+    FalseAttestationProof::decode(&bytes)
+        .map_err(|e| refuse("false_attestation_invalid", format!("not a proof: {e}")))
+}
+
+/// Equivocation proofs this home holds, as a did-mini registry.
+fn duplicity_registry(home: &Path) -> Result<DuplicityRegistry> {
+    let mut dup = DuplicityRegistry::new();
+    for proof in load_proofs(home)? {
+        dup.record_witness_equivocation(proof);
+    }
+    Ok(dup)
+}
+
+/// Replays every stored proof through `record` (re-verifying each).
+/// Fail closed: a stored proof that no longer verifies refuses evaluation
+/// rather than silently dropping a consequence.
+fn load_false_attestations(
+    home: &Path,
+    dup: &DuplicityRegistry,
+) -> Result<FalseAttestationRegistry> {
+    let resolve = resolver(load_trust(home)?);
+    let mut reg = FalseAttestationRegistry::new();
+    for bytes in list_files(&false_attestation_dir(home), "proof", 1024)? {
+        let proof = FalseAttestationProof::decode(&bytes).map_err(|_| {
+            refuse(
+                "witness_state_corrupt",
+                "a stored false-attestation proof is undecodable",
+            )
+        })?;
+        reg.record(
+            proof,
+            FALSE_ATTESTATION_MIN_SKEW_MARGIN_EPOCHS,
+            &resolve,
+            dup,
+        )
+        .map_err(|e| {
+            refuse(
+                "witness_state_corrupt",
+                format!("a stored false-attestation proof no longer verifies: {e}"),
+            )
+        })?;
+    }
+    Ok(reg)
+}
+
+fn cmd_false_attestation(home: &Path, mut args: Vec<String>) -> Result<CommandResult> {
+    let sub = take_first(&mut args, "witness false-attestation")?;
+    match sub.as_str() {
+        "verify" | "record" => {
+            let proof_hex =
+                flag(&mut args, "--proof-hex")?.ok_or_else(|| usage("--proof-hex is required"))?;
+            let margin = margin_flag(&mut args)?;
+            no_more(&args, "witness false-attestation")?;
+            let proof = decode_proof_hex(&proof_hex)?;
+            let _guard = state_lock(home)?;
+            let resolve = resolver(load_trust(home)?);
+            let dup = duplicity_registry(home)?;
+            let identity = proof.attestation.identity.clone();
+            let witness = proof.attestation.witness_id.0.clone();
+            if sub == "verify" {
+                proof.verify(margin, &resolve).map_err(|e| {
+                    refuse("false_attestation_not_proven", format!("no proof: {e}"))
+                })?;
+                return Ok(CommandResult::new(format!(
+                    "VALID false-attestation proof against {}: witness {} has a receipt inside the claimed unreachability window. Consequence if recorded: assurance capped at direct; dead-witness recovery refused. This does NOT prove any other claim true or false.",
+                    identity.as_str(),
+                    witness.as_str()
+                ))
+                .field("valid", JsonValue::Bool(true))
+                .field("identity", JsonValue::str(identity.as_str()))
+                .field("witness", JsonValue::str(witness.as_str()))
+                .field("margin_epochs", JsonValue::num(margin)));
+            }
+            let mut reg = load_false_attestations(home, &dup)?;
+            let id = digest_hex(&proof.id());
+            let encoded = proof.encode();
+            let outcome = reg.record(proof, margin, &resolve, &dup).map_err(|e| {
+                refuse("false_attestation_not_proven", format!("not recorded: {e}"))
+            })?;
+            if outcome == RecordOutcome::Recorded {
+                write_private(
+                    &false_attestation_dir(home).join(format!("{id}.proof")),
+                    &encoded,
+                )?;
+            }
+            Ok(CommandResult::new(format!(
+                "false-attestation proof against {}: {}",
+                identity.as_str(),
+                if outcome == RecordOutcome::Recorded {
+                    "recorded"
+                } else {
+                    "already known"
+                }
+            ))
+            .field("identity", JsonValue::str(identity.as_str()))
+            .field(
+                "outcome",
+                JsonValue::str(if outcome == RecordOutcome::Recorded {
+                    "recorded"
+                } else {
+                    "already_known"
+                }),
+            )
+            .field("proofs_held", JsonValue::num(reg.len() as u64)))
+        }
+        "status" => {
+            no_more(&args, "witness false-attestation status")?;
+            let _guard = state_lock(home)?;
+            let dup = duplicity_registry(home)?;
+            let reg = load_false_attestations(home, &dup)?;
+            Ok(CommandResult::new(format!(
+                "false-attestation proofs held: {} across {} identit(ies)",
+                reg.len(),
+                reg.identities()
+            ))
+            .field("proofs", JsonValue::num(reg.len() as u64))
+            .field("identities", JsonValue::num(reg.identities() as u64)))
+        }
+        other => Err(usage(format!(
+            "unknown `witness false-attestation` subcommand: {other:?}"
+        ))),
+    }
+}
+
+fn parse_level(text: &str) -> Result<KelAssurance> {
+    match text {
+        "direct" => Ok(KelAssurance::Direct),
+        "pinned" => Ok(KelAssurance::Pinned),
+        "witnessed" => Ok(KelAssurance::Witnessed),
+        "witnessed-recent" => Ok(KelAssurance::WitnessedRecent),
+        _ => Err(usage(
+            "--require must be one of direct, pinned, witnessed, witnessed-recent",
+        )),
+    }
+}
+
+fn level_name(level: KelAssurance) -> &'static str {
+    match level {
+        KelAssurance::Direct => "direct",
+        KelAssurance::Pinned => "pinned",
+        KelAssurance::Witnessed => "witnessed",
+        KelAssurance::WitnessedRecent => "witnessed-recent",
+        KelAssurance::DuplicityDetected => "duplicity-detected",
+    }
+}
+
+/// A certificate for exactly the KEL's head from stored receipts whose
+/// witness key this home pinned. Evidence only: did-mini re-verifies it
+/// against the policy the KEL itself declares.
+fn stored_certificate(
+    kel: &Kel,
+    receipts: &[WitnessReceipt],
+    resolve: &dyn Fn(&WitnessId) -> Option<VerifyingKey>,
+) -> Option<WitnessedEventCertificate> {
+    let policy = kel.declared_witness_policy()?;
+    let head = kel.events().last()?;
+    let digest = head.digest();
+    let mut chosen: Vec<WitnessReceipt> = Vec::new();
+    for r in receipts {
+        let s = &r.statement;
+        if s.identity != kel.did()
+            || s.sequence != head.sn
+            || s.event_digest != digest
+            || s.witness_policy_generation != policy.generation
+            || !policy.contains(&s.witness_id)
+            || chosen
+                .iter()
+                .any(|c| c.statement.witness_id == s.witness_id)
+        {
+            continue;
+        }
+        if resolve(&s.witness_id).is_some_and(|k| r.verify(&k).is_ok()) {
+            chosen.push(r.clone());
+        }
+    }
+    if chosen.is_empty() {
+        return None;
+    }
+    WitnessedEventCertificate::assemble(kel.did(), head.sn, digest, policy.generation, chosen).ok()
+}
+
+/// `mini kel gate --require LEVEL ...` (R9, D-0740)
+pub fn cmd_gate(home: &Path, mut args: Vec<String>) -> Result<CommandResult> {
+    let required = parse_level(
+        &flag(&mut args, "--require")?.ok_or_else(|| usage("kel gate requires --require LEVEL"))?,
+    )?;
+    let kel_hex = flag(&mut args, "--kel-hex")?;
+    let use_identity = bool_flag(&mut args, "--identity");
+    let now = flag(&mut args, "--now-epoch")?
+        .map(|s| {
+            s.parse::<u64>()
+                .map_err(|_| usage("--now-epoch must be a non-negative integer"))
+        })
+        .transpose()?
+        .unwrap_or_else(now_epoch);
+    let max_age = flag(&mut args, "--max-age")?
+        .map(|s| {
+            s.parse::<u64>()
+                .map_err(|_| usage("--max-age must be a non-negative integer"))
+        })
+        .transpose()?
+        .unwrap_or(DEFAULT_MAX_AGE_EPOCHS);
+    let refuse_proven = bool_flag(&mut args, "--refuse-proven-false-attesters");
+    no_more(&args, "kel gate")?;
+    if kel_hex.is_some() && use_identity {
+        return Err(usage("--kel-hex and --identity are mutually exclusive"));
+    }
+    let kel = if let Some(text) = kel_hex {
+        let bytes = crate::identity::hex_decode(text.trim())?;
+        Kel::from_bytes(&bytes).map_err(|e| refuse("kel_invalid", format!("not a KEL: {e}")))?
+    } else if use_identity {
+        crate::identity::load(home)?.human.kel()
+    } else if let Some(subject) = load_subject(home)? {
+        subject.kel()
+    } else {
+        crate::identity::load(home)?.human.kel()
+    };
+    let mut policy = AssurancePolicy::new(required, now, max_age)
+        .map_err(|e| usage(format!("bad policy: {e}")))?;
+    policy.refuse_proven_false_attesters = refuse_proven;
+
+    let _guard = state_lock(home)?;
+    let trust = load_trust(home)?;
+    let (receipts, _) = load_receipts(home)?;
+    let dup = duplicity_registry(home)?;
+    let fa = load_false_attestations(home, &dup)?;
+    let mut pins = load_pins(home, kel.scid())?;
+    let before = pins.pinned_sn(kel.scid());
+    let resolve = resolver(trust);
+    let certificate = stored_certificate(&kel, &receipts, &resolve);
+    let evidence = certificate.as_ref().map(|certificate| WitnessEvidence {
+        certificate,
+        resolve_witness_key: &resolve,
+        now_epoch: now,
+        max_epoch_age: max_age,
+    });
+    let decision = evaluate_assurance_gate(
+        &policy,
+        &kel,
+        VerifierState {
+            pins: &mut pins,
+            duplicity: &dup,
+            false_attestations: &fa,
+        },
+        evidence,
+    );
+    let advanced = pins.pinned_sn(kel.scid());
+    if advanced.is_some() && advanced != before {
+        write_private(&pin_path(home, kel.scid()), &kel.to_bytes())?;
+    }
+    match decision {
+        GateDecision::Admit(actual) => Ok(CommandResult::new(format!(
+            "assurance gate: ADMIT (required {}, established {})",
+            level_name(required),
+            level_name(actual)
+        ))
+        .field("decision", JsonValue::str("admit"))
+        .field("required", JsonValue::str(level_name(required)))
+        .field("assurance", JsonValue::str(level_name(actual)))
+        .field("identity", JsonValue::str(kel.did().as_str()))),
+        GateDecision::Refuse(r) => Err(refuse(
+            r.reason.code(),
+            format!(
+                "assurance gate: REFUSE {} (required {}): {:?}",
+                r.identity.as_str(),
+                level_name(required),
+                r.reason
+            ),
+        )),
+    }
+}
+
 // ------------------------------------------------------------- dispatch --
 
 fn take_first(args: &mut Vec<String>, context: &str) -> Result<String> {
@@ -1447,6 +1753,7 @@ pub fn dispatch(home: &Path, mut args: Vec<String>, json: bool) -> Result<String
         "submit" => cmd_submit(home, args),
         "fetch" => cmd_fetch(home, args),
         "import-receipt" => cmd_import_receipt(home, args),
+        "false-attestation" => cmd_false_attestation(home, args),
         other => Err(usage(format!("unknown `witness` subcommand: {other:?}"))),
     }?;
     Ok(result.render(json, &format!("witness.{sub}")))
