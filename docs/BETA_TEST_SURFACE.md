@@ -28,6 +28,7 @@ wins; tell us.
 | Personhood evidence and standing (D-0640) | `mini vouch ...`, `mini standing ...` | Linux, desktop votes | **Identity-root standing, not verified personhood.** |
 | Local search (D-0660) | `mini search ...` | Linux | Over `mini intake` material only; no crawler. A peer query needs two explicit acknowledgement flags. |
 | Witness and KEL freshness (D-0680) | `mini witness ...`, `mini kel freshness` | Linux | No daemon; witness keys are pinned by hand. |
+| Encrypted piece swarm (D-0720) | `mini swarm publish/host/fetch ...` | Linux | Encrypt, split into k-of-n pieces, spread over hosts, fetch piece by piece (own connection each; with `--anon-socks`, own SOCKS5 isolation token). Peers are given by hand; tested against fake proxies only. **No anonymity is claimed.** |
 | Node appliance | `deploy/` (Debian server profile) | Debian | Not a Tails or desktop profile. |
 
 ## 2. Things you cannot test (library code only, or missing)

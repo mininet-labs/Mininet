@@ -13,8 +13,8 @@ use crate::error::{CliError, Result};
 use crate::json::CommandResult;
 use crate::{
     beta, beta_grants, beta_wallet, build, coordination, git, identity, installer, intake,
-    keystone, pr, provenance, release, remote, repo, resident, search, seed, service, store, sync,
-    witness,
+    keystone, pr, provenance, release, remote, repo, resident, search, seed, service, store, swarm,
+    sync, witness,
 };
 
 fn extract_flag(args: &mut Vec<String>, flag: &str) -> Option<String> {
@@ -163,6 +163,7 @@ fn dispatch(home: &Path, store_path: &Path, mut args: Vec<String>, json: bool) -
         "service" => service::dispatch(home, store_path, args, json),
         "git" => git::dispatch(home, store_path, args, json),
         "seed" => seed::dispatch(home, store_path, args, json),
+        "swarm" => swarm::dispatch(args, json),
         "resident" => resident::dispatch(home, store_path, args, json),
         "team" => dispatch_team(home, store_path, args, json),
         "task" => dispatch_task(home, store_path, args, json),
