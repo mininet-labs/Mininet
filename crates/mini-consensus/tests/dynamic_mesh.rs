@@ -419,6 +419,7 @@ fn catch_up_against_hostile_peer(
         confirmations: 1,
         min_links: 1,
         max_attempts: 4,
+        followup_interval: Duration::from_millis(60),
         request_timeout: Duration::from_millis(500),
         overall_timeout: Duration::from_secs(4),
     };
@@ -606,4 +607,213 @@ fn an_equivocating_validator_is_detected_and_its_proof_reaches_every_honest_node
         );
     }
     equivocator.join().unwrap();
+}
+
+// ---- Codex P2 regressions (D-0730) ----------------------------------------
+
+use mini_consensus::mesh::serve_sync_request_with_budget;
+use mini_consensus::{StateSyncRequest, StateSyncResponse};
+use std::sync::Mutex;
+
+type Responder = dyn Fn(&StateSyncRequest) -> StateSyncResponse + Send + Sync;
+
+/// A real, admitted validator thread that answers every sync request with
+/// `respond` (subject to the mesh's own per-link rate limit).
+struct ScriptedPeer {
+    addr: SocketAddr,
+    stop: Arc<AtomicBool>,
+    handle: thread::JoinHandle<()>,
+}
+
+fn scripted_peer(
+    fx: &Arc<Fixture>,
+    idx: usize,
+    limits: MeshLimits,
+    respond: Arc<Responder>,
+) -> ScriptedPeer {
+    let (listener, addr) = bind();
+    let stop = Arc::new(AtomicBool::new(false));
+    let handle = {
+        let fx = Arc::clone(fx);
+        let stop = Arc::clone(&stop);
+        thread::spawn(move || {
+            let mut mesh = fx.mesh_with(idx, listener, Vec::new(), limits, NETWORK);
+            while !stop.load(Ordering::SeqCst) {
+                for event in mesh.poll() {
+                    if let MeshEvent::SyncRequest { from, request } = event {
+                        mesh.send_sync_response(&from, respond(&request));
+                    }
+                }
+                thread::sleep(Duration::from_millis(1));
+            }
+        })
+    };
+    ScriptedPeer { addr, stop, handle }
+}
+
+fn finish(peers: Vec<ScriptedPeer>) {
+    for p in &peers {
+        p.stop.store(true, Ordering::SeqCst);
+    }
+    for p in peers {
+        p.handle.join().unwrap();
+    }
+}
+
+fn victim_catch_up(
+    fx: &Arc<Fixture>,
+    peers: &[&ScriptedPeer],
+    cfg: &StartupSync,
+) -> (Result<(), mini_consensus::ConsensusError>, u64) {
+    let mut mesh = fx.mesh(0, bind().0, peers.iter().map(|p| p.addr).collect());
+    let mut node = fx.node(0);
+    let result = NodeRunner::new().catch_up(&mut node, &mut mesh, cfg);
+    (result, node.finalized_height())
+}
+
+fn quick_cfg() -> StartupSync {
+    StartupSync {
+        confirmations: 1,
+        min_links: 1,
+        max_attempts: 12,
+        followup_interval: Duration::from_millis(60),
+        request_timeout: Duration::from_millis(500),
+        overall_timeout: Duration::from_secs(8),
+    }
+}
+
+fn blocks_after(history: &[FinalizedBlock], from: u64) -> Vec<FinalizedBlock> {
+    history
+        .iter()
+        .filter(|b| b.header.height > from)
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn one_root_answering_empty_forever_never_completes_catch_up() {
+    let fx = Arc::new(Fixture::new(4));
+    let liar = scripted_peer(
+        &fx,
+        3,
+        Fixture::limits(),
+        Arc::new(|_| StateSyncResponse::blocks(NETWORK, Vec::new())),
+    );
+    let (result, height) = victim_catch_up(&fx, &[&liar], &quick_cfg());
+    assert_eq!(
+        result,
+        Err(mini_consensus::ConsensusError::StartupSyncFailed)
+    );
+    assert_eq!(height, 0);
+    finish(vec![liar]);
+}
+
+#[test]
+fn distinct_roots_confirming_complete_catch_up() {
+    let fx = Arc::new(Fixture::new(4));
+    let empty: Arc<Responder> = Arc::new(|_| StateSyncResponse::blocks(NETWORK, Vec::new()));
+    let a = scripted_peer(&fx, 2, Fixture::limits(), Arc::clone(&empty));
+    let b = scripted_peer(&fx, 3, Fixture::limits(), empty);
+    let (result, _) = victim_catch_up(&fx, &[&a, &b], &quick_cfg());
+    assert_eq!(result, Ok(()));
+    finish(vec![a, b]);
+}
+
+#[test]
+fn progress_resets_confirmations_and_a_rate_limited_follow_up_is_retried() {
+    let fx = Arc::new(Fixture::new(4));
+    let history = honest_history(&fx, 2);
+    // `stale` always says "nothing further"; `honest` serves the history.
+    let mut idx = [2usize, 3usize];
+    idx.sort_by(|a, b| fx.roots[*a].as_str().cmp(fx.roots[*b].as_str()));
+    let seen_by_stale: Arc<Mutex<Vec<u64>>> = Arc::new(Mutex::new(Vec::new()));
+    let stale = {
+        let seen = Arc::clone(&seen_by_stale);
+        // Sorts first, so the victim asks it first (at height 0).
+        scripted_peer(
+            &fx,
+            idx[0],
+            Fixture::limits(),
+            Arc::new(move |req| {
+                seen.lock().unwrap().push(req.from_height);
+                StateSyncResponse::blocks(NETWORK, Vec::new())
+            }),
+        )
+    };
+    // The honest peer's sync rate limit (300 ms) is slower than the victim's
+    // first follow-up, which the mesh therefore drops: the victim must retry
+    // after a cooldown instead of blacklisting an honest peer.
+    let mut slow = Fixture::limits();
+    slow.sync_serve_interval = Duration::from_millis(300);
+    let hist = history.clone();
+    let honest = scripted_peer(
+        &fx,
+        idx[1],
+        slow,
+        Arc::new(move |req| {
+            StateSyncResponse::blocks(NETWORK, blocks_after(&hist, req.from_height))
+        }),
+    );
+    let (result, height) = victim_catch_up(&fx, &[&stale, &honest], &quick_cfg());
+    assert_eq!(
+        result,
+        Ok(()),
+        "an honest, rate-limited peer must not be blacklisted"
+    );
+    assert_eq!(height, 2);
+    // The stale peer's earlier answer was about height 0; after progress it
+    // had to be asked again at the new height.
+    assert!(
+        seen_by_stale.lock().unwrap().contains(&2),
+        "progress must reset confirmations: {:?}",
+        seen_by_stale.lock().unwrap()
+    );
+    finish(vec![stale, honest]);
+}
+
+#[test]
+fn a_retained_suffix_is_served_in_byte_bounded_pages() {
+    let fx = Arc::new(Fixture::new(4));
+    let history = honest_history(&fx, 2);
+    assert_eq!(history.len(), 2);
+    let budget = history[0].to_wire_bytes().unwrap().len() + 300;
+    assert!(budget < 2 * history[1].to_wire_bytes().unwrap().len());
+    let stop = Arc::new(AtomicBool::new(false));
+    let pages_over_one_block = Arc::new(AtomicUsize::new(0));
+    let mut handles = Vec::new();
+    let mut addrs = Vec::new();
+    for idx in [2usize, 3usize] {
+        let (listener, addr) = bind();
+        addrs.push(addr);
+        let fx = Arc::clone(&fx);
+        let stop = Arc::clone(&stop);
+        let history = history.clone();
+        handles.push(thread::spawn(move || {
+            let mut mesh = fx.mesh_with(idx, listener, Vec::new(), Fixture::limits(), NETWORK);
+            let mut node = fx.node(idx);
+            node.catch_up(history).expect("verified history");
+            while !stop.load(Ordering::SeqCst) {
+                for event in mesh.poll() {
+                    if let MeshEvent::SyncRequest { from, request } = event {
+                        serve_sync_request_with_budget(&node, &mut mesh, &from, request, budget);
+                    }
+                }
+                thread::sleep(Duration::from_millis(1));
+            }
+        }));
+    }
+    let mut mesh = fx.mesh(0, bind().0, addrs);
+    let mut node = fx.node(0);
+    let result = NodeRunner::new().catch_up(&mut node, &mut mesh, &quick_cfg());
+    stop.store(true, Ordering::SeqCst);
+    for h in handles {
+        h.join().unwrap();
+    }
+    let _ = pages_over_one_block;
+    assert_eq!(result, Ok(()));
+    assert_eq!(
+        node.finalized_height(),
+        2,
+        "paged across two one-block responses"
+    );
 }

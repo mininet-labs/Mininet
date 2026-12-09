@@ -120,8 +120,12 @@ impl std::fmt::Debug for MeshIdentity {
 pub struct MeshLimits {
     /// Maximum simultaneously admitted links.
     pub max_links: usize,
-    /// Maximum concurrent handshakes (dialed plus accepted).
-    pub max_pending_handshakes: usize,
+    /// Maximum concurrent *inbound* (accepted) handshakes. An unauthenticated
+    /// client that stalls its hello can occupy this pool and nothing else.
+    pub max_pending_inbound: usize,
+    /// Maximum concurrent *outbound* (dialed) handshakes: capacity reserved
+    /// for our own dials, never shared with inbound.
+    pub max_pending_outbound: usize,
     /// Maximum sockets accepted from the listener per poll; the rest wait in
     /// the kernel backlog.
     pub max_accepts_per_poll: usize,
@@ -167,7 +171,8 @@ impl Default for MeshLimits {
     fn default() -> Self {
         MeshLimits {
             max_links: 64,
-            max_pending_handshakes: 8,
+            max_pending_inbound: 8,
+            max_pending_outbound: 4,
             max_accepts_per_poll: 4,
             dial_interval: Duration::from_millis(20),
             dial_backoff: Duration::from_millis(100),
@@ -191,7 +196,8 @@ impl Default for MeshLimits {
 impl MeshLimits {
     fn validate(&self) -> Result<()> {
         if self.max_links == 0
-            || self.max_pending_handshakes == 0
+            || self.max_pending_inbound == 0
+            || self.max_pending_outbound == 0
             || self.max_accepts_per_poll == 0
             || self.max_per_ip_prefix == 0
             || self.max_hints_per_source == 0
@@ -530,6 +536,9 @@ struct BootstrapEntry {
     failures: u32,
     next_dial: Instant,
     in_flight: bool,
+    /// The root a successful handshake at this address proved. A live link to
+    /// it, in either direction, satisfies the entry.
+    learned_root: Option<String>,
 }
 
 /// The dynamic, identity-gated mesh. See the [module docs](self).
@@ -545,9 +554,12 @@ pub struct DynamicMesh {
     /// PeerId -> validator root (pinned set minus ourselves).
     id_to_root: HashMap<PeerId, Did>,
     hints_from: HashMap<String, usize>,
-    in_flight: Arc<AtomicUsize>,
+    in_flight_in: Arc<AtomicUsize>,
+    in_flight_out: Arc<AtomicUsize>,
     dialing_roots: HashSet<String>,
-    pending_prefix: HashMap<[u8; 4], usize>,
+    /// Pending handshakes per (prefix, outbound?) so inbound can never
+    /// consume the prefix allowance of our own dials.
+    pending_prefix: HashMap<([u8; 4], bool), usize>,
     tx: Sender<Outcome>,
     rx: Receiver<Outcome>,
     last_dial: Option<Instant>,
@@ -607,6 +619,7 @@ impl DynamicMesh {
                 failures: 0,
                 next_dial: now,
                 in_flight: false,
+                learned_root: None,
             })
             .collect();
         let (tx, rx) = channel();
@@ -620,7 +633,8 @@ impl DynamicMesh {
             peers: HashMap::new(),
             id_to_root,
             hints_from: HashMap::new(),
-            in_flight: Arc::new(AtomicUsize::new(0)),
+            in_flight_in: Arc::new(AtomicUsize::new(0)),
+            in_flight_out: Arc::new(AtomicUsize::new(0)),
             dialing_roots: HashSet::new(),
             pending_prefix: HashMap::new(),
             tx,
@@ -711,8 +725,8 @@ impl DynamicMesh {
         };
         for peer in &mut self.links {
             if !peer.link.closed && peer.root.scid() == root.scid() {
-                peer.link.queue(&bytes);
-                return true;
+                // `false` when the link's bounded buffer dropped the frame.
+                return peer.link.queue(&bytes);
             }
         }
         false
@@ -794,13 +808,18 @@ impl DynamicMesh {
 
     // ---- maintenance -----------------------------------------------------
 
-    fn prefix_load(&self, key: [u8; 4]) -> usize {
+    fn prefix_load(&self, key: [u8; 4], outbound: bool) -> usize {
         let linked = self
             .links
             .iter()
             .filter(|l| !l.link.closed && prefix_key(l.observed.ip()) == key)
             .count();
-        linked + self.pending_prefix.get(&key).copied().unwrap_or(0)
+        linked
+            + self
+                .pending_prefix
+                .get(&(key, outbound))
+                .copied()
+                .unwrap_or(0)
     }
 
     fn spawn_handshake(
@@ -811,12 +830,17 @@ impl DynamicMesh {
         observed: SocketAddr,
         expected: Option<Did>,
     ) {
-        self.in_flight.fetch_add(1, Ordering::SeqCst);
+        let counter = if dial.is_some() {
+            &self.in_flight_out
+        } else {
+            &self.in_flight_in
+        };
+        counter.fetch_add(1, Ordering::SeqCst);
         *self
             .pending_prefix
-            .entry(prefix_key(observed.ip()))
+            .entry((prefix_key(observed.ip()), dial.is_some()))
             .or_insert(0) += 1;
-        let guard = SlotGuard(Arc::clone(&self.in_flight));
+        let guard = SlotGuard(Arc::clone(counter));
         let identity = Arc::clone(&self.identity);
         let tx = self.tx.clone();
         let connect_timeout = self.limits.connect_timeout;
@@ -871,7 +895,7 @@ impl DynamicMesh {
                 Ok(outcome) => outcome,
                 Err(TryRecvError::Empty | TryRecvError::Disconnected) => break,
             };
-            let key = prefix_key(outcome.observed.ip());
+            let key = (prefix_key(outcome.observed.ip()), outcome.dialed);
             if let Some(n) = self.pending_prefix.get_mut(&key) {
                 *n = n.saturating_sub(1);
                 if *n == 0 {
@@ -882,7 +906,13 @@ impl DynamicMesh {
             match (&outcome.origin, outcome.result) {
                 (origin, Ok((link, root))) => {
                     if let Origin::Bootstrap(i) = origin {
-                        self.bootstrap[*i].in_flight = false;
+                        let entry = &mut self.bootstrap[*i];
+                        entry.in_flight = false;
+                        entry.failures = 0;
+                        entry.learned_root = Some(root.scid().to_string());
+                        // Even if duplicate resolution drops this link, do not
+                        // redial immediately.
+                        entry.next_dial = now + self.limits.pex_interval * 4;
                     }
                     if let Origin::Hint(scid) = origin {
                         self.dialing_roots.remove(scid);
@@ -1027,8 +1057,8 @@ impl DynamicMesh {
                 Err(_) => break,
             };
             let key = prefix_key(observed.ip());
-            if self.in_flight.load(Ordering::SeqCst) >= self.limits.max_pending_handshakes
-                || self.prefix_load(key) >= self.limits.max_per_ip_prefix
+            if self.in_flight_in.load(Ordering::SeqCst) >= self.limits.max_pending_inbound
+                || self.prefix_load(key, false) >= self.limits.max_per_ip_prefix
             {
                 self.stats.connections_shed += 1;
                 drop(stream);
@@ -1042,7 +1072,7 @@ impl DynamicMesh {
         if self
             .last_dial
             .is_some_and(|t| now.duration_since(t) < self.limits.dial_interval)
-            || self.in_flight.load(Ordering::SeqCst) >= self.limits.max_pending_handshakes
+            || self.in_flight_out.load(Ordering::SeqCst) >= self.limits.max_pending_outbound
         {
             return;
         }
@@ -1068,7 +1098,11 @@ impl DynamicMesh {
                 continue;
             }
             if let Some(entry) = self.peers.get(scid) {
-                if entry.next_dial <= now && address_ok(entry.addr, &self.limits) {
+                if entry.next_dial <= now
+                    && address_ok(entry.addr, &self.limits)
+                    && self.prefix_load(prefix_key(entry.addr.ip()), true)
+                        < self.limits.max_per_ip_prefix
+                {
                     candidate = Some((
                         Origin::Hint(scid.to_string()),
                         entry.addr,
@@ -1088,7 +1122,16 @@ impl DynamicMesh {
                     .links
                     .iter()
                     .any(|l| !l.link.closed && l.dialed_addr == Some(entry.addr));
-                if satisfied {
+                let learned_live = entry
+                    .learned_root
+                    .as_ref()
+                    .is_some_and(|scid| linked.contains(scid));
+                if satisfied || learned_live {
+                    continue;
+                }
+                if self.prefix_load(prefix_key(entry.addr.ip()), true)
+                    >= self.limits.max_per_ip_prefix
+                {
                     continue;
                 }
                 if let Some(root) = &entry.expected {
@@ -1103,10 +1146,6 @@ impl DynamicMesh {
         let Some((origin, addr, expected)) = candidate else {
             return;
         };
-        let key = prefix_key(addr.ip());
-        if self.prefix_load(key) >= self.limits.max_per_ip_prefix {
-            return;
-        }
         match &origin {
             Origin::Bootstrap(i) => self.bootstrap[*i].in_flight = true,
             Origin::Hint(scid) => {
@@ -1356,9 +1395,14 @@ fn backoff(limits: &MeshLimits, failures: u32) -> Duration {
 /// Bounds for the startup catch-up phase of [`run_node`].
 #[derive(Debug, Clone)]
 pub struct StartupSync {
-    /// Verified, non-advancing responses required before a round may start
-    /// ("a peer confirmed there is nothing further"). `0` skips catch-up
-    /// (explicitly: a node that is the whole network, or a test).
+    /// Floor for the number of **distinct validator roots** that must each
+    /// confirm, with a verified non-advancing response, that there is nothing
+    /// further at the node's current height before a round may start. The
+    /// effective requirement is `max(confirmations, f + 1)` with
+    /// `f = (n - 1) / 3` for the node's `n`-validator set (so at least one
+    /// confirmer is honest when at most `f` are Byzantine), capped at the
+    /// `n - 1` other validators. Progress resets the count. `0` skips
+    /// catch-up (explicitly: a node that is the whole network, or a test).
     pub confirmations: usize,
     /// Admitted links required before a round may start. The mesh has no
     /// durable retransmission, so a round started before links exist can lose
@@ -1368,10 +1412,25 @@ pub struct StartupSync {
     pub min_links: usize,
     /// Maximum requests issued, including re-asks after progress.
     pub max_attempts: u32,
+    /// Pause before a follow-up request (after progress or a timeout), so a
+    /// peer's per-link sync rate limit does not drop an honest re-ask.
+    pub followup_interval: Duration,
     /// How long one outstanding request may wait for its response.
     pub request_timeout: Duration,
     /// Overall bound for the whole phase.
     pub overall_timeout: Duration,
+}
+
+impl StartupSync {
+    /// The number of distinct confirming roots required for `validators`.
+    pub fn required_confirmations(&self, validators: &ValidatorSet) -> usize {
+        if self.confirmations == 0 {
+            return 0;
+        }
+        let n = validators.len();
+        let f = n.saturating_sub(1) / 3;
+        self.confirmations.max(f + 1).min(n.saturating_sub(1))
+    }
 }
 
 impl Default for StartupSync {
@@ -1380,20 +1439,55 @@ impl Default for StartupSync {
             confirmations: 1,
             min_links: 1,
             max_attempts: 32,
+            followup_interval: Duration::from_millis(60),
             request_timeout: Duration::from_secs(2),
             overall_timeout: Duration::from_secs(30),
         }
     }
 }
 
-/// Answer one state-sync request from `node`'s bounded in-memory history.
-/// A gap (the requester is older than what is retained) is `Unavailable`,
-/// never a non-contiguous run.
+/// Plaintext byte budget for one sync page, including the mesh envelope.
+/// Below the channel's ~16 MiB frame limit and half the 8 MiB per-link
+/// outbound buffer, so a page is either queued whole or reported dropped.
+pub const SYNC_PAGE_BYTES: usize = 4 * 1024 * 1024;
+const SYNC_PAGE_BASE_OVERHEAD: usize = 256;
+const SYNC_PAGE_BLOCK_OVERHEAD: usize = 16;
+
+/// How many leading blocks, of the given encoded sizes, fit in `budget`
+/// (a contiguous prefix, never a gap).
+fn page_prefix_len(sizes: &[usize], budget: usize) -> usize {
+    let mut used = SYNC_PAGE_BASE_OVERHEAD;
+    let mut n = 0;
+    for size in sizes {
+        used = used.saturating_add(size.saturating_add(SYNC_PAGE_BLOCK_OVERHEAD));
+        if used > budget {
+            break;
+        }
+        n += 1;
+    }
+    n
+}
+
+/// Answer one state-sync request from `node`'s bounded in-memory history, one
+/// page of at most [`MAX_STATE_SYNC_BLOCKS`] blocks and [`SYNC_PAGE_BYTES`]
+/// bytes; the requester pages on. A gap (the requester is older than what is
+/// retained) is `Unavailable`, never a non-contiguous run.
 pub fn serve_sync_request<O: ValidatorOracle>(
     node: &ConsensusNode<O>,
     mesh: &mut DynamicMesh,
     to: &Did,
     request: StateSyncRequest,
+) {
+    serve_sync_request_with_budget(node, mesh, to, request, SYNC_PAGE_BYTES);
+}
+
+/// [`serve_sync_request`] with an explicit page byte budget.
+pub fn serve_sync_request_with_budget<O: ValidatorOracle>(
+    node: &ConsensusNode<O>,
+    mesh: &mut DynamicMesh,
+    to: &Did,
+    request: StateSyncRequest,
+    budget: usize,
 ) {
     let network_id = node.state().network_id();
     let response = if request.network_id != network_id {
@@ -1402,6 +1496,11 @@ pub fn serve_sync_request<O: ValidatorOracle>(
         let tip = node.finalized_height();
         let mut blocks = node.history_since(request.from_height);
         blocks.truncate(MAX_STATE_SYNC_BLOCKS);
+        let sizes: Vec<usize> = blocks
+            .iter()
+            .map(|b| b.to_wire_bytes().map_or(usize::MAX, |bytes| bytes.len()))
+            .collect();
+        blocks.truncate(page_prefix_len(&sizes, budget));
         let contiguous = tip <= request.from_height
             || blocks
                 .first()
@@ -1522,11 +1621,16 @@ impl NodeRunner {
             return Err(ConsensusError::MeshConfig);
         }
         let started = Instant::now();
-        let mut confirmations = 0usize;
+        let required = cfg.required_confirmations(node.validators());
+        // Distinct roots that confirmed "nothing further" at the node's
+        // current height; cleared whenever a response advances the node.
+        let mut confirmed: HashSet<String> = HashSet::new();
         let mut attempts = 0u32;
         let mut bad: HashSet<String> = HashSet::new();
+        let mut timeouts: HashMap<String, u32> = HashMap::new();
+        let mut next_request_at = Instant::now();
         let mut outstanding: Option<(Did, Instant)> = None;
-        while confirmations < cfg.confirmations || mesh.link_roots().len() < cfg.min_links {
+        while confirmed.len() < required || mesh.link_roots().len() < cfg.min_links {
             if started.elapsed() > cfg.overall_timeout || attempts > cfg.max_attempts {
                 return Err(ConsensusError::StartupSyncFailed);
             }
@@ -1557,9 +1661,16 @@ impl NodeRunner {
                                 // for the new height; keep only its last emits.
                                 self.carried_emits = emits;
                                 self.started = true;
-                                // progress: ask again, no confirmation yet
+                                // Progress: earlier "nothing further" answers
+                                // were about an older height. Start over, and
+                                // pace the follow-up.
+                                confirmed.clear();
+                                next_request_at = Instant::now() + cfg.followup_interval;
                             }
-                            Ok(_) => confirmations += 1,
+                            Ok(_) => {
+                                confirmed.insert(from.scid().to_string());
+                                next_request_at = Instant::now() + cfg.followup_interval;
+                            }
                             Err(_) => {
                                 bad.insert(from.scid().to_string());
                             }
@@ -1570,15 +1681,25 @@ impl NodeRunner {
             if let Some((_, sent)) = &outstanding {
                 if sent.elapsed() > cfg.request_timeout {
                     if let Some((root, _)) = outstanding.take() {
-                        bad.insert(root.scid().to_string());
+                        // One timeout may be a rate-limited re-ask: retry the
+                        // same peer after a cooldown before blacklisting it.
+                        let n = timeouts.entry(root.scid().to_string()).or_insert(0);
+                        *n += 1;
+                        if *n >= 2 {
+                            bad.insert(root.scid().to_string());
+                        }
+                        next_request_at = Instant::now() + cfg.followup_interval;
                     }
                 }
             }
-            if outstanding.is_none() && confirmations < cfg.confirmations {
+            if outstanding.is_none()
+                && confirmed.len() < required
+                && Instant::now() >= next_request_at
+            {
                 let candidate = mesh
                     .link_roots()
                     .into_iter()
-                    .find(|root| !bad.contains(root.scid()));
+                    .find(|root| !bad.contains(root.scid()) && !confirmed.contains(root.scid()));
                 if let Some(root) = candidate {
                     attempts += 1;
                     let request = StateSyncRequest {
@@ -2229,6 +2350,172 @@ mod tests {
         assert_eq!(
             b.identity.validators.quorum_threshold(),
             fx.set.quorum_threshold()
+        );
+    }
+
+    #[test]
+    fn a_sync_page_is_a_contiguous_prefix_bounded_by_bytes() {
+        let big = 1_000;
+        assert_eq!(page_prefix_len(&[], 10_000), 0);
+        // Everything fits.
+        assert_eq!(page_prefix_len(&[big, big, big], 10_000), 3);
+        // Only a prefix fits; never a gap.
+        assert_eq!(page_prefix_len(&[big, big, big], 2 * big), 1);
+        // The first block alone does not fit: nothing (served as Unavailable).
+        assert_eq!(page_prefix_len(&[big * 100], big), 0);
+        // A small block after a big one is not skipped into.
+        assert_eq!(page_prefix_len(&[big * 3, 1, 1], big * 3), 0);
+    }
+
+    fn mesh_on(
+        fx: &Fx,
+        i: usize,
+        listener: TcpListener,
+        bootstrap: Vec<SocketAddr>,
+        limits: MeshLimits,
+    ) -> DynamicMesh {
+        DynamicMesh::new(
+            MeshIdentity {
+                network_id: NET,
+                local_root: fx.roots[i].clone(),
+                device: Arc::new(device(seed(i))),
+                validators: fx.set.clone(),
+                oracle: Arc::new(fx.oracle.clone()),
+            },
+            listener,
+            bootstrap
+                .into_iter()
+                .map(|addr| Bootstrap {
+                    addr,
+                    expected_root: None,
+                })
+                .collect(),
+            limits,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn mutually_bootstrapped_validators_do_not_redial_forever() {
+        let fx = fx();
+        let (l0, l1) = (
+            TcpListener::bind("127.0.0.1:0").unwrap(),
+            TcpListener::bind("127.0.0.1:0").unwrap(),
+        );
+        let (a0, a1) = (l0.local_addr().unwrap(), l1.local_addr().unwrap());
+        let mut m0 = mesh_on(&fx, 0, l0, vec![a1], limits());
+        let mut m1 = mesh_on(&fx, 1, l1, vec![a0], limits());
+        assert!(pump(&mut [&mut m0, &mut m1], |m| m
+            .iter()
+            .all(|x| x.link_roots().len() == 1)));
+        // Let any duplicate-resolution churn settle, then measure.
+        for _ in 0..100 {
+            m0.poll();
+            m1.poll();
+            std::thread::sleep(Duration::from_millis(3));
+        }
+        let before = (m0.stats.dials_started, m1.stats.dials_started);
+        for _ in 0..150 {
+            m0.poll();
+            m1.poll();
+            std::thread::sleep(Duration::from_millis(3));
+        }
+        let after = (m0.stats.dials_started, m1.stats.dials_started);
+        assert_eq!(
+            before, after,
+            "a live link in either direction satisfies a bootstrap entry"
+        );
+        assert_eq!(m0.link_roots().len(), 1);
+        assert_eq!(m1.link_roots().len(), 1);
+    }
+
+    #[test]
+    fn a_prefix_saturated_candidate_does_not_block_other_candidates() {
+        let fx = fx();
+        // The victim must be the lowest id so it is the one that dials.
+        let mut order: Vec<usize> = (0..4).collect();
+        order.sort_by(|a, b| fx.roots[*a].as_str().cmp(fx.roots[*b].as_str()));
+        let (v, p, a, b) = (order[0], order[1], order[2], order[3]);
+        let mut lim = limits();
+        lim.max_per_ip_prefix = 1;
+        lim.connect_timeout = Duration::from_millis(100);
+        let (mut victim, mut other) = {
+            let mut ma = mesh(&fx, v, vec![], lim.clone());
+            let mut mb = mesh(&fx, p, vec![ma.local_addr().unwrap()], lim.clone());
+            assert!(pump(&mut [&mut ma, &mut mb], |m| m
+                .iter()
+                .all(|x| x.link_roots().len() == 1)));
+            (ma, mb)
+        };
+        let now = Instant::now();
+        let entry = |addr: &str| PeerEntry {
+            addr: addr.parse().unwrap(),
+            announced: true,
+            failures: 0,
+            next_dial: now,
+        };
+        // First candidate sits in the saturated loopback prefix, the second
+        // in a free one.
+        victim
+            .peers
+            .insert(fx.roots[a].scid().to_string(), entry("127.0.0.1:9"));
+        victim
+            .peers
+            .insert(fx.roots[b].scid().to_string(), entry("10.0.0.5:9"));
+        victim.last_dial = None;
+        let dials = victim.stats.dials_started;
+        victim.schedule_dial(Instant::now());
+        assert_eq!(victim.stats.dials_started, dials + 1);
+        assert!(victim.dialing_roots.contains(fx.roots[b].scid()));
+        assert!(!victim.dialing_roots.contains(fx.roots[a].scid()));
+        let _ = other.poll();
+    }
+
+    #[test]
+    fn stalled_inbound_handshakes_cannot_starve_outbound_dials() {
+        let fx = fx();
+        let mut lim = limits();
+        lim.max_pending_inbound = 2;
+        lim.handshake_timeout = Duration::from_secs(8);
+        let mut peer = mesh(&fx, 1, vec![], lim.clone());
+        let peer_addr = peer.local_addr().unwrap();
+        let mut victim = mesh(&fx, 0, vec![], lim.clone());
+        let victim_addr = victim.local_addr().unwrap();
+        // Two unauthenticated clients that withhold the Channel hello fill
+        // the inbound pool.
+        let _stall1 = TcpStream::connect(victim_addr).unwrap();
+        let _stall2 = TcpStream::connect(victim_addr).unwrap();
+        let end = Instant::now() + Duration::from_secs(3);
+        while Instant::now() < end && victim.in_flight_in.load(Ordering::SeqCst) < 2 {
+            victim.poll();
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(victim.in_flight_in.load(Ordering::SeqCst), 2);
+        // A third inbound is shed, not queued...
+        let _stall3 = TcpStream::connect(victim_addr).unwrap();
+        let end = Instant::now() + Duration::from_secs(3);
+        while Instant::now() < end && victim.stats.connections_shed < 1 {
+            victim.poll();
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert!(victim.stats.connections_shed >= 1);
+        // ...and our own dial still goes through: bootstrap to `peer`.
+        victim.bootstrap.push(BootstrapEntry {
+            addr: peer_addr,
+            expected: None,
+            failures: 0,
+            next_dial: Instant::now(),
+            in_flight: false,
+            learned_root: None,
+        });
+        assert!(pump(&mut [&mut victim, &mut peer], |m| m[0]
+            .link_roots()
+            .len()
+            == 1));
+        assert_eq!(
+            victim.in_flight_in.load(Ordering::SeqCst),
+            2,
+            "pool stayed full"
         );
     }
 }

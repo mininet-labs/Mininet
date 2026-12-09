@@ -567,25 +567,27 @@ impl Link {
         })
     }
 
-    /// Seal one message for the peer, then queue it and make a non-blocking
+    /// Returns `false` when the message was dropped (buffer full or
+    /// unsealable). Seal one message for the peer, then queue it and make a non-blocking
     /// flush attempt. Drops the message (best-effort) if the outbound buffer
     /// is already at capacity, so a peer that stopped reading can never grow
     /// us without bound or block us — sized *before* sealing (see
     /// [`CIPHERTEXT_FRAME_OVERHEAD`]'s doc), so a dropped message is never
     /// sealed at all and the channel's ordered counters never desync.
-    pub(crate) fn queue(&mut self, frame: &[u8]) {
+    pub(crate) fn queue(&mut self, frame: &[u8]) -> bool {
         let pending = self.outbound.len() - self.out_pos;
         if pending + frame.len() + CIPHERTEXT_FRAME_OVERHEAD > MAX_LINK_OUTBOUND_BYTES {
-            return;
+            return false;
         }
         let Ok(ciphertext) = self.channel.seal(frame, CONSENSUS_AAD) else {
-            return; // oversized — never happens for our bounded messages
+            return false; // oversized — never happens for our bounded messages
         };
         let Ok(encoded) = encode_frame(&ciphertext) else {
-            return; // unreachable given the size check above
+            return false; // unreachable given the size check above
         };
         self.outbound.extend_from_slice(&encoded);
         self.flush();
+        true
     }
 
     /// Write as much buffered data as the socket accepts right now. Partial
@@ -1229,9 +1231,12 @@ mod tests {
         // blocking send this loop would wedge once the peer's window filled;
         // that it completes at all is the liveness assertion.
         let frame = vec![0u8; 1024 * 1024]; // 1 MiB each
+        let mut dropped = false;
         for _ in 0..64 {
-            link.queue(&frame); // 64 MiB offered to a peer reading none of it
+            // 64 MiB offered to a peer reading none of it.
+            dropped |= !link.queue(&frame);
         }
+        assert!(dropped, "a frame the buffer cannot take must report false");
 
         let pending = link.outbound.len() - link.out_pos;
         assert!(
