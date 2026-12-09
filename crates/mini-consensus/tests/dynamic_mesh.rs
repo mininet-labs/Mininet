@@ -92,10 +92,6 @@ impl Fixture {
         }
     }
 
-    fn startup() -> StartupSync {
-        Self::startup_with_links(1)
-    }
-
     fn startup_with_links(min_links: usize) -> StartupSync {
         StartupSync {
             min_links,

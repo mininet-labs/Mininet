@@ -1711,3 +1711,523 @@ pub fn run_node<O: ValidatorOracle>(
 ) -> Result<()> {
     NodeRunner::new().run(node, mesh, target_height, timeout, startup)
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use did_mini::{Capabilities, Kel};
+    use mini_chain::{sign_vote, VoteKind};
+    use mini_net::PeerRecord;
+
+    use super::*;
+    use crate::net::{handshake_send, mesh_admission_binding, MESH_ADMISSION_AAD};
+    use crate::validator_channel::sign_validator_handshake;
+
+    const NET: [u8; 32] = [3; 32];
+
+    #[derive(Default, Clone)]
+    struct Directory(BTreeMap<String, Kel>);
+    impl ValidatorOracle for Directory {
+        fn kel(&self, did: &Did) -> Option<&Kel> {
+            self.0.get(did.scid())
+        }
+    }
+
+    fn seed(i: usize) -> u8 {
+        10 + 10 * i as u8
+    }
+
+    fn keys(seed: u8) -> (Controller, Controller) {
+        let mut root = Controller::incept_single_from_seeds(&[seed; 32], &[seed + 1; 32]).unwrap();
+        let device = Controller::incept_device_single_from_seeds(
+            &root.did(),
+            &[seed + 2; 32],
+            &[seed + 3; 32],
+        )
+        .unwrap();
+        root.delegate_device(&device.did(), Capabilities::primary())
+            .unwrap();
+        (root, device)
+    }
+
+    fn device(seed: u8) -> Controller {
+        let root = Controller::incept_single_from_seeds(&[seed; 32], &[seed + 1; 32]).unwrap();
+        Controller::incept_device_single_from_seeds(&root.did(), &[seed + 2; 32], &[seed + 3; 32])
+            .unwrap()
+    }
+
+    /// Four validators (indices 0..4) plus an outsider (seed 90) in the oracle.
+    struct Fx {
+        roots: Vec<Did>,
+        set: ValidatorSet,
+        oracle: Directory,
+        outsider: Did,
+    }
+
+    fn fx() -> Fx {
+        let mut oracle = Directory::default();
+        let mut roots = Vec::new();
+        for s in (0..4).map(seed).chain([90]) {
+            let (r, d) = keys(s);
+            oracle.0.insert(r.kel().scid().to_string(), r.kel());
+            oracle.0.insert(d.kel().scid().to_string(), d.kel());
+            roots.push(r.did());
+        }
+        let outsider = roots.pop().unwrap();
+        let set = ValidatorSet::new(roots.clone()).unwrap();
+        Fx {
+            roots,
+            set,
+            oracle,
+            outsider,
+        }
+    }
+
+    fn limits() -> MeshLimits {
+        MeshLimits {
+            allow_loopback: true,
+            max_per_ip_prefix: 64,
+            dial_interval: Duration::from_millis(5),
+            pex_interval: Duration::from_millis(40),
+            handshake_timeout: Duration::from_millis(400),
+            ..MeshLimits::default()
+        }
+    }
+
+    fn mesh(fx: &Fx, i: usize, bootstrap: Vec<SocketAddr>, limits: MeshLimits) -> DynamicMesh {
+        DynamicMesh::new(
+            MeshIdentity {
+                network_id: NET,
+                local_root: fx.roots[i].clone(),
+                device: Arc::new(device(seed(i))),
+                validators: fx.set.clone(),
+                oracle: Arc::new(fx.oracle.clone()),
+            },
+            TcpListener::bind("127.0.0.1:0").unwrap(),
+            bootstrap
+                .into_iter()
+                .map(|addr| Bootstrap {
+                    addr,
+                    expected_root: None,
+                })
+                .collect(),
+            limits,
+        )
+        .unwrap()
+    }
+
+    fn pump(meshes: &mut [&mut DynamicMesh], until: impl Fn(&[&mut DynamicMesh]) -> bool) -> bool {
+        let end = Instant::now() + Duration::from_secs(20);
+        while Instant::now() < end {
+            for m in meshes.iter_mut() {
+                m.poll();
+            }
+            if until(meshes) {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        false
+    }
+
+    fn linked_pair(fx: &Fx, a: usize, b: usize, lim: MeshLimits) -> (DynamicMesh, DynamicMesh) {
+        let mut ma = mesh(fx, a, vec![], lim.clone());
+        let mut mb = mesh(fx, b, vec![ma.local_addr().unwrap()], lim);
+        assert!(pump(&mut [&mut ma, &mut mb], |m| m
+            .iter()
+            .all(|x| x.link_roots().len() == 1)));
+        (ma, mb)
+    }
+
+    #[test]
+    fn configuration_is_validated_fail_closed() {
+        let fx = fx();
+        let bad_identity = DynamicMesh::new(
+            MeshIdentity {
+                network_id: NET,
+                local_root: fx.outsider.clone(),
+                device: Arc::new(device(90)),
+                validators: fx.set.clone(),
+                oracle: Arc::new(fx.oracle.clone()),
+            },
+            TcpListener::bind("127.0.0.1:0").unwrap(),
+            vec![],
+            limits(),
+        );
+        assert_eq!(bad_identity.unwrap_err(), ConsensusError::MeshConfig);
+        let mut zero = limits();
+        zero.max_links = 0;
+        let r = DynamicMesh::new(
+            MeshIdentity {
+                network_id: NET,
+                local_root: fx.roots[0].clone(),
+                device: Arc::new(device(seed(0))),
+                validators: fx.set.clone(),
+                oracle: Arc::new(fx.oracle.clone()),
+            },
+            TcpListener::bind("127.0.0.1:0").unwrap(),
+            vec![],
+            zero,
+        );
+        assert_eq!(r.unwrap_err(), ConsensusError::MeshConfig);
+    }
+
+    /// Run `attack` as a raw dialer against a victim mesh and report whether
+    /// the victim admitted anything.
+    fn attack_victim(fx: &Fx, attack: impl FnOnce(SocketAddr) + Send + 'static) -> (usize, u64) {
+        let mut victim = mesh(fx, 0, vec![], limits());
+        let addr = victim.local_addr().unwrap();
+        let handle = std::thread::spawn(move || attack(addr));
+        let end = Instant::now() + Duration::from_secs(3);
+        while Instant::now() < end {
+            victim.poll();
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        handle.join().unwrap();
+        victim.poll();
+        (victim.link_roots().len(), victim.stats().handshakes_refused)
+    }
+
+    /// The attacker side: anonymous handshake done, real binding computed.
+    fn raw_link(addr: SocketAddr) -> Link {
+        let stream = TcpStream::connect(addr).unwrap();
+        Link::new_with_timeout(stream, true, Duration::from_secs(2)).unwrap()
+    }
+
+    fn admission_for<'a>(
+        fx: &'a Fx,
+        root: &'a Did,
+        dev: &'a Controller,
+        net: [u8; 32],
+        set: &'a ValidatorSet,
+    ) -> MeshAdmission<'a> {
+        MeshAdmission {
+            network_id: net,
+            local_root: root,
+            device: dev,
+            validators: set,
+            oracle: &fx.oracle,
+            peer_roots: &[],
+        }
+    }
+
+    fn send_attestation(link: &mut Link, att: &crate::ValidatorHandshakeAttestation) {
+        let sealed = link
+            .channel
+            .seal(&att.to_wire_bytes(), MESH_ADMISSION_AAD)
+            .unwrap();
+        handshake_send(&link.stream, &sealed).unwrap();
+        // Give the victim time to refuse, then hold the socket open briefly.
+        std::thread::sleep(Duration::from_millis(600));
+    }
+
+    #[test]
+    fn a_non_validator_dialer_is_refused() {
+        let fx = Arc::new(fx());
+        let f = Arc::clone(&fx);
+        let (links, refused) = attack_victim(&fx, move |addr| {
+            // The outsider is internally consistent: its own set contains it.
+            let mut roots = f.roots.clone();
+            roots.push(f.outsider.clone());
+            let own_set = ValidatorSet::new(roots).unwrap();
+            let dev = device(90);
+            let mut link = raw_link(addr);
+            let _ = authenticate_mesh_link(
+                &mut link,
+                true,
+                &admission_for(&f, &f.outsider, &dev, NET, &own_set),
+                &[f.roots[0].clone()],
+            );
+        });
+        assert_eq!(links, 0);
+        assert!(refused >= 1);
+    }
+
+    #[test]
+    fn an_attestation_for_another_channel_is_refused() {
+        let fx = Arc::new(fx());
+        let f = Arc::clone(&fx);
+        let (links, refused) = attack_victim(&fx, move |addr| {
+            let dev = device(seed(1));
+            let mut link = raw_link(addr);
+            // A genuine validator attestation, but over some other channel.
+            let att = sign_validator_handshake([7; 32], &f.roots[1], &dev);
+            send_attestation(&mut link, &att);
+        });
+        assert_eq!(links, 0);
+        assert!(refused >= 1);
+    }
+
+    #[test]
+    fn a_replayed_attestation_from_an_earlier_channel_is_refused() {
+        let fx = Arc::new(fx());
+        let f = Arc::clone(&fx);
+        let (links, refused) = attack_victim(&fx, move |addr| {
+            let dev = device(seed(1));
+            // Channel 1: legitimate binding for THAT channel, captured.
+            let first = raw_link(addr);
+            let captured = sign_validator_handshake(
+                mesh_admission_binding(
+                    &first.channel,
+                    &admission_for(&f, &f.roots[1], &dev, NET, &f.set),
+                ),
+                &f.roots[1],
+                &dev,
+            );
+            // Channel 2: replay it.
+            let mut second = raw_link(addr);
+            send_attestation(&mut second, &captured);
+        });
+        assert_eq!(links, 0);
+        assert!(refused >= 1);
+    }
+
+    #[test]
+    fn a_validator_impersonating_another_validator_is_refused() {
+        let fx = Arc::new(fx());
+        let f = Arc::clone(&fx);
+        let (links, refused) = attack_victim(&fx, move |addr| {
+            let dev = device(seed(1));
+            let mut link = raw_link(addr);
+            // Correct binding for this very channel, but validator 1's device
+            // claims to speak for root 2.
+            let binding = mesh_admission_binding(
+                &link.channel,
+                &admission_for(&f, &f.roots[1], &dev, NET, &f.set),
+            );
+            let att = sign_validator_handshake(binding, &f.roots[2], &dev);
+            send_attestation(&mut link, &att);
+        });
+        assert_eq!(links, 0);
+        assert!(refused >= 1);
+    }
+
+    #[test]
+    fn a_missing_attestation_and_a_wrong_network_are_refused() {
+        let fx = Arc::new(fx());
+        let (links, refused) = attack_victim(&fx, move |addr| {
+            let _silent = raw_link(addr);
+            std::thread::sleep(Duration::from_millis(900));
+        });
+        assert_eq!((links, refused >= 1), (0, true));
+
+        let f = Arc::clone(&fx);
+        let (links, refused) = attack_victim(&fx, move |addr| {
+            let dev = device(seed(1));
+            let mut link = raw_link(addr);
+            let _ = authenticate_mesh_link(
+                &mut link,
+                true,
+                &admission_for(&f, &f.roots[1], &dev, [0x66; 32], &f.set),
+                &[f.roots[0].clone()],
+            );
+        });
+        assert_eq!((links, refused >= 1), (0, true));
+    }
+
+    #[test]
+    fn a_genuine_validator_is_admitted_and_a_duplicate_link_is_resolved() {
+        let fx = fx();
+        let (a, b) = linked_pair(&fx, 0, 1, limits());
+        assert_eq!(a.link_roots(), vec![fx.roots[1].clone()]);
+        assert_eq!(b.link_roots(), vec![fx.roots[0].clone()]);
+    }
+
+    #[test]
+    fn pex_poisoning_is_bounded_and_unroutable_addresses_are_dropped() {
+        let fx = fx();
+        let mut lim = limits();
+        lim.allow_loopback = false;
+        let mut victim = mesh(&fx, 0, vec![], lim.clone());
+        let mut other = mesh(&fx, 1, vec![victim.local_addr().unwrap()], limits());
+        // `victim` rejects loopback *hints*; the inbound link itself is fine.
+        assert!(pump(&mut [&mut victim, &mut other], |m| m
+            .iter()
+            .all(|x| x.link_roots().len() == 1)));
+        victim.links[0].pex_outstanding = true;
+        let rec = |id: PeerId, addr: &str| PeerRecord {
+            id,
+            addr: addr.parse().unwrap(),
+        };
+        let v2 = peer_id_for(&fx.roots[2]);
+        let v3 = peer_id_for(&fx.roots[3]);
+        let records = vec![
+            rec(PeerId([0xEE; 32]), "10.0.0.9:9000"), // not a validator
+            rec(v2, "0.0.0.0:9000"),                  // unspecified
+            rec(v2, "10.0.0.9:0"),                    // port 0
+            rec(v2, "224.0.0.1:9000"),                // multicast
+            rec(v2, "127.0.0.1:9000"),                // loopback, disallowed
+            rec(v3, "10.0.0.7:9000"),                 // fine
+        ];
+        victim.handle_pex(0, PexMessage::Response(records));
+        assert_eq!(victim.peers.len(), 1, "only the one routable hint is kept");
+        assert!(victim.peers.contains_key(fx.roots[3].scid()));
+        assert_eq!(victim.stats.hints_rejected, 5);
+        assert!(
+            victim.peers.len() < fx.set.len(),
+            "never exceeds the pinned set"
+        );
+
+        // An unsolicited response is a protocol violation, not a hint source.
+        victim.links[0].pex_outstanding = false;
+        let before = victim.stats.invalid_frames;
+        victim.handle_pex(0, PexMessage::Response(vec![rec(v2, "10.0.0.8:9000")]));
+        assert_eq!(victim.stats.invalid_frames, before + 1);
+        assert!(!victim.peers.contains_key(fx.roots[2].scid()));
+
+        // Per-source quota.
+        let mut q = limits();
+        q.max_hints_per_source = 1;
+        let (mut qa, _qb) = linked_pair(&fx, 0, 1, q);
+        qa.links[0].pex_outstanding = true;
+        qa.handle_pex(
+            0,
+            PexMessage::Response(vec![rec(v2, "10.0.0.2:9000"), rec(v3, "10.0.0.3:9000")]),
+        );
+        assert_eq!(qa.peers.len(), 1);
+        assert_eq!(qa.stats.hints_rejected, 1);
+
+        // More than MAX_PEX_RECORDS cannot even be decoded.
+        let oversize = PexMessage::Response(
+            (0..=MAX_PEX_RECORDS)
+                .map(|i| rec(PeerId([i as u8; 32]), "10.0.0.1:1"))
+                .collect(),
+        );
+        let mut bytes = vec![KIND_PEX];
+        bytes.extend_from_slice(&oversize.encode());
+        assert!(decode_frame_bytes(&bytes).is_err());
+        assert!(!address_ok("0.0.0.0:1".parse().unwrap(), &limits()));
+        assert!(!address_ok("[::]:1".parse().unwrap(), &limits()));
+        assert!(!address_ok("255.255.255.255:1".parse().unwrap(), &limits()));
+    }
+
+    #[test]
+    fn an_announce_for_a_third_party_address_is_rejected() {
+        let fx = fx();
+        let (mut a, _b) = linked_pair(&fx, 0, 1, limits());
+        a.links[0].announced = false;
+        a.handle_announce(0, "10.9.9.9:9000".parse().unwrap());
+        assert_eq!(a.stats.hints_rejected, 1);
+        // The spoofed address never replaced the real (loopback) one.
+        assert!(a
+            .peers
+            .get(fx.roots[1].scid())
+            .is_none_or(|e| e.addr.ip().is_loopback()));
+    }
+
+    fn equivocation(fx: &Fx, offender: usize) -> (Vote, Vote) {
+        let dev = device(seed(offender));
+        let root = &fx.roots[offender];
+        (
+            sign_vote(VoteKind::Prevote, 1, 0, [0xAA; 32], root, &dev),
+            sign_vote(VoteKind::Prevote, 1, 0, [0xBB; 32], root, &dev),
+        )
+    }
+
+    fn triangle(fx: &Fx, lim: MeshLimits) -> (DynamicMesh, DynamicMesh, DynamicMesh) {
+        let mut a = mesh(fx, 0, vec![], lim.clone());
+        let mut b = mesh(fx, 1, vec![a.local_addr().unwrap()], lim.clone());
+        let mut c = mesh(fx, 2, vec![a.local_addr().unwrap()], lim);
+        assert!(pump(&mut [&mut a, &mut b, &mut c], |m| m
+            .iter()
+            .all(|x| x.link_roots().len() == 2)));
+        (a, b, c)
+    }
+
+    #[test]
+    fn valid_evidence_is_verified_recorded_relayed_and_deduplicated() {
+        let fx = fx();
+        let (mut a, mut b, mut c) = triangle(&fx, limits());
+        let (v1, v2) = equivocation(&fx, 3);
+        let proof = EquivocationProof::assemble(v1, v2, &fx.oracle).unwrap();
+        assert_eq!(a.publish_proof(proof.clone()), ProofOutcome::Recorded);
+        assert_eq!(a.publish_proof(proof), ProofOutcome::Duplicate);
+        assert!(pump(&mut [&mut a, &mut b, &mut c], |m| m
+            .iter()
+            .all(|x| x.equivocations().is_proven_faulty(&fx.roots[3]))));
+        // Default policy: recorded and surfaced, nobody suppressed or excluded.
+        for m in [&a, &b, &c] {
+            assert!(!m.is_locally_suppressed(&fx.roots[3]));
+            assert_eq!(m.identity.validators.len(), 4);
+            assert_eq!(m.equivocations().len(), 1);
+        }
+        assert_eq!(b.proposed_exclusion_set().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn fabricated_evidence_is_rejected_not_recorded_not_relayed() {
+        let fx = fx();
+        let mut lim = limits();
+        lim.max_invalid_frames = 3;
+        let (mut a, mut b, mut c) = triangle(&fx, lim);
+        let (v1, v2) = equivocation(&fx, 3);
+        // b (the attacker here) injects: a single vote twice, votes of two
+        // different roots, and a vote forged by a non-delegated device.
+        let (w1, _) = equivocation(&fx, 2);
+        let forged = sign_vote(
+            VoteKind::Prevote,
+            1,
+            0,
+            [0xBB; 32],
+            &fx.roots[3],
+            &device(seed(1)),
+        );
+        let a_root = fx.roots[0].clone();
+        assert!(b.send_frame_to(&a_root, &Frame::Evidence(v1.clone(), v1.clone())));
+        assert!(b.send_frame_to(&a_root, &Frame::Evidence(v1.clone(), w1)));
+        assert!(b.send_frame_to(&a_root, &Frame::Evidence(v1, forged)));
+        assert!(pump(&mut [&mut a, &mut b, &mut c], |m| m[0]
+            .stats
+            .proofs_rejected
+            >= 3));
+        assert!(a.equivocations().is_empty());
+        assert!(c.equivocations().is_empty(), "never relayed");
+        assert_eq!(a.stats.proofs_relayed, 0);
+        // The sender is shut off after max_invalid_frames strikes.
+        assert!(pump(&mut [&mut a, &mut b, &mut c], |m| m[0]
+            .stats
+            .links_closed_for_misbehaviour
+            >= 1));
+        // And a genuine one-vote "proof" cannot even be assembled.
+        let (_, only) = equivocation(&fx, 3);
+        assert!(EquivocationProof::assemble(only.clone(), only, &fx.oracle).is_err());
+        let _ = v2;
+    }
+
+    struct Suppress;
+    impl ExclusionPolicy for Suppress {
+        fn decide(&mut self, _: &EquivocationProof, _: &EquivocationRegistry) -> ExclusionDecision {
+            ExclusionDecision::SuppressLocalVotes
+        }
+    }
+
+    #[test]
+    fn a_caller_policy_may_suppress_local_votes_but_never_changes_the_set() {
+        let fx = fx();
+        let (mut a, b) = linked_pair(&fx, 0, 1, limits());
+        let mut b = b.with_exclusion_policy(Box::new(Suppress));
+        let (v1, v2) = equivocation(&fx, 3);
+        let proof = EquivocationProof::assemble(v1, v2, &fx.oracle).unwrap();
+        a.publish_proof(proof);
+        assert!(pump(&mut [&mut a, &mut b], |m| m[1]
+            .is_locally_suppressed(&fx.roots[3])));
+        // A vote from the offender is now dropped locally...
+        let late = sign_vote(
+            VoteKind::Prevote,
+            9,
+            0,
+            [1; 32],
+            &fx.roots[3],
+            &device(seed(3)),
+        );
+        a.send_to(&fx.roots[1], &ConsensusMessage::Vote(late));
+        assert!(pump(&mut [&mut a, &mut b], |m| m[1].stats.votes_suppressed >= 1));
+        // ...but the validator set and its quorum threshold are untouched.
+        assert_eq!(b.identity.validators.len(), 4);
+        assert_eq!(
+            b.identity.validators.quorum_threshold(),
+            fx.set.quorum_threshold()
+        );
+    }
+}
