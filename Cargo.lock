@@ -2878,6 +2878,7 @@ dependencies = [
 name = "mini-claim-verify"
 version = "0.0.1"
 dependencies = [
+ "mini-crypto",
  "mini-execution",
  "mini-private-payment",
  "mini-settlement",

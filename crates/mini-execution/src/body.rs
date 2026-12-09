@@ -73,7 +73,7 @@ impl SettlementBlockBody {
     /// commitment to what the body resolved to.
     pub fn hash(&self) -> [u8; 32] {
         let mut w = Vec::new();
-        w.extend_from_slice(b"mini-execution/settlement-block-body/v5");
+        w.extend_from_slice(b"mini-execution/settlement-block-body/v6");
         w.extend_from_slice(&(self.nullifiers.len() as u64).to_be_bytes());
         for record in &self.nullifiers {
             w.extend_from_slice(&record.canonical_bytes());
@@ -89,6 +89,9 @@ impl SettlementBlockBody {
             w.extend_from_slice(&mint.output.public_key);
             w.extend_from_slice(&mint.output.amount_commitment);
             w.extend_from_slice(&mint.amount_micro.to_be_bytes());
+            w.extend_from_slice(&mint.unlock.allocation_key);
+            w.extend_from_slice(&mint.unlock.epoch.to_be_bytes());
+            w.extend_from_slice(&mint.unlock.signature);
         }
         HashAlgorithm::Blake3.digest(&w)
     }
