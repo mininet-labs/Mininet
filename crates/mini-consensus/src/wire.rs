@@ -19,7 +19,8 @@ use mini_chain::{BlockHeader, Vote};
 use mini_crypto::{Signature, SignatureSuite};
 use mini_economy::ScalableEpochPlan;
 use mini_execution::{
-    NullifierRecord, SettlementBlockBody, ShieldedMint, ShieldedOutput, MAX_MINTS_PER_BLOCK, MAX_MONETARY_EPOCHS_PER_BLOCK, MAX_NULLIFIERS_PER_BLOCK,
+    NullifierRecord, SettlementBlockBody, ShieldedMint, ShieldedOutput, MAX_MINTS_PER_BLOCK,
+    MAX_MONETARY_EPOCHS_PER_BLOCK, MAX_NULLIFIERS_PER_BLOCK,
 };
 
 use crate::error::{ConsensusError, Result};

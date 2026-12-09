@@ -214,7 +214,7 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
     (
         "mini-chain-node",
         Coverage::Gap {
-            reason: "a chain follower needs a second process serving finality-certified blocks over real TCP; covered by its own two-process integration tests (forged certificate, fork, stale peer, local rollback), not by the single-process selftest",
+            reason: "a chain follower needs a second process serving finality-certified blocks over real TCP and a spawned claim verifier; covered by its own two-process integration tests (forged certificate, fork, stale peer, local rollback, missing or tampered claim evidence), not by the single-process selftest",
         },
     ),
     (
@@ -322,7 +322,7 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
     (
         "mini-execution",
         Coverage::Gap {
-            reason: "a canonical ledger view needs finalized blocks from a running chain; the shielded claim half it consumes is covered by the value checks",
+            reason: "a finality view needs finalized blocks from a running chain; covered by its own shielded ordering, mint and quorum-certificate tests and by the two-process follower tests, not by the single-process selftest",
         },
     ),
     (
@@ -501,7 +501,7 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
     (
         "mini-engagement",
         Coverage::Gap {
-            reason: "an escrowed engagement needs a funded escrow and a counterparty; it belongs with the value binary once that grows a settlement fixture",
+            reason: "an escrowed engagement needs a counterparty and a settled shielded payment to read finality from; covered by its own state-machine and finality-view tests",
         },
     ),
     (
@@ -571,7 +571,7 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
     (
         "mini-contribution",
         Coverage::Gap {
-            reason: "composes engagement, storage and settlement; a meaningful check needs a funded escrow, so it belongs with the value binary",
+            reason: "composes engagement and storage into payee instructions for a wallet; its vertical slice finalizes one shielded claim through a real quorum certificate in its own suite",
         },
     ),
     (
@@ -612,6 +612,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         "mini-storage-fraud",
         Coverage::Gap {
             reason: "cross-identity fraud detection needs several holders claiming the same replica, which means several real storage parties",
+        },
+    ),
+    (
+        "mini-claim-verify",
+        Coverage::Gap {
+            reason: "the process-boundary verifier a chain node spawns; it links the value stack, so the governance-side diagnostics must not (P1). Its own suite drives the shipped binary with real claims, missing and tampered evidence, and hostile requests",
         },
     ),
     (

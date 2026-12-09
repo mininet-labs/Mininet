@@ -2875,6 +2875,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mini-claim-verify"
+version = "0.0.1"
+dependencies = [
+ "mini-execution",
+ "mini-private-payment",
+ "mini-settlement",
+ "mini-shielded-verify",
+ "mini-value",
+ "tempfile",
+]
+
+[[package]]
 name = "mini-cli"
 version = "0.0.1"
 dependencies = [

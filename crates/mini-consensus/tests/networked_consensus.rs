@@ -152,8 +152,7 @@ fn test_genesis() -> mini_execution::LedgerChain {
 
 /// A node at the shielded test genesis with the height verifier configured.
 fn test_node<O: ValidatorOracle>(config: NodeConfig<O>) -> ConsensusNode<O> {
-    ConsensusNode::new_with_genesis(config, test_genesis(), Some(Arc::new(HeightVerifier)))
-        .unwrap()
+    ConsensusNode::new_with_genesis(config, test_genesis(), Some(Arc::new(HeightVerifier))).unwrap()
 }
 
 #[test]

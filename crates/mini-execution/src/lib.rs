@@ -54,6 +54,7 @@ mod body;
 mod chain;
 mod error;
 mod nullifier;
+pub mod process_wire;
 mod shielded;
 mod snapshot;
 mod state;

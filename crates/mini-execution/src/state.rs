@@ -284,8 +284,8 @@ fn apply_mints(
 /// by a claim that no honest verifier accepts. That is the merge M1
 /// forbids, arriving through partial application.
 ///
-/// Within that rule the discipline is the transparent path's: first wins,
-/// permanently, in body order (M3). Re-including a group already finalized
+/// Within that rule the discipline is first-wins, in body order (M3):
+/// a claim keeps a key image permanently. Re-including a group already finalized
 /// under the same digest is idempotent, because networks re-deliver and a
 /// duplicate is not a double-spend.
 ///

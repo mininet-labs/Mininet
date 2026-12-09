@@ -117,7 +117,7 @@ pub struct ConsensusNode<O> {
     /// Optional local, non-authoritative persistent recovery archive.
     archive: Option<ConsensusArchive>,
     /// Required to process shielded bodies or checkpoints on any live or
-    /// recovery path. Without one, this node supports transparent bodies only.
+    /// recovery path. Without one, this node can apply only bodies with no shielded spend or mint.
     claim_verifier: Option<Arc<dyn mini_execution::ClaimVerifier>>,
 }
 

@@ -93,6 +93,7 @@ mini-search-federation	none	core-service	Search	W3	Federated query composition w
 mini-search-federation-net	none	node-service	Search and Connections	W3	Requires live peer federation and bounded authenticated transport
 mini-storage-fraud	none	node-service	Storage and Earnings	W2	Needs multi-holder evidence; never claim single-node diagnostics prove fraud resistance
 mini-shielded-verify	none	node-service	Node and Wallet	W6	Verify against canonical ledger view; running-chain gate applies
+mini-claim-verify	none	node-service	Node and Wallet	W6	Process-boundary verifier binary a chain node spawns so the node never links the value stack; unaudited, V3 claims only, evidence supplied by the operator as files; real value NO-GO
 mini-mesh	none	node-service	Connections	W2	Multi-peer dedup flooding requires real linked-peer tests and bounded resource policy
 mini-safety	none	core-service	Safety	W1	Viewer-local block/mute state only; never removes content from the network or denies access; community lists are explicit one-time import, never auto-subscribe
 mini-resident	direct	core-service	Resident AI	W3	Owner-granted context and reviewed patches; local model configuration and explicit consequential-action consent required

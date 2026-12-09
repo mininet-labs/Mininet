@@ -133,8 +133,8 @@ impl LedgerChain {
     }
 
     /// A read-only view of the current finalized settlement state — pass
-    /// this directly wherever a [`mini_settlement::CanonicalLedgerView`]
-    /// is needed (e.g. [`mini_settlement::reconcile`]).
+    /// this directly wherever a [`mini_settlement::FinalityView`] is needed
+    /// (e.g. [`mini_settlement::SettlementRef::reconcile`]).
     pub fn state(&self) -> &LedgerState {
         &self.state
     }
