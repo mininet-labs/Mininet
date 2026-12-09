@@ -12,7 +12,9 @@ use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
 use mini_chain_node::ProcessClaimVerifier;
-use mini_execution::process_wire::{decode_genesis_text, decode_plan_text, PlanStep};
+use mini_execution::process_wire::{
+    decode_genesis_text, decode_mint_allowances_text, decode_plan_text, PlanStep,
+};
 use mini_execution::{
     apply_block_with_verifier, ClaimVerifier, ExecutionError, LedgerState, ShieldedMint,
 };
@@ -41,8 +43,18 @@ fn verifier(evidence: &Path) -> ProcessClaimVerifier {
 
 /// Genesis state, verified allocation by allocation through the child process.
 fn genesis_state(fx: &Path, v: &ProcessClaimVerifier) -> LedgerState {
-    let allocations =
-        decode_genesis_text(&fs::read_to_string(fx.join("genesis.txt")).unwrap()).unwrap();
+    let text = fs::read_to_string(fx.join("genesis.txt")).unwrap();
+    let allocations = decode_genesis_text(&text).unwrap();
+    LedgerState::with_shielded_genesis(NETWORK, allocations, v)
+        .unwrap()
+        .with_mint_allocations(decode_mint_allowances_text(&text).unwrap())
+        .unwrap()
+}
+
+/// The same genesis with the standing mint allowances left out.
+fn genesis_state_without_allowances(fx: &Path, v: &ProcessClaimVerifier) -> LedgerState {
+    let text = fs::read_to_string(fx.join("genesis.txt")).unwrap();
+    let allocations = decode_genesis_text(&text).unwrap();
     LedgerState::with_shielded_genesis(NETWORK, allocations, v).unwrap()
 }
 
@@ -172,6 +184,26 @@ fn a_mint_above_unallocated_issuance_or_with_non_zero_blinding_is_refused() {
     assert_eq!(
         apply(&after_a, blinded, &v).unwrap_err(),
         ExecutionError::InvalidShieldedMint
+    );
+    // A perfectly well-formed mint of exactly the fee that A paid, signed by a
+    // key that is not a configured allocation: what a proposer minting the
+    // unallocated bucket to itself would produce. Execution refuses it.
+    let unauthorized = &plan(fx.path(), "unauthorized-mint.txt")[0];
+    assert_eq!(
+        apply(&after_a, unauthorized, &v).unwrap_err(),
+        ExecutionError::UnauthorizedMint
+    );
+    // And a network that pinned no allowance accepts no mint at all, even the
+    // properly signed one from the plan.
+    let after_a_bare = apply(
+        &genesis_state_without_allowances(fx.path(), &v),
+        &steps[0],
+        &v,
+    )
+    .unwrap();
+    assert_eq!(
+        apply(&after_a_bare, &steps[1], &v).unwrap_err(),
+        ExecutionError::UnauthorizedMint
     );
     // A mint at genesis, before any issuance exists, is refused too.
     let PlanStep::Mint(ShieldedMint { .. }) = &steps[1] else {

@@ -42,7 +42,9 @@ use mini_consensus::net::{run_to_height, MeshAdmission, TcpMesh};
 use mini_consensus::{
     ConsensusArchive, ConsensusArchiveConfig, ConsensusNode, EquivocatorRegistry, NodeConfig,
 };
-use mini_execution::process_wire::{decode_genesis_text, decode_plan_text, PlanStep};
+use mini_execution::process_wire::{
+    decode_genesis_text, decode_mint_allowances_text, decode_plan_text, PlanStep,
+};
 use mini_execution::{ClaimVerifier, LedgerChain, SettlementBlockBody};
 
 fn validator(seed: u8) -> (Controller, Controller) {
@@ -126,30 +128,36 @@ fn run() -> Result<(), String> {
     Trust::write(std::path::Path::new(&trust_out), &roots, &kels).map_err(|e| e.to_string())?;
 
     // Shielded genesis, plan and verifier, if a fixture was supplied.
-    let (genesis_allocations, plan, verifier): (_, Vec<PlanStep>, Option<Arc<dyn ClaimVerifier>>) =
-        match &fixture {
-            None => (Vec::new(), Vec::new(), None),
-            Some(dir) => {
-                let genesis_text = std::fs::read_to_string(dir.join("genesis.txt"))
-                    .map_err(|e| format!("fixture genesis.txt: {e}"))?;
-                let genesis =
-                    decode_genesis_text(&genesis_text).ok_or("fixture genesis.txt is malformed")?;
-                std::fs::write(
-                    std::path::Path::new(&trust_out).join(mini_chain_node::GENESIS_FILE),
-                    &genesis_text,
-                )
-                .map_err(|e| e.to_string())?;
-                let plan_text =
-                    std::fs::read_to_string(plan_file.unwrap_or_else(|| dir.join("plan.txt")))
-                        .map_err(|e| format!("fixture plan: {e}"))?;
-                let plan = decode_plan_text(&plan_text).ok_or("fixture plan is malformed")?;
-                let verifier: Arc<dyn ClaimVerifier> = Arc::new(ProcessClaimVerifier::new(
-                    locate_binary(verify_bin.as_deref()),
-                    dir.join("evidence"),
-                ));
-                (genesis, plan, Some(verifier))
-            }
-        };
+    let (genesis_allocations, mint_allowances, plan, verifier): (
+        _,
+        _,
+        Vec<PlanStep>,
+        Option<Arc<dyn ClaimVerifier>>,
+    ) = match &fixture {
+        None => (Vec::new(), Vec::new(), Vec::new(), None),
+        Some(dir) => {
+            let genesis_text = std::fs::read_to_string(dir.join("genesis.txt"))
+                .map_err(|e| format!("fixture genesis.txt: {e}"))?;
+            let genesis =
+                decode_genesis_text(&genesis_text).ok_or("fixture genesis.txt is malformed")?;
+            let allowances = decode_mint_allowances_text(&genesis_text)
+                .ok_or("fixture genesis.txt has a malformed mint-allowance")?;
+            std::fs::write(
+                std::path::Path::new(&trust_out).join(mini_chain_node::GENESIS_FILE),
+                &genesis_text,
+            )
+            .map_err(|e| e.to_string())?;
+            let plan_text =
+                std::fs::read_to_string(plan_file.unwrap_or_else(|| dir.join("plan.txt")))
+                    .map_err(|e| format!("fixture plan: {e}"))?;
+            let plan = decode_plan_text(&plan_text).ok_or("fixture plan is malformed")?;
+            let verifier: Arc<dyn ClaimVerifier> = Arc::new(ProcessClaimVerifier::new(
+                locate_binary(verify_bin.as_deref()),
+                dir.join("evidence"),
+            ));
+            (genesis, allowances, plan, Some(verifier))
+        }
+    };
 
     let listeners: Vec<TcpListener> = (0..n)
         .map(|_| TcpListener::bind("127.0.0.1:0").unwrap())
@@ -172,8 +180,12 @@ fn run() -> Result<(), String> {
         );
         let completed = Arc::clone(&completed);
         let archive = (index == 0).then(|| archive.clone());
-        let (genesis_allocations, plan, verifier) =
-            (genesis_allocations.clone(), plan.clone(), verifier.clone());
+        let (genesis_allocations, mint_allowances, plan, verifier) = (
+            genesis_allocations.clone(),
+            mint_allowances.clone(),
+            plan.clone(),
+            verifier.clone(),
+        );
         handles.push(thread::spawn(move || -> Result<u64, String> {
             let root_did = root.did();
             let mut mesh = TcpMesh::establish(
@@ -198,11 +210,14 @@ fn run() -> Result<(), String> {
                 body_source: Box::new(move |h| block_body(&plan, h, salt)),
             };
             let genesis = match (&verifier, genesis_allocations.is_empty()) {
-                (Some(v), false) => LedgerChain::genesis_with_shielded_allocations(
-                    mini_settlement::MININET_NETWORK_ID,
-                    genesis_allocations,
-                    v.as_ref(),
-                )
+                (Some(v), false) => {
+                    LedgerChain::genesis_with_shielded_allocations_and_mint_allowances(
+                        mini_settlement::MININET_NETWORK_ID,
+                        genesis_allocations,
+                        mint_allowances,
+                        v.as_ref(),
+                    )
+                }
                 .map_err(|e| e.to_string())?,
                 _ => LedgerChain::genesis(),
             };

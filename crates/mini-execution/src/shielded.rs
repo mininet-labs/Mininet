@@ -44,6 +44,10 @@ pub struct ShieldedGenesisAllocation {
 pub struct ShieldedMint {
     pub output: ShieldedOutput,
     pub amount_micro: u64,
+    /// Proof that the holder of an allocation's secret key authorizes this
+    /// exact mint (D-0772). Without it a proposer could mint the whole
+    /// unallocated bucket to itself.
+    pub unlock: MintUnlock,
 }
 
 impl ShieldedMint {
@@ -52,6 +56,96 @@ impl ShieldedMint {
             output: self.output.clone(),
             amount_micro: self.amount_micro,
         }
+    }
+}
+
+/// Domain for the signature an allocation key makes to authorize one mint.
+pub const MINT_UNLOCK_DOMAIN: &[u8] = b"mini-execution/mint-unlock/v1";
+
+/// Hard cap on mint allocations a network may configure.
+pub const MAX_MINT_ALLOCATIONS: usize = 1_024;
+
+/// A standing allowance configured at genesis (public network configuration):
+/// the holder of `key`'s secret may unlock up to `per_epoch_micro` of
+/// finalized, unallocated issuance for each unlock period (the genesis period
+/// and one more for every finalized monetary epoch). The key
+/// is a bare Ed25519 key unrelated to any identity root, so holding an
+/// allocation reveals nothing about who holds it, and the recipient of each
+/// mint is a fresh one-time output key (D-0772).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MintAllocation {
+    pub key: [u8; 32],
+    pub per_epoch_micro: u64,
+}
+
+/// The authority a mint carries: which allocation, for which unlock period
+/// (0 is the genesis period; n + 1 opens when monetary epoch n finalizes),
+/// and the allocation key's signature over the exact mint.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MintUnlock {
+    pub allocation_key: [u8; 32],
+    pub epoch: u64,
+    /// Ed25519 signature, 64 bytes.
+    pub signature: Vec<u8>,
+}
+
+/// The one thing an allocation key may sign: a specific mint of a specific
+/// amount to a specific one-time output, for a specific epoch, on a specific
+/// network. A typed request, never a generic byte signer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MintUnlockRequest {
+    pub network_id: [u8; 32],
+    pub epoch: u64,
+    pub output: ShieldedOutput,
+    pub amount_micro: u64,
+}
+
+impl MintUnlockRequest {
+    fn message(&self, allocation_key: &[u8; 32]) -> Vec<u8> {
+        let mut m = MINT_UNLOCK_DOMAIN.to_vec();
+        m.extend_from_slice(&self.network_id);
+        m.extend_from_slice(allocation_key);
+        m.extend_from_slice(&self.epoch.to_be_bytes());
+        m.extend_from_slice(&self.amount_micro.to_be_bytes());
+        m.extend_from_slice(&self.output.public_key);
+        m.extend_from_slice(&self.output.amount_commitment);
+        m
+    }
+
+    /// Sign this request with the allocation's secret key.
+    pub fn sign(&self, allocation_key: &mini_crypto::SigningKey) -> MintUnlock {
+        let key = allocation_key.verifying_key().to_bytes();
+        let key: [u8; 32] = key.try_into().expect("Ed25519 verifying keys are 32 bytes");
+        let signature = allocation_key.sign(&self.message(&key));
+        MintUnlock {
+            allocation_key: key,
+            epoch: self.epoch,
+            signature: signature.to_bytes(),
+        }
+    }
+}
+
+impl MintUnlock {
+    /// Does this unlock carry a valid signature, by its own named allocation
+    /// key, over exactly this mint on this network?
+    pub(crate) fn verifies(&self, network_id: &[u8; 32], mint: &ShieldedMint) -> bool {
+        use mini_crypto::{Signature, SignatureSuite, VerifyingKey};
+        let Ok(key) = VerifyingKey::from_suite_bytes(SignatureSuite::Ed25519, &self.allocation_key)
+        else {
+            return false;
+        };
+        let Ok(signature) = Signature::from_suite_bytes(SignatureSuite::Ed25519, &self.signature)
+        else {
+            return false;
+        };
+        let request = MintUnlockRequest {
+            network_id: *network_id,
+            epoch: self.epoch,
+            output: mint.output.clone(),
+            amount_micro: mint.amount_micro,
+        };
+        key.verify_strict(&request.message(&self.allocation_key), &signature)
+            .is_ok()
     }
 }
 
@@ -74,7 +168,12 @@ pub(crate) struct ShieldedLedger {
     applied: Vec<[u8; 32]>,
     /// Post-genesis mints, each tagged with how many claims had been applied
     /// when it was, so replay reproduces the exact interleaving.
-    minted: Vec<(u32, ShieldedGenesisAllocation)>,
+    minted: Vec<(u32, ShieldedMint)>,
+    /// Standing mint allowances configured with genesis (D-0772), by key.
+    allocations: BTreeMap<[u8; 32], u64>,
+    /// How much of each allowance each epoch has already unlocked. Derived
+    /// from `minted`, never serialized separately.
+    claimed: BTreeMap<([u8; 32], u64), u64>,
     pool_micro: u128,
 }
 
@@ -111,12 +210,63 @@ impl ShieldedLedger {
         Ok(ledger)
     }
 
+    /// Configure the standing mint allowances (genesis configuration, set once).
+    /// Keys must be distinct, valid Ed25519 keys with a non-zero allowance.
+    pub(crate) fn with_allocations(mut self, allocations: Vec<MintAllocation>) -> Result<Self> {
+        use mini_crypto::{SignatureSuite, VerifyingKey};
+        if !self.allocations.is_empty() || allocations.len() > MAX_MINT_ALLOCATIONS {
+            return Err(ExecutionError::InvalidMintAllocation);
+        }
+        for allocation in allocations {
+            let valid_key =
+                VerifyingKey::from_suite_bytes(SignatureSuite::Ed25519, &allocation.key)
+                    .is_ok_and(|key| !key.is_weak());
+            if allocation.per_epoch_micro == 0
+                || !valid_key
+                || self
+                    .allocations
+                    .insert(allocation.key, allocation.per_epoch_micro)
+                    .is_some()
+            {
+                return Err(ExecutionError::InvalidMintAllocation);
+            }
+        }
+        Ok(self)
+    }
+
+    /// Place one authorized mint. A mint is accepted only when (1) its unlock
+    /// names a configured allocation and carries that key's valid signature
+    /// over exactly this mint, (2) the unlock's epoch has been finalized, (3)
+    /// that allocation's per-epoch allowance still covers the amount, and (4)
+    /// the output commitment is the public amount with zero blinding.
     pub(crate) fn mint(
         &mut self,
         network: &[u8; 32],
         mint: &ShieldedMint,
+        last_epoch: Option<u64>,
         verifier: &dyn ClaimVerifier,
     ) -> Result<()> {
+        let unlock = &mint.unlock;
+        let Some(&allowance) = self.allocations.get(&unlock.allocation_key) else {
+            return Err(ExecutionError::UnauthorizedMint);
+        };
+        // Period 0 is the genesis period and is always open; period n + 1 opens
+        // once monetary epoch n is finalized. An allowance therefore accrues
+        // once per finalized epoch (weekly or monthly, whatever cadence the
+        // network's issuance uses) and cannot be drawn ahead of it.
+        let open_periods = last_epoch.map_or(0, |last| last.saturating_add(1));
+        if unlock.epoch > open_periods || !unlock.verifies(network, mint) {
+            return Err(ExecutionError::UnauthorizedMint);
+        }
+        let claimed = self
+            .claimed
+            .get(&(unlock.allocation_key, unlock.epoch))
+            .copied()
+            .unwrap_or(0);
+        match claimed.checked_add(mint.amount_micro) {
+            Some(total) if total <= allowance => {}
+            _ => return Err(ExecutionError::UnauthorizedMint),
+        }
         if !mint.output.well_formed()
             || mint.amount_micro == 0
             || self.outputs.contains_key(&mint.output.public_key)
@@ -135,7 +285,11 @@ impl ShieldedLedger {
             mint.output.public_key.clone(),
             mint.output.amount_commitment.clone(),
         );
-        self.minted.push((at, mint.as_allocation()));
+        self.minted.push((at, mint.clone()));
+        self.claimed.insert(
+            (unlock.allocation_key, unlock.epoch),
+            claimed + mint.amount_micro,
+        );
         self.pool_micro = pool;
         Ok(())
     }
@@ -148,11 +302,16 @@ impl ShieldedLedger {
     }
 
     pub(crate) fn genesis_commitment(&self) -> [u8; 32] {
-        let mut bytes = b"mini-execution/shielded-genesis/v1".to_vec();
+        let mut bytes = b"mini-execution/shielded-genesis/v2".to_vec();
         for allocation in &self.genesis {
             bytes.extend_from_slice(&allocation.output.public_key);
             bytes.extend_from_slice(&allocation.output.amount_commitment);
             bytes.extend_from_slice(&allocation.amount_micro.to_be_bytes());
+        }
+        bytes.extend_from_slice(&(self.allocations.len() as u32).to_be_bytes());
+        for (key, per_epoch) in &self.allocations {
+            bytes.extend_from_slice(key);
+            bytes.extend_from_slice(&per_epoch.to_be_bytes());
         }
         mini_crypto::HashAlgorithm::Blake3.digest(&bytes)
     }
@@ -204,13 +363,23 @@ impl ShieldedLedger {
         &self,
         network: &[u8; 32],
         nullifiers: &BTreeMap<Vec<u8>, [u8; 32]>,
+        last_epoch: Option<u64>,
         verifier: Option<&dyn ClaimVerifier>,
     ) -> Result<()> {
         if self == &Self::default() && nullifiers.is_empty() {
             return Ok(());
         }
         let verifier = verifier.ok_or(ExecutionError::MissingClaimVerifier)?;
-        let mut replay = Self::genesis(network, self.genesis.clone(), verifier)?;
+        let allocations = self
+            .allocations
+            .iter()
+            .map(|(key, per_epoch)| MintAllocation {
+                key: *key,
+                per_epoch_micro: *per_epoch,
+            })
+            .collect();
+        let mut replay = Self::genesis(network, self.genesis.clone(), verifier)?
+            .with_allocations(allocations)?;
         let mut groups: BTreeMap<[u8; 32], Vec<NullifierRecord>> = BTreeMap::new();
         for (image, digest) in nullifiers {
             groups
@@ -224,14 +393,7 @@ impl ShieldedLedger {
                 if *at as usize != index {
                     break;
                 }
-                replay.mint(
-                    network,
-                    &ShieldedMint {
-                        output: mint.output.clone(),
-                        amount_micro: mint.amount_micro,
-                    },
-                    verifier,
-                )?;
+                replay.mint(network, mint, last_epoch, verifier)?;
                 mints.next();
             }
             let group = groups
@@ -243,14 +405,7 @@ impl ShieldedLedger {
             replay.apply(*digest, effects)?;
         }
         for (_, mint) in mints {
-            replay.mint(
-                network,
-                &ShieldedMint {
-                    output: mint.output.clone(),
-                    amount_micro: mint.amount_micro,
-                },
-                verifier,
-            )?;
+            replay.mint(network, mint, last_epoch, verifier)?;
         }
         if !groups.is_empty() || replay != *self {
             return Err(ExecutionError::InvalidShieldedClaim);
@@ -259,12 +414,17 @@ impl ShieldedLedger {
     }
 
     pub(crate) fn to_bytes(&self) -> Vec<u8> {
-        let mut out = b"mini-execution/shielded-ledger/v2".to_vec();
+        let mut out = b"mini-execution/shielded-ledger/v3".to_vec();
         out.extend_from_slice(&(self.genesis.len() as u32).to_be_bytes());
         for allocation in &self.genesis {
             out.extend_from_slice(&allocation.output.public_key);
             out.extend_from_slice(&allocation.output.amount_commitment);
             out.extend_from_slice(&allocation.amount_micro.to_be_bytes());
+        }
+        out.extend_from_slice(&(self.allocations.len() as u32).to_be_bytes());
+        for (key, per_epoch) in &self.allocations {
+            out.extend_from_slice(key);
+            out.extend_from_slice(&per_epoch.to_be_bytes());
         }
         out.extend_from_slice(&(self.outputs.len() as u32).to_be_bytes());
         for (key, commitment) in &self.outputs {
@@ -281,6 +441,9 @@ impl ShieldedLedger {
             out.extend_from_slice(&mint.output.public_key);
             out.extend_from_slice(&mint.output.amount_commitment);
             out.extend_from_slice(&mint.amount_micro.to_be_bytes());
+            out.extend_from_slice(&mint.unlock.allocation_key);
+            out.extend_from_slice(&mint.unlock.epoch.to_be_bytes());
+            out.extend_from_slice(&mint.unlock.signature);
         }
         out.extend_from_slice(&self.pool_micro.to_be_bytes());
         out
@@ -302,8 +465,8 @@ impl ShieldedLedger {
             }
             Ok(count)
         }
-        if take(&mut bytes, b"mini-execution/shielded-ledger/v2".len())?
-            != b"mini-execution/shielded-ledger/v2"
+        if take(&mut bytes, b"mini-execution/shielded-ledger/v3".len())?
+            != b"mini-execution/shielded-ledger/v3"
         {
             return Err(ExecutionError::SnapshotMalformed);
         }
@@ -323,6 +486,13 @@ impl ShieldedLedger {
                 },
                 amount_micro,
             });
+        }
+        for _ in 0..count(&mut bytes)? {
+            let key: [u8; 32] = take(&mut bytes, 32)?.try_into().unwrap();
+            let per_epoch = u64::from_be_bytes(take(&mut bytes, 8)?.try_into().unwrap());
+            if per_epoch == 0 || ledger.allocations.insert(key, per_epoch).is_some() {
+                return Err(ExecutionError::SnapshotMalformed);
+            }
         }
         for _ in 0..count(&mut bytes)? {
             let key = take(&mut bytes, 32)?.to_vec();
@@ -349,14 +519,32 @@ impl ShieldedLedger {
             let public_key = take(&mut bytes, 32)?.to_vec();
             let amount_commitment = take(&mut bytes, 32)?.to_vec();
             let amount_micro = u64::from_be_bytes(take(&mut bytes, 8)?.try_into().unwrap());
+            let allocation_key: [u8; 32] = take(&mut bytes, 32)?.try_into().unwrap();
+            let epoch = u64::from_be_bytes(take(&mut bytes, 8)?.try_into().unwrap());
+            let signature = take(&mut bytes, 64)?.to_vec();
+            let allowance = ledger
+                .allocations
+                .get(&allocation_key)
+                .copied()
+                .ok_or(ExecutionError::SnapshotMalformed)?;
+            let claimed = ledger.claimed.entry((allocation_key, epoch)).or_insert(0);
+            *claimed = claimed
+                .checked_add(amount_micro)
+                .filter(|total| *total <= allowance)
+                .ok_or(ExecutionError::SnapshotMalformed)?;
             ledger.minted.push((
                 at,
-                ShieldedGenesisAllocation {
+                ShieldedMint {
                     output: ShieldedOutput {
                         public_key,
                         amount_commitment,
                     },
                     amount_micro,
+                    unlock: MintUnlock {
+                        allocation_key,
+                        epoch,
+                        signature,
+                    },
                 },
             ));
         }

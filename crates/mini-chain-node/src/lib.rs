@@ -200,6 +200,10 @@ pub struct Trust {
     /// independently verified through the claim verifier before the follower
     /// starts, so a trust directory cannot invent funded outputs.
     pub genesis: Vec<mini_execution::ShieldedGenesisAllocation>,
+    /// The standing mint allowances the operator pinned alongside the genesis
+    /// (D-0772). With none, no mint is ever accepted: a proposer cannot place
+    /// unallocated issuance anywhere.
+    pub mint_allowances: Vec<mini_execution::MintAllocation>,
 }
 
 impl Trust {
@@ -252,20 +256,27 @@ impl Trust {
                 )));
             }
         }
-        let genesis = match read_bounded(&dir.join(GENESIS_FILE), MAX_GENESIS_FILE_BYTES) {
-            Ok(bytes) => {
-                let text = String::from_utf8(bytes)
-                    .map_err(|_| NodeError::Trust(format!("{GENESIS_FILE} is not UTF-8")))?;
-                mini_execution::process_wire::decode_genesis_text(&text)
-                    .ok_or_else(|| NodeError::Trust(format!("{GENESIS_FILE} is malformed")))?
-            }
-            Err(_) if !dir.join(GENESIS_FILE).exists() => Vec::new(),
-            Err(e) => return Err(e),
-        };
+        let (genesis, mint_allowances) =
+            match read_bounded(&dir.join(GENESIS_FILE), MAX_GENESIS_FILE_BYTES) {
+                Ok(bytes) => {
+                    let text = String::from_utf8(bytes)
+                        .map_err(|_| NodeError::Trust(format!("{GENESIS_FILE} is not UTF-8")))?;
+                    let malformed = || NodeError::Trust(format!("{GENESIS_FILE} is malformed"));
+                    (
+                        mini_execution::process_wire::decode_genesis_text(&text)
+                            .ok_or_else(malformed)?,
+                        mini_execution::process_wire::decode_mint_allowances_text(&text)
+                            .ok_or_else(malformed)?,
+                    )
+                }
+                Err(_) if !dir.join(GENESIS_FILE).exists() => (Vec::new(), Vec::new()),
+                Err(e) => return Err(e),
+            };
         Ok(Trust {
             validators,
             oracle,
             genesis,
+            mint_allowances,
         })
     }
 
@@ -469,9 +480,10 @@ impl Follower {
                         .to_string(),
                 )
             })?;
-            LedgerChain::genesis_with_shielded_allocations(
+            LedgerChain::genesis_with_shielded_allocations_and_mint_allowances(
                 mini_settlement::MININET_NETWORK_ID,
                 trust.genesis,
+                trust.mint_allowances,
                 verifier,
             )
             .map_err(|e| NodeError::Trust(format!("shielded genesis: {e}")))?

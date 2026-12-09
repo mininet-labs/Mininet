@@ -10,10 +10,12 @@
 //! Like `shielded_ordering.rs`, this cannot link `mini-private-payment` (P1),
 //! so the verifier is a hand-rolled one that decides from opaque fields.
 
+use mini_crypto::SigningKey;
 use mini_execution::{
     apply_block_with_verifier, ClaimVerifier, ExecutionError, LedgerChain, LedgerState,
-    NullifierRecord, SettlementBlockBody, ShieldedClaimEffects, ShieldedGenesisAllocation,
-    ShieldedMint, ShieldedOutput, MAX_MINTS_PER_BLOCK,
+    MintAllocation, MintUnlock, MintUnlockRequest, NullifierRecord, SettlementBlockBody,
+    ShieldedClaimEffects, ShieldedGenesisAllocation, ShieldedMint, ShieldedOutput,
+    MAX_MINTS_PER_BLOCK,
 };
 
 const CLAIM_FEE: [u8; 32] = [0xa1; 32];
@@ -31,11 +33,35 @@ fn minted_output() -> ShieldedOutput {
     out(0x40, 0x41)
 }
 
-fn mint(amount_micro: u64) -> ShieldedMint {
-    ShieldedMint {
-        output: minted_output(),
+/// The standing allowance each unlock period: generous enough that the
+/// authorization rule is not what the older tests are exercising.
+const ALLOWANCE: u64 = 10_000;
+
+fn allocation_key() -> SigningKey {
+    SigningKey::from_seed(&[0x77; 32])
+}
+
+fn signed(output: ShieldedOutput, amount_micro: u64, epoch: u64, by: &SigningKey) -> ShieldedMint {
+    let unlock = MintUnlockRequest {
+        network_id: mini_settlement::MININET_NETWORK_ID,
+        epoch,
+        output: output.clone(),
         amount_micro,
     }
+    .sign(by);
+    ShieldedMint {
+        output,
+        amount_micro,
+        unlock,
+    }
+}
+
+fn mint_to(output: ShieldedOutput, amount_micro: u64) -> ShieldedMint {
+    signed(output, amount_micro, 0, &allocation_key())
+}
+
+fn mint(amount_micro: u64) -> ShieldedMint {
+    mint_to(minted_output(), amount_micro)
 }
 
 /// Approves a fixed pair of claims and, unless told otherwise, every mint.
@@ -104,6 +130,15 @@ fn genesis() -> LedgerState {
     .unwrap()
     .state()
     .clone()
+    .with_mint_allocations(vec![MintAllocation {
+        key: allocation_key()
+            .verifying_key()
+            .to_bytes()
+            .try_into()
+            .unwrap(),
+        per_epoch_micro: ALLOWANCE,
+    }])
+    .unwrap()
 }
 
 fn fee_body() -> SettlementBlockBody {
@@ -140,10 +175,7 @@ fn a_mint_cannot_exceed_finalized_unallocated_issuance_and_mints_nothing_partial
     let before = funded();
     // First mint fits, second pushes past what is unallocated: the whole
     // body is refused, so the first mint does not survive either.
-    let second = ShieldedMint {
-        output: out(0x42, 0x43),
-        amount_micro: 1,
-    };
+    let second = mint_to(out(0x42, 0x43), 1);
     let body = SettlementBlockBody::default().with_mints(vec![mint(FEE), second]);
     assert_eq!(
         apply(&before, &body).unwrap_err(),
@@ -190,10 +222,7 @@ fn a_mint_the_verifier_does_not_vouch_for_is_refused() {
 #[test]
 fn a_mint_cannot_reuse_an_existing_output_key_or_be_empty() {
     // The genesis output's key.
-    let reuse = ShieldedMint {
-        output: out(7, 9),
-        amount_micro: 1,
-    };
+    let reuse = mint_to(out(7, 9), 1);
     assert_eq!(
         apply(
             &funded(),
@@ -224,12 +253,14 @@ fn a_mint_cannot_reuse_an_existing_output_key_or_be_empty() {
 #[test]
 fn an_oversized_mint_list_is_refused_before_anything_is_applied() {
     let many: Vec<ShieldedMint> = (0..=MAX_MINTS_PER_BLOCK)
-        .map(|i| ShieldedMint {
-            output: ShieldedOutput {
-                public_key: (i as u64).to_be_bytes().repeat(4),
-                amount_commitment: vec![1; 32],
-            },
-            amount_micro: 1,
+        .map(|i| {
+            mint_to(
+                ShieldedOutput {
+                    public_key: (i as u64).to_be_bytes().repeat(4),
+                    amount_commitment: vec![1; 32],
+                },
+                1,
+            )
         })
         .collect();
     assert_eq!(
@@ -301,4 +332,305 @@ fn a_spend_of_an_output_that_was_never_minted_is_still_refused() {
         apply(&funded(), &body).unwrap_err(),
         ExecutionError::UnknownShieldedInput
     );
+}
+
+// ---------------------------------------------------------------------------
+// D-0772: a mint must be authorized by an allocation key. Without that, a
+// proposer could place the whole unallocated bucket at a key of its choosing.
+// ---------------------------------------------------------------------------
+
+fn genesis_without_allowances() -> LedgerState {
+    LedgerChain::genesis_with_shielded_allocations(
+        mini_settlement::MININET_NETWORK_ID,
+        vec![ShieldedGenesisAllocation {
+            output: out(7, 8),
+            amount_micro: 1_000,
+        }],
+        &verifier(),
+    )
+    .unwrap()
+    .state()
+    .clone()
+}
+
+fn minting(mints: Vec<ShieldedMint>) -> SettlementBlockBody {
+    SettlementBlockBody::default().with_mints(mints)
+}
+
+#[test]
+fn a_network_with_no_mint_allowances_accepts_no_mint_at_all() {
+    // The proposer holds no allocation key, and none is configured: even a
+    // perfectly well-formed mint of issuance that really is unallocated fails.
+    let funded = apply(&genesis_without_allowances(), &fee_body()).unwrap();
+    assert_eq!(funded.unallocated_circulating().as_micro(), u128::from(FEE));
+    assert_eq!(
+        apply(&funded, &minting(vec![mint(FEE)])).unwrap_err(),
+        ExecutionError::UnauthorizedMint
+    );
+}
+
+#[test]
+fn a_mint_signed_by_a_key_that_is_not_a_configured_allocation_is_refused() {
+    let proposer = SigningKey::from_seed(&[0x99; 32]);
+    let stolen = signed(minted_output(), FEE, 0, &proposer);
+    assert_eq!(
+        apply(&funded(), &minting(vec![stolen])).unwrap_err(),
+        ExecutionError::UnauthorizedMint
+    );
+}
+
+#[test]
+fn an_unlock_is_bound_to_the_exact_output_amount_and_network() {
+    // One micro-MINI below the unallocated supply, so raising the amount after
+    // signing stays within supply and only the signature can refuse it.
+    let amount = FEE - 1;
+    let good = mint(amount);
+
+    // Redirect the minted value to a different one-time key after signing.
+    let mut redirected = good.clone();
+    redirected.output = out(0x42, 0x43);
+    // Raise the amount after signing.
+    let mut inflated = good.clone();
+    inflated.amount_micro = amount + 1;
+    // A signature made for another network.
+    let other_network = ShieldedMint {
+        unlock: MintUnlockRequest {
+            network_id: [0x01; 32],
+            epoch: 0,
+            output: minted_output(),
+            amount_micro: amount,
+        }
+        .sign(&allocation_key()),
+        ..good.clone()
+    };
+    // The right signature attached to a different period.
+    let other_period = ShieldedMint {
+        unlock: MintUnlock {
+            epoch: 1,
+            ..good.unlock.clone()
+        },
+        ..good.clone()
+    };
+    // A truncated signature.
+    let truncated = ShieldedMint {
+        unlock: MintUnlock {
+            signature: good.unlock.signature[..63].to_vec(),
+            ..good.unlock.clone()
+        },
+        ..good.clone()
+    };
+    for bad in [redirected, inflated, other_network, other_period, truncated] {
+        assert_eq!(
+            apply(&funded(), &minting(vec![bad])).unwrap_err(),
+            ExecutionError::UnauthorizedMint
+        );
+    }
+    // And the untouched mint still works.
+    apply(&funded(), &minting(vec![good])).unwrap();
+}
+
+#[test]
+fn an_unlock_period_that_has_not_opened_cannot_be_drawn_early() {
+    // No monetary epoch has finalized, so only period 0 is open.
+    let early = signed(minted_output(), FEE, 1, &allocation_key());
+    assert_eq!(
+        apply(&funded(), &minting(vec![early])).unwrap_err(),
+        ExecutionError::UnauthorizedMint
+    );
+    let far_future = signed(minted_output(), FEE, u64::MAX, &allocation_key());
+    assert_eq!(
+        apply(&funded(), &minting(vec![far_future])).unwrap_err(),
+        ExecutionError::UnauthorizedMint
+    );
+}
+
+/// A genesis whose pool is big enough that the *allowance*, not the supply, is
+/// what stops a mint.
+fn rich_with_allowance(per_epoch: u64) -> LedgerState {
+    let state = LedgerChain::genesis_with_shielded_allocations_and_mint_allowances(
+        mini_settlement::MININET_NETWORK_ID,
+        vec![ShieldedGenesisAllocation {
+            output: out(7, 8),
+            amount_micro: 1_000,
+        }],
+        vec![MintAllocation {
+            key: allocation_key()
+                .verifying_key()
+                .to_bytes()
+                .try_into()
+                .unwrap(),
+            per_epoch_micro: per_epoch,
+        }],
+        &verifier(),
+    )
+    .unwrap()
+    .state()
+    .clone();
+    apply(&state, &fee_body()).unwrap()
+}
+
+#[test]
+fn an_allocation_cannot_draw_more_than_its_per_period_allowance() {
+    // 500 micro-MINI is unallocated, but this allocation may unlock only 300.
+    let state = rich_with_allowance(300);
+    // Within the allowance, split across two mints, up to the exact cap.
+    let two = minting(vec![
+        mint_to(out(0x40, 0x41), 200),
+        mint_to(out(0x42, 0x43), 100),
+    ]);
+    let after = apply(&state, &two).unwrap();
+    assert_eq!(after.unallocated_circulating().as_micro(), 200);
+    // One micro-MINI over the cap is refused, all or nothing.
+    let over = minting(vec![
+        mint_to(out(0x40, 0x41), 200),
+        mint_to(out(0x42, 0x43), 101),
+    ]);
+    assert_eq!(
+        apply(&state, &over).unwrap_err(),
+        ExecutionError::UnauthorizedMint
+    );
+    // The cap holds across blocks in the same period, not just within one body.
+    let first = apply(&state, &minting(vec![mint_to(out(0x40, 0x41), 250)])).unwrap();
+    assert_eq!(
+        apply(&first, &minting(vec![mint_to(out(0x42, 0x43), 51)])).unwrap_err(),
+        ExecutionError::UnauthorizedMint
+    );
+    apply(&first, &minting(vec![mint_to(out(0x42, 0x43), 50)])).unwrap();
+}
+
+#[test]
+fn allowances_are_per_allocation_and_unlocking_one_does_not_spend_another() {
+    let other = SigningKey::from_seed(&[0x78; 32]);
+    let state = LedgerChain::genesis_with_shielded_allocations_and_mint_allowances(
+        mini_settlement::MININET_NETWORK_ID,
+        vec![ShieldedGenesisAllocation {
+            output: out(7, 8),
+            amount_micro: 1_000,
+        }],
+        vec![
+            MintAllocation {
+                key: allocation_key()
+                    .verifying_key()
+                    .to_bytes()
+                    .try_into()
+                    .unwrap(),
+                per_epoch_micro: 300,
+            },
+            MintAllocation {
+                key: other.verifying_key().to_bytes().try_into().unwrap(),
+                per_epoch_micro: 200,
+            },
+        ],
+        &verifier(),
+    )
+    .unwrap()
+    .state()
+    .clone();
+    let state = apply(&state, &fee_body()).unwrap();
+    // Each key draws its own full allowance in the same period.
+    let both = minting(vec![
+        signed(out(0x40, 0x41), 300, 0, &allocation_key()),
+        signed(out(0x42, 0x43), 200, 0, &other),
+    ]);
+    // 500 unallocated exactly covers 300 + 200.
+    apply(&state, &both).unwrap();
+}
+
+#[test]
+fn allocations_are_validated_once_at_genesis() {
+    let key: [u8; 32] = allocation_key()
+        .verifying_key()
+        .to_bytes()
+        .try_into()
+        .unwrap();
+    let one = |per_epoch_micro: u64| MintAllocation {
+        key,
+        per_epoch_micro,
+    };
+    // A zero allowance, a duplicate key and a non-key are all invalid.
+    assert!(genesis_without_allowances()
+        .with_mint_allocations(vec![one(0)])
+        .is_err());
+    assert!(genesis_without_allowances()
+        .with_mint_allocations(vec![one(1), one(2)])
+        .is_err());
+    assert!(genesis_without_allowances()
+        .with_mint_allocations(vec![MintAllocation {
+            // The identity point: a small-order (weak) key anyone could "sign" for.
+            key: {
+                let mut weak = [0u8; 32];
+                weak[0] = 1;
+                weak
+            },
+            per_epoch_micro: 1,
+        }])
+        .is_err());
+    // They cannot be reconfigured after the fact.
+    let configured = genesis_without_allowances()
+        .with_mint_allocations(vec![one(5)])
+        .unwrap();
+    assert!(configured.with_mint_allocations(vec![one(6)]).is_err());
+}
+
+#[test]
+fn the_allowances_are_bound_into_the_state_commitment() {
+    let key: [u8; 32] = allocation_key()
+        .verifying_key()
+        .to_bytes()
+        .try_into()
+        .unwrap();
+    let a = genesis_without_allowances()
+        .with_mint_allocations(vec![MintAllocation {
+            key,
+            per_epoch_micro: 5,
+        }])
+        .unwrap();
+    let b = genesis_without_allowances()
+        .with_mint_allocations(vec![MintAllocation {
+            key,
+            per_epoch_micro: 6,
+        }])
+        .unwrap();
+    assert_ne!(a.commitment(), b.commitment());
+    assert_ne!(a.commitment(), genesis_without_allowances().commitment());
+    assert_ne!(
+        a.shielded_genesis_commitment(),
+        b.shielded_genesis_commitment()
+    );
+}
+
+#[test]
+fn a_restored_snapshot_keeps_enforcing_the_allowance_that_was_already_drawn() {
+    let state = rich_with_allowance(300);
+    let drawn = apply(&state, &minting(vec![mint_to(out(0x40, 0x41), 300)])).unwrap();
+    let restored = LedgerState::from_snapshot_bytes(&drawn.to_snapshot_bytes().unwrap()).unwrap();
+    // The 300 already drawn in period 0 is remembered across the snapshot:
+    // one more micro-MINI is refused on the restored state.
+    assert_eq!(
+        apply(&restored, &minting(vec![mint_to(out(0x42, 0x43), 1)])).unwrap_err(),
+        ExecutionError::UnauthorizedMint
+    );
+}
+
+#[test]
+fn a_snapshot_whose_stored_unlock_was_tampered_cannot_replay() {
+    let state = rich_with_allowance(300);
+    let drawn = apply(&state, &minting(vec![mint_to(out(0x40, 0x41), 300)])).unwrap();
+    let bytes = drawn.to_snapshot_bytes().unwrap();
+    let signature = mint(300).unlock.signature;
+    let at = bytes
+        .windows(64)
+        .position(|w| w == signature.as_slice())
+        .expect("the stored unlock signature is in the snapshot");
+    let mut forged = bytes.clone();
+    forged[at] ^= 1;
+    // It still parses (a snapshot is structurally valid), but history that
+    // carries a bad unlock cannot be re-verified.
+    let restored = LedgerState::from_snapshot_bytes(&forged).unwrap();
+    assert!(restored.verify_shielded_claims(Some(&verifier())).is_err());
+    // The untampered one replays fine.
+    LedgerState::from_snapshot_bytes(&bytes)
+        .unwrap()
+        .verify_shielded_claims(Some(&verifier()))
+        .unwrap();
 }

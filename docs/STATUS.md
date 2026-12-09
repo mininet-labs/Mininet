@@ -3700,3 +3700,7 @@ verify|record|status` expose both (real-binary, one-process-per-command tests). 
 every policy default, listed as D-0740 items 1-11. **Not built:** exposure on `mini release verify`/`mini
 installer`, rebuttal or expiry, proof gossip carrier, persistence in `mini-witness-service`; a compromised witness or
 a leaked retired key can frame a controller; unaudited.
+
+## Mint authorization (D-0772)
+
+A shielded mint now needs an unlock signed by a standing allocation key configured in the pinned genesis, bounded per unlock period (one per finalized monetary epoch, weekly or monthly), and with no allowance configured no mint is accepted. This closes the "proposer can mint to itself" finding (#486). Execution checks the unlock itself; only the commitment goes to the separate verifier process, so the node still links no value crate. **Not built:** the Founder's choice of allocation holders and sizes, key rotation and recovery, threshold keys; unlocks by one key are linkable to each other; nothing is audited.

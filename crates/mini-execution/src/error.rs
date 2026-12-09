@@ -46,6 +46,13 @@ pub enum ExecutionError {
     /// A mint asked for more than the finalized issuance not yet placed in
     /// the shielded pool. Nothing is minted partially.
     MintExceedsUnallocated,
+    /// A mint was not authorized by a configured allocation: unknown
+    /// allocation key, bad signature, an epoch not yet finalized, or more
+    /// than that allocation's per-epoch allowance (D-0772).
+    UnauthorizedMint,
+    /// The configured mint allocations are invalid (duplicate or malformed
+    /// key, zero allowance, too many, or set twice).
+    InvalidMintAllocation,
     InvalidMonetaryEpoch(mini_economy::EconomyError),
     AmountOverflow,
     SupplyConservationViolation,
@@ -106,6 +113,12 @@ impl fmt::Display for ExecutionError {
             }
             ExecutionError::MintExceedsUnallocated => {
                 write!(f, "mint exceeds finalized, unallocated issuance")
+            }
+            ExecutionError::UnauthorizedMint => {
+                write!(f, "mint is not authorized by an allocation unlock")
+            }
+            ExecutionError::InvalidMintAllocation => {
+                write!(f, "mint allocations are invalid")
             }
             ExecutionError::TooManyMonetaryEpochs => {
                 write!(f, "block body contains more than one monetary epoch")

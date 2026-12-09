@@ -18,11 +18,12 @@ use did_mini::{Capabilities, Controller, Did, Kel};
 use mini_chain::{
     sign_vote, BlockHeader, QuorumCertificate, ValidatorOracle, ValidatorSet, VoteKind,
 };
+use mini_crypto::SigningKey;
 use mini_economy::Amount;
 use mini_execution::{
-    apply_block_with_verifier, ClaimVerifier, ExecutionError, LedgerChain, NullifierRecord,
-    SettlementBlockBody, ShieldedClaimEffects, ShieldedGenesisAllocation, ShieldedMint,
-    ShieldedOutput,
+    apply_block_with_verifier, ClaimVerifier, ExecutionError, LedgerChain, MintAllocation,
+    MintUnlockRequest, NullifierRecord, SettlementBlockBody, ShieldedClaimEffects,
+    ShieldedGenesisAllocation, ShieldedMint, ShieldedOutput,
 };
 
 const NETWORK: [u8; 32] = [0x59; 32];
@@ -66,12 +67,24 @@ impl ClaimVerifier for Verifier {
     }
 }
 
+fn allocation_key() -> SigningKey {
+    SigningKey::from_seed(&[0x77; 32])
+}
+
 fn genesis() -> LedgerChain {
-    LedgerChain::genesis_with_shielded_allocations(
+    LedgerChain::genesis_with_shielded_allocations_and_mint_allowances(
         NETWORK,
         vec![ShieldedGenesisAllocation {
             output: out(7, 8),
             amount_micro: 1_000,
+        }],
+        vec![MintAllocation {
+            key: allocation_key()
+                .verifying_key()
+                .to_bytes()
+                .try_into()
+                .unwrap(),
+            per_epoch_micro: 10_000,
         }],
         &Verifier,
     )
@@ -84,9 +97,18 @@ fn spend(image: u8, digest: [u8; 32]) -> SettlementBlockBody {
 }
 
 fn mint_body(amount_micro: u64) -> SettlementBlockBody {
-    SettlementBlockBody::default().with_mints(vec![ShieldedMint {
-        output: out(0x40, 0x41),
+    let output = out(0x40, 0x41);
+    let unlock = MintUnlockRequest {
+        network_id: NETWORK,
+        epoch: 0,
+        output: output.clone(),
         amount_micro,
+    }
+    .sign(&allocation_key());
+    SettlementBlockBody::default().with_mints(vec![ShieldedMint {
+        output,
+        amount_micro,
+        unlock,
     }])
 }
 
