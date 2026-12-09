@@ -27275,3 +27275,19 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** A real run behind Tor/Tails; peer discovery and a way to learn which host holds which piece without the publisher handing out directories; integration with `mini-seed`/`mini-store` retention and the sync paths; per-source metering for the host; repair and re-placement when a host disappears; padding or batching to blunt size and timing patterns; external review of the wire protocol and of the capability handling.
 
 **Supersedes / superseded by:** extends D-0700 and D-0311/D-0312 (replication policy); supersedes nothing.
+
+### D-0750 — Correct stale factual context in the `CLAUDE.md` instruction surface  ·  *Accepted for implementation; documentation only; owner merge required*
+
+**Decision:** `CLAUDE.md` (a protected instruction surface, `**/CLAUDE.md` owned by `@mininet-labs` in `.github/CODEOWNERS`) is updated, at the Founder's request, to replace stale factual context only: the crate count (about 100 crates), the decision-log range wording, the consensus status (`mini-consensus` library and the `mini-chain-node` follower exist), launch blockers 2 and 4, and a pointer to `docs/BETA_TEST_SURFACE.md`. No rule, hard rule, workflow ritual, authority statement or precedence statement is added, removed or weakened. The exact diff is the one on PR #478. The change is carried by its own pull request, separate from feature work, so the `governance-baseline` check compares exactly one instruction-surface change against the canonical checkpoint. The canonical checkpoint is **updated only when the owner reviews and merges that pull request into `main`**; this entry, an AI review and a green CI run are evidence, not approval, and cannot substitute for that merge.
+
+**Reason:** The file is loaded at the start of every session and described a codebase several months out of date (a crate count, a consensus status and launch blockers that no longer matched merged work). Stale orientation context causes wrong proposals. Honesty over polish (CLAUDE.md hard rules) applies to the agent's own context file.
+
+**Constitutional impact:** None to any frozen row. Directive 16 (accurate statements of what is and is not built). The change grants no Mininet Authority, does not alter `AGENTS.md` precedence, and does not touch the five canonical documents. D-0083 (Founder-guarded bootstrap merge) and D-0084 continue to govern: the mechanical merge belongs to the owner, and `governance-baseline` is expected to flag the instruction-surface difference on this pull request until that merge.
+
+**Implementation status:** `CLAUDE.md` patched on branch `claude/claude-md-refresh`; work claim recorded in `governance/work-claims.json` (status `in_review`, pull request 478); navigation index regenerated. Governance checks that run locally are listed on the pull request, together with the one that cannot pass before the owner merges.
+
+**Failure point:** If an agent treats this entry as permission to edit `CLAUDE.md` or `AGENTS.md` in later feature work, the baseline check fails by design and the change must be split out again. If the owner merges without reading the diff, wrong "current state" text could be adopted as canonical.
+
+**Required follow-up:** Owner review and merge of PR #478. After that merge, re-run the governance checks against the new checkpoint and keep `CLAUDE.md` factual context current through the same separate-task process.
+
+**Supersedes / superseded by:** supersedes nothing; extends D-0083/D-0084 handling of instruction surfaces.
