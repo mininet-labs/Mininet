@@ -2908,6 +2908,7 @@ dependencies = [
  "mini-ranker",
  "mini-replication-policy",
  "mini-resident",
+ "mini-safety",
  "mini-search-federation",
  "mini-search-federation-net",
  "mini-seed",
