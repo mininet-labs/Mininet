@@ -103,6 +103,14 @@ pub trait ClaimVerifier: Send + Sync {
         network_id: &[u8; 32],
         allocation: &crate::ShieldedGenesisAllocation,
     ) -> bool;
+
+    /// Verify a post-genesis mint: the output's commitment must equal the
+    /// public amount with zero blinding, exactly as for genesis funding.
+    /// The default delegates to [`ClaimVerifier::verify_genesis_allocation`],
+    /// so a verifier that rejects genesis funding rejects mints too.
+    fn verify_mint(&self, network_id: &[u8; 32], mint: &crate::ShieldedMint) -> bool {
+        self.verify_genesis_allocation(network_id, &mint.as_allocation())
+    }
 }
 
 #[cfg(test)]

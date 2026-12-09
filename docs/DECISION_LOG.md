@@ -27257,3 +27257,21 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** A real run on Tails and against a real Tor (backlog item 6); ship `mini` in the Linux/Tails archive; OS-level egress policy; a decision on passphrase-protected persona and signer files; per-peer metering for onion-served listeners; external privacy review of the new diagnostics variants and of the dial inventory.
 
 **Supersedes / superseded by:** extends D-0567, D-0578, D-0579 and D-0580; supersedes nothing.
+
+### D-0711 — Shielded mints and consensus-wire carriage of shielded records (R3 stage 1, additive; prerequisite for deleting the transparent body)  ·  *Accepted for implementation (under D-0710, Founder direction 2026-12-09); unaudited; real value NO-GO*
+
+**Decision:** (1) `mini-execution` gains `ShieldedMint { output, amount_micro }` and `SettlementBlockBody::mints`. A mint places value in the shielded pool with a **public amount and zero blinding**, verified by the injected `ClaimVerifier::verify_mint` (default: the genesis-allocation check, so a verifier that rejects genesis funding rejects mints), bounded by `unallocated_circulating`, refused for a duplicate output key, applied after the block's spends and monetary epoch, all or nothing, and replayable (the shielded ledger records each mint's position among applied claims; its snapshot domain moves to `shielded-ledger/v2`; the body-hash domain to `settlement-block-body/v4`). (2) `mini-consensus` wire now encodes and decodes `nullifiers` and `mints`; before this, `encode_body` dropped nullifier records, so a body with shielded spends decoded to a different body than the header committed to. Domains bumped: `msg/v4`, `proposal/v4`, `catchup/v3`, `finalized-block/v3`. (3) No new cryptography; no new dependency edge in any production crate (`mini-shielded-verify` gains a dev-dependency on `mini-economy` for tests only).
+
+**Reason:** D-0710 section 4 and 7: value must be able to enter a shielded-only ledger, and shielded records must be able to cross consensus, before the transparent list can be removed.
+
+**Constitutional impact:** Directives 5, 14, 16. P1: unchanged edges; shielded records and mints cross the wall as opaque bytes and an injected verifier. M1/M2/M3 rule text and Enforced-by cells are **unchanged** in this stage; it adds, in `crates/mini-execution/tests/shielded_chain.rs`, QC-gated shielded tests for the three properties (finality gating, double spend across blocks, convergence of two nodes), so the transparent evidence can later be deleted. Supply conservation (shielded pool + unallocated + allocated == circulating) is preserved by a mint. P4 unchanged (`partial`).
+
+**Implementation status:** Shipped with tests: `mini-execution/tests/mint.rs` (bound, fail-closed without verifier, verifier rejection, duplicate/zero/oversized, hash and commitment coverage, snapshot and replay ordering), `tests/shielded_chain.rs`, `mini-shielded-verify/tests/mint.rs` (real V1 and V3 verifiers accept only the public-amount zero-blinding commitment on the right network and basis), consensus wire round-trip and cap tests. Verified by deliberately breaking each enforcement (see the PR): removing first-wins fails 6 tests, all-or-nothing to any fails 4, removing the QC gate fails 2, breaking replay interleaving fails the snapshot/replay test, treating pending as final or ignoring a conflict fails the private `reconcile` tests.
+
+**Not built, and what this does not prove:** Who may mint and when is still a validator-set decision (D-0710 failure point); vesting is not enforced; a follower with no verifier cannot follow a body that carries a spend or mint (fail closed); evidence distribution is not in this stage.
+
+**Failure point:** A proposer can mint any amount up to finalized unallocated issuance to itself until a governed rule exists. Persisted pre-D-0711 snapshots and catch-up archives stop decoding.
+
+**Required follow-up:** Delete the transparent body and consumers (D-0710 sections 7.2-7.5); a process-boundary verifier for `mini-chain-node`; mint authorization and vesting rule.
+
+**Supersedes / superseded by:** extends D-0457, D-0474; supersedes nothing.

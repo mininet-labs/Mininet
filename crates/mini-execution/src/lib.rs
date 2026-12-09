@@ -67,7 +67,9 @@ mod snapshot;
 mod state;
 
 pub use admission::{AdmissionError, AdmissionPolicy, PaymentAdmissionPool};
-pub use body::{SettlementBlockBody, MAX_CLAIMS_PER_BLOCK, MAX_MONETARY_EPOCHS_PER_BLOCK};
+pub use body::{
+    SettlementBlockBody, MAX_CLAIMS_PER_BLOCK, MAX_MINTS_PER_BLOCK, MAX_MONETARY_EPOCHS_PER_BLOCK,
+};
 pub use chain::LedgerChain;
 pub use error::{ExecutionError, Result};
 pub use nullifier::{
@@ -76,4 +78,4 @@ pub use nullifier::{
 pub use snapshot::{MAX_LEDGER_SNAPSHOT_BYTES, MAX_LEDGER_SNAPSHOT_ENTRIES};
 pub use state::{apply_block, apply_block_with_verifier, LedgerState, MAX_ACCOUNT_BYTES};
 
-pub use shielded::{ShieldedClaimEffects, ShieldedGenesisAllocation, ShieldedOutput};
+pub use shielded::{ShieldedClaimEffects, ShieldedGenesisAllocation, ShieldedMint, ShieldedOutput};
