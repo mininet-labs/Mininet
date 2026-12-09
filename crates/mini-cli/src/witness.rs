@@ -396,6 +396,12 @@ fn proofs_dir(home: &Path) -> PathBuf {
 }
 
 fn list_files(dir: &Path, ext: &str, cap: usize) -> Result<Vec<Vec<u8>>> {
+    list_files_limited(dir, ext, cap, 64 * 1024)
+}
+
+/// Like [`list_files`] with a per-file read limit, for records whose
+/// supported size exceeds the 64 KiB default (false-attestation proofs).
+fn list_files_limited(dir: &Path, ext: &str, cap: usize, max_bytes: u64) -> Result<Vec<Vec<u8>>> {
     let entries = match fs::read_dir(dir) {
         Ok(e) => e,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -413,7 +419,7 @@ fn list_files(dir: &Path, ext: &str, cap: usize) -> Result<Vec<Vec<u8>>> {
                 "too many stored witness records",
             ));
         }
-        if let Some(bytes) = read_private(&path, 64 * 1024)? {
+        if let Some(bytes) = read_private(&path, max_bytes)? {
             out.push(bytes);
         }
     }
@@ -1445,7 +1451,15 @@ fn load_false_attestations(
 ) -> Result<FalseAttestationRegistry> {
     let resolve = resolver(load_trust(home)?);
     let mut reg = FalseAttestationRegistry::new();
-    for bytes in list_files(&false_attestation_dir(home), "proof", 1024)? {
+    // Load bounds match the registry's own: identities x proofs per identity,
+    // and the decoder's per-proof size limit, so anything `record` accepted
+    // and persisted can be reloaded.
+    for bytes in list_files_limited(
+        &false_attestation_dir(home),
+        "proof",
+        did_mini::FALSE_ATTESTATION_MAX_IDENTITIES * did_mini::FALSE_ATTESTATION_MAX_PER_IDENTITY,
+        did_mini::FALSE_ATTESTATION_MAX_PROOF_BYTES as u64,
+    )? {
         let proof = FalseAttestationProof::decode(&bytes).map_err(|_| {
             refuse(
                 "witness_state_corrupt",
@@ -1598,7 +1612,9 @@ fn stored_certificate(
             chosen.push(r.clone());
         }
     }
-    if chosen.is_empty() {
+    // Partial evidence must not suppress a lower level the KEL otherwise
+    // meets: supply a certificate only once the declared threshold is met.
+    if chosen.len() < usize::from(policy.threshold) {
         return None;
     }
     WitnessedEventCertificate::assemble(kel.did(), head.sn, digest, policy.generation, chosen).ok()
@@ -1762,6 +1778,48 @@ pub fn dispatch(home: &Path, mut args: Vec<String>, json: bool) -> Result<String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn list_files_limited_reads_what_the_default_limit_refuses() {
+        let dir = tempfile::tempdir().unwrap();
+        let big = vec![7u8; 100 * 1024];
+        write_private(&dir.path().join("a.proof"), &big).unwrap();
+        // The 64 KiB default refuses a 100 KiB record; the proof-specific
+        // limit (the decoder's own bound) reads it back.
+        assert!(list_files(dir.path(), "proof", 8).is_err());
+        let got = list_files_limited(
+            dir.path(),
+            "proof",
+            8,
+            did_mini::FALSE_ATTESTATION_MAX_PROOF_BYTES as u64,
+        )
+        .unwrap();
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].len(), big.len());
+    }
+
+    #[test]
+    fn stored_certificate_waits_for_the_declared_threshold() {
+        let w1 = Controller::incept_single().unwrap().did();
+        let w2 = Controller::incept_single().unwrap().did();
+        let k1 = SigningKey::generate().unwrap();
+        let mut c = Controller::incept_single().unwrap();
+        c.appoint_witnesses(vec![w1.clone(), w2.clone()], 2)
+            .unwrap();
+        let kel = c.kel();
+        let r1 = match did_mini::WitnessJournal::new()
+            .observe_declared(&kel, WitnessId(w1.clone()), &k1, 10)
+            .unwrap()
+        {
+            did_mini::WitnessObservation::Accepted(r) => r,
+            o => panic!("{o:?}"),
+        };
+        let vk = k1.verifying_key();
+        let resolve = move |id: &WitnessId| (id.0 == w1).then(|| vk.clone());
+        // One valid receipt of a two-witness threshold: no certificate, so a
+        // lower level the KEL meets is not suppressed by partial evidence.
+        assert!(stored_certificate(&kel, &[r1], &resolve).is_none());
+    }
 
     #[test]
     fn an_over_limit_subject_advance_is_refused_and_persisted_state_is_unchanged() {
