@@ -2890,6 +2890,7 @@ dependencies = [
 name = "mini-cli"
 version = "0.0.1"
 dependencies = [
+ "argon2",
  "blake3",
  "did-mini",
  "fs4",

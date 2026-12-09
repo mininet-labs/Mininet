@@ -76,6 +76,9 @@ pub fn run(raw_args: &[String]) -> Result<String> {
         crate::transport::configure(Some(String::new()))?;
     }
     crate::transport::configure(anon_flag)?;
+    // `--passphrase-file PATH|-` (or MININET_PASSPHRASE_FILE): where the
+    // passphrase for sealed identity seeds is read from. Reset every call.
+    crate::seal::configure(extract_flag(&mut args, "--passphrase-file"));
     let home = extract_flag(&mut args, "--home")
         .map(PathBuf::from)
         .unwrap_or_else(default_home);
@@ -395,6 +398,8 @@ fn dispatch_identity(home: &Path, mut args: Vec<String>, json: bool) -> Result<S
     let result = match noun.as_str() {
         "init" => identity::cmd_init_result(home),
         "show" => identity::cmd_show_result(home),
+        "encrypt" => identity::cmd_encrypt_result(home),
+        "decrypt" => identity::cmd_decrypt_result(home),
         other => Err(CliError::Usage(format!(
             "unknown `identity` subcommand: {other:?}"
         ))),
