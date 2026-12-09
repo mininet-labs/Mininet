@@ -301,10 +301,22 @@ so plainly: nothing can cryptographically prove a third party is
 unreachable from outside that party's own cooperation, so the honest
 tradeoff is a durable, non-repudiable, historically-anchored controller
 claim rather than a stronger guarantee this codebase cannot actually
-make. **Remaining:** a real call site that *gates* an authority decision
-on an assurance level, and any dispute-resolution consequence for a
-controller found to have attested falsely — both founder-facing policy
-calls, not engineering choices this phase can make for them.
+make. **Closed by D-0740:** both remaining items are built as mechanism
+with conservative, opt-in, reversible defaults. `AssurancePolicy` gates one
+real authority decision, counting a release attester toward the
+independent-attester quorum (`mini_forge::verify_governed_release_gated`),
+with typed, explainable refusals; the default is no gate, today's behaviour.
+`FalseAttestationProof` (the controller's signed unavailability claim plus
+that witness's own receipt inside the claimed window) caps the identity's
+assurance at `Direct` and refuses its dead-witness recovery: a loss of
+assurance only, never a penalty (D-0460). **Read before treating this as
+safe:** every default (gated decision, levels, actions, cap, 1-epoch skew
+margin, registry bounds, permanence) is a *recommendation awaiting Founder
+confirmation* (D-0740 items 1-11); the gate is opt-in and not yet exposed on
+`mini release verify`/`mini installer`; a compromised witness or a leaked
+retired key can frame a controller (stated limit, no rebuttal path); the
+registry is local; and it is unaudited (D-0047), so the stale-KEL replay
+case is still closed only by pins unless a project opts in.
 
 ### R10 — BLE and local-radio transport · `outside`
 Needs real phone hardware and Kotlin radio wiring. The BLE-first bootstrap
