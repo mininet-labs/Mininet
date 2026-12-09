@@ -76,6 +76,7 @@ mod service;
 mod standing;
 mod storage;
 pub mod store;
+mod swarm;
 mod sync;
 mod transport;
 mod v3;
