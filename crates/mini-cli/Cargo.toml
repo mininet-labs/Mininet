@@ -67,6 +67,8 @@ mini-web-types = { path = "../mini-web-types" }
 mini-search-federation = { path = "../mini-search-federation" }
 mini-search-federation-net = { path = "../mini-search-federation-net" }
 mini-sync = { path = "../mini-sync" }
+mini-erasure = { path = "../mini-erasure" }
+mini-replication-policy = { path = "../mini-replication-policy" }
 mini-witness-service = { path = "../mini-witness-service" }
 
 [dev-dependencies]

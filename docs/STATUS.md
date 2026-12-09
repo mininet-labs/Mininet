@@ -3600,3 +3600,18 @@ signed contact file. Tested against fake SOCKS and control-port fixtures only. *
 over real Tor or Tails, Tor is unaudited here, the proxy is trusted, timing and volume are visible, identity roots
 are still shown to the peer, and `mini` is not in the Tails archive yet. Passphrase-encrypted persona and signer
 files are not built (no password-hardening KDF in `mini-crypto`).
+
+## Anonymous encrypted swarm, first slice (D-0720)
+
+`mini swarm publish FILE --out DIR` encrypts a file chunk by chunk (per-chunk HKDF subkeys, `mini-crypto`
+ChaCha20-Poly1305), erasure-codes groups of chunks into k-of-n pieces (`mini-erasure`), and places each piece of a
+group in a different host directory (`mini-replication-policy`; no host gets k pieces of a group). It prints a
+manifest id (an encrypted, content-addressed manifest holding no key) and a separate capability string (the
+key). `mini swarm host --dir DIR --addr A` (or `--onion`) serves ciphertext blobs by content id and never sees the
+key. `mini --anon-socks 127.0.0.1:9050 swarm fetch --manifest ID --capability-file F --peer ADDR ... --out FILE`
+fetches each piece over its own SOCKS5 connection (fresh isolation token each), verifies every piece id, drops and
+re-asks around corrupt or withheld pieces, erasure-decodes, authenticates every chunk, checks a keyed
+whole-payload digest, and only then writes the output. Tested with the real binaries against fake SOCKS5 proxies
+and misbehaving hosts only. **Not anonymity:** nothing ran over real Tor, peers are given by hand (no discovery),
+hosts are not authenticated, sizes and timing are visible, and nothing is audited. Not built: repair, incentives,
+`mini-seed`/`mini-store` integration, resumable fetch.
