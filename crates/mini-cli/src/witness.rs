@@ -60,7 +60,7 @@
 
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream, ToSocketAddrs};
+use std::net::{TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -762,13 +762,18 @@ fn cmd_subject(home: &Path, mut args: Vec<String>) -> Result<CommandResult> {
 // ------------------------------------------------------------ transport --
 
 fn dial(addr: &str) -> Result<EncryptedLink<TcpBearer>> {
-    let target = addr
-        .to_socket_addrs()
-        .map_err(|e| CliError::Sync(format!("{addr}: {e}")))?
-        .next()
-        .ok_or_else(|| CliError::Sync(format!("{addr}: no address")))?;
-    let stream = TcpStream::connect_timeout(&target, Duration::from_secs(10))
-        .map_err(|e| CliError::Sync(format!("connect {addr}: {e}")))?;
+    let stream = match crate::transport::anon_dial(addr)? {
+        Some(stream) => stream,
+        None => {
+            let target = addr
+                .to_socket_addrs()
+                .map_err(|e| CliError::Sync(format!("{addr}: {e}")))?
+                .next()
+                .ok_or_else(|| CliError::Sync(format!("{addr}: no address")))?;
+            crate::transport::direct_connect(&target, Duration::from_secs(10))
+                .map_err(|e| CliError::Sync(format!("connect {addr}: {e}")))?
+        }
+    };
     stream
         .set_read_timeout(Some(IO_TIMEOUT))
         .and_then(|_| stream.set_write_timeout(Some(IO_TIMEOUT)))
@@ -1052,7 +1057,7 @@ fn cmd_serve(home: &Path, mut args: Vec<String>) -> Result<CommandResult> {
     let (key, _) = load_witness_key(home, true)?.ok_or_else(|| io("witness key unavailable"))?;
     let mut journal = PersistentWitnessJournal::open(wdir(home).join("journal"), wid.clone(), &key)
         .map_err(|e| refuse("journal", e.to_string()))?;
-    let listener = TcpListener::bind(&addr).map_err(io)?;
+    let listener = crate::transport::bind(&addr)?;
     let bound = listener.local_addr().map_err(io)?;
     // stderr so a `--json` caller's stdout stays one envelope.
     eprintln!("witness listening on {bound}");

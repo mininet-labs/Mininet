@@ -2689,6 +2689,7 @@ dependencies = [
  "mini-objects",
  "mini-store",
  "sha3",
+ "tempfile",
 ]
 
 [[package]]
@@ -2880,12 +2881,14 @@ dependencies = [
  "blake3",
  "did-mini",
  "fs4",
+ "mini-anon",
  "mini-bearer",
  "mini-beta",
  "mini-beta-exec",
  "mini-beta-grants",
  "mini-build-runner-wasmtime",
  "mini-crypto",
+ "mini-diag",
  "mini-durable",
  "mini-forge",
  "mini-installer",

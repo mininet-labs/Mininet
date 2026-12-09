@@ -3586,3 +3586,17 @@ repository index regeneration, CI and independent review. This is **not**
 a live-Tor, anonymity, ordinary-browser-resolution, vault-security, or
 multi-device beta release claim. See D-0571 and PR #448 for the complete
 follow-up and operational limits.
+
+## Anonymous transport for the `mini` CLI (D-0700)
+
+`mini --anon-socks 127.0.0.1:9050 sync connect <onion-or-host:port>` (also `remote sync`, `release retrieve`,
+`seed ...`, `search query --peer`, `witness ...`, `build dispatch`) dials through a loopback SOCKS5 proxy using the
+`mini-anon` client, with the target sent by name (never resolved locally) and **no fallback to a direct
+connection**; a non-loopback proxy, a dead, refusing or hanging proxy, and a public listener in that mode are all
+refused. `mini sync listen --onion --tor-control 127.0.0.1:9051` serves through one ephemeral onion service made by
+the system Tor's control port and prints its locator. Beta builds record only `sync_connect` route and outcome class
+and storage-guard levels, behind the existing opt-in variable. `mini-anon-owner verify-contact` and `link` check a
+signed contact file. Tested against fake SOCKS and control-port fixtures only. **Not anonymity:** nothing was run
+over real Tor or Tails, Tor is unaudited here, the proxy is trusted, timing and volume are visible, identity roots
+are still shown to the peer, and `mini` is not in the Tails archive yet. Passphrase-encrypted persona and signer
+files are not built (no password-hardening KDF in `mini-crypto`).

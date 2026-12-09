@@ -47,7 +47,7 @@
 use std::collections::HashMap;
 use std::fs;
 use std::io::Read;
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -751,9 +751,19 @@ fn ask_peer(
     query: &str,
     max_results: u32,
 ) -> std::result::Result<Vec<mini_search_federation_net::WireResult>, String> {
-    let mut bearer = if let Ok(sock) = addr.parse::<SocketAddr>() {
-        let stream =
-            TcpStream::connect_timeout(&sock, PEER_CONNECT_TIMEOUT).map_err(|e| e.to_string())?;
+    let mut bearer = if let Some(stream) =
+        crate::transport::anon_dial(addr).map_err(|e| e.to_string())?
+    {
+        stream
+            .set_read_timeout(Some(PEER_IO_TIMEOUT))
+            .map_err(|e| e.to_string())?;
+        stream
+            .set_write_timeout(Some(PEER_IO_TIMEOUT))
+            .map_err(|e| e.to_string())?;
+        TcpBearer::from_stream(stream).map_err(|e| e.to_string())?
+    } else if let Ok(sock) = addr.parse::<SocketAddr>() {
+        let stream = crate::transport::direct_connect(&sock, PEER_CONNECT_TIMEOUT)
+            .map_err(|e| e.to_string())?;
         stream
             .set_read_timeout(Some(PEER_IO_TIMEOUT))
             .map_err(|e| e.to_string())?;
@@ -1033,7 +1043,7 @@ pub fn cmd_serve(home: &Path, addr: &str, now_ms: u64) -> Result<CommandResult> 
     })?;
     let built = build_from_derived(docs)?;
     let (corpus, contexts) = built.tables()?;
-    let listener = TcpListener::bind(addr).map_err(|e| CliError::Io(e.to_string()))?;
+    let listener = crate::transport::bind(addr)?;
     let admission = crate::admission_gate::new_meter();
     let (stream, peer) = listener.accept().map_err(|e| CliError::Io(e.to_string()))?;
     stream

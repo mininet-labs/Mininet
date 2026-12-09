@@ -145,13 +145,13 @@ Tor and blocks direct connections, so these make the one anonymous path real and
 | # | Task | Evidence for the gap | Size |
 |---|---|---|---|
 | 1 | Use the system Tor: external-SOCKS (and control-port) mode in `TorConfig` / `mini-anon-node`, instead of spawning a pinned second `tor`. | `TorConfig` requires `tor_binary` and a digest. | M |
-| 2 | Anonymous transport for `mini`: a SOCKS5 connector for `mini sync connect`, `remote`, seed fetch; serve `sync listen` through a hidden service. | These use `TcpBearer` directly; the `mini-anon` provider already has a SOCKS client. | M |
+| 2 | Anonymous transport for `mini`: a SOCKS5 connector for `mini sync connect`, `remote`, seed fetch; serve `sync listen` through a hidden service. | These use `TcpBearer` directly; the `mini-anon` provider already has a SOCKS client.  **Done (D-0700), fake-proxy tests only:** `--anon-socks`, fail-closed, `sync listen --onion`; no real-Tor run. | M |
 | 3 | Give `mini-anon-node` a Mininet store (make `mini-anon` and `mini` share `mini-store` content) so it publishes approved objects rather than `--post` text. | No crate depends on `mini-anon`. | M |
 | 4 | A Linux/Tails archive: static `mini`, `mini-anon-node`, `mini-anon-owner`, verified like the Windows `.mnpkg`, state under Persistent Storage, no systemd or root. | Only `packaging/windows` and the Debian server `deploy/` exist; "Tails" appears nowhere in the repository. | M |
 | 5 | Egress audit for every binary a tester runs; make UPnP (`igd`) and direct listen impossible to enable on this profile. | `mini-anon` has an egress inventory guard; `mini` and desktop do not. | M |
 | 6 | Run the real-Tor test in the lab or CI. | `#[ignore]` today; no automated evidence of interoperation over real Tor. | S |
-| 7 | CLI for signed `.mininet.alt` locators and contact files (create, verify, import). | Done by hand through the node's flags today. | M |
-| 8 | Passphrase-encrypted persona root and signer files. | Plaintext seeds by design today (its own docs). | M |
+| 7 | CLI for signed `.mininet.alt` locators and contact files (create, verify, import). | Done by hand through the node's flags today.  **Partly done (D-0700):** `mini-anon-owner verify-contact` and `link`; create/import still via node flags. | M |
+| 8 | Passphrase-encrypted persona root and signer files. | Plaintext seeds by design today (its own docs).  **Blocked (D-0700):** no password-hardening KDF in `mini-crypto`; decision needed. | M |
 | 9 | A scripted two-node anonymous publish-and-read smoke test and a tester guide for an amnesic, Tor-only host. | No Tails mention in the tree. | S |
 | 10 | Document and test state lifecycle on an amnesic system (what is lost at shutdown, what lives in Persistent Storage, fail-closed journal behaviour). | Not documented. | S |
 | 11 | Fix the stale-doc list in section 4 (new superseding decision entries, STATUS corrections, `CLAUDE.md` refresh) so testers and future sessions start from true statements. | Section 4. | S |

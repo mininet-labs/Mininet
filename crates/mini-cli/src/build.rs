@@ -6,7 +6,6 @@
 //! permitted to link Wasmtime, and every other caller must treat it as a
 //! subprocess, never a library.
 
-use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -241,7 +240,7 @@ pub fn serve(addr: &str, work_dir: &Path) -> Result<CommandResult> {
         .and_then(|_| std::fs::create_dir_all(&artifacts_dir))
         .map_err(|e| CliError::Io(e.to_string()))?;
 
-    let listener = TcpListener::bind(addr).map_err(|e| CliError::Io(e.to_string()))?;
+    let listener = crate::transport::bind(addr)?;
     let (stream, peer) = listener.accept().map_err(|e| CliError::Io(e.to_string()))?;
     let mut bearer = TcpBearer::from_stream(stream).map_err(|e| CliError::Build(e.to_string()))?;
     let hello = bearer.recv().map_err(|e| CliError::Build(e.to_string()))?;
@@ -318,7 +317,13 @@ pub fn dispatch(
         .encode()
         .map_err(|e| CliError::Build(format!("remote request exceeds policy: {e}")))?;
 
-    let mut bearer = TcpBearer::connect(peer).map_err(|e| CliError::Build(e.to_string()))?;
+    let mut bearer = match crate::transport::anon_dial(peer)? {
+        Some(stream) => {
+            TcpBearer::from_stream(stream).map_err(|e| CliError::Build(e.to_string()))?
+        }
+        None => crate::transport::observe_direct(TcpBearer::connect(peer))
+            .map_err(|e| CliError::Build(e.to_string()))?,
+    };
     let (initiator, hello) = Initiator::start().map_err(|e| CliError::Build(e.to_string()))?;
     bearer
         .send(&hello)

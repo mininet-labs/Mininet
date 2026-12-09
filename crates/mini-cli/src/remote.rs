@@ -24,6 +24,19 @@ fn valid_name(name: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
+/// A saved endpoint is a numeric `IP:port`, or a strict Tor v3
+/// `<56 chars>.onion:port` (dialed only through `--anon-socks`; a direct dial
+/// of an onion name is refused, never resolved).
+fn valid_address(addr: &str) -> bool {
+    if addr.parse::<SocketAddr>().is_ok() {
+        return true;
+    }
+    let Ok((host, port)) = crate::transport::split_target(addr) else {
+        return false;
+    };
+    host.ends_with(".onion") && mini_anon::onion::OnionV3Endpoint::parse(&host, port).is_ok()
+}
+
 #[derive(Clone, Debug)]
 struct Remote {
     address: String,
@@ -59,7 +72,7 @@ fn load(home: &Path) -> Result<BTreeMap<String, Remote>> {
             None
         };
         if !valid_name(name)
-            || addr.parse::<SocketAddr>().is_err()
+            || !valid_address(addr)
             || remotes
                 .insert(
                     name.to_owned(),
@@ -90,7 +103,7 @@ pub fn dispatch(home: &Path, store: &Path, args: Vec<String>, json: bool) -> Res
         "remove" | "sync" => 2,
         _ => {
             return Err(usage(
-                "remote add <name> <ip:port> [--peer <trusted-did>] | list | remove <name> | sync <name>",
+                "remote add <name> <ip:port|onion:port> [--peer <trusted-did>] | list | remove <name> | sync <name>",
             ))
         }
     };
@@ -142,11 +155,19 @@ pub fn dispatch(home: &Path, store: &Path, args: Vec<String>, json: bool) -> Res
                 return Err(usage("invalid remote name"));
             }
             if verb == "add" {
-                let address: SocketAddr = args[2]
-                    .parse()
-                    .map_err(|_| usage("remote address must be an IP and port"))?;
-                if address.port() == 0 || address.ip().is_unspecified() {
-                    return Err(usage("remote address must name a peer and nonzero port"));
+                let address = args[2].as_str();
+                match address.parse::<SocketAddr>() {
+                    Ok(sock) => {
+                        if sock.port() == 0 || sock.ip().is_unspecified() {
+                            return Err(usage("remote address must name a peer and nonzero port"));
+                        }
+                    }
+                    Err(_) if valid_address(address) => {}
+                    Err(_) => {
+                        return Err(usage(
+                            "remote address must be an IP and port, or a Tor v3 .onion and port",
+                        ))
+                    }
                 }
                 if remotes.contains_key(name) {
                     return Err(usage(
