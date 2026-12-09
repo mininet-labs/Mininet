@@ -1359,6 +1359,12 @@ pub struct StartupSync {
     /// ("a peer confirmed there is nothing further"). `0` skips catch-up
     /// (explicitly: a node that is the whole network, or a test).
     pub confirmations: usize,
+    /// Admitted links required before a round may start. The mesh has no
+    /// durable retransmission, so a round started before links exist can lose
+    /// votes a not-yet-connected peer needed; hosts should set this to the
+    /// number of peers a quorum needs (counting offline validators out).
+    /// Bounded by `overall_timeout`, failing closed.
+    pub min_links: usize,
     /// Maximum requests issued, including re-asks after progress.
     pub max_attempts: u32,
     /// How long one outstanding request may wait for its response.
@@ -1371,6 +1377,7 @@ impl Default for StartupSync {
     fn default() -> Self {
         StartupSync {
             confirmations: 1,
+            min_links: 1,
             max_attempts: 32,
             request_timeout: Duration::from_secs(2),
             overall_timeout: Duration::from_secs(30),
@@ -1518,7 +1525,7 @@ impl NodeRunner {
         let mut attempts = 0u32;
         let mut bad: HashSet<String> = HashSet::new();
         let mut outstanding: Option<(Did, Instant)> = None;
-        while confirmations < cfg.confirmations {
+        while confirmations < cfg.confirmations || mesh.link_roots().len() < cfg.min_links {
             if started.elapsed() > cfg.overall_timeout || attempts > cfg.max_attempts {
                 return Err(ConsensusError::StartupSyncFailed);
             }

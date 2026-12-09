@@ -93,7 +93,12 @@ impl Fixture {
     }
 
     fn startup() -> StartupSync {
+        Self::startup_with_links(1)
+    }
+
+    fn startup_with_links(min_links: usize) -> StartupSync {
         StartupSync {
+            min_links,
             request_timeout: Duration::from_millis(800),
             overall_timeout: Duration::from_secs(40),
             ..StartupSync::default()
@@ -183,13 +188,14 @@ fn an_authenticated_mesh_forms_from_one_bootstrap_address_and_pex() {
                 mesh.poll();
                 mesh.link_roots().len() == N - 1
             });
+            let at_formation = mesh.link_roots();
             complete.fetch_add(1, Ordering::SeqCst);
             // Keep serving PEX/announces until everyone is complete.
             wait_until(Duration::from_secs(30), || {
                 mesh.poll();
                 complete.load(Ordering::SeqCst) == N
             });
-            (formed, mesh.link_roots(), mesh.stats().clone())
+            (formed, at_formation, mesh.stats().clone())
         }));
     }
     for (i, h) in handles.into_iter().enumerate() {
@@ -203,7 +209,7 @@ fn an_authenticated_mesh_forms_from_one_bootstrap_address_and_pex() {
             .collect();
         let mut expected_sorted = expected;
         expected_sorted.sort_by(|a, b| a.as_str().cmp(b.as_str()));
-        assert_eq!(links, expected_sorted, "node {i} link set");
+        assert_eq!(links, expected_sorted, "node {i} link set; {stats:?}");
         // Bounded: the dial count never explodes for a 4-validator set.
         assert!(stats.dials_started < 40, "node {i}: {stats:?}");
         if i != 0 {
@@ -241,7 +247,7 @@ fn consensus_runs_over_the_dynamic_mesh_and_every_node_converges() {
                     &mut mesh,
                     TARGET,
                     Duration::from_secs(60),
-                    &Fixture::startup(),
+                    &Fixture::startup_with_links(3),
                 )
                 .expect("node should finalize the target height");
             done.fetch_add(1, Ordering::SeqCst);
@@ -285,7 +291,7 @@ fn a_late_node_catches_up_before_participating_then_joins_a_round() {
                     &mut mesh,
                     3,
                     Duration::from_secs(60),
-                    &Fixture::startup(),
+                    &Fixture::startup_with_links(2),
                 )
                 .expect("three of four validators are a quorum");
             ready.fetch_add(1, Ordering::SeqCst);
@@ -297,7 +303,7 @@ fn a_late_node_catches_up_before_participating_then_joins_a_round() {
                     &mut mesh,
                     5,
                     Duration::from_secs(60),
-                    &Fixture::startup(),
+                    &Fixture::startup_with_links(2),
                 )
                 .expect("all four finalize height 5");
             (node.finalized_height(), node.commitment())
@@ -316,7 +322,7 @@ fn a_late_node_catches_up_before_participating_then_joins_a_round() {
             assert_eq!(node.finalized_height(), 0);
             let mut runner = NodeRunner::new();
             runner
-                .catch_up(&mut node, &mut mesh, &Fixture::startup())
+                .catch_up(&mut node, &mut mesh, &Fixture::startup_with_links(3))
                 .expect("a verified catch-up from the running validators");
             let caught_up_to = node.finalized_height();
             d_synced.store(true, Ordering::SeqCst);
@@ -326,7 +332,7 @@ fn a_late_node_catches_up_before_participating_then_joins_a_round() {
                     &mut mesh,
                     5,
                     Duration::from_secs(60),
-                    &Fixture::startup(),
+                    &Fixture::startup_with_links(3),
                 )
                 .expect("the caught-up node joins and finalizes height 5");
             (caught_up_to, node.finalized_height(), node.commitment())
@@ -368,7 +374,7 @@ fn honest_history(fx: &Arc<Fixture>, target: u64) -> Vec<FinalizedBlock> {
                     &mut mesh,
                     target,
                     Duration::from_secs(60),
-                    &Fixture::startup(),
+                    &Fixture::startup_with_links(3),
                 )
                 .unwrap();
             done.fetch_add(1, Ordering::SeqCst);
@@ -415,9 +421,10 @@ fn catch_up_against_hostile_peer(
     let mut node = fx.node(0);
     let startup = StartupSync {
         confirmations: 1,
+        min_links: 1,
         max_attempts: 4,
         request_timeout: Duration::from_millis(500),
-        overall_timeout: Duration::from_secs(15),
+        overall_timeout: Duration::from_secs(4),
     };
     let result = NodeRunner::new().catch_up(&mut node, &mut mesh, &startup);
     stop.store(true, Ordering::SeqCst);
@@ -538,7 +545,7 @@ fn an_equivocating_validator_is_detected_and_its_proof_reaches_every_honest_node
                     &mut mesh,
                     3,
                     Duration::from_secs(60),
-                    &Fixture::startup(),
+                    &Fixture::startup_with_links(3),
                 )
                 .expect("three honest validators of four are a quorum");
             let offender = fx.roots[3].clone();
