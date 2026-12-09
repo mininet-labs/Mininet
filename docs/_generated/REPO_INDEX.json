@@ -43219,7 +43219,7 @@
       "title": "use mini_chain::{verify_vote, ValidatorOracle, Vote, VoteKind};"
     },
     {
-      "bytes": 10305,
+      "bytes": 10670,
       "group": "crate:mini-consensus",
       "headings": [],
       "keywords": [
@@ -43248,95 +43248,95 @@
         "same",
         "votes"
       ],
-      "lines": 179,
+      "lines": 184,
       "path": "crates/mini-consensus/src/lib.rs",
-      "sha256": "c99f4197167a010737e189309aa12f9dc62b369485eb994b978c0276d004b521",
+      "sha256": "8b8f919409da095e9042e2bcaf45e940ac8205d29acf1d35e7832b967189e0fd",
       "symbols": [
         {
           "kind": "mod",
-          "line": 138,
+          "line": 143,
           "name": "catchup"
         },
         {
           "kind": "mod",
-          "line": 139,
+          "line": 144,
           "name": "chunked_snapshot"
         },
         {
           "kind": "mod",
-          "line": 140,
+          "line": 145,
           "name": "consequence"
         },
         {
           "kind": "mod",
-          "line": 141,
+          "line": 146,
           "name": "discovery"
         },
         {
           "kind": "mod",
-          "line": 142,
+          "line": 147,
           "name": "error"
         },
         {
           "kind": "mod",
-          "line": 143,
+          "line": 148,
           "name": "evidence"
         },
         {
           "kind": "mod",
-          "line": 144,
+          "line": 149,
           "name": "node"
         },
         {
           "kind": "mod",
-          "line": 145,
+          "line": 150,
           "name": "round"
         },
         {
           "kind": "mod",
-          "line": 146,
+          "line": 151,
           "name": "snapshot"
         },
         {
           "kind": "mod",
-          "line": 147,
+          "line": 152,
           "name": "state_sync"
         },
         {
           "kind": "mod",
-          "line": 148,
+          "line": 153,
           "name": "store"
         },
         {
           "kind": "mod",
-          "line": 149,
+          "line": 154,
           "name": "validator_channel"
         },
         {
           "kind": "mod",
-          "line": 150,
+          "line": 155,
           "name": "wire"
         },
         {
           "kind": "mod",
-          "line": 153,
+          "line": 158,
           "name": "snapshot_sync_tests"
         },
         {
           "kind": "mod",
-          "line": 155,
+          "line": 160,
           "name": "mesh"
         },
         {
           "kind": "mod",
-          "line": 156,
+          "line": 161,
           "name": "net"
         }
       ],
       "title": "mod catchup;"
     },
     {
-      "bytes": 84094,
+      "bytes": 84165,
       "group": "crate:mini-consensus",
       "headings": [],
       "keywords": [
@@ -43365,9 +43365,9 @@
         "address",
         "decide"
       ],
-      "lines": 2234,
+      "lines": 2235,
       "path": "crates/mini-consensus/src/mesh.rs",
-      "sha256": "8c95985388669e88d66e33ed0c3551bf49f1d0d022874dffbdca3546b1399b91",
+      "sha256": "b01061ffc9e0e2cb80f7b357135ed09189c51abf4e3686f856500cfb43dfce5a",
       "symbols": [
         {
           "kind": "struct",
@@ -43456,582 +43456,582 @@
         },
         {
           "kind": "enum",
-          "line": 280,
+          "line": 281,
           "name": "MeshEvent"
         },
         {
           "kind": "const",
-          "line": 295,
+          "line": 296,
           "name": "KIND_CONSENSUS"
         },
         {
           "kind": "const",
-          "line": 296,
+          "line": 297,
           "name": "KIND_ANNOUNCE"
         },
         {
           "kind": "const",
-          "line": 297,
+          "line": 298,
           "name": "KIND_PEX"
         },
         {
           "kind": "const",
-          "line": 298,
+          "line": 299,
           "name": "KIND_EVIDENCE"
         },
         {
           "kind": "const",
-          "line": 299,
+          "line": 300,
           "name": "KIND_SYNC_REQUEST"
         },
         {
           "kind": "const",
-          "line": 300,
+          "line": 301,
           "name": "KIND_SYNC_RESPONSE"
         },
         {
           "kind": "const",
-          "line": 301,
+          "line": 302,
           "name": "MAX_PEX_FRAME"
         },
         {
           "kind": "const",
-          "line": 302,
+          "line": 303,
           "name": "MAX_SYNC_REQUEST_FRAME"
         },
         {
           "kind": "const",
-          "line": 303,
+          "line": 304,
           "name": "PEER_ID_DOMAIN"
         },
         {
           "kind": "enum",
-          "line": 308,
+          "line": 309,
           "name": "Frame"
         },
         {
           "kind": "fn",
-          "line": 317,
+          "line": 318,
           "name": "encode_addr"
         },
         {
           "kind": "fn",
-          "line": 333,
+          "line": 334,
           "name": "decode_addr"
         },
         {
           "kind": "fn",
-          "line": 350,
+          "line": 351,
           "name": "encode_frame_bytes"
         },
         {
           "kind": "fn",
-          "line": 385,
+          "line": 386,
           "name": "decode_frame_bytes"
         },
         {
           "kind": "fn",
-          "line": 439,
+          "line": 440,
           "name": "peer_id_for"
         },
         {
           "kind": "fn",
-          "line": 446,
+          "line": 447,
           "name": "address_ok"
         },
         {
           "kind": "fn",
-          "line": 466,
+          "line": 467,
           "name": "prefix_key"
         },
         {
           "kind": "enum",
-          "line": 480,
+          "line": 481,
           "name": "Origin"
         },
         {
           "kind": "struct",
-          "line": 486,
+          "line": 487,
           "name": "Outcome"
         },
         {
           "kind": "struct",
-          "line": 493,
+          "line": 494,
           "name": "SlotGuard"
         },
         {
           "kind": "impl",
-          "line": 494,
+          "line": 495,
           "name": "Drop"
         },
         {
           "kind": "fn",
-          "line": 495,
+          "line": 496,
           "name": "drop"
         },
         {
           "kind": "struct",
-          "line": 501,
+          "line": 502,
           "name": "PeerLink"
         },
         {
           "kind": "struct",
-          "line": 518,
+          "line": 519,
           "name": "PeerEntry"
         },
         {
           "kind": "struct",
-          "line": 526,
+          "line": 527,
           "name": "BootstrapEntry"
         },
         {
           "kind": "struct",
-          "line": 535,
+          "line": 536,
           "name": "DynamicMesh"
         },
         {
           "kind": "impl",
-          "line": 561,
+          "line": 562,
           "name": "std::fmt::Debug"
         },
         {
           "kind": "fn",
-          "line": 562,
+          "line": 563,
           "name": "fmt"
         },
         {
           "kind": "impl",
-          "line": 570,
+          "line": 571,
           "name": "DynamicMesh"
         },
         {
           "kind": "fn",
-          "line": 574,
+          "line": 575,
           "name": "new"
         },
         {
           "kind": "fn",
-          "line": 638,
+          "line": 639,
           "name": "with_exclusion_policy"
         },
         {
           "kind": "fn",
-          "line": 644,
+          "line": 645,
           "name": "local_addr"
         },
         {
           "kind": "fn",
-          "line": 652,
+          "line": 653,
           "name": "link_roots"
         },
         {
           "kind": "fn",
-          "line": 663,
+          "line": 664,
           "name": "stats"
         },
         {
           "kind": "fn",
-          "line": 668,
+          "line": 669,
           "name": "equivocations"
         },
         {
           "kind": "fn",
-          "line": 674,
+          "line": 675,
           "name": "is_locally_suppressed"
         },
         {
           "kind": "fn",
-          "line": 681,
+          "line": 682,
           "name": "proposed_exclusion_set"
         },
         {
           "kind": "fn",
-          "line": 689,
+          "line": 690,
           "name": "broadcast"
         },
         {
           "kind": "fn",
-          "line": 695,
+          "line": 696,
           "name": "send_to"
         },
         {
           "kind": "fn",
-          "line": 699,
+          "line": 700,
           "name": "send_sync_request"
         },
         {
           "kind": "fn",
-          "line": 703,
+          "line": 704,
           "name": "send_sync_response"
         },
         {
           "kind": "fn",
-          "line": 707,
+          "line": 708,
           "name": "send_frame_to"
         },
         {
           "kind": "fn",
-          "line": 720,
+          "line": 721,
           "name": "broadcast_frame"
         },
         {
           "kind": "fn",
-          "line": 734,
+          "line": 735,
           "name": "publish_evidence"
         },
         {
           "kind": "fn",
-          "line": 750,
+          "line": 751,
           "name": "publish_proof"
         },
         {
           "kind": "fn",
-          "line": 758,
+          "line": 759,
           "name": "relay_proof"
         },
         {
           "kind": "fn",
-          "line": 766,
+          "line": 767,
           "name": "record_proof"
         },
         {
           "kind": "fn",
-          "line": 796,
+          "line": 797,
           "name": "prefix_load"
         },
         {
           "kind": "fn",
-          "line": 805,
+          "line": 806,
           "name": "spawn_handshake"
         },
         {
           "kind": "fn",
-          "line": 867,
+          "line": 868,
           "name": "drain_outcomes"
         },
         {
           "kind": "fn",
-          "line": 920,
+          "line": 921,
           "name": "admit"
         },
         {
           "kind": "fn",
-          "line": 1007,
+          "line": 1008,
           "name": "request_pex"
         },
         {
           "kind": "fn",
-          "line": 1022,
+          "line": 1023,
           "name": "accept_pending"
         },
         {
           "kind": "fn",
-          "line": 1040,
+          "line": 1041,
           "name": "schedule_dial"
         },
         {
           "kind": "fn",
-          "line": 1121,
+          "line": 1122,
           "name": "maintain"
         },
         {
           "kind": "fn",
-          "line": 1141,
+          "line": 1142,
           "name": "poll"
         },
         {
           "kind": "fn",
-          "line": 1157,
+          "line": 1158,
           "name": "strike"
         },
         {
           "kind": "fn",
-          "line": 1167,
+          "line": 1168,
           "name": "handle_frame"
         },
         {
           "kind": "fn",
-          "line": 1200,
+          "line": 1201,
           "name": "handle_announce"
         },
         {
           "kind": "fn",
-          "line": 1231,
+          "line": 1232,
           "name": "handle_pex"
         },
         {
           "kind": "fn",
-          "line": 1319,
+          "line": 1320,
           "name": "handle_evidence"
         },
         {
           "kind": "fn",
-          "line": 1348,
+          "line": 1349,
           "name": "backoff"
         },
         {
           "kind": "struct",
-          "line": 1357,
+          "line": 1358,
           "name": "StartupSync"
         },
         {
           "kind": "impl",
-          "line": 1376,
+          "line": 1377,
           "name": "Default"
         },
         {
           "kind": "fn",
-          "line": 1377,
+          "line": 1378,
           "name": "default"
         },
         {
           "kind": "fn",
-          "line": 1391,
+          "line": 1392,
           "name": "serve_sync_request"
         },
         {
           "kind": "impl",
-          "line": 1418,
+          "line": 1419,
           "name": "DynamicMesh"
         },
         {
           "kind": "fn",
-          "line": 1419,
+          "line": 1420,
           "name": "send_sync_response_or_unavailable"
         },
         {
           "kind": "fn",
-          "line": 1432,
+          "line": 1433,
           "name": "serve_while"
         },
         {
           "kind": "struct",
-          "line": 1465,
+          "line": 1466,
           "name": "NodeRunner"
         },
         {
           "kind": "impl",
-          "line": 1474,
+          "line": 1475,
           "name": "Default"
         },
         {
           "kind": "fn",
-          "line": 1475,
+          "line": 1476,
           "name": "default"
         },
         {
           "kind": "impl",
-          "line": 1480,
+          "line": 1481,
           "name": "NodeRunner"
         },
         {
           "kind": "fn",
-          "line": 1481,
+          "line": 1482,
           "name": "new"
         },
         {
           "kind": "fn",
-          "line": 1495,
+          "line": 1496,
           "name": "stage"
         },
         {
           "kind": "fn",
-          "line": 1509,
+          "line": 1510,
           "name": "catch_up"
         },
         {
           "kind": "fn",
-          "line": 1610,
+          "line": 1611,
           "name": "run"
         },
         {
           "kind": "fn",
-          "line": 1663,
+          "line": 1664,
           "name": "process_message"
         },
         {
           "kind": "fn",
-          "line": 1678,
+          "line": 1679,
           "name": "handle_emits"
         },
         {
           "kind": "fn",
-          "line": 1705,
+          "line": 1706,
           "name": "run_node"
         },
         {
           "kind": "mod",
-          "line": 1716,
+          "line": 1717,
           "name": "tests"
         },
         {
           "kind": "const",
-          "line": 1727,
+          "line": 1728,
           "name": "NET"
         },
         {
           "kind": "struct",
-          "line": 1730,
+          "line": 1731,
           "name": "Directory"
         },
         {
           "kind": "impl",
-          "line": 1731,
+          "line": 1732,
           "name": "ValidatorOracle"
         },
         {
           "kind": "fn",
-          "line": 1732,
+          "line": 1733,
           "name": "kel"
         },
         {
           "kind": "fn",
-          "line": 1737,
+          "line": 1738,
           "name": "seed"
         },
         {
           "kind": "fn",
-          "line": 1741,
+          "line": 1742,
           "name": "keys"
         },
         {
           "kind": "fn",
-          "line": 1754,
+          "line": 1755,
           "name": "device"
         },
         {
           "kind": "struct",
-          "line": 1761,
+          "line": 1762,
           "name": "Fx"
         },
         {
           "kind": "fn",
-          "line": 1768,
+          "line": 1769,
           "name": "fx"
         },
         {
           "kind": "fn",
-          "line": 1787,
+          "line": 1788,
           "name": "limits"
         },
         {
           "kind": "fn",
-          "line": 1798,
+          "line": 1799,
           "name": "mesh"
         },
         {
           "kind": "fn",
-          "line": 1820,
+          "line": 1821,
           "name": "pump"
         },
         {
           "kind": "fn",
-          "line": 1834,
+          "line": 1835,
           "name": "linked_pair"
         },
         {
           "kind": "fn",
-          "line": 1844,
+          "line": 1845,
           "name": "configuration_is_validated_fail_closed"
         },
         {
           "kind": "fn",
-          "line": 1878,
+          "line": 1879,
           "name": "attack_victim"
         },
         {
           "kind": "fn",
-          "line": 1893,
+          "line": 1894,
           "name": "raw_link"
         },
         {
           "kind": "fn",
-          "line": 1898,
+          "line": 1899,
           "name": "admission_for"
         },
         {
           "kind": "fn",
-          "line": 1915,
+          "line": 1916,
           "name": "send_attestation"
         },
         {
           "kind": "fn",
-          "line": 1926,
+          "line": 1927,
           "name": "a_non_validator_dialer_is_refused"
         },
         {
           "kind": "fn",
-          "line": 1948,
+          "line": 1949,
           "name": "an_attestation_for_another_channel_is_refused"
         },
         {
           "kind": "fn",
-          "line": 1963,
+          "line": 1964,
           "name": "a_replayed_attestation_from_an_earlier_channel_is_refused"
         },
         {
           "kind": "fn",
-          "line": 1987,
+          "line": 1988,
           "name": "a_validator_impersonating_another_validator_is_refused"
         },
         {
           "kind": "fn",
-          "line": 2007,
+          "line": 2008,
           "name": "a_missing_attestation_and_a_wrong_network_are_refused"
         },
         {
           "kind": "fn",
-          "line": 2030,
+          "line": 2031,
           "name": "a_genuine_validator_is_admitted_and_a_duplicate_link_is_resolved"
         },
         {
           "kind": "fn",
-          "line": 2038,
+          "line": 2039,
           "name": "pex_poisoning_is_bounded_and_unroutable_addresses_are_dropped"
         },
         {
           "kind": "fn",
-          "line": 2106,
+          "line": 2107,
           "name": "an_announce_for_a_third_party_address_is_rejected"
         },
         {
           "kind": "fn",
-          "line": 2119,
+          "line": 2120,
           "name": "equivocation"
         },
         {
           "kind": "fn",
-          "line": 2128,
+          "line": 2129,
           "name": "triangle"
         },
         {
           "kind": "fn",
-          "line": 2139,
+          "line": 2140,
           "name": "valid_evidence_is_verified_recorded_relayed_and_deduplicated"
         },
         {
           "kind": "fn",
-          "line": 2159,
+          "line": 2160,
           "name": "fabricated_evidence_is_rejected_not_recorded_not_relayed"
         },
         {
           "kind": "struct",
-          "line": 2198,
+          "line": 2199,
           "name": "Suppress"
         },
         {
           "kind": "impl",
-          "line": 2199,
+          "line": 2200,
           "name": "ExclusionPolicy"
         },
         {
           "kind": "fn",
-          "line": 2200,
+          "line": 2201,
           "name": "decide"
         },
         {
           "kind": "fn",
-          "line": 2206,
+          "line": 2207,
           "name": "a_caller_policy_may_suppress_local_votes_but_never_changes_the_set"
         }
       ],

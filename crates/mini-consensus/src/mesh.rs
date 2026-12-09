@@ -277,6 +277,7 @@ pub struct MeshStats {
 
 /// What the mesh hands its host.
 #[derive(Debug)]
+#[allow(clippy::large_enum_variant)] // short-lived values, moved once
 pub enum MeshEvent {
     Consensus {
         from: Did,
