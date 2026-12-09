@@ -105,7 +105,15 @@ impl Kel {
     /// performs no verification of its own; on an unverified log it reports
     /// what the log claims, which is exactly the thing not to trust.
     pub fn declared_witness_policy(&self) -> Option<crate::witness::WitnessPolicy> {
-        for event in self.events.iter().rev() {
+        self.declared_witness_policy_at(u64::MAX)
+    }
+
+    /// The witness policy in force as of sequence `sn` (R9, D-0740): the
+    /// same reading as [`Self::declared_witness_policy`], restricted to
+    /// establishment events with `sn` at or below the given one. Like that
+    /// method, call it on a verified KEL.
+    pub fn declared_witness_policy_at(&self, sn: u64) -> Option<crate::witness::WitnessPolicy> {
+        for event in self.events.iter().rev().filter(|e| e.sn <= sn) {
             let establishment = match &event.kind {
                 EventKind::Inception(est) | EventKind::Rotation(est) => est,
                 EventKind::DelegatedInception { establishment, .. } => establishment,
