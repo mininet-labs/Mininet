@@ -639,6 +639,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         },
     ),
     (
+        "mini-inbox-policy",
+        Coverage::Gap {
+            reason: "recipient-local first-contact queue policy plus a deterministic simulation; its in-crate tests are the evidence and it has no runtime surface to diagnose yet",
+        },
+    ),
+    (
         "mini-safety",
         Coverage::Gap {
             reason: "viewer-local block/mute state; block/unblock/mute/filter/import round-trip and persistence are already covered by its own in-crate tests",

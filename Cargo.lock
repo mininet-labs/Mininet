@@ -3181,6 +3181,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "mini-inbox-policy"
+version = "0.0.1"
+
+[[package]]
 name = "mini-installer"
 version = "0.0.1"
 dependencies = [

@@ -27353,6 +27353,63 @@ retirement; fuzz targets; a multiprocess partition test.
 
 **Supersedes / superseded by:** extends D-0700 and D-0311/D-0312 (replication policy); supersedes nothing.
 
+### D-0760 — Offline-payment convergence suite on the real V3 path: conflicting spends reach one final result or stay pending, in every delivery order  ·  *Accepted for implementation; test evidence only; not audited*
+
+**Date:** 2026-12-09 · **Refs:** D-0573 (wallet payment journal), D-0474 (validator-verification model), roadmap R5, [#92](../../issues/92).
+
+**Decision:** Add the `offline_conflict` module to `crates/mini-shielded-verify/tests/canonical_chain_v3.rs`: one spendable output, two recipients each holding a locally acceptable pending claim of a conflicting spend, real V3 claims (MLSAG and Bulletproofs), real quorum-certified blocks, real `mini-payment-intent` journals reopened from disk between steps. Scenarios: every delivery order of (finalized block, evidence digest) per wallet with the wallets reading independent replicas, either claim winning, at most one `Settled` and the other `RejectedFinal`; no quorum (a 2-of-4 certificate is refused, both stay pending, a local clock cannot expire a prepared claim); a follower with an exhausted evidence pool stays behind and both wallets read `Pending`, then resolve identically once evidence arrives; fee and change conservation read from chain state. No new status type was added: `mini_payment_intent::Stage` already is the typed wallet status derived only from finality evidence, and `RejectedFinal` is the conflicted-and-lost state.
+
+**Reason:** The case study named conflicting offline payments as the decisive integration test. A survey found the ordering rule (`t03`), a single-order wallet settlement and conservation (`t28`) already tested, but not the permutations, restarts, missing-quorum and missing-evidence cases that make "the wallet never silently diverges" a tested claim.
+
+**Constitutional impact:** V1 and P2 (equal weight per identity root; the quorum threshold is the only finality rule exercised), P1 and Directive 16 (no new dependency edge: the test sits in the existing leaf crate whose dev-dependencies already include the value, consensus and wallet-journal crates; no governance crate gained a value edge), Directive 16 and 14 (the limits are stated below). No Tier-F row is touched.
+
+**Implementation status:** Four tests, passing; the existing `canonical_chain_v3` tests are unchanged and still pass.
+
+**Failure point:** A reader could take "all orders converge" as a liveness or network claim. It is an in-process ordering and journal property under a pinned validator set. It does not cover real process or network delivery, claim transport between wallets, a hostile validator, or any user interface. The evidence-pool exhaustion case relies on `ClaimEvidencePoolV3` limits being a local budget, not a validity rule.
+
+**Required follow-up:** A multi-process conflicting-spend run through the `mini-chain-node` follower harness; claim transport between wallets; a Founder acceptance threshold for how long a payment may stay pending before the user is told it is degraded.
+
+**Supersedes / superseded by:** extends D-0573 and the V3 canonical-chain tests; supersedes nothing.
+
+### D-0761 — Recipient-controlled first-contact inbox policy experiment (`mini-inbox-policy`) and a deterministic comparison harness; anonymous passes left as a Founder question  ·  *Accepted for implementation; experiment; local policy, not consensus; simulation, not field evidence*
+
+**Date:** 2026-12-09 · **Refs:** D-0700, D-0720, Constitution principles 7 and 10, `docs/design/pilot-three-phone-journey.md`.
+
+**Decision:** Add the leaf crate `mini-inbox-policy` (no dependencies). It models, for one recipient only: three bounded lanes (invited, pass, open) with non-zero capacities, so a newcomer with nothing keeps a path; recipient-issued, revocable, expiring grants with message and byte budgets, scoped to a holder and optionally one device; single-use expiring invitations; introducers with a windowed budget; established contacts bypassing every lane; blocked senders refused first; an explicit `Degraded(LaneFull)` outcome that never spends a credential; per-sender caps; and a drain schedule that reads the open lane only every Nth tick. Anonymous single-use passes are a typed `PassVerifier` seam with a deterministic test double; **no blind-signature or VOPRF cryptography is implemented**. Privacy Pass (RFC 9576 architecture, RFC 9578 issuance) is documented as the candidate with its stated limits. A `sim` module compares three policies (bounded public inbox, invitation-only, bounded inbox plus introduction budget with reserved capacity) and reports both unwanted delivery and newcomer first-contact success per class (no introducer, intermittent connectivity, low-end device, with introducer). Acceptance thresholds are named constants (`MAX_UNWANTED_DELIVERY_RATE` 0.05, `MIN_NEWCOMER_SUCCESS_RATE` 0.50 per class) marked as pilot placeholders for the Founder to confirm.
+
+**Reason:** A single public queue cannot both keep an isolated newcomer reachable and keep a free-identity flood out; the experiment makes the trade-off measurable and makes a policy that buys quiet by making newcomers unreachable fail visibly.
+
+**Constitutional impact:** P1 and Directive 16: no price, deposit, stake or fee exists anywhere in the policy, and no value crate is linked. Principles 7 and 10: it changes only what one recipient's own device queues and shows, never network access (the same boundary as `mini-safety`). Directive 14: no new cryptography. No Tier-F row is touched.
+
+**Implementation status:** 15 unit and simulation tests. Observed under the stated placeholder assumptions (flood: 20 spam per tick against 5 reads; heavy and light cases): a bounded public inbox either reads the spam (unwanted 0.988 under light spam) or loses every newcomer (flood: 0.25 unwanted, 0.00 success for all classes); invitation-only delivers no spam and reaches 0.00 of every class without an introducer (it fails the threshold, as required); the mixed policy holds unwanted delivery to 0.033 and reaches 0.78 (no introducer, with a pass), 0.53 (intermittent), 1.00 (introduced), **but 0.00 for a low-end device with no introducer and no pass, which still fails the 0.50 threshold**. An over-issuing pass issuer (half of spam carrying valid passes) raises unwanted delivery to 0.246. The crate is registered in the Windows crate map and the selftest coverage table.
+
+**Not built, and what this does not prove:** The simulation is a model with chosen parameters (`pass_access` 0.6, online fraction 0.4, retry intervals); it says nothing about real attackers, real newcomers or real devices, and is not field evidence. Grants and introducers are opaque ids a caller must already have authenticated (via `mini-objects` capability grants or `mini-relay` mailbox grants); this crate verifies no signature. It is not wired into any runtime, message path or UI. The isolated low-end newcomer under a flood is **not solved**: the harness reports it.
+
+**Failure point:** A reader could take the mixed policy's 0.033 as "spam solved". It holds only while passes are not over-issued, and it leaves a class unreachable. A reader could also tune the placeholders until a policy passes; the thresholds are the Founder's to set, not the simulation's.
+
+**Required follow-up:** Founder decisions on the thresholds, the issuer set (if any) for passes, the Privacy Pass limits (over-issuance, refusal of service, timing linkage, multi-issuer allowance multiplication) and the default first-contact policy; integration with a signed grant carrier; a real-flood field trial (stage 3).
+
+**Supersedes / superseded by:** extends the capability model of `mini-objects` and `mini-relay`; supersedes nothing.
+
+### D-0762 — Pilot journey plan, observer matrix, cross-context linking checklist and cryptographic and quantum inventory (documentation, with a process-level journey test)  ·  *Accepted; documentation and tests; nothing implemented in cryptography*
+
+**Date:** 2026-12-09 · **Refs:** D-0015, D-0095, D-0700, D-0720, D-0037, D-0047, `docs/design/post-quantum-identity-migration.md`.
+
+**Decision:** Add `docs/design/pilot-three-phone-journey.md` (a five-stage plan with acceptance evidence and an explicit statement of what cannot be tested here, the journey as the `mini` CLI supports it with its gaps, the observer matrix citing code paths, a cross-context identifier checklist, a corrections list for the case study) and `docs/design/crypto-and-quantum-inventory.md` (every deployed cryptographic dependency with activation state, quantum exposure, migration path and verified-versus-asserted, one recommended standardized construction per requirement). Add `crates/mini-cli/tests/pilot_journey.rs`: real-binary, one-process-per-command tests for a fresh sponsor-less identity, a published post with no secret in the store, and the **asserted absence** of contact, message, block and recovery commands; plus an `#[ignore]`d check that a persona home and a wallet home written by the real binaries share no identifier.
+
+**Reason:** The case study's claims were treated as hypotheses. Several did not survive: a typed wallet status already exists; ML-DSA-65 key and signing code exists but is not activated in any identity; Bulletproofs and FROST are no longer wholly in-house; the CLI has no contact, message, block or recovery command; a CLI post is not pseudonymous; there is no push-notification integration.
+
+**Constitutional impact:** Directive 16 and 14 (limits stated, no new cryptography, no anonymity or real-value claim), P1 (the wallet is spawned as a separate binary; `mini-cli` gains no value edge). The recommendations (hybrid X25519 with ML-KEM-768 under FIPS 203; ML-DSA under FIPS 204 through the existing suite tag and the designed hybrid KEL rotation) are for the Founder and independent review and change no frozen row.
+
+**Implementation status:** Three journey tests pass; the ignored cross-context test was run once against the real wallet binary and passed. Documents are new.
+
+**Not built, and what this does not prove:** Nothing on physical devices, real Tor or Tails, or real traffic analysis was run. The observer matrix is a code and document reading, not an adversarial experiment. The cross-context check covers shared bytes in files the CLIs write, not logs, crash reports, transport timing, backups or behaviour. No cryptographic property was proven or measured.
+
+**Failure point:** A tester could read the journey as complete; it is not, and the asserted gaps will fail the journey test when closed so the table gets updated. A reader could treat the quantum inventory as an audit; it is a reading of manifests and source.
+
+**Required follow-up:** Close the journey gaps (contact grant, message, block, key recovery from the CLI; a pseudonymous post path); an independent review of the inventory and of a hybrid handshake design; Founder questions listed in the pull request.
+
+**Supersedes / superseded by:** extends D-0700 and D-0720; supersedes nothing.
 ### D-0714 — Trim `mini-settlement` to the shielded vocabulary; re-point M1, M2 and M3 Enforced-by cells (R3 stage 4: root)  ·  *Accepted for implementation (under D-0710, Founder direction 2026-12-09); unaudited; real value NO-GO*
 
 **Decision:** (1) `mini-settlement` loses `PaymentClaim`, `PaymentClaimV2`, `ChainAnchorV2`, their signing, verification, digest and wire functions, `reconcile`, `reconcile_v2`, `evaluate_local_acceptance*`, `LocalAcceptancePolicy`, `CanonicalLedgerView`, `InMemoryLedgerView`, `ClaimWatcher` and `InMemoryClaimWatcher`, and the transparent offline-outage test. It keeps `SettlementState`, `WalletLabel`, `CanonicalRejection` (reduced to `WrongNetwork`, the only reason the shielded path can know), `SettlementError` (reduced to `MalformedReference` and `IncompleteFinality`), `MININET_NETWORK_ID`, `SettlementRef`/`FinalityView`/`reconcile_images`/`InMemoryFinalityView`, and `credit_permit`/`credit_journal`. (2) `docs/INVARIANTS.md` rows M1, M2 and M3: **rule text unchanged, Enforced-by cells re-pointed** at the shielded enforcement and the tests that fail without it. (3) Roadmap R3 is marked `done`; the README summary, STATUS and the design document are updated; D-0710 carries the final per-crate account.

@@ -1363,3 +1363,414 @@ mod wallet_journal {
         assert!(prepared_from_v3(&other, &verified, vec![[0; 32]]).is_err());
     }
 }
+
+// ---- offline-payment convergence suite (pilot milestone 1, deliverable A) ----
+//
+// One spendable output, two recipients each holding a locally acceptable
+// pending claim of a conflicting spend. Real V3 claims (real MLSAG, real
+// Bulletproofs), real QC-finalized blocks, real wallet journals. Everything a
+// wallet learns comes through the `FinalityView` seam, never a local clock.
+
+mod offline_conflict {
+    use super::*;
+    use mini_execution::LedgerState;
+    use mini_payment_intent::{
+        prepared_from_v3, ChainOracle, FinalityView, FinalizedSpend, IntentId, IntentJournal,
+        JournalKey, MemoryAnchor, PaymentIntent, Stage,
+    };
+    use mini_shielded_verify::EvidenceLimits;
+
+    /// What one synchronized wallet currently knows: a replica's state plus
+    /// whichever finality-evidence digests have reached it.
+    #[derive(Clone)]
+    struct View {
+        state: LedgerState,
+        evidence: BTreeMap<[u8; 32], [u8; 32]>,
+    }
+    impl FinalityView for View {
+        fn finalized_spend(&self, nullifier: &[u8]) -> Option<FinalizedSpend> {
+            let claim_id = self.state.finalized_nullifier(nullifier)?;
+            Some(FinalizedSpend {
+                claim_id,
+                evidence: *self.evidence.get(&claim_id)?,
+            })
+        }
+    }
+
+    struct Dir(std::path::PathBuf);
+    impl Dir {
+        fn new(tag: &str) -> Self {
+            let p = std::env::temp_dir().join(format!(
+                "mini-offline-conflict-{}-{}",
+                std::process::id(),
+                tag.replace(['[', ']', ',', ' '], "")
+            ));
+            let _ = std::fs::remove_dir_all(&p);
+            Self(p)
+        }
+    }
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn key() -> JournalKey {
+        JournalKey::from_bytes(&[0x22; 32]).unwrap()
+    }
+
+    fn intent(invoice: u8, amount: u64, fee: u64) -> PaymentIntent {
+        PaymentIntent {
+            chain_context: NETWORK,
+            asset_id: [0xAA; 32],
+            invoice_id: [invoice; 32],
+            recipient_descriptor: b"recipient".to_vec(),
+            amount_atoms: amount,
+            maximum_fee_atoms: fee,
+            expiry_ms: 1_000, // local clock far past this in the tests
+            encrypted_description: vec![],
+        }
+    }
+
+    /// A wallet that has prepared, submitted and marked `claim` pending.
+    struct Wallet {
+        dir: Dir,
+        anchor: MemoryAnchor,
+        id: IntentId,
+    }
+    impl Wallet {
+        fn new(tag: &str, invoice: u8, claim: &PrivatePaymentClaimV3) -> Self {
+            let fee = quote_fee_micro(&FEE_POLICY, 1, 1);
+            let i = intent(invoice, 10_000 - fee, fee);
+            let verified = verify_v3(claim, &NETWORK).unwrap();
+            let dir = Dir::new(tag);
+            let anchor = MemoryAnchor::new();
+            let mut j = IntentJournal::open(&dir.0, key(), anchor.clone()).unwrap();
+            let id = j.create(i.clone()).unwrap();
+            j.approve(&id, 0).unwrap();
+            j.prepare(&id, prepared_from_v3(&i, &verified, vec![[0; 32]]).unwrap())
+                .unwrap();
+            j.mark_submitted(&id).unwrap();
+            j.mark_pending(&id).unwrap();
+            drop(j);
+            Self { dir, anchor, id }
+        }
+
+        /// Reopen the journal (a restart), reconcile once, report the stage.
+        fn reconcile(&self, view: &View) -> Stage {
+            let mut j = IntentJournal::open(&self.dir.0, key(), self.anchor.clone()).unwrap();
+            let current = j.get(&self.id).unwrap().stage();
+            if current.is_terminal() {
+                // Terminal states are immutable: a second replica's view of
+                // the same finality cannot change them.
+                return current;
+            }
+            j.reconcile(&self.id, &ChainOracle(view.clone())).unwrap()
+        }
+
+        fn stage(&self) -> Stage {
+            IntentJournal::open(&self.dir.0, key(), self.anchor.clone())
+                .unwrap()
+                .get(&self.id)
+                .unwrap()
+                .stage()
+        }
+    }
+
+    fn conflicting_pair(fixture: &Fixture) -> (PrivatePaymentClaimV3, PrivatePaymentClaimV3) {
+        let amount = 10_000 - quote_fee_micro(&FEE_POLICY, 1, 1);
+        let a = payment(
+            &fixture.outputs,
+            vec![genesis_spend(fixture, 0)],
+            &fixture.owners[1],
+            amount,
+        );
+        let b = payment(
+            &fixture.outputs,
+            vec![genesis_spend(fixture, 0)],
+            &fixture.owners[2],
+            amount,
+        );
+        assert_eq!(
+            a.inputs[0].signature.key_image, b.inputs[0].signature.key_image,
+            "both spend the same output"
+        );
+        assert_ne!(a.claim_id(), b.claim_id());
+        (a, b)
+    }
+
+    fn genesis_view(fixture: &Fixture) -> View {
+        View {
+            state: fixture.genesis.state().clone(),
+            evidence: BTreeMap::new(),
+        }
+    }
+
+    #[derive(Clone, Copy, Debug)]
+    enum Event {
+        Block,
+        Evidence,
+    }
+
+    #[test]
+    fn at_most_one_spend_settles_and_every_wallet_converges_in_every_delivery_order() {
+        let orders = [
+            [Event::Block, Event::Evidence],
+            [Event::Evidence, Event::Block],
+        ];
+        for winner_is_a in [true, false] {
+            for (i1, order1) in orders.iter().enumerate() {
+                for (i2, order2) in orders.iter().enumerate() {
+                    let fixture = Fixture::new();
+                    let (a, b) = conflicting_pair(&fixture);
+                    let (winner, loser) = if winner_is_a { (&a, &b) } else { (&b, &a) };
+                    // Both claims were locally acceptable; both wallets are pending.
+                    let wa = Wallet::new(&format!("a{winner_is_a}{i1}{i2}"), 1, &a);
+                    let wb = Wallet::new(&format!("b{winner_is_a}{i1}{i2}"), 2, &b);
+                    fixture.evidence.insert(loser.encode()).unwrap();
+                    let mut chain = fixture.genesis.clone();
+                    let block = fixture.finalized(&mut chain, winner);
+
+                    // Two replicas reached through DIFFERENT peers: independent
+                    // nodes that each re-verify the same finalized block.
+                    let mut peer_one = fixture.node(0);
+                    let mut peer_two = fixture.node(1);
+                    peer_one.catch_up(vec![block.clone()]).unwrap();
+                    peer_two.catch_up(vec![block.clone()]).unwrap();
+                    assert_eq!(peer_one.commitment(), peer_two.commitment());
+                    assert_eq!(peer_one.state(), chain.state());
+
+                    let mut views = [
+                        (genesis_view(&fixture), *order1, peer_one.state().clone()),
+                        (genesis_view(&fixture), *order2, peer_two.state().clone()),
+                    ];
+                    for step in 0..2 {
+                        for (view, order, final_state) in views.iter_mut() {
+                            match order[step] {
+                                Event::Block => view.state = final_state.clone(),
+                                Event::Evidence => {
+                                    view.evidence.insert(winner.claim_id(), block.header.hash());
+                                }
+                            }
+                            // After each partial delivery, restart-and-reconcile
+                            // each wallet: half the evidence decides nothing.
+                            if step == 0 {
+                                assert_eq!(wa.reconcile(view), Stage::Pending);
+                                assert_eq!(wb.reconcile(view), Stage::Pending);
+                            }
+                        }
+                    }
+                    for (view, _, _) in &views {
+                        let (sa, sb) = (wa.reconcile(view), wb.reconcile(view));
+                        let (won, lost) = if winner_is_a { (sa, sb) } else { (sb, sa) };
+                        assert_eq!(won, Stage::Settled);
+                        assert_eq!(lost, Stage::RejectedFinal);
+                    }
+                    assert_eq!(wa.stage() == Stage::Settled, winner_is_a);
+                    assert_eq!(wb.stage() == Stage::Settled, !winner_is_a);
+                    // Chain-side truth, independent of any wallet: the key image
+                    // belongs to the winner only, and value is conserved.
+                    assert_eq!(
+                        chain
+                            .state()
+                            .finalized_nullifier(&a.inputs[0].signature.key_image),
+                        Some(winner.claim_id())
+                    );
+                    chain.state().verify_supply_conservation().unwrap();
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn without_a_quorum_both_claims_stay_pending_and_a_local_clock_never_decides() {
+        let fixture = Fixture::new();
+        let (a, b) = conflicting_pair(&fixture);
+        let wa = Wallet::new("nq-a", 1, &a);
+        let wb = Wallet::new("nq-b", 2, &b);
+        fixture.evidence.insert(a.encode()).unwrap();
+        fixture.evidence.insert(b.encode()).unwrap();
+        // A block for each rival, certified by only 2 of the 4 validators:
+        // below the >2/3 threshold, so neither finalizes.
+        for claim in [&a, &b] {
+            let next = apply_block_with_verifier(
+                fixture.genesis.state(),
+                &body(claim),
+                Some(fixture.verifier.as_ref()),
+            )
+            .unwrap();
+            let mut block = fixture.seal(&fixture.genesis, body(claim), next.commitment());
+            block.qc.votes.truncate(2);
+            let mut chain = fixture.genesis.clone();
+            assert!(chain
+                .apply_finalized_block_with_verifier(
+                    &block.header,
+                    &block.body,
+                    &block.qc,
+                    &fixture.validators,
+                    &fixture.directory,
+                    Some(fixture.verifier.as_ref()),
+                )
+                .is_err());
+            let mut node = fixture.node(0);
+            assert!(node.catch_up(vec![block]).is_err());
+            assert_eq!(node.finalized_height(), 0);
+        }
+        let view = genesis_view(&fixture);
+        for _ in 0..3 {
+            assert_eq!(wa.reconcile(&view), Stage::Pending);
+            assert_eq!(wb.reconcile(&view), Stage::Pending);
+        }
+        // A local timeout cannot decide ownership: the intent's own expiry is
+        // long past, yet a prepared claim never expires locally.
+        let mut j = IntentJournal::open(&wa.dir.0, key(), wa.anchor.clone()).unwrap();
+        assert!(j.expire_unprepared(&wa.id, u64::MAX).is_err());
+        assert_eq!(j.get(&wa.id).unwrap().stage(), Stage::Pending);
+    }
+
+    fn follower(
+        fixture: &Fixture,
+        index: usize,
+        verifier: Arc<ShieldedClaimVerifierV3>,
+    ) -> ConsensusNode<Directory> {
+        let seed = 20 + index as u8 * 10;
+        let root = fixture.signers[index].0.did();
+        let device =
+            Controller::incept_device_single_from_seeds(&root, &[seed + 2; 32], &[seed + 3; 32])
+                .unwrap();
+        ConsensusNode::new_with_genesis(
+            NodeConfig {
+                root,
+                device,
+                validators: fixture.validators.clone(),
+                oracle: fixture.directory.clone(),
+                body_source: Box::new(|_| SettlementBlockBody::default()),
+            },
+            fixture.genesis.clone(),
+            Some(verifier),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_follower_missing_claim_evidence_is_degraded_pending_not_rejected_then_resolves() {
+        let fixture = Fixture::new();
+        let (a, b) = conflicting_pair(&fixture);
+        let wa = Wallet::new("ev-a", 1, &a);
+        let wb = Wallet::new("ev-b", 2, &b);
+        let mut chain = fixture.genesis.clone();
+        let block = fixture.finalized(&mut chain, &a);
+
+        // The follower's local evidence pool is exhausted (zero budget): it
+        // cannot admit the claim, so it cannot verify the finalized block.
+        let pool = Arc::new(ClaimEvidencePoolV3::with_limits(EvidenceLimits {
+            max_claims: 0,
+            max_total_bytes: 0,
+            max_claim_bytes: 0,
+        }));
+        assert!(pool.insert(a.encode()).is_err());
+        let mut starved = follower(
+            &fixture,
+            0,
+            Arc::new(ShieldedClaimVerifierV3::new(NETWORK, pool)),
+        );
+        assert!(starved.catch_up(vec![block.clone()]).is_err());
+        assert_eq!(starved.finalized_height(), 0, "degraded: stays behind");
+        let degraded = View {
+            state: starved.state().clone(),
+            evidence: BTreeMap::new(),
+        };
+        // Missing evidence is an availability problem: pending, never final
+        // and never rejected, for the claim that will win AND the one that
+        // will lose.
+        assert_eq!(wa.reconcile(&degraded), Stage::Pending);
+        assert_eq!(wb.reconcile(&degraded), Stage::Pending);
+
+        // Evidence arrives through a pool with budget; the same bytes now
+        // verify, and the wallets resolve against the identical block.
+        let healthy = Arc::new(ClaimEvidencePoolV3::new());
+        healthy.insert(a.encode()).unwrap();
+        let mut fetched = follower(
+            &fixture,
+            1,
+            Arc::new(ShieldedClaimVerifierV3::new(NETWORK, healthy)),
+        );
+        fetched.catch_up(vec![block.clone()]).unwrap();
+        let mut evidence = BTreeMap::new();
+        evidence.insert(a.claim_id(), block.header.hash());
+        let view = View {
+            state: fetched.state().clone(),
+            evidence,
+        };
+        assert_eq!(wa.reconcile(&view), Stage::Settled);
+        assert_eq!(wb.reconcile(&view), Stage::RejectedFinal);
+    }
+
+    #[test]
+    fn fee_and_change_are_conserved_from_chain_state_not_from_any_wallet_display() {
+        let fixture = Fixture::new();
+        let pay_amount = 4_000u64;
+        let fee = quote_fee_micro(&FEE_POLICY, 1, 2);
+        let change = 10_000 - pay_amount - fee;
+        let claim = build_v3(
+            &PaymentRequestV3 {
+                network_id: NETWORK,
+                fee_policy_id: FEE_POLICY,
+                spends: vec![genesis_spend(&fixture, 0)],
+                recipients: vec![
+                    RecipientV3 {
+                        spend_public: fixture.owners[1].spend_public_bytes().to_vec(),
+                        view_public: fixture.owners[1].view_public_bytes().to_vec(),
+                        amount_micro: pay_amount,
+                        purpose: PaymentPurpose::new(b"pay".to_vec()),
+                    },
+                    RecipientV3 {
+                        spend_public: fixture.owners[0].spend_public_bytes().to_vec(),
+                        view_public: fixture.owners[0].view_public_bytes().to_vec(),
+                        amount_micro: change,
+                        purpose: PaymentPurpose::new(b"change".to_vec()),
+                    },
+                ],
+            },
+            &fixture.outputs,
+        )
+        .unwrap()
+        .0;
+        let mut chain = fixture.genesis.clone();
+        let before_pool = chain.state().shielded_pool().as_micro();
+        let before_outputs = chain.state().shielded_outputs().len();
+        fixture.finalized(&mut chain, &claim);
+        // Totals read from chain state only.
+        assert_eq!(
+            chain.state().shielded_pool().as_micro(),
+            before_pool - u128::from(fee)
+        );
+        assert_eq!(
+            chain.state().unallocated_circulating().as_micro(),
+            u128::from(fee)
+        );
+        assert_eq!(chain.state().shielded_outputs().len(), before_outputs + 2);
+        assert_eq!(chain.state().nullifier_count(), 1);
+        chain.state().verify_supply_conservation().unwrap();
+        // The loser of a conflict adds neither outputs nor fees.
+        let rival = payment(
+            &fixture.outputs,
+            vec![genesis_spend(&fixture, 0)],
+            &fixture.owners[2],
+            10_000 - quote_fee_micro(&FEE_POLICY, 1, 1),
+        );
+        fixture.evidence.insert(rival.encode()).unwrap();
+        let after = apply_block_with_verifier(
+            chain.state(),
+            &body(&rival),
+            Some(fixture.verifier.as_ref()),
+        );
+        if let Ok(state) = after {
+            assert_eq!(state.shielded_pool(), chain.state().shielded_pool());
+            assert_eq!(
+                state.finalized_nullifier(&claim.inputs[0].signature.key_image),
+                Some(claim.claim_id())
+            );
+        }
+    }
+}
