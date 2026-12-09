@@ -774,7 +774,7 @@ fn ask_peer(
     } else {
         return Err("peer must be a numeric host:port address (no DNS is performed)".to_string());
     };
-    let (init, hello) = Initiator::start().map_err(|e| e.to_string())?;
+    let (init, hello) = Initiator::start_default().map_err(|e| e.to_string())?;
     bearer.send(&hello).map_err(|e| e.to_string())?;
     let response =
         crate::admission_gate::client_response(&mut bearer, &hello).map_err(|e| e.to_string())?;
@@ -1055,7 +1055,7 @@ pub fn cmd_serve(home: &Path, addr: &str, now_ms: u64) -> Result<CommandResult> 
     let mut bearer = TcpBearer::from_stream(stream).map_err(serr)?;
     let hello = bearer.recv().map_err(serr)?;
     crate::admission_gate::Gate::new(admission, peer.ip()).check(&mut bearer, &hello)?;
-    let (mut chan, response) = Responder::respond(&hello).map_err(serr)?;
+    let (mut chan, response) = Responder::respond_default(&hello).map_err(serr)?;
     bearer.send(&response).map_err(serr)?;
     serve_query(
         &mut bearer,

@@ -81,7 +81,7 @@ fn a_message_crosses_entry_and_rendezvous_hops_over_real_tcp_sockets() {
         let (stream, _) = rendezvous_listener.accept().unwrap();
         let mut bearer = TcpBearer::from_stream(stream).unwrap();
         let hello = bearer.recv().unwrap();
-        let (mut channel, response) = Responder::respond(&hello).unwrap();
+        let (mut channel, response) = Responder::respond_default(&hello).unwrap();
         bearer.send(&response).unwrap();
 
         let frame = bearer.recv().unwrap();
@@ -102,7 +102,7 @@ fn a_message_crosses_entry_and_rendezvous_hops_over_real_tcp_sockets() {
         let (client_stream, _) = entry_listener.accept().unwrap();
         let mut client_bearer = TcpBearer::from_stream(client_stream).unwrap();
         let hello = client_bearer.recv().unwrap();
-        let (mut client_channel, response) = Responder::respond(&hello).unwrap();
+        let (mut client_channel, response) = Responder::respond_default(&hello).unwrap();
         client_bearer.send(&response).unwrap();
 
         let frame = client_bearer.recv().unwrap();
@@ -118,7 +118,7 @@ fn a_message_crosses_entry_and_rendezvous_hops_over_real_tcp_sockets() {
         // from the client hop, proving hops don't share transport state.
         let rendezvous_stream = TcpStream::connect(rendezvous_addr).unwrap();
         let mut rendezvous_bearer = TcpBearer::from_stream(rendezvous_stream).unwrap();
-        let (initiator, hello) = Initiator::start().unwrap();
+        let (initiator, hello) = Initiator::start_default().unwrap();
         rendezvous_bearer.send(&hello).unwrap();
         let response = rendezvous_bearer.recv().unwrap();
         let mut rendezvous_channel = initiator.finish(&response).unwrap();
@@ -138,7 +138,7 @@ fn a_message_crosses_entry_and_rendezvous_hops_over_real_tcp_sockets() {
     // handshake, seals the message under a real RelayEnvelope. ---
     let client_stream = TcpStream::connect(entry_addr).unwrap();
     let mut client_bearer = TcpBearer::from_stream(client_stream).unwrap();
-    let (initiator, hello) = Initiator::start().unwrap();
+    let (initiator, hello) = Initiator::start_default().unwrap();
     client_bearer.send(&hello).unwrap();
     let response = client_bearer.recv().unwrap();
     let mut client_channel = initiator.finish(&response).unwrap();

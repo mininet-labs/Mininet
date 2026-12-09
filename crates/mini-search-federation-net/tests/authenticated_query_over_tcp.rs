@@ -86,7 +86,7 @@ fn verified_advertisement(identity: &Identity, address: SocketAddr) -> VerifiedP
 
 fn responder_channel(mut bearer: TcpBearer) -> (TcpBearer, mini_bearer::Channel) {
     let hello = bearer.recv().unwrap();
-    let (channel, response) = Responder::respond(&hello).unwrap();
+    let (channel, response) = Responder::respond_default(&hello).unwrap();
     bearer.send(&response).unwrap();
     (bearer, channel)
 }
