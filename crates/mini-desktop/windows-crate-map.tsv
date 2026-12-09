@@ -95,6 +95,7 @@ mini-storage-fraud	none	node-service	Storage and Earnings	W2	Needs multi-holder 
 mini-shielded-verify	none	node-service	Node and Wallet	W6	Verify against canonical ledger view; running-chain gate applies
 mini-mesh	none	node-service	Connections	W2	Multi-peer dedup flooding requires real linked-peer tests and bounded resource policy
 mini-safety	none	core-service	Safety	W1	Viewer-local block/mute state only; never removes content from the network or denies access; community lists are explicit one-time import, never auto-subscribe
+mini-inbox-policy	none	core-service	Safety	W1	Experimental recipient-side first-contact queue policy and simulation only; local to one inbox, never consensus; no value, no cryptography
 mini-resident	direct	core-service	Resident AI	W3	Owner-granted context and reviewed patches; local model configuration and explicit consequential-action consent required
 mini-seed	none	node-service	Storage and Node	W2	Owner-controlled public-object seeding with explicit quotas; payment claims stay owner-supplied and unaudited until the value gates close
 mini-chain-node	none	node-service	Node	W6	Chain follower binary only (verifies and persists finality-certified heads from one peer against an operator-pinned validator set); not a validator, unaudited, not for the desktop GUI process, real-value release stays NO-GO
