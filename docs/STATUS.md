@@ -3700,3 +3700,9 @@ verify|record|status` expose both (real-binary, one-process-per-command tests). 
 every policy default, listed as D-0740 items 1-11. **Not built:** exposure on `mini release verify`/`mini
 installer`, rebuttal or expiry, proof gossip carrier, persistence in `mini-witness-service`; a compromised witness or
 a leaked retired key can frame a controller; unaudited.
+
+## Hybrid X25519 + ML-KEM-768 bearer handshake (D-0775)
+
+- `mini-crypto::kem`: typed ML-KEM-768 wrapper over `fips203` (FIPS 203), with NIST ACVP keyGen vectors reproduced.
+- `mini-bearer`: additive CH2 hybrid handshake (1221 + 1125 B, one round trip), `HandshakePolicy` defaulting to `Required`; CH1 stays frozen and available. Every handshake call site in the tree uses the policy-aware entry points; `mini --handshake required|preferred|classical`.
+- Unaudited, not an anonymity claim; Ed25519 identity and release signatures, ring signatures, stealth addresses, Pedersen commitments and FROST stay classical (see `docs/design/crypto-and-quantum-inventory.md`).

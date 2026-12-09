@@ -74,7 +74,7 @@ pub fn catch_up_over_tcp<O: ValidatorOracle>(
     let stream = TcpStream::connect(peer_addr).map_err(mini_bearer::BearerError::from)?;
     let mut bearer = TcpBearer::from_stream(stream)?;
 
-    let (initiator, hello) = Initiator::start()?;
+    let (initiator, hello) = Initiator::start_default()?;
     bearer.send(&hello)?;
     let response = bearer.recv()?;
     let mut channel = initiator.finish(&response)?;
@@ -105,7 +105,7 @@ pub fn serve_catch_up_over_tcp<O: ValidatorOracle>(
     let mut bearer = TcpBearer::from_stream(stream)?;
 
     let hello = bearer.recv()?;
-    let (mut channel, hello_response) = Responder::respond(&hello)?;
+    let (mut channel, hello_response) = Responder::respond_default(&hello)?;
     bearer.send(&hello_response)?;
 
     let sealed_request = bearer.recv()?;
@@ -148,7 +148,7 @@ fn open_state_sync_client(
         TcpStream::connect_timeout(&peer_addr, timeout).map_err(mini_bearer::BearerError::from)?;
     configure_state_sync_stream(&stream, timeout)?;
     let mut bearer = TcpBearer::from_stream(stream)?;
-    let (initiator, hello) = Initiator::start()?;
+    let (initiator, hello) = Initiator::start_default()?;
     bearer.send(&hello)?;
     let response = bearer.recv()?;
     let channel = initiator.finish(&response)?;
@@ -163,7 +163,7 @@ fn accept_state_sync_server(
     configure_state_sync_stream(&stream, timeout)?;
     let mut bearer = TcpBearer::from_stream(stream)?;
     let hello = bearer.recv()?;
-    let (channel, hello_response) = Responder::respond(&hello)?;
+    let (channel, hello_response) = Responder::respond_default(&hello)?;
     bearer.send(&hello_response)?;
     Ok((bearer, channel))
 }
@@ -243,7 +243,7 @@ pub fn serve_state_sync_stream(
     configure_state_sync_stream(&stream, io_timeout)?;
     let mut bearer = TcpBearer::from_stream(stream)?;
     let hello = bearer.recv()?;
-    let (mut channel, hello_response) = Responder::respond(&hello)?;
+    let (mut channel, hello_response) = Responder::respond_default(&hello)?;
     bearer.send(&hello_response)?;
     let sealed_request = bearer.recv()?;
     let plaintext = channel.open(&sealed_request, STATE_SYNC_AAD)?;
@@ -544,13 +544,13 @@ impl Link {
             .map_err(mini_bearer::BearerError::from)?;
         let mut reader = FrameReader::new();
         let channel = if is_initiator {
-            let (initiator, hello) = Initiator::start()?;
+            let (initiator, hello) = Initiator::start_default()?;
             handshake_send(&stream, &hello)?;
             let response = handshake_recv(&stream, &mut reader)?;
             initiator.finish(&response)?
         } else {
             let hello = handshake_recv(&stream, &mut reader)?;
-            let (channel, response) = Responder::respond(&hello)?;
+            let (channel, response) = Responder::respond_default(&hello)?;
             handshake_send(&stream, &response)?;
             channel
         };

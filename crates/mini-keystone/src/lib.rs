@@ -145,10 +145,10 @@ pub fn run_demo(
     replay_guard_b: &mut dyn ReplayGuard,
 ) -> Result<DemoReport, DemoError> {
     // --- 1. Anonymous encrypted channel (no identities in the handshake). ---
-    let (initiator, hello1) = Initiator::start()?;
+    let (initiator, hello1) = Initiator::start_default()?;
     bearer_a.send(&hello1)?;
     let got1 = bearer_b.recv()?;
-    let (mut chan_b, hello2) = Responder::respond(&got1)?;
+    let (mut chan_b, hello2) = Responder::respond_default(&got1)?;
     bearer_b.send(&hello2)?;
     let got2 = bearer_a.recv()?;
     let mut chan_a = initiator.finish(&got2)?;

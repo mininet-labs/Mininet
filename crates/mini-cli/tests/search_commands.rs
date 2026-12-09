@@ -437,7 +437,7 @@ fn hostile_peer(
         stream.set_read_timeout(Some(Duration::from_secs(10))).ok();
         let mut bearer = TcpBearer::from_stream(stream).unwrap();
         let hello = bearer.recv().unwrap();
-        let (mut chan, response) = Responder::respond(&hello).unwrap();
+        let (mut chan, response) = Responder::respond_default(&hello).unwrap();
         bearer.send(&response).unwrap();
         let _request = bearer.recv();
         reply(&mut bearer, &mut chan);
