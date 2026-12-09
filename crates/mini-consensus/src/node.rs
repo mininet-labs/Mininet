@@ -275,6 +275,19 @@ impl<O: ValidatorOracle> ConsensusNode<O> {
             .collect()
     }
 
+    /// At most `max_blocks` retained finalized blocks after `from_height`,
+    /// cloning only that prefix (unlike [`Self::history_since`], which clones
+    /// up to [`MAX_CATCHUP_BLOCKS`]). Used by the dynamic mesh so a hostile
+    /// request cannot force a large clone before it is bounded.
+    pub fn history_page(&self, from_height: u64, max_blocks: usize) -> Vec<FinalizedBlock> {
+        self.history
+            .iter()
+            .filter(|b| b.header.height > from_height)
+            .take(max_blocks)
+            .cloned()
+            .collect()
+    }
+
     /// Begin consensus: enter round 0 of the current height.
     pub fn start(&mut self) -> Result<Vec<Emit>> {
         let actions = self.round.start();

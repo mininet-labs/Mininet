@@ -817,3 +817,66 @@ fn a_retained_suffix_is_served_in_byte_bounded_pages() {
         "paged across two one-block responses"
     );
 }
+
+#[test]
+fn a_peer_hammering_the_same_old_height_is_throttled_and_struck_without_cloning() {
+    let fx = Arc::new(Fixture::new(4));
+    let history = honest_history(&fx, 2);
+    let (listener, addr) = bind();
+    let stop = Arc::new(AtomicBool::new(false));
+    let server = {
+        let fx = Arc::clone(&fx);
+        let stop = Arc::clone(&stop);
+        thread::spawn(move || {
+            let limits = MeshLimits {
+                sync_serve_interval: Duration::from_millis(1),
+                ..Fixture::limits()
+            };
+            let mut mesh = fx.mesh_with(1, listener, Vec::new(), limits, NETWORK);
+            let mut node = fx.node(1);
+            node.catch_up(history).expect("verified history");
+            while !stop.load(Ordering::SeqCst) {
+                for event in mesh.poll() {
+                    if let MeshEvent::SyncRequest { from, request } = event {
+                        mini_consensus::mesh::serve_sync_request(&node, &mut mesh, &from, request);
+                    }
+                }
+                thread::sleep(Duration::from_millis(1));
+            }
+            mesh.stats().clone()
+        })
+    };
+    let mut attacker = fx.mesh(2, bind().0, vec![addr]);
+    assert!(wait_until(Duration::from_secs(20), || {
+        attacker.poll();
+        attacker.link_roots().len() == 1
+    }));
+    let server_root = fx.roots[1].clone();
+    let mut answered = 0usize;
+    for _ in 0..60 {
+        attacker.send_sync_request(
+            &server_root,
+            StateSyncRequest {
+                network_id: NETWORK,
+                from_height: 0,
+            },
+        );
+        for _ in 0..4 {
+            for event in attacker.poll() {
+                if matches!(event, MeshEvent::SyncResponse { .. }) {
+                    answered += 1;
+                }
+            }
+            thread::sleep(Duration::from_millis(2));
+        }
+    }
+    stop.store(true, Ordering::SeqCst);
+    let stats = server.join().unwrap();
+    // The first request plus the bounded retries are served; the hammering is
+    // rejected before any block is cloned, and the link is struck shut.
+    assert!((2..=4).contains(&answered), "answered {answered}");
+    assert!(stats.sync_requests_served <= 4, "{stats:?}");
+    assert!(stats.sync_requests_rejected >= 50, "{stats:?}");
+    assert!(stats.sync_blocks_cloned <= 4 * 2, "{stats:?}");
+    assert!(stats.links_closed_for_misbehaviour >= 1, "{stats:?}");
+}

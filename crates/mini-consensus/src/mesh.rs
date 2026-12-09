@@ -149,6 +149,23 @@ pub struct MeshLimits {
     pub pex_interval: Duration,
     /// Minimum interval between sync requests answered per link.
     pub sync_serve_interval: Duration,
+    /// Served-bytes budget per requesting root: sustained rate (bytes/s) and
+    /// burst. A page is charged after it is served and the bucket may go into
+    /// debt, so one oversized page is allowed but sustained requests are
+    /// throttled regardless of `sync_serve_interval`.
+    pub sync_bytes_per_sec_per_root: usize,
+    pub sync_burst_bytes_per_root: usize,
+    /// The same budget across all requesters combined.
+    pub sync_bytes_per_sec_global: usize,
+    pub sync_burst_bytes_global: usize,
+    /// Fixed work charged for every admitted sync request, so cheap requests
+    /// (empty answers) are bounded too.
+    pub sync_request_cost: usize,
+    /// How many times one root may repeat the same `from_height` (within
+    /// `sync_repeat_window`) before it is struck: legitimate requesters retry
+    /// once after a dropped answer; a non-advancing hammer does not.
+    pub max_sync_repeats: u32,
+    pub sync_repeat_window: Duration,
     /// Invalid frames tolerated from one link before it is closed.
     pub max_invalid_frames: u32,
     /// Evidence frames accepted per link per second.
@@ -183,6 +200,13 @@ impl Default for MeshLimits {
             max_hints_per_source: 16,
             pex_interval: Duration::from_millis(250),
             sync_serve_interval: Duration::from_millis(20),
+            sync_bytes_per_sec_per_root: 8 * 1024 * 1024,
+            sync_burst_bytes_per_root: 16 * 1024 * 1024,
+            sync_bytes_per_sec_global: 32 * 1024 * 1024,
+            sync_burst_bytes_global: 64 * 1024 * 1024,
+            sync_request_cost: 16 * 1024,
+            max_sync_repeats: 3,
+            sync_repeat_window: Duration::from_secs(10),
             max_invalid_frames: 8,
             max_evidence_per_second: 32,
             max_evidence_retained: 256,
@@ -197,6 +221,10 @@ impl MeshLimits {
     fn validate(&self) -> Result<()> {
         if self.max_links == 0
             || self.max_pending_inbound == 0
+            || self.sync_bytes_per_sec_per_root == 0
+            || self.sync_burst_bytes_per_root == 0
+            || self.sync_bytes_per_sec_global == 0
+            || self.sync_burst_bytes_global == 0
             || self.max_pending_outbound == 0
             || self.max_accepts_per_poll == 0
             || self.max_per_ip_prefix == 0
@@ -279,6 +307,9 @@ pub struct MeshStats {
     pub proofs_rejected: u64,
     pub votes_suppressed: u64,
     pub duplicate_links_dropped: u64,
+    pub sync_requests_served: u64,
+    pub sync_requests_rejected: u64,
+    pub sync_blocks_cloned: u64,
 }
 
 /// What the mesh hands its host.
@@ -470,6 +501,71 @@ fn address_ok(addr: SocketAddr, limits: &MeshLimits) -> bool {
     }
 }
 
+/// A token bucket that may go into debt: admission needs a positive balance,
+/// charging subtracts the work actually done.
+#[derive(Debug)]
+struct TokenBucket {
+    tokens: f64,
+    rate: f64,
+    burst: f64,
+    last: Instant,
+}
+
+impl TokenBucket {
+    fn new(rate: usize, burst: usize, now: Instant) -> Self {
+        TokenBucket {
+            tokens: burst as f64,
+            rate: rate as f64,
+            burst: burst as f64,
+            last: now,
+        }
+    }
+
+    fn refill(&mut self, now: Instant) {
+        let dt = now.saturating_duration_since(self.last).as_secs_f64();
+        self.tokens = (self.tokens + dt * self.rate).min(self.burst);
+        self.last = self.last.max(now);
+    }
+
+    fn available(&mut self, now: Instant) -> bool {
+        self.refill(now);
+        self.tokens > 0.0
+    }
+
+    fn charge(&mut self, amount: usize) {
+        self.tokens -= amount as f64;
+    }
+}
+
+#[derive(Debug)]
+struct RootServe {
+    bucket: TokenBucket,
+    last_from: Option<u64>,
+    last_at: Instant,
+    repeats: u32,
+}
+
+/// Sync-serving budgets and repeat tracking (bounded by the validator set:
+/// only admitted roots get an entry).
+#[derive(Debug)]
+struct SyncServeState {
+    global: TokenBucket,
+    roots: HashMap<String, RootServe>,
+}
+
+impl SyncServeState {
+    fn new(limits: &MeshLimits, now: Instant) -> Self {
+        SyncServeState {
+            global: TokenBucket::new(
+                limits.sync_bytes_per_sec_global,
+                limits.sync_burst_bytes_global,
+                now,
+            ),
+            roots: HashMap::new(),
+        }
+    }
+}
+
 /// Family discriminator plus the whole prefix: IPv4 /16, IPv6 /32.
 fn prefix_key(ip: IpAddr) -> [u8; 5] {
     match ip {
@@ -558,6 +654,7 @@ pub struct DynamicMesh {
     /// PeerId -> validator root (pinned set minus ourselves).
     id_to_root: HashMap<PeerId, Did>,
     hints_from: HashMap<String, usize>,
+    sync_serve: SyncServeState,
     in_flight_in: Arc<AtomicUsize>,
     in_flight_out: Arc<AtomicUsize>,
     dialing_roots: HashSet<String>,
@@ -627,6 +724,7 @@ impl DynamicMesh {
             })
             .collect();
         let (tx, rx) = channel();
+        let sync_serve = SyncServeState::new(&limits, now);
         Ok(DynamicMesh {
             identity: Arc::new(identity),
             listener,
@@ -637,6 +735,7 @@ impl DynamicMesh {
             peers: HashMap::new(),
             id_to_root,
             hints_from: HashMap::new(),
+            sync_serve,
             in_flight_in: Arc::new(AtomicUsize::new(0)),
             in_flight_out: Arc::new(AtomicUsize::new(0)),
             dialing_roots: HashSet::new(),
@@ -744,6 +843,70 @@ impl DynamicMesh {
             if Some(i) != except && !peer.link.closed {
                 peer.link.queue(&bytes);
             }
+        }
+    }
+
+    /// Cheap admission for one sync request, done **before** any history is
+    /// cloned or serialized: strikes a root repeating the same `from_height`
+    /// beyond the bounded retries, and applies the per-root and global
+    /// served-bytes budgets. `false` means: serve nothing.
+    pub(crate) fn sync_admit(&mut self, to: &Did, from_height: u64) -> bool {
+        let now = Instant::now();
+        let limits = self.limits.clone();
+        let entry = self
+            .sync_serve
+            .roots
+            .entry(to.scid().to_string())
+            .or_insert_with(|| RootServe {
+                bucket: TokenBucket::new(
+                    limits.sync_bytes_per_sec_per_root,
+                    limits.sync_burst_bytes_per_root,
+                    now,
+                ),
+                last_from: None,
+                last_at: now,
+                repeats: 0,
+            });
+        let repeated = entry.last_from == Some(from_height)
+            && now.saturating_duration_since(entry.last_at) < limits.sync_repeat_window;
+        if repeated {
+            entry.repeats += 1;
+        } else {
+            entry.last_from = Some(from_height);
+            entry.repeats = 0;
+        }
+        entry.last_at = now;
+        let too_many = entry.repeats > limits.max_sync_repeats;
+        let root_ok = entry.bucket.available(now);
+        let global_ok = self.sync_serve.global.available(now);
+        if too_many {
+            self.stats.sync_requests_rejected += 1;
+            self.strike_root(to);
+            return false;
+        }
+        if !(root_ok && global_ok) {
+            self.stats.sync_requests_rejected += 1;
+            return false;
+        }
+        self.sync_charge(to, limits.sync_request_cost);
+        true
+    }
+
+    /// Charge served work against the requester's and the global budget.
+    pub(crate) fn sync_charge(&mut self, to: &Did, bytes: usize) {
+        if let Some(entry) = self.sync_serve.roots.get_mut(to.scid()) {
+            entry.bucket.charge(bytes);
+        }
+        self.sync_serve.global.charge(bytes);
+    }
+
+    fn strike_root(&mut self, root: &Did) {
+        if let Some(idx) = self
+            .links
+            .iter()
+            .position(|l| !l.link.closed && l.root.scid() == root.scid())
+        {
+            self.strike(idx);
         }
     }
 
@@ -1516,22 +1679,41 @@ pub fn serve_sync_request_with_budget<O: ValidatorOracle>(
     request: StateSyncRequest,
     budget: usize,
 ) {
+    // Cheap checks first: nothing below clones or serializes a block until the
+    // requester has passed its repeat and byte budgets.
+    if !mesh.sync_admit(to, request.from_height) {
+        return;
+    }
     let network_id = node.state().network_id();
     let response = if request.network_id != network_id {
         StateSyncResponse::wrong_network(network_id)
+    } else if node.finalized_height() <= request.from_height {
+        StateSyncResponse::blocks(network_id, Vec::new())
     } else {
         let tip = node.finalized_height();
-        let mut blocks = node.history_since(request.from_height);
-        blocks.truncate(MAX_STATE_SYNC_BLOCKS);
-        let sizes: Vec<usize> = blocks
-            .iter()
-            .map(|b| b.to_wire_bytes().map_or(usize::MAX, |bytes| bytes.len()))
-            .collect();
-        blocks.truncate(page_prefix_len(&sizes, budget));
-        let contiguous = tip <= request.from_height
-            || blocks
-                .first()
-                .is_some_and(|b| b.header.height == request.from_height.saturating_add(1));
+        // Clone only the prefix that can be served, never the whole suffix.
+        let mut blocks = node.history_page(request.from_height, MAX_STATE_SYNC_BLOCKS);
+        mesh.stats.sync_blocks_cloned += blocks.len() as u64;
+        // Size lazily and stop as soon as the byte budget is exceeded.
+        let mut sizes = Vec::new();
+        let mut total = 0usize;
+        for block in &blocks {
+            let size = block
+                .to_wire_bytes()
+                .map_or(usize::MAX, |bytes| bytes.len());
+            total = total.saturating_add(size);
+            sizes.push(size);
+            if total > budget {
+                break;
+            }
+        }
+        let keep = page_prefix_len(&sizes, budget);
+        blocks.truncate(keep);
+        let served_bytes: usize = sizes.iter().take(keep).sum();
+        mesh.sync_charge(to, served_bytes);
+        let contiguous = blocks
+            .first()
+            .is_some_and(|b| b.header.height == request.from_height.saturating_add(1));
         if contiguous {
             StateSyncResponse::blocks(network_id, blocks)
         } else {
@@ -1539,6 +1721,7 @@ pub fn serve_sync_request_with_budget<O: ValidatorOracle>(
             StateSyncResponse::unavailable(network_id, earliest, tip)
         }
     };
+    mesh.stats.sync_requests_served += 1;
     mesh.send_sync_response_or_unavailable(to, response);
 }
 
@@ -2649,5 +2832,22 @@ mod tests {
             !a.links[0].pex_outstanding
                 || a.links[0].pex_expires.is_some_and(|t| t > Instant::now())
         );
+    }
+
+    #[test]
+    fn sync_budgets_throttle_sustained_work_and_recover_over_time() {
+        let t0 = Instant::now();
+        let mut b = TokenBucket::new(1000, 2000, t0);
+        assert!(b.available(t0));
+        b.charge(5000); // one oversized page is allowed, into debt
+        assert!(!b.available(t0));
+        assert!(!b.available(t0 + Duration::from_secs(2)));
+        // Debt 3000 at 1000 B/s: positive again after > 3 s.
+        assert!(b.available(t0 + Duration::from_millis(3500)));
+        // Never exceeds the burst.
+        let mut c = TokenBucket::new(1000, 2000, t0);
+        c.charge(10);
+        assert!(c.available(t0 + Duration::from_secs(3600)));
+        assert!(c.tokens <= c.burst);
     }
 }
