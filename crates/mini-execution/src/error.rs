@@ -42,6 +42,14 @@ pub enum ExecutionError {
     DuplicateShieldedOutput,
     ShieldedGenesisMismatch,
     TooManyMonetaryEpochs,
+    /// The body carries more mints than [`crate::MAX_MINTS_PER_BLOCK`].
+    TooManyMints,
+    /// A mint was malformed, a duplicate of an existing output, or rejected
+    /// by the injected verifier's public-amount, zero-blinding check.
+    InvalidShieldedMint,
+    /// A mint asked for more than the finalized issuance not yet placed in
+    /// the shielded pool. Nothing is minted partially.
+    MintExceedsUnallocated,
     InvalidMonetaryEpoch(mini_economy::EconomyError),
     InvalidGenesisAllocation,
     AmountOverflow,
@@ -98,6 +106,13 @@ impl fmt::Display for ExecutionError {
             ExecutionError::ShieldedGenesisMismatch => write!(f, "shielded genesis differs from configured canonical genesis"),
             ExecutionError::MissingClaimVerifier => write!(f, "shielded validity verifier is required"),
             ExecutionError::InvalidShieldedClaim => write!(f, "shielded claim evidence is invalid or unavailable"),
+            ExecutionError::TooManyMints => write!(f, "block body exceeds the mint cap"),
+            ExecutionError::InvalidShieldedMint => {
+                write!(f, "shielded mint is malformed, duplicated or unverified")
+            }
+            ExecutionError::MintExceedsUnallocated => {
+                write!(f, "mint exceeds finalized, unallocated issuance")
+            }
             ExecutionError::TooManyMonetaryEpochs => {
                 write!(f, "block body contains more than one monetary epoch")
             }

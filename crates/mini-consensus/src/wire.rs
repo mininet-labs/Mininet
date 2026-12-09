@@ -18,19 +18,22 @@ use did_mini::{verify_delegation, Capabilities, Controller, Did, IndexedSig, Kel
 use mini_chain::{BlockHeader, Vote};
 use mini_crypto::{Signature, SignatureSuite};
 use mini_economy::ScalableEpochPlan;
-use mini_execution::{SettlementBlockBody, MAX_CLAIMS_PER_BLOCK, MAX_MONETARY_EPOCHS_PER_BLOCK};
+use mini_execution::{
+    NullifierRecord, SettlementBlockBody, ShieldedMint, ShieldedOutput, MAX_CLAIMS_PER_BLOCK,
+    MAX_MINTS_PER_BLOCK, MAX_MONETARY_EPOCHS_PER_BLOCK, MAX_NULLIFIERS_PER_BLOCK,
+};
 use mini_settlement::PaymentClaim;
 
 use crate::error::{ConsensusError, Result};
 
 /// Domain tag: bump the version to evolve the format without ever letting a
 /// v1 message be mistaken for a later one.
-const DOMAIN: &[u8] = b"mini-consensus/msg/v3";
+const DOMAIN: &[u8] = b"mini-consensus/msg/v4";
 
 /// Domain tag for the bytes a proposer signs — distinct from the message
 /// framing tag so a proposal signature can never be confused with any other
 /// signed object in this tree.
-const PROPOSAL_SIGN_DOMAIN: &[u8] = b"mini-consensus/proposal/v3";
+const PROPOSAL_SIGN_DOMAIN: &[u8] = b"mini-consensus/proposal/v4";
 
 /// Hard cap on device signatures in one proposal. Mirrors
 /// `did_mini::MAX_SIGNATURES` (F-10) rather than restating a smaller
@@ -312,9 +315,20 @@ pub(crate) fn encode_body(w: &mut Vec<u8>, b: &SettlementBlockBody) {
         w.push(c.signature.suite().tag());
         w.extend_from_slice(&c.signature.to_bytes());
     }
+    w.extend_from_slice(&(b.nullifiers.len() as u32).to_be_bytes());
+    for record in &b.nullifiers {
+        put_bytes(w, &record.key_image);
+        w.extend_from_slice(&record.claim_digest);
+    }
     w.extend_from_slice(&(b.monetary_epochs.len() as u32).to_be_bytes());
     for epoch in &b.monetary_epochs {
         put_bytes(w, &epoch.canonical_bytes());
+    }
+    w.extend_from_slice(&(b.mints.len() as u32).to_be_bytes());
+    for mint in &b.mints {
+        put_bytes(w, &mint.output.public_key);
+        put_bytes(w, &mint.output.amount_commitment);
+        w.extend_from_slice(&mint.amount_micro.to_be_bytes());
     }
 }
 
@@ -352,6 +366,17 @@ pub(crate) fn decode_body(r: &mut Reader<'_>) -> Result<SettlementBlockBody> {
             signature,
         });
     }
+    let nullifier_count = r.u32()? as usize;
+    if nullifier_count > MAX_NULLIFIERS_PER_BLOCK {
+        return Err(ConsensusError::TooLarge);
+    }
+    let mut nullifiers = Vec::with_capacity(nullifier_count.min(64));
+    for _ in 0..nullifier_count {
+        let key_image = r.bytes(MAX_OPAQUE_FIELD_BYTES)?.to_vec();
+        let mut claim_digest = [0u8; 32];
+        claim_digest.copy_from_slice(r.take(32)?);
+        nullifiers.push(NullifierRecord::new(key_image, claim_digest));
+    }
     let epoch_count = r.u32()? as usize;
     if epoch_count > MAX_MONETARY_EPOCHS_PER_BLOCK {
         return Err(ConsensusError::TooLarge);
@@ -363,7 +388,27 @@ pub(crate) fn decode_body(r: &mut Reader<'_>) -> Result<SettlementBlockBody> {
             ScalableEpochPlan::from_wire_bytes(bytes).map_err(|_| ConsensusError::Malformed)?,
         );
     }
-    Ok(SettlementBlockBody::new(claims).with_monetary_epochs(monetary_epochs))
+    let mint_count = r.u32()? as usize;
+    if mint_count > MAX_MINTS_PER_BLOCK {
+        return Err(ConsensusError::TooLarge);
+    }
+    let mut mints = Vec::with_capacity(mint_count.min(64));
+    for _ in 0..mint_count {
+        let public_key = r.bytes(MAX_OPAQUE_FIELD_BYTES)?.to_vec();
+        let amount_commitment = r.bytes(MAX_OPAQUE_FIELD_BYTES)?.to_vec();
+        let amount_micro = r.u64()?;
+        mints.push(ShieldedMint {
+            output: ShieldedOutput {
+                public_key,
+                amount_commitment,
+            },
+            amount_micro,
+        });
+    }
+    Ok(SettlementBlockBody::new(claims)
+        .with_nullifiers(nullifiers)
+        .with_monetary_epochs(monetary_epochs)
+        .with_mints(mints))
 }
 
 pub(crate) fn decode_did(r: &mut Reader<'_>) -> Result<Did> {
@@ -551,6 +596,56 @@ mod tests {
     }
 
     #[test]
+    fn shielded_spends_and_mints_survive_the_wire_and_the_body_hash() {
+        // Before D-0710 the wire carried only claims and monetary epochs, so
+        // a body with shielded records decoded to a *different* body whose
+        // hash no longer matched the header: shielded spends could not cross
+        // networked consensus at all.
+        let shielded = body()
+            .with_nullifiers(vec![
+                NullifierRecord::new(vec![0x11; 32], [0xa1; 32]),
+                NullifierRecord::new(vec![0x22; 32], [0xa1; 32]),
+            ])
+            .with_mints(vec![ShieldedMint {
+                output: ShieldedOutput {
+                    public_key: vec![0x33; 32],
+                    amount_commitment: vec![0x44; 32],
+                },
+                amount_micro: 123,
+            }]);
+        let original = signed(0, -1, header(), shielded.clone());
+        let bytes = ConsensusMessage::Proposal(original.clone()).to_wire_bytes();
+        let ConsensusMessage::Proposal(decoded) =
+            ConsensusMessage::from_wire_bytes(&bytes).unwrap()
+        else {
+            panic!("expected a proposal");
+        };
+        assert_eq!(decoded.body, shielded);
+        assert_eq!(decoded.body.hash(), shielded.hash());
+        assert_ne!(shielded.hash(), body().hash());
+    }
+
+    #[test]
+    fn an_oversized_nullifier_or_mint_count_is_refused_before_allocation() {
+        let mut w = Vec::new();
+        w.extend_from_slice(&0u32.to_be_bytes()); // claims
+        w.extend_from_slice(&((MAX_NULLIFIERS_PER_BLOCK as u32) + 1).to_be_bytes());
+        assert_eq!(
+            decode_body(&mut Reader::new(&w)).unwrap_err(),
+            ConsensusError::TooLarge
+        );
+        let mut w = Vec::new();
+        w.extend_from_slice(&0u32.to_be_bytes());
+        w.extend_from_slice(&0u32.to_be_bytes()); // nullifiers
+        w.extend_from_slice(&0u32.to_be_bytes()); // epochs
+        w.extend_from_slice(&((MAX_MINTS_PER_BLOCK as u32) + 1).to_be_bytes());
+        assert_eq!(
+            decode_body(&mut Reader::new(&w)).unwrap_err(),
+            ConsensusError::TooLarge
+        );
+    }
+
+    #[test]
     fn a_17_key_threshold_proposers_proposal_round_trips_past_the_old_16_signature_cap() {
         // F-10: MAX_SIGS_PER_PROPOSAL was hardcoded to 16, below did-mini's
         // own MAX_SIGNATURES (64) -- a legitimate threshold device with
@@ -671,11 +766,11 @@ mod tests {
     }
 
     #[test]
-    fn pre_body_commitment_message_version_is_rejected() {
+    fn the_previous_message_version_without_shielded_records_is_rejected() {
         let mut bytes = ConsensusMessage::Proposal(signed(0, -1, header(), body())).to_wire_bytes();
         let version = DOMAIN.len() - 1;
-        assert_eq!(bytes[version], b'3');
-        bytes[version] = b'2';
+        assert_eq!(bytes[version], b'4');
+        bytes[version] = b'3';
         assert_eq!(
             ConsensusMessage::from_wire_bytes(&bytes).unwrap_err(),
             ConsensusError::Malformed

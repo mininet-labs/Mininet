@@ -3571,6 +3571,7 @@ dependencies = [
  "mini-consensus",
  "mini-crypto",
  "mini-durable",
+ "mini-economy",
  "mini-execution",
  "mini-fee-policy",
  "mini-payment-intent",

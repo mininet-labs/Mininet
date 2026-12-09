@@ -328,7 +328,10 @@ pub fn apply_block_with_verifier(
     if body.nullifiers.len() > crate::nullifier::MAX_NULLIFIERS_PER_BLOCK {
         return Err(ExecutionError::TooManyNullifiers);
     }
-    if !body.nullifiers.is_empty() && claim_verifier.is_none() {
+    if body.mints.len() > crate::body::MAX_MINTS_PER_BLOCK {
+        return Err(ExecutionError::TooManyMints);
+    }
+    if (!body.nullifiers.is_empty() || !body.mints.is_empty()) && claim_verifier.is_none() {
         return Err(ExecutionError::MissingClaimVerifier);
     }
     let mut next = prev.clone();
@@ -360,8 +363,36 @@ pub fn apply_block_with_verifier(
             .checked_add(newly_circulating)
             .map_err(|_| ExecutionError::AmountOverflow)?;
     }
+    apply_mints(&mut next, &body.mints, claim_verifier)?;
     next.verify_supply_conservation()?;
     Ok(next)
+}
+
+/// Place finalized, unallocated issuance into the shielded pool.
+///
+/// Each mint is verified (public amount, zero blinding), must name a fresh
+/// output key, and may not exceed what is still unallocated. The whole body
+/// is rejected on the first failure; nothing is minted partially, and a mint
+/// moves value between two buckets that supply conservation already counts,
+/// so it cannot create value.
+fn apply_mints(
+    state: &mut LedgerState,
+    mints: &[crate::ShieldedMint],
+    claim_verifier: Option<&dyn crate::ClaimVerifier>,
+) -> Result<()> {
+    if mints.is_empty() {
+        return Ok(());
+    }
+    let verifier = claim_verifier.ok_or(ExecutionError::MissingClaimVerifier)?;
+    for mint in mints {
+        let amount = Amount::from(mint.amount_micro);
+        state.unallocated_circulating = state
+            .unallocated_circulating
+            .checked_sub(amount)
+            .map_err(|_| ExecutionError::MintExceedsUnallocated)?;
+        state.shielded.mint(&state.network_id, mint, verifier)?;
+    }
+    Ok(())
 }
 
 /// Finalize shielded spends, one **claim** at a time rather than one record

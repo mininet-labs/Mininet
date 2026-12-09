@@ -44,10 +44,10 @@ use crate::wire::{decode_body, decode_header, encode_body, encode_header, put_by
 /// single block is verified.
 pub const MAX_CATCHUP_BLOCKS: usize = 1024;
 
-const DOMAIN: &[u8] = b"mini-consensus/catchup/v2";
+const DOMAIN: &[u8] = b"mini-consensus/catchup/v3";
 const TAG_REQUEST: u8 = 0;
 const TAG_RESPONSE: u8 = 1;
-const FINALIZED_BLOCK_DOMAIN: &[u8] = b"mini-consensus/finalized-block/v2";
+const FINALIZED_BLOCK_DOMAIN: &[u8] = b"mini-consensus/finalized-block/v3";
 
 /// One already-finalized block: everything
 /// [`mini_execution::LedgerChain::apply_finalized_block`] needs to
@@ -340,11 +340,11 @@ mod tests {
     }
 
     #[test]
-    fn pre_body_commitment_catchup_and_archive_versions_are_rejected() {
+    fn the_previous_catchup_and_archive_versions_are_rejected() {
         let mut request = CatchupRequest { from_height: 42 }.to_wire_bytes();
         let version = DOMAIN.len() - 1;
-        assert_eq!(request[version], b'2');
-        request[version] = b'1';
+        assert_eq!(request[version], b'3');
+        request[version] = b'2';
         assert_eq!(
             CatchupRequest::from_wire_bytes(&request).unwrap_err(),
             ConsensusError::Malformed
@@ -357,8 +357,8 @@ mod tests {
         };
         let mut archive_bytes = finalized.to_wire_bytes().unwrap();
         let archive_version = FINALIZED_BLOCK_DOMAIN.len() - 1;
-        assert_eq!(archive_bytes[archive_version], b'2');
-        archive_bytes[archive_version] = b'1';
+        assert_eq!(archive_bytes[archive_version], b'3');
+        archive_bytes[archive_version] = b'2';
         assert_eq!(
             FinalizedBlock::from_wire_bytes(&archive_bytes).unwrap_err(),
             ConsensusError::Malformed

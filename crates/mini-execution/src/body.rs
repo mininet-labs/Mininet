@@ -15,6 +15,7 @@ use mini_economy::ScalableEpochPlan;
 use mini_settlement::PaymentClaim;
 
 use crate::nullifier::NullifierRecord;
+use crate::shielded::ShieldedMint;
 
 /// Hard cap on claims per block — an allocation/CPU bound applied before
 /// any signature verification, the same discipline
@@ -29,6 +30,9 @@ pub const MAX_CLAIMS_PER_BLOCK: usize = 4_096;
 /// bounds decoding before execution.
 pub const MAX_MONETARY_EPOCHS_PER_BLOCK: usize = 1;
 
+/// Hard cap on post-genesis mints per block, applied before any verification.
+pub const MAX_MINTS_PER_BLOCK: usize = 256;
+
 /// An ordered list of claims proposed for inclusion at one height.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SettlementBlockBody {
@@ -42,6 +46,9 @@ pub struct SettlementBlockBody {
     /// shape the voice/value wall permits.
     pub nullifiers: Vec<NullifierRecord>,
     pub monetary_epochs: Vec<ScalableEpochPlan>,
+    /// Post-genesis issuance into the shielded pool, bounded by finalized,
+    /// unallocated supply. Public amount, zero blinding, verifier-checked.
+    pub mints: Vec<ShieldedMint>,
 }
 
 impl SettlementBlockBody {
@@ -53,6 +60,7 @@ impl SettlementBlockBody {
             claims,
             nullifiers: Vec::new(),
             monetary_epochs: Vec::new(),
+            mints: Vec::new(),
         }
     }
 
@@ -60,6 +68,13 @@ impl SettlementBlockBody {
     /// for `claims`: the first record to take a key image wins it.
     pub fn with_nullifiers(mut self, nullifiers: Vec<NullifierRecord>) -> Self {
         self.nullifiers = nullifiers;
+        self
+    }
+
+    /// Add post-genesis mints. They apply after the block's spends and
+    /// monetary epoch, in order, all or nothing.
+    pub fn with_mints(mut self, mints: Vec<ShieldedMint>) -> Self {
+        self.mints = mints;
         self
     }
 
@@ -75,7 +90,7 @@ impl SettlementBlockBody {
     /// commitment to what the body resolved to.
     pub fn hash(&self) -> [u8; 32] {
         let mut w = Vec::new();
-        w.extend_from_slice(b"mini-execution/settlement-block-body/v3");
+        w.extend_from_slice(b"mini-execution/settlement-block-body/v4");
         w.extend_from_slice(&(self.claims.len() as u64).to_be_bytes());
         for claim in &self.claims {
             let digest = mini_settlement::claim_digest(claim);
@@ -90,6 +105,12 @@ impl SettlementBlockBody {
             let bytes = epoch.canonical_bytes();
             w.extend_from_slice(&(bytes.len() as u64).to_be_bytes());
             w.extend_from_slice(&bytes);
+        }
+        w.extend_from_slice(&(self.mints.len() as u64).to_be_bytes());
+        for mint in &self.mints {
+            w.extend_from_slice(&mint.output.public_key);
+            w.extend_from_slice(&mint.output.amount_commitment);
+            w.extend_from_slice(&mint.amount_micro.to_be_bytes());
         }
         HashAlgorithm::Blake3.digest(&w)
     }
