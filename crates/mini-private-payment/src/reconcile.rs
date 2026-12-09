@@ -34,7 +34,7 @@ pub use mini_settlement::FinalityView as PrivateLedgerView;
 /// Reconcile a verified private claim against the canonical ledger.
 ///
 /// `now_ms` is a device clock; expiry is therefore a local judgement, the
-/// same honest limitation `mini_settlement::reconcile` carries. A claim is
+/// same honest limitation `mini_settlement::reconcile_images` carries. A claim is
 /// only reported [`SettlementState::Expired`] when the ledger has not
 /// finalized it — a finalized claim stays finalized regardless of what any
 /// device's clock now says, because value that moved cannot un-move.
@@ -165,7 +165,7 @@ where
 /// **Not a ledger.** It finalizes whatever it is told to finalize, with no
 /// consensus behind it. Production needs a chain-execution-backed
 /// implementation the way `mini_execution::LedgerChain` backs
-/// `mini_settlement::CanonicalLedgerView`; nothing here should be mistaken
+/// `mini_settlement::FinalityView`; nothing here should be mistaken
 /// for one.
 #[derive(Debug, Default)]
 pub struct InMemoryPrivateLedger {

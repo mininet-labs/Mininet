@@ -3,7 +3,7 @@
 //! No transition here ever executes a payment, submits anything to
 //! consensus, or contacts a counterparty -- these are in-memory state
 //! moves only. Wiring a transition to real settlement submission
-//! (`mini_settlement::reconcile`) is separate, later work.
+//! (`mini_settlement::reconcile_images`) is separate, later work.
 
 use did_mini::Did;
 

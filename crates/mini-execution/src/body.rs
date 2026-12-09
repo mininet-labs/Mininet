@@ -26,9 +26,7 @@ pub const MAX_MINTS_PER_BLOCK: usize = 256;
 pub struct SettlementBlockBody {
     /// Shielded spends, as opaque `(key_image, claim_digest)` facts.
     ///
-    /// A separate list rather than a variant of `claims` because they are
-    /// not the same kind of thing to this crate: a `PaymentClaim` is
-    /// verified here, and a [`NullifierRecord`] is deliberately not —
+    /// A [`NullifierRecord`] is deliberately not verified by this crate —
     /// see [`crate::nullifier`] for what that costs and why it is the
     /// shape the voice/value wall permits.
     pub nullifiers: Vec<NullifierRecord>,

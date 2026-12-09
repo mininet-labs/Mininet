@@ -1,9 +1,9 @@
 {
   "counts": {
     "crates": 107,
-    "files": 1507,
-    "headings": 4693,
-    "rust_symbols": 19187
+    "files": 1501,
+    "headings": 4690,
+    "rust_symbols": 19044
   },
   "crates": {
     "askama_derive": {
@@ -2146,7 +2146,7 @@
       "title": "Creative Commons Legal Code"
     },
     {
-      "bytes": 34651,
+      "bytes": 34666,
       "group": "root",
       "headings": [
         {
@@ -2223,7 +2223,7 @@
       ],
       "lines": 543,
       "path": "README.md",
-      "sha256": "d0e58cf3663cd82e54d13ec5a21f64f47540f60f208e4aa792ba74870d0410b9",
+      "sha256": "b56f66f2f8943897650d00e90cf7efb0f841c8d54e2cf9ce6bf72b6d896c9e24",
       "symbols": [],
       "title": "Mininet"
     },
@@ -6416,7 +6416,7 @@
       "title": "[package]"
     },
     {
-      "bytes": 12482,
+      "bytes": 12469,
       "group": "crate:mini-airdrop-treasury",
       "headings": [],
       "keywords": [
@@ -6440,14 +6440,14 @@
         "enough",
         "treasury",
         "already",
+        "claim",
         "evidence",
         "authorized",
-        "signers",
-        "root_bytes"
+        "signers"
       ],
       "lines": 318,
       "path": "crates/mini-airdrop-treasury/src/approval.rs",
-      "sha256": "dfb9f0aa9a83a09e810d65493964068e1b1bf79c4997864fb78869a810a056d6",
+      "sha256": "27749298a548fd802d6048786bac6d714fffe4ddb5faff04a0468d5b8eaec4ca",
       "symbols": [
         {
           "kind": "fn",
@@ -7088,7 +7088,7 @@
       "title": "fn airdrop_treasury_has_no_direct_link_to_the_value_stack() {"
     },
     {
-      "bytes": 5492,
+      "bytes": 5474,
       "group": "crate:mini-airdrop-treasury",
       "headings": [],
       "keywords": [
@@ -7107,9 +7107,9 @@
         "registry_path",
         "real",
         "snapshot",
+        "claim",
         "fileclaimedregistry",
         "temp_registry_path",
-        "claim",
         "kel",
         "identity_root",
         "sign_message",
@@ -7119,7 +7119,7 @@
       ],
       "lines": 149,
       "path": "crates/mini-airdrop-treasury/tests/end_to_end.rs",
-      "sha256": "d9f35c42309a50197668159ada651e7c54bbb560d397fa295aee23931b54feac",
+      "sha256": "d50887041345e38fb22082c6486ace73aa9c53c004a9bc0a463a6d1650db7fab",
       "symbols": [
         {
           "kind": "fn",
@@ -7207,19 +7207,19 @@
       "title": "Identity vocabulary + real KEL signature verification (claimants prove"
     },
     {
-      "bytes": 16138,
+      "bytes": 16101,
       "group": "crate:mini-airdrop",
       "headings": [],
       "keywords": [
         "recipient",
         "msg",
+        "claim",
         "extend_from_slice",
         "request",
         "campaign_id",
         "len",
         "claimrequest",
         "vec",
-        "claim",
         "same",
         "snapshot",
         "identity_root",
@@ -7227,18 +7227,18 @@
         "claimoutcome",
         "claimant",
         "identity",
+        "root",
         "never",
         "did",
         "field",
         "root_bytes",
         "to_be_bytes",
         "max_recipient_bytes",
-        "claim_request_message",
-        "root"
+        "claim_request_message"
       ],
       "lines": 423,
       "path": "crates/mini-airdrop/src/claim.rs",
-      "sha256": "fe3571a606c0f127ee0644624d5a80c60d58398bb9a1588ae9e3364aacb7473f",
+      "sha256": "67d2df12e29f93e7922d881b006cc80e1e9ac3cabf572e9d084d129ea995878d",
       "symbols": [
         {
           "kind": "const",
@@ -7690,7 +7690,7 @@
       "title": "use did_mini::Did;"
     },
     {
-      "bytes": 3535,
+      "bytes": 3510,
       "group": "crate:mini-airdrop",
       "headings": [],
       "keywords": [
@@ -7699,12 +7699,12 @@
         "eligibility",
         "never",
         "registry",
-        "signed",
         "identity",
         "mini-airdrop",
         "error",
         "file_registry",
         "graded",
+        "signed",
         "cryptography",
         "root",
         "itself",
@@ -7721,7 +7721,7 @@
       ],
       "lines": 74,
       "path": "crates/mini-airdrop/src/lib.rs",
-      "sha256": "22f3d42fcc0c112e25529ccfc8f9523001124e3911a8af2a146ec03f90e240f3",
+      "sha256": "40041a8c066176beecfbbd0afd2df0561dec45ad12bd431605aa11e733e4de4b",
       "symbols": [
         {
           "kind": "mod",
@@ -7757,7 +7757,7 @@
       "title": "mod claim;"
     },
     {
-      "bytes": 6670,
+      "bytes": 6610,
       "group": "crate:mini-airdrop",
       "headings": [],
       "keywords": [
@@ -7781,14 +7781,14 @@
         "retry",
         "error",
         "never",
+        "see",
         "did",
         "return",
-        "registry",
-        "inmemoryclaimedregistry"
+        "registry"
       ],
       "lines": 150,
       "path": "crates/mini-airdrop/src/registry.rs",
-      "sha256": "8fee58f11c8792988b2f1bcf0353caa2037a896669f79e89fc5794c240cd903e",
+      "sha256": "017693cd0646b089598599ed551d615a99e50c1ac74fc48e1147e838b322faf0",
       "symbols": [
         {
           "kind": "enum",
@@ -58660,7 +58660,7 @@
       "title": "Content-identity hashing only (Blake3, already reviewed) -- this crate"
     },
     {
-      "bytes": 3259,
+      "bytes": 3263,
       "group": "crate:mini-dtn",
       "headings": [],
       "keywords": [
@@ -58691,7 +58691,7 @@
       ],
       "lines": 67,
       "path": "crates/mini-dtn/src/lib.rs",
-      "sha256": "eeed230d715545b0650cbdb49bfc6e26ef59a2e44989d5053ca6be27a3cb15fa",
+      "sha256": "7ee3ab735c62b6429b0c8071ac5935806a403eeb8dfd2dba819bbd65034d0da6",
       "symbols": [
         {
           "kind": "mod",
@@ -58914,7 +58914,7 @@
       "title": "use std::collections::{HashMap, VecDeque};"
     },
     {
-      "bytes": 18155,
+      "bytes": 18168,
       "group": "crate:mini-dtn",
       "headings": [],
       "keywords": [
@@ -58945,7 +58945,7 @@
       ],
       "lines": 483,
       "path": "crates/mini-dtn/src/model.rs",
-      "sha256": "358c4aa3351de46aa242d172cda0a04bbd7f6cf6fc6b955d27c23bb6f05d9cfb",
+      "sha256": "d3c9543c238fc7af196face4e27e7b686759915929be68f9fec0246f588c8427",
       "symbols": [
         {
           "kind": "const",
@@ -59211,7 +59211,7 @@
       "title": "use core::fmt;"
     },
     {
-      "bytes": 2244,
+      "bytes": 2251,
       "group": "crate:mini-dtn",
       "headings": [],
       "keywords": [
@@ -59242,7 +59242,7 @@
       ],
       "lines": 41,
       "path": "crates/mini-dtn/src/transport.rs",
-      "sha256": "38da4f6b12aa0a0b47278f3c67cba43a16df0dcd95e85cb1041e07392a53b604",
+      "sha256": "12c1638acd4987eb7df1ffc1f19a436505e7f7d896feb2b4bb4a38e854adb2db",
       "symbols": [
         {
           "kind": "trait",
@@ -61906,7 +61906,7 @@
       "title": "use did_mini::Did;"
     },
     {
-      "bytes": 9860,
+      "bytes": 9867,
       "group": "crate:mini-engagement",
       "headings": [],
       "keywords": [
@@ -61937,7 +61937,7 @@
       ],
       "lines": 272,
       "path": "crates/mini-engagement/src/transitions.rs",
-      "sha256": "53b58bdaebe4c55b1dcbde3b7a3d873b634b33aaf722a01cf3efb70c14c7d139",
+      "sha256": "ce360238bacb92097f1e1742378f3d086b8df9edae297101de95d6d774f872fe",
       "symbols": [
         {
           "kind": "fn",
@@ -62842,7 +62842,7 @@
       "title": "use mini_erasure::{digest, encode, plan_repair, reconstruct, repair, ErasureParams, Shard};"
     },
     {
-      "bytes": 729,
+      "bytes": 769,
       "group": "crate:mini-execution",
       "headings": [],
       "keywords": [
@@ -62850,9 +62850,9 @@
         "true",
         "path",
         "mini-chain",
-        "mini-settlement",
         "mini-execution",
         "mini-crypto",
+        "mini-settlement",
         "mini-economy",
         "did-mini",
         "cargo",
@@ -62868,12 +62868,12 @@
         "ties",
         "finality",
         "verification",
-        "offline-payment",
-        "reconciliation"
+        "ledger",
+        "shielded"
       ],
       "lines": 20,
       "path": "crates/mini-execution/Cargo.toml",
-      "sha256": "9ab559a080cb808283c236bb7bf107e1e7e85f985260e664fc36bfb803333a35",
+      "sha256": "db3fd0eac28b1aafb9ff987da9dc9a0dfdc16966af40d7f4edb5db26fc166f21",
       "symbols": [],
       "title": "[package]"
     },
@@ -62940,7 +62940,7 @@
       "title": "mini-execution"
     },
     {
-      "bytes": 4188,
+      "bytes": 4047,
       "group": "crate:mini-execution",
       "headings": [],
       "keywords": [
@@ -62962,16 +62962,16 @@
         "monetary",
         "epoch",
         "order",
-        "list",
         "len",
         "u64",
         "mint",
         "hash",
+        "list",
         "scalableepochplan"
       ],
-      "lines": 98,
+      "lines": 96,
       "path": "crates/mini-execution/src/body.rs",
-      "sha256": "1a1c57a8e88ee5c7e716db4dc79c694e543aeb6131404da6ef2a8037821dd321",
+      "sha256": "f98dc76ccfca3485d3233c35dfcce8d766b37e16f8563c20a1f02db1d89c9a43",
       "symbols": [
         {
           "kind": "const",
@@ -62990,32 +62990,32 @@
         },
         {
           "kind": "impl",
-          "line": 41,
+          "line": 39,
           "name": "SettlementBlockBody"
         },
         {
           "kind": "fn",
-          "line": 45,
+          "line": 43,
           "name": "new"
         },
         {
           "kind": "fn",
-          "line": 54,
+          "line": 52,
           "name": "with_nullifiers"
         },
         {
           "kind": "fn",
-          "line": 61,
+          "line": 59,
           "name": "with_mints"
         },
         {
           "kind": "fn",
-          "line": 68,
+          "line": 66,
           "name": "with_monetary_epochs"
         },
         {
           "kind": "fn",
-          "line": 76,
+          "line": 74,
           "name": "hash"
         }
       ],
@@ -87542,7 +87542,7 @@
       "title": "use mini_crypto::HashAlgorithm;"
     },
     {
-      "bytes": 33865,
+      "bytes": 33880,
       "group": "crate:mini-private-payment",
       "headings": [],
       "keywords": [
@@ -87568,12 +87568,12 @@
         "debug",
         "recipient",
         "verify",
-        "stable",
-        "signature"
+        "transparent",
+        "stable"
       ],
       "lines": 852,
       "path": "crates/mini-private-payment/src/claim.rs",
-      "sha256": "9e199507c4434dcc4a048d85050018d9abc68fe9e6a970a698aeb4603e2fa1b5",
+      "sha256": "3f98250ac86c2da26dad4c830b6d5f6b8000d198d17ce509832cc400c2463fac",
       "symbols": [
         {
           "kind": "const",
@@ -88685,7 +88685,7 @@
       "title": "use mini_crypto::HashAlgorithm;"
     },
     {
-      "bytes": 14579,
+      "bytes": 14553,
       "group": "crate:mini-private-payment",
       "headings": [],
       "keywords": [
@@ -88698,10 +88698,10 @@
         "payment",
         "what",
         "every",
-        "its",
         "payments",
         "anyone",
         "treasury",
+        "its",
         "publishing",
         "there",
         "acknowledgedirreversibledisclosure",
@@ -88716,7 +88716,7 @@
       ],
       "lines": 338,
       "path": "crates/mini-private-payment/src/disclosure.rs",
-      "sha256": "5bbb7cc0240d4cb29e7561f9622c3effffc84fd2ca3c07eb36c9d1dc1b2b6d3c",
+      "sha256": "cc51d40ed6cc1a491679262f569d2c4e528d2f8b1adcdfd4c2b909d69d4bab0c",
       "symbols": [
         {
           "kind": "const",
@@ -88924,23 +88924,22 @@
       "title": "pub enum DecodeFailure {"
     },
     {
-      "bytes": 13377,
+      "bytes": 13422,
       "group": "crate:mini-private-payment",
       "headings": [],
       "keywords": [
         "claim",
         "output",
         "what",
-        "ring",
         "nothing",
-        "payer",
-        "real",
         "value",
+        "payer",
+        "ring",
+        "real",
         "payment",
-        "every",
         "one",
         "commitment",
-        "same",
+        "amount",
         "says",
         "privacy",
         "them",
@@ -88949,13 +88948,14 @@
         "public",
         "outputs",
         "commitments",
-        "amount",
+        "same",
+        "here",
         "construction",
         "does"
       ],
       "lines": 253,
       "path": "crates/mini-private-payment/src/lib.rs",
-      "sha256": "f6d9ec470733e194d328a889812079a86b64210d3fb8f2b4781455bccf130d28",
+      "sha256": "6153ea5966dac62f9c6557bb1f6ecf820bd64c349492a0d2311ec94313b7cb97",
       "symbols": [
         {
           "kind": "mod",
@@ -89543,7 +89543,7 @@
       ],
       "lines": 207,
       "path": "crates/mini-private-payment/src/reconcile.rs",
-      "sha256": "97cb0ce6506f29eae76ad3ae310087be7624f0df89153bf171a68fc8ed9566e0",
+      "sha256": "0560ffa8e3fe1f6ced8512829c5d9132fbd88abe40051508ad20fb42e4617e9a",
       "symbols": [
         {
           "kind": "fn",
@@ -103253,52 +103253,30 @@
       "title": "use mini_selftest::{run_all, run_area, Outcome, AREAS};"
     },
     {
-      "bytes": 1077,
+      "bytes": 799,
       "group": "crate:mini-settlement",
       "headings": [
         {
           "level": 1,
           "line": 13,
-          "text": "Signing/verification and hashing plus local durable journal primitives. This crate is"
+          "text": "Signing/verification and hashing for the credit receivables, plus local"
         },
         {
           "level": 1,
           "line": 14,
-          "text": "deliberately decoupled from mini-value's stealth/ring modules and from"
+          "text": "durable journal primitives. This crate is deliberately decoupled from"
         },
         {
           "level": 1,
           "line": 15,
-          "text": "did-mini's KEL layer -- a payer/payee \"authority\" here is just a public"
-        },
-        {
-          "level": 1,
-          "line": 16,
-          "text": "key, so callers choose what kind of key it is (a stealth one-time key,"
-        },
-        {
-          "level": 1,
-          "line": 17,
-          "text": "a did:mini device key, whatever fits) without this crate taking a"
-        },
-        {
-          "level": 1,
-          "line": 18,
-          "text": "position on addressing or anonymity. Its only job is the settlement"
-        },
-        {
-          "level": 1,
-          "line": 19,
-          "text": "state machine and reconciliation rules M1/M2/M3 require."
+          "text": "mini-value and from did-mini's KEL layer."
         }
       ],
       "keywords": [
-        "key",
         "workspace",
         "true",
-        "stealth",
-        "settlement",
-        "reconciliation",
+        "credit",
+        "receivables",
         "mini-settlement",
         "signing",
         "verification",
@@ -103311,18 +103289,20 @@
         "deliberately",
         "decoupled",
         "mini-value",
-        "ring",
-        "modules",
         "did-mini",
         "kel",
         "layer",
-        "payer"
+        "payment",
+        "mini-crypto",
+        "path",
+        "mini-durable",
+        "cargo"
       ],
-      "lines": 22,
+      "lines": 18,
       "path": "crates/mini-settlement/Cargo.toml",
-      "sha256": "c49106c6f25e7dc388e27c3010e740a84413e6e968d0456d9dd5921d5b9cc200",
+      "sha256": "f2e0dd375b9b8f698d7901eba7878edd43243defbc02a696769de382da7b5e0c",
       "symbols": [],
-      "title": "Signing/verification and hashing plus local durable journal primitives. This crate is"
+      "title": "Signing/verification and hashing for the credit receivables, plus local"
     },
     {
       "bytes": 2897,
@@ -103385,440 +103365,6 @@
       "sha256": "a422e0ab7ba8da0e6ffd65af732ec8db32c60360cd93c06eebaefb08cb0318fa",
       "symbols": [],
       "title": "mini-settlement"
-    },
-    {
-      "bytes": 19363,
-      "group": "crate:mini-settlement",
-      "headings": [],
-      "keywords": [
-        "payer",
-        "claim",
-        "u64",
-        "sequence",
-        "same",
-        "signed",
-        "payee",
-        "key",
-        "bytes",
-        "promise",
-        "canonical",
-        "signature",
-        "const",
-        "vec",
-        "claim_domain",
-        "paymentclaim",
-        "payment",
-        "final",
-        "different",
-        "last_known_chain",
-        "see",
-        "msg",
-        "len",
-        "mini-settlement"
-      ],
-      "lines": 598,
-      "path": "crates/mini-settlement/src/claim.rs",
-      "sha256": "bf2a38f7ebfee51d2b9ed1cf05fde4a80a059258d8bb460c91c526eaed01d7a3",
-      "symbols": [
-        {
-          "kind": "const",
-          "line": 30,
-          "name": "CLAIM_DOMAIN"
-        },
-        {
-          "kind": "const",
-          "line": 31,
-          "name": "CLAIM_WIRE_DOMAIN"
-        },
-        {
-          "kind": "const",
-          "line": 34,
-          "name": "MAX_CLAIM_FIELD_BYTES"
-        },
-        {
-          "kind": "const",
-          "line": 36,
-          "name": "MAX_PAYMENT_CLAIM_BYTES"
-        },
-        {
-          "kind": "const",
-          "line": 43,
-          "name": "MININET_NETWORK_ID"
-        },
-        {
-          "kind": "struct",
-          "line": 50,
-          "name": "PaymentClaim"
-        },
-        {
-          "kind": "fn",
-          "line": 82,
-          "name": "claim_message"
-        },
-        {
-          "kind": "fn",
-          "line": 122,
-          "name": "sign_claim"
-        },
-        {
-          "kind": "impl",
-          "line": 143,
-          "name": "PaymentClaim"
-        },
-        {
-          "kind": "fn",
-          "line": 145,
-          "name": "to_wire_bytes"
-        },
-        {
-          "kind": "fn",
-          "line": 170,
-          "name": "from_wire_bytes"
-        },
-        {
-          "kind": "fn",
-          "line": 206,
-          "name": "put_bytes"
-        },
-        {
-          "kind": "struct",
-          "line": 211,
-          "name": "ClaimReader"
-        },
-        {
-          "kind": "impl",
-          "line": 216,
-          "name": "ClaimReader<'a>"
-        },
-        {
-          "kind": "fn",
-          "line": 217,
-          "name": "new"
-        },
-        {
-          "kind": "fn",
-          "line": 221,
-          "name": "take"
-        },
-        {
-          "kind": "fn",
-          "line": 234,
-          "name": "u8"
-        },
-        {
-          "kind": "fn",
-          "line": 238,
-          "name": "u32"
-        },
-        {
-          "kind": "fn",
-          "line": 246,
-          "name": "u64"
-        },
-        {
-          "kind": "fn",
-          "line": 254,
-          "name": "bytes"
-        },
-        {
-          "kind": "fn",
-          "line": 262,
-          "name": "finished"
-        },
-        {
-          "kind": "fn",
-          "line": 269,
-          "name": "sign_claim_for_network"
-        },
-        {
-          "kind": "fn",
-          "line": 314,
-          "name": "verify_claim_signature"
-        },
-        {
-          "kind": "fn",
-          "line": 338,
-          "name": "claim_digest"
-        },
-        {
-          "kind": "mod",
-          "line": 352,
-          "name": "tests"
-        },
-        {
-          "kind": "fn",
-          "line": 355,
-          "name": "payer_key"
-        },
-        {
-          "kind": "fn",
-          "line": 360,
-          "name": "a_validly_signed_claim_verifies"
-        },
-        {
-          "kind": "fn",
-          "line": 375,
-          "name": "zero_amount_is_rejected_at_signing_and_verification"
-        },
-        {
-          "kind": "fn",
-          "line": 383,
-          "name": "unsupported_signing_suite_returns_an_error_instead_of_panicking"
-        },
-        {
-          "kind": "fn",
-          "line": 392,
-          "name": "a_validity_window_that_has_already_elapsed_is_rejected_at_signing"
-        },
-        {
-          "kind": "fn",
-          "line": 409,
-          "name": "tampering_any_signed_field_breaks_verification"
-        },
-        {
-          "kind": "fn",
-          "line": 458,
-          "name": "network_id_domain_separates_otherwise_identical_claims"
-        },
-        {
-          "kind": "fn",
-          "line": 488,
-          "name": "standalone_wire_round_trip_preserves_digest_and_signature"
-        },
-        {
-          "kind": "fn",
-          "line": 506,
-          "name": "standalone_wire_rejects_every_truncation_and_trailing_bytes"
-        },
-        {
-          "kind": "fn",
-          "line": 530,
-          "name": "standalone_wire_rejects_oversized_fields_before_encoding"
-        },
-        {
-          "kind": "fn",
-          "line": 549,
-          "name": "two_claims_differing_only_by_sequence_have_different_digests"
-        },
-        {
-          "kind": "fn",
-          "line": 574,
-          "name": "re_signing_identical_fields_produces_the_same_digest"
-        }
-      ],
-      "title": "use mini_crypto::{HashAlgorithm, Signature, SignatureSuite, SigningKey, VerifyingKey};"
-    },
-    {
-      "bytes": 22591,
-      "group": "crate:mini-settlement",
-      "headings": [],
-      "keywords": [
-        "canonical",
-        "claim",
-        "real",
-        "paymentclaimv2",
-        "height",
-        "against",
-        "exactly",
-        "chain",
-        "canonicalledgerview",
-        "module",
-        "own",
-        "mini-settlement",
-        "u64",
-        "clock",
-        "block",
-        "signed",
-        "what",
-        "const",
-        "max_validity_height_span",
-        "chainanchorv2",
-        "anchor",
-        "gate",
-        "paymentclaim",
-        "device"
-      ],
-      "lines": 648,
-      "path": "crates/mini-settlement/src/claim_v2.rs",
-      "sha256": "2a0a4fb83f404b9b8b67a6b324477d153e7e8a2580e040713f4ad4136761fa1e",
-      "symbols": [
-        {
-          "kind": "const",
-          "line": 48,
-          "name": "CLAIM_V2_DOMAIN"
-        },
-        {
-          "kind": "const",
-          "line": 49,
-          "name": "CLAIM_V2_WIRE_DOMAIN"
-        },
-        {
-          "kind": "const",
-          "line": 54,
-          "name": "MAX_PAYMENT_CLAIM_V2_BYTES"
-        },
-        {
-          "kind": "const",
-          "line": 70,
-          "name": "MAX_VALIDITY_HEIGHT_SPAN"
-        },
-        {
-          "kind": "struct",
-          "line": 78,
-          "name": "ChainAnchorV2"
-        },
-        {
-          "kind": "struct",
-          "line": 89,
-          "name": "PaymentClaimV2"
-        },
-        {
-          "kind": "fn",
-          "line": 113,
-          "name": "claim_v2_message"
-        },
-        {
-          "kind": "fn",
-          "line": 150,
-          "name": "sign_claim_v2"
-        },
-        {
-          "kind": "fn",
-          "line": 175,
-          "name": "sign_claim_v2_for_network"
-        },
-        {
-          "kind": "fn",
-          "line": 230,
-          "name": "verify_claim_v2_signature"
-        },
-        {
-          "kind": "fn",
-          "line": 262,
-          "name": "claim_v2_digest"
-        },
-        {
-          "kind": "fn",
-          "line": 276,
-          "name": "put_bytes"
-        },
-        {
-          "kind": "struct",
-          "line": 281,
-          "name": "ClaimV2Reader"
-        },
-        {
-          "kind": "impl",
-          "line": 286,
-          "name": "ClaimV2Reader<'a>"
-        },
-        {
-          "kind": "fn",
-          "line": 287,
-          "name": "new"
-        },
-        {
-          "kind": "fn",
-          "line": 291,
-          "name": "take"
-        },
-        {
-          "kind": "fn",
-          "line": 304,
-          "name": "u8"
-        },
-        {
-          "kind": "fn",
-          "line": 308,
-          "name": "u32"
-        },
-        {
-          "kind": "fn",
-          "line": 316,
-          "name": "u64"
-        },
-        {
-          "kind": "fn",
-          "line": 324,
-          "name": "bytes"
-        },
-        {
-          "kind": "fn",
-          "line": 332,
-          "name": "finished"
-        },
-        {
-          "kind": "impl",
-          "line": 337,
-          "name": "PaymentClaimV2"
-        },
-        {
-          "kind": "fn",
-          "line": 340,
-          "name": "to_wire_bytes"
-        },
-        {
-          "kind": "fn",
-          "line": 366,
-          "name": "from_wire_bytes"
-        },
-        {
-          "kind": "mod",
-          "line": 408,
-          "name": "tests"
-        },
-        {
-          "kind": "fn",
-          "line": 411,
-          "name": "payer_key"
-        },
-        {
-          "kind": "fn",
-          "line": 415,
-          "name": "anchor"
-        },
-        {
-          "kind": "fn",
-          "line": 423,
-          "name": "a_validly_signed_claim_v2_verifies"
-        },
-        {
-          "kind": "fn",
-          "line": 439,
-          "name": "a_window_at_or_below_the_anchor_height_is_rejected"
-        },
-        {
-          "kind": "fn",
-          "line": 471,
-          "name": "a_window_wider_than_the_caller_supplied_span_is_rejected"
-        },
-        {
-          "kind": "fn",
-          "line": 501,
-          "name": "tampering_any_signed_field_breaks_verification"
-        },
-        {
-          "kind": "fn",
-          "line": 551,
-          "name": "standalone_wire_round_trip_preserves_digest_and_signature"
-        },
-        {
-          "kind": "fn",
-          "line": 570,
-          "name": "standalone_wire_rejects_every_truncation_and_trailing_bytes"
-        },
-        {
-          "kind": "fn",
-          "line": 595,
-          "name": "a_declared_oversized_field_length_is_rejected_before_allocating"
-        },
-        {
-          "kind": "fn",
-          "line": 622,
-          "name": "two_claims_differing_only_by_claim_context_have_different_digests"
-        }
-      ],
-      "title": "use mini_crypto::{HashAlgorithm, Signature, SignatureSuite, SigningKey, VerifyingKey};"
     },
     {
       "bytes": 7484,
@@ -104255,38 +103801,38 @@
       "title": "use mini_crypto::{HashAlgorithm, Signature, SignatureSuite, SigningKey, VerifyingKey};"
     },
     {
-      "bytes": 2965,
+      "bytes": 1073,
       "group": "crate:mini-settlement",
       "headings": [],
       "keywords": [
-        "claim",
         "settlementerror",
-        "write",
         "fmt",
         "result",
         "error",
-        "payment",
-        "payer",
-        "key",
-        "malformed",
-        "its",
-        "suite",
-        "zero",
-        "already",
+        "settlement",
+        "reference",
+        "claim",
         "mini-settlement",
         "display",
         "std",
         "errors",
         "core",
-        "signature",
-        "verify",
-        "badsignature",
-        "payee",
-        "badkey"
+        "shielded",
+        "inputs",
+        "malformedreference",
+        "view",
+        "finalized",
+        "atomic",
+        "incompletefinality",
+        "self",
+        "write",
+        "type",
+        "building",
+        "reconciling"
       ],
-      "lines": 68,
+      "lines": 32,
       "path": "crates/mini-settlement/src/error.rs",
-      "sha256": "c650171dfc4986df09a73d325d44a0ad26c5d704c9be6da3a9f92febfa286c97",
+      "sha256": "a849636f46313219a62fd27699994a5aa81df8e749cdac77753225802a75e14a",
       "symbols": [
         {
           "kind": "enum",
@@ -104295,22 +103841,22 @@
         },
         {
           "kind": "impl",
-          "line": 35,
+          "line": 17,
           "name": "fmt::Display"
         },
         {
           "kind": "fn",
-          "line": 36,
+          "line": 18,
           "name": "fmt"
         },
         {
           "kind": "impl",
-          "line": 64,
+          "line": 28,
           "name": "std::error::Error"
         },
         {
           "kind": "type",
-          "line": 67,
+          "line": 31,
           "name": "Result"
         }
       ],
@@ -104514,599 +104060,153 @@
       "title": "use std::collections::BTreeMap;"
     },
     {
-      "bytes": 5327,
+      "bytes": 2364,
       "group": "crate:mini-settlement",
       "headings": [],
       "keywords": [
-        "self",
-        "payer",
-        "height",
-        "u64",
-        "finalized",
-        "canonical",
-        "chain",
-        "sequence",
-        "canonicalledgerview",
-        "digest",
-        "ledger",
-        "real",
-        "inmemoryledgerview",
-        "canonicalrejection",
-        "finalized_sequence",
-        "view",
-        "claim",
-        "option",
-        "block_id",
-        "finalized_claim_digest",
-        "rejected_claim",
-        "state",
-        "never",
-        "default"
-      ],
-      "lines": 134,
-      "path": "crates/mini-settlement/src/ledger.rs",
-      "sha256": "4717e9bf3ce91e5505f55fa42091df982ae765da38d014d56db61d51f8907a8f",
-      "symbols": [
-        {
-          "kind": "enum",
-          "line": 16,
-          "name": "CanonicalRejection"
-        },
-        {
-          "kind": "trait",
-          "line": 28,
-          "name": "CanonicalLedgerView"
-        },
-        {
-          "kind": "fn",
-          "line": 31,
-          "name": "finalized_sequence"
-        },
-        {
-          "kind": "fn",
-          "line": 36,
-          "name": "finalized_claim_digest"
-        },
-        {
-          "kind": "fn",
-          "line": 39,
-          "name": "rejected_claim"
-        },
-        {
-          "kind": "fn",
-          "line": 47,
-          "name": "current_height"
-        },
-        {
-          "kind": "fn",
-          "line": 57,
-          "name": "is_recognized_anchor"
-        },
-        {
-          "kind": "struct",
-          "line": 66,
-          "name": "InMemoryLedgerView"
-        },
-        {
-          "kind": "impl",
-          "line": 73,
-          "name": "InMemoryLedgerView"
-        },
-        {
-          "kind": "fn",
-          "line": 75,
-          "name": "new"
-        },
-        {
-          "kind": "fn",
-          "line": 82,
-          "name": "finalize"
-        },
-        {
-          "kind": "fn",
-          "line": 89,
-          "name": "reject"
-        },
-        {
-          "kind": "fn",
-          "line": 95,
-          "name": "set_height"
-        },
-        {
-          "kind": "fn",
-          "line": 102,
-          "name": "recognize_anchor"
-        },
-        {
-          "kind": "impl",
-          "line": 107,
-          "name": "CanonicalLedgerView"
-        },
-        {
-          "kind": "fn",
-          "line": 108,
-          "name": "finalized_sequence"
-        },
-        {
-          "kind": "fn",
-          "line": 114,
-          "name": "finalized_claim_digest"
-        },
-        {
-          "kind": "fn",
-          "line": 122,
-          "name": "rejected_claim"
-        },
-        {
-          "kind": "fn",
-          "line": 126,
-          "name": "current_height"
-        },
-        {
-          "kind": "fn",
-          "line": 130,
-          "name": "is_recognized_anchor"
-        }
-      ],
-      "title": "pub enum CanonicalRejection {"
-    },
-    {
-      "bytes": 3988,
-      "group": "crate:mini-settlement",
-      "headings": [],
-      "keywords": [
-        "ledger",
-        "reconcile",
-        "state",
-        "claim",
-        "signed",
-        "ever",
         "settlementstate",
-        "canonicalledgerview",
-        "real",
-        "channel",
-        "claim_v2",
+        "state",
+        "its",
+        "credit_permit",
         "error",
         "finality",
-        "watcher",
-        "offline",
-        "final",
-        "canonical",
-        "never",
-        "finalized",
-        "here",
-        "confidential",
-        "amounts",
+        "credit_journal",
+        "one",
+        "reconciliation",
+        "payment",
+        "claim",
+        "key",
+        "finalityview",
         "mini-settlement",
-        "credit_permit"
+        "settlement",
+        "roadmap",
+        "rule",
+        "invariants",
+        "shielded",
+        "there",
+        "transparent",
+        "d-0710",
+        "stable",
+        "payer"
       ],
-      "lines": 89,
+      "lines": 53,
       "path": "crates/mini-settlement/src/lib.rs",
-      "sha256": "1ad5d4d5a5e1edbbe118591b1a0aaaa8a9f219de657a31d422f9bd9604ce35e2",
+      "sha256": "208b447dadfdd1539b2086095c322516a1d9babe15513652d3054eeba74f4206",
       "symbols": [
         {
           "kind": "mod",
-          "line": 57,
-          "name": "claim"
-        },
-        {
-          "kind": "mod",
-          "line": 58,
-          "name": "claim_v2"
-        },
-        {
-          "kind": "mod",
-          "line": 59,
+          "line": 40,
           "name": "credit_permit"
         },
         {
           "kind": "mod",
-          "line": 60,
+          "line": 41,
           "name": "error"
         },
         {
           "kind": "mod",
-          "line": 61,
+          "line": 42,
           "name": "finality"
         },
         {
           "kind": "mod",
-          "line": 62,
-          "name": "ledger"
-        },
-        {
-          "kind": "mod",
-          "line": 63,
-          "name": "reconcile"
-        },
-        {
-          "kind": "mod",
-          "line": 64,
+          "line": 43,
           "name": "state"
         },
         {
           "kind": "mod",
-          "line": 65,
-          "name": "watcher"
-        },
-        {
-          "kind": "mod",
-          "line": 88,
+          "line": 52,
           "name": "credit_journal"
         }
       ],
-      "title": "mod claim;"
+      "title": "pub mod credit_permit;"
     },
     {
-      "bytes": 22132,
-      "group": "crate:mini-settlement",
-      "headings": [],
-      "keywords": [
-        "claim",
-        "settlementstate",
-        "never",
-        "ledger",
-        "canonical",
-        "localacceptancepolicy",
-        "payer",
-        "recipient",
-        "finalized",
-        "sequence",
-        "digest",
-        "finality",
-        "risk",
-        "finalized_sequence",
-        "reconcile",
-        "result",
-        "policy",
-        "u64",
-        "pendingcanonical",
-        "return",
-        "some",
-        "truth",
-        "local",
-        "may"
-      ],
-      "lines": 591,
-      "path": "crates/mini-settlement/src/reconcile.rs",
-      "sha256": "d5df22acf7b4157e8d916573542b92ac53d2077faaf867c2de206cb7414748b5",
-      "symbols": [
-        {
-          "kind": "struct",
-          "line": 23,
-          "name": "LocalAcceptancePolicy"
-        },
-        {
-          "kind": "impl",
-          "line": 34,
-          "name": "LocalAcceptancePolicy"
-        },
-        {
-          "kind": "fn",
-          "line": 37,
-          "name": "never_accept_early"
-        },
-        {
-          "kind": "fn",
-          "line": 55,
-          "name": "evaluate_local_acceptance"
-        },
-        {
-          "kind": "fn",
-          "line": 83,
-          "name": "reconcile"
-        },
-        {
-          "kind": "fn",
-          "line": 127,
-          "name": "evaluate_local_acceptance_v2"
-        },
-        {
-          "kind": "fn",
-          "line": 152,
-          "name": "reconcile_v2"
-        },
-        {
-          "kind": "mod",
-          "line": 193,
-          "name": "tests"
-        },
-        {
-          "kind": "fn",
-          "line": 201,
-          "name": "payer"
-        },
-        {
-          "kind": "fn",
-          "line": 205,
-          "name": "anchor"
-        },
-        {
-          "kind": "fn",
-          "line": 213,
-          "name": "a_claim_with_nothing_finalized_yet_is_pending"
-        },
-        {
-          "kind": "fn",
-          "line": 223,
-          "name": "a_canonical_rejection_is_terminal_and_wallet_visible"
-        },
-        {
-          "kind": "fn",
-          "line": 237,
-          "name": "a_claim_that_matches_what_the_ledger_finalized_is_finalized"
-        },
-        {
-          "kind": "fn",
-          "line": 252,
-          "name": "conflicting_claims_at_the_same_sequence_never_both_finalize"
-        },
-        {
-          "kind": "fn",
-          "line": 280,
-          "name": "a_claim_superseded_by_a_later_finalized_sequence_is_rejected_not_pending"
-        },
-        {
-          "kind": "fn",
-          "line": 297,
-          "name": "an_unresolved_claim_past_its_validity_window_expires"
-        },
-        {
-          "kind": "fn",
-          "line": 307,
-          "name": "a_finalized_claim_past_its_validity_window_still_reports_finalized"
-        },
-        {
-          "kind": "fn",
-          "line": 321,
-          "name": "local_acceptance_within_policy_threshold_is_accepted_but_never_reports_as_final"
-        },
-        {
-          "kind": "fn",
-          "line": 333,
-          "name": "local_acceptance_above_policy_threshold_requires_waiting"
-        },
-        {
-          "kind": "fn",
-          "line": 346,
-          "name": "never_accept_early_policy_never_returns_accepted_local"
-        },
-        {
-          "kind": "fn",
-          "line": 357,
-          "name": "local_acceptance_rejects_a_second_conflicting_claim_at_the_same_slot"
-        },
-        {
-          "kind": "fn",
-          "line": 372,
-          "name": "local_acceptance_rejects_a_forged_signature"
-        },
-        {
-          "kind": "fn",
-          "line": 386,
-          "name": "a_v2_claim_with_nothing_finalized_and_a_recognized_anchor_is_pending"
-        },
-        {
-          "kind": "fn",
-          "line": 408,
-          "name": "a_v2_claim_anchored_to_an_unrecognized_fork_is_rejected"
-        },
-        {
-          "kind": "fn",
-          "line": 431,
-          "name": "a_v2_claim_past_its_valid_through_height_expires"
-        },
-        {
-          "kind": "fn",
-          "line": 453,
-          "name": "a_v2_claim_exactly_at_its_valid_through_height_is_still_eligible"
-        },
-        {
-          "kind": "fn",
-          "line": 475,
-          "name": "a_v2_claim_that_matches_what_the_ledger_finalized_is_finalized_even_long_after_its_transport_window"
-        },
-        {
-          "kind": "fn",
-          "line": 502,
-          "name": "conflicting_v2_claims_at_the_same_sequence_never_both_finalize"
-        },
-        {
-          "kind": "fn",
-          "line": 544,
-          "name": "v2_local_acceptance_within_policy_threshold_is_accepted_but_never_reports_as_final"
-        },
-        {
-          "kind": "fn",
-          "line": 557,
-          "name": "v2_local_acceptance_rejects_a_second_conflicting_claim_at_the_same_slot"
-        }
-      ],
-      "title": "use crate::claim::{claim_digest, verify_claim_signature, PaymentClaim};"
-    },
-    {
-      "bytes": 5617,
+      "bytes": 6069,
       "group": "crate:mini-settlement",
       "headings": [],
       "keywords": [
         "settlementstate",
         "claim",
-        "finalized",
         "canonical",
-        "is_final",
+        "finalized",
         "walletlabel",
         "never",
         "pending",
         "state",
-        "assert",
+        "one",
+        "is_final",
+        "exact",
         "wallet",
-        "acceptedlocal",
         "ledger",
-        "payer",
-        "sequence",
-        "rejected",
-        "expired",
         "self",
+        "canonicalrejection",
+        "settlement",
         "vocabulary",
         "d-0045",
         "final",
         "inclusion",
         "accepted",
-        "exact"
+        "risk",
+        "finality",
+        "distinction"
       ],
-      "lines": 127,
+      "lines": 139,
       "path": "crates/mini-settlement/src/state.rs",
-      "sha256": "b567fbc8d26e58458df69fc91a5f6b769e9acd70de4699896169099e352866bb",
+      "sha256": "99497a21b53dc7468f1a31171625d0fa29525863ccfe4b89c38e4e28f3071440",
       "symbols": [
+        {
+          "kind": "const",
+          "line": 16,
+          "name": "MININET_NETWORK_ID"
+        },
         {
           "kind": "enum",
           "line": 21,
+          "name": "CanonicalRejection"
+        },
+        {
+          "kind": "enum",
+          "line": 33,
           "name": "SettlementState"
         },
         {
           "kind": "impl",
-          "line": 49,
+          "line": 61,
           "name": "SettlementState"
         },
         {
           "kind": "fn",
-          "line": 54,
+          "line": 66,
           "name": "is_final"
         },
         {
           "kind": "fn",
-          "line": 63,
+          "line": 75,
           "name": "wallet_label"
         },
         {
           "kind": "enum",
-          "line": 82,
+          "line": 94,
           "name": "WalletLabel"
         },
         {
           "kind": "mod",
-          "line": 98,
+          "line": 110,
           "name": "tests"
         },
         {
           "kind": "fn",
-          "line": 102,
+          "line": 114,
           "name": "only_finalized_is_final"
         },
         {
           "kind": "fn",
-          "line": 116,
+          "line": 128,
           "name": "accepted_local_is_never_the_finalized_wallet_label"
         }
       ],
-      "title": "pub enum SettlementState {"
-    },
-    {
-      "bytes": 4114,
-      "group": "crate:mini-settlement",
-      "headings": [],
-      "keywords": [
-        "payer",
-        "sequence",
-        "observe",
-        "inmemoryclaimwatcher",
-        "digest",
-        "different",
-        "self",
-        "assert",
-        "payer-a",
-        "new",
-        "seen",
-        "claimwatcher",
-        "first_seen",
-        "same",
-        "u64",
-        "recipient",
-        "reconcile",
-        "slot",
-        "watcher",
-        "canonical",
-        "claim",
-        "std",
-        "collections",
-        "entry"
-      ],
-      "lines": 101,
-      "path": "crates/mini-settlement/src/watcher.rs",
-      "sha256": "1760e85334d4de2fec9e2175757f8ae1650be852d4fce7bd1f3d4985af22c328",
-      "symbols": [
-        {
-          "kind": "trait",
-          "line": 24,
-          "name": "ClaimWatcher"
-        },
-        {
-          "kind": "fn",
-          "line": 26,
-          "name": "first_seen"
-        },
-        {
-          "kind": "fn",
-          "line": 33,
-          "name": "observe"
-        },
-        {
-          "kind": "struct",
-          "line": 41,
-          "name": "InMemoryClaimWatcher"
-        },
-        {
-          "kind": "impl",
-          "line": 45,
-          "name": "InMemoryClaimWatcher"
-        },
-        {
-          "kind": "fn",
-          "line": 47,
-          "name": "new"
-        },
-        {
-          "kind": "impl",
-          "line": 52,
-          "name": "ClaimWatcher"
-        },
-        {
-          "kind": "fn",
-          "line": 53,
-          "name": "first_seen"
-        },
-        {
-          "kind": "fn",
-          "line": 57,
-          "name": "observe"
-        },
-        {
-          "kind": "mod",
-          "line": 69,
-          "name": "tests"
-        },
-        {
-          "kind": "fn",
-          "line": 73,
-          "name": "the_first_claim_at_a_slot_is_always_consistent"
-        },
-        {
-          "kind": "fn",
-          "line": 80,
-          "name": "the_same_digest_observed_twice_stays_consistent"
-        },
-        {
-          "kind": "fn",
-          "line": 87,
-          "name": "a_different_digest_at_the_same_slot_is_flagged_inconsistent"
-        },
-        {
-          "kind": "fn",
-          "line": 94,
-          "name": "different_payers_or_different_sequences_never_conflict"
-        }
-      ],
-      "title": "use std::collections::HashMap;"
+      "title": "pub const MININET_NETWORK_ID: [u8; 32] = *b\"mininet-public-settlement-v1\\0\\0\\0\\0\";"
     },
     {
       "bytes": 9068,
@@ -105191,63 +104291,6 @@
           "kind": "fn",
           "line": 199,
           "name": "durable_sender_budget_survives_restart_and_refuses_tampering"
-        }
-      ],
-      "title": "use mini_crypto::SigningKey;"
-    },
-    {
-      "bytes": 5324,
-      "group": "crate:mini-settlement",
-      "headings": [],
-      "keywords": [
-        "payer",
-        "claim",
-        "ledger",
-        "unwrap",
-        "never",
-        "mini_settlement",
-        "settlementstate",
-        "two",
-        "merchant",
-        "policy",
-        "assert_eq",
-        "conflicting",
-        "claims",
-        "claim_to_merchant_a",
-        "new",
-        "own",
-        "merchants",
-        "canonical",
-        "both",
-        "evaluate_local_acceptance",
-        "reconcile",
-        "inmemoryclaimwatcher",
-        "localacceptancepolicy",
-        "sign_claim"
-      ],
-      "lines": 144,
-      "path": "crates/mini-settlement/tests/offline_outage_scenario.rs",
-      "sha256": "defbe54b73cdcd0f2f6d2181e62408a6d93ab4e4e8b05e10218ff268f6181c8b",
-      "symbols": [
-        {
-          "kind": "fn",
-          "line": 13,
-          "name": "payer"
-        },
-        {
-          "kind": "fn",
-          "line": 24,
-          "name": "a_double_spend_across_two_partitions_resolves_to_exactly_one_winner"
-        },
-        {
-          "kind": "fn",
-          "line": 96,
-          "name": "the_honest_path_reaches_finality_for_the_same_claim_that_was_locally_accepted"
-        },
-        {
-          "kind": "fn",
-          "line": 123,
-          "name": "high_value_claims_always_wait_for_canonical_finality"
         }
       ],
       "title": "use mini_crypto::SigningKey;"
@@ -136030,7 +135073,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1812345,
+      "bytes": 1817714,
       "group": "docs",
       "headings": [
         {
@@ -136445,8 +135488,8 @@
         "beta",
         "implementation",
         "android",
-        "slice",
         "direction",
+        "slice",
         "gate",
         "review",
         "audited",
@@ -136460,9 +135503,9 @@
         "design",
         "claim"
       ],
-      "lines": 27352,
+      "lines": 27374,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "16cade25c935f62b7be9eebdbc4014cc96272d6324ab79880ad79965a6702a0d",
+      "sha256": "c7f7432b7324e918058cbe91a9855fda3811d30156f6ae7673fb1006bcce4be4",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -137064,7 +136107,7 @@
       "title": "Start here \u2014 for a curious person"
     },
     {
-      "bytes": 21077,
+      "bytes": 23145,
       "group": "docs",
       "headings": [
         {
@@ -137181,7 +136224,7 @@
       ],
       "lines": 235,
       "path": "docs/INVARIANTS.md",
-      "sha256": "c2e75d68e61d27e4633cad4b45e84f187e286462894bacc5a374ed56919d9eb9",
+      "sha256": "1f6be45b23bca55a3fbf113fd78cc9e24afd60db0074f6b5189a2e03d8d59c9b",
       "symbols": [],
       "title": "Invariants \u2014 the engineer's primary checklist"
     },
@@ -137559,7 +136602,7 @@
       "title": "Mininet roadmap: from two-phone proof to self-governed network"
     },
     {
-      "bytes": 25707,
+      "bytes": 26246,
       "group": "docs",
       "headings": [
         {
@@ -137600,129 +136643,128 @@
         {
           "level": 3,
           "line": 92,
-          "text": "R3 \u2014 Retire the transparent payment path \u00b7 `ready`"
+          "text": "R3 \u2014 Retire the transparent payment path \u00b7 `done`"
         },
         {
           "level": 3,
-          "line": 119,
+          "line": 126,
           "text": "R4 \u2014 Fees, change, and multi-output claims \u00b7 `done`"
         },
         {
           "level": 3,
-          "line": 140,
+          "line": 147,
           "text": "R5 \u2014 Chain-backed private ledger view \u00b7 `done`"
         },
         {
           "level": 3,
-          "line": 158,
+          "line": 165,
           "text": "R6 \u2014 Amount disclosure for accounts that choose it \u00b7 `done`"
         },
         {
           "level": 3,
-          "line": 174,
+          "line": 181,
           "text": "R7 \u2014 Decoy weights fitted to real traffic \u00b7 `blocked`"
         },
         {
           "level": 1,
-          "line": 182,
+          "line": 189,
           "text": "Phase 3 \u2014 Make the network a network"
         },
         {
           "level": 3,
-          "line": 184,
+          "line": 191,
           "text": "R8 \u2014 Consensus production gaps \u00b7 `active`"
         },
         {
           "level": 3,
-          "line": 249,
+          "line": 256,
           "text": "R9 \u2014 KEL freshness and witnesses (M3) \u00b7 `active`"
         },
         {
           "level": 3,
-          "line": 317,
+          "line": 324,
           "text": "R10 \u2014 BLE and local-radio transport \u00b7 `outside`"
         },
         {
           "level": 3,
-          "line": 338,
+          "line": 345,
           "text": "R11 \u2014 A client application people can actually use \u00b7 `ready`"
         },
         {
           "level": 1,
-          "line": 347,
+          "line": 354,
           "text": "Phase 4 \u2014 The gates code cannot close"
         },
         {
           "level": 3,
-          "line": 354,
+          "line": 361,
           "text": "R12 \u2014 External cryptography audit \u00b7 `outside`"
         },
         {
           "level": 3,
-          "line": 365,
+          "line": 372,
           "text": "R13 \u2014 FROST DKG audit \u00b7 `outside`"
         },
         {
           "level": 3,
-          "line": 371,
+          "line": 378,
           "text": "R14 \u2014 Legal counsel review \u00b7 `outside`"
         },
         {
           "level": 3,
-          "line": 375,
+          "line": 382,
           "text": "R15 \u2014 Sybil resistance and personhood \u00b7 `outside`"
         },
         {
           "level": 3,
-          "line": 387,
+          "line": 394,
           "text": "R16 \u2014 Tokenomics validation \u00b7 `outside`"
         },
         {
           "level": 1,
-          "line": 395,
+          "line": 402,
           "text": "Phase 5 \u2014 Release engineering"
         },
         {
           "level": 3,
-          "line": 397,
+          "line": 404,
           "text": "R17 \u2014 Adversarial testing at real-world scale \u00b7 `blocked`"
         },
         {
           "level": 3,
-          "line": 404,
+          "line": 411,
           "text": "R18 \u2014 Genesis, validator set, and activation \u00b7 `blocked`"
         },
         {
           "level": 3,
-          "line": 411,
+          "line": 418,
           "text": "R19 \u2014 Release, install, and rollback on real targets \u00b7 `ready`"
         },
         {
           "level": 3,
-          "line": 419,
+          "line": 426,
           "text": "R20 \u2014 The honest launch statement \u00b7 `blocked`"
         },
         {
           "level": 2,
-          "line": 432,
+          "line": 439,
           "text": "What is deliberately *not* on this list"
         }
       ],
       "keywords": [
+        "done",
         "outside",
         "what",
-        "done",
         "real",
-        "closed",
         "row",
+        "closed",
         "release",
         "phase",
         "blocked",
         "green",
         "main",
-        "one",
         "every",
-        "ready",
+        "one",
         "actually",
         "audit",
         "run",
@@ -137731,12 +136773,13 @@
         "validator",
         "close",
         "roadmap",
+        "named",
         "pull",
         "again"
       ],
-      "lines": 444,
+      "lines": 451,
       "path": "docs/ROADMAP_TO_RELEASE.md",
-      "sha256": "5d56ad6c7e8a48dc156c66aab25fab5fdff73bb1ebdda29ca3250c6897f17af6",
+      "sha256": "b1ed6d34a228138a3653c1f9ef3fd16b06870d6079e256275ec1941997239971",
       "symbols": [],
       "title": "The road to release"
     },
@@ -137875,7 +136918,7 @@
       "title": "Mininet social network product contract"
     },
     {
-      "bytes": 247487,
+      "bytes": 248569,
       "group": "docs",
       "headings": [
         {
@@ -137900,207 +136943,207 @@
         },
         {
           "level": 2,
-          "line": 116,
+          "line": 126,
           "text": "Proposed offline credit and account primitives (D-0529)"
         },
         {
           "level": 2,
-          "line": 126,
+          "line": 136,
           "text": "PR #332 audit correction (2026-09-09)"
         },
         {
           "level": 2,
-          "line": 130,
+          "line": 140,
           "text": "The road to release (D-0453)"
         },
         {
           "level": 2,
-          "line": 143,
+          "line": 153,
           "text": "Top development priority (2026-07-18 founder direction)"
         },
         {
           "level": 2,
-          "line": 199,
+          "line": 209,
           "text": "1. Voice / value"
         },
         {
           "level": 2,
-          "line": 306,
+          "line": 316,
           "text": "2. Personhood"
         },
         {
           "level": 2,
-          "line": 398,
+          "line": 408,
           "text": "3. Identity & key custody"
         },
         {
           "level": 2,
-          "line": 650,
+          "line": 660,
           "text": "4. Money & finality"
         },
         {
           "level": 2,
-          "line": 1184,
+          "line": 1195,
           "text": "5. Updates & forks"
         },
         {
           "level": 2,
-          "line": 1233,
+          "line": 1244,
           "text": "6. Privacy"
         },
         {
           "level": 2,
-          "line": 1466,
+          "line": 1477,
           "text": "7. Storage"
         },
         {
           "level": 2,
-          "line": 1693,
+          "line": 1704,
           "text": "8. Networking"
         },
         {
           "level": 2,
-          "line": 1818,
+          "line": 1829,
           "text": "9. AI & audit gates"
         },
         {
           "level": 2,
-          "line": 1848,
+          "line": 1859,
           "text": "10. Self-hosted forge spine (D-0066, tracking issue #102)"
         },
         {
           "level": 2,
-          "line": 2233,
+          "line": 2244,
           "text": "11. Discovery / search"
         },
         {
           "level": 2,
-          "line": 2790,
+          "line": 2801,
           "text": "Client coverage"
         },
         {
           "level": 2,
-          "line": 2930,
+          "line": 2941,
           "text": "12. Edge / provider layer (Founder Directive 18, D-0352)"
         },
         {
           "level": 2,
-          "line": 3010,
+          "line": 3021,
           "text": "13. Airdrop eligibility (D-0354)"
         },
         {
           "level": 2,
-          "line": 3110,
+          "line": 3121,
           "text": "Where to look for more detail"
         },
         {
           "level": 2,
-          "line": 3127,
+          "line": 3138,
           "text": "Privacy transport runtime convergence \u2014 D-0377 and proposed D-0438"
         },
         {
           "level": 2,
-          "line": 3163,
+          "line": 3174,
           "text": "Node deployment \u2014 Mininet Node Appliance (D-0446)"
         },
         {
           "level": 2,
-          "line": 3244,
+          "line": 3255,
           "text": "Day-0 release code hardening \u2014 D-0442/D-0443 proposal"
         },
         {
           "level": 2,
-          "line": 3280,
+          "line": 3291,
           "text": "Connected desktop beta \u2014 2026-09-15 (D-0523)"
         },
         {
           "level": 2,
-          "line": 3300,
+          "line": 3311,
           "text": "Service tickets and the seedable Library \u2014 2026-09-15 (D-0524)"
         },
         {
           "level": 2,
-          "line": 3311,
+          "line": 3322,
           "text": "Shorts, Watch and in-app playback \u2014 2026-09-15 (D-0525)"
         },
         {
           "level": 2,
-          "line": 3318,
+          "line": 3329,
           "text": "Limits closed \u2014 2026-09-15 (D-0526)"
         },
         {
           "level": 2,
-          "line": 3327,
+          "line": 3338,
           "text": "Search my peers \u2014 2026-09-15 (D-0527, D-0528)"
         },
         {
           "level": 2,
-          "line": 3335,
+          "line": 3346,
           "text": "Abuse handling: `mini-safety` \u2014 2026-09-21 (D-0533, issue #76)"
         },
         {
           "level": 3,
-          "line": 3354,
+          "line": 3365,
           "text": "Owner-controlled seed runtime (draft branch)"
         },
         {
           "level": 3,
-          "line": 3400,
+          "line": 3414,
           "text": "Resident desktop reviewed local edits (draft)"
         },
         {
           "level": 3,
-          "line": 3424,
+          "line": 3438,
           "text": "Native source snapshot review (draft)"
         },
         {
           "level": 2,
-          "line": 3447,
+          "line": 3461,
           "text": "Proposed integrated runtime delivery slice"
         },
         {
           "level": 3,
-          "line": 3465,
+          "line": 3479,
           "text": "`mini-anon` Tor provider (D-0568)"
         },
         {
           "level": 3,
-          "line": 3477,
+          "line": 3491,
           "text": "`mini-anon` local browser adapter (D-0569)"
         },
         {
           "level": 3,
-          "line": 3488,
+          "line": 3502,
           "text": "`mini-anon` node wiring (D-0570)"
         },
         {
           "level": 3,
-          "line": 3507,
+          "line": 3521,
           "text": "Beta-only diagnostics (D-0579)"
         },
         {
           "level": 3,
-          "line": 3511,
+          "line": 3525,
           "text": "Beta identity-root standing: vouch store, `mini vouch`, real vote standing (D-0640)"
         },
         {
           "level": 3,
-          "line": 3515,
+          "line": 3529,
           "text": "`mini-anon-node` on the system Tor \u2014 Tails / Linux beta kit (D-0578)"
         },
         {
           "level": 3,
-          "line": 3519,
+          "line": 3533,
           "text": "`mini-anon` beta operations (D-0571; PR #448, merged)"
         },
         {
           "level": 2,
-          "line": 3597,
+          "line": 3611,
           "text": "Anonymous transport for the `mini` CLI (D-0700)"
         },
         {
           "level": 2,
-          "line": 3611,
+          "line": 3625,
           "text": "Anonymous encrypted swarm, first slice (D-0720)"
         }
       ],
@@ -138130,9 +137173,9 @@
         "audit",
         "release"
       ],
-      "lines": 3625,
+      "lines": 3639,
       "path": "docs/STATUS.md",
-      "sha256": "79b480ab666da1e418e6fc7063398b99fd2d17e3457103c9ce71fd1bd3afc1f7",
+      "sha256": "f6e3e1534c679d80d9a3eafa3292e22b70d71ec03d70a9be210ef1fc838ecf2f",
       "symbols": [],
       "title": "Implementation status"
     },
@@ -148236,7 +147279,7 @@
       "title": "Resident AI"
     },
     {
-      "bytes": 16894,
+      "bytes": 18644,
       "group": "docs",
       "headings": [
         {
@@ -148246,48 +147289,53 @@
         },
         {
           "level": 2,
-          "line": 12,
+          "line": 13,
           "text": "1. What \"the transparent path\" is"
         },
         {
           "level": 2,
-          "line": 26,
+          "line": 27,
           "text": "2. Survey: every use, by crate"
         },
         {
           "level": 2,
-          "line": 55,
+          "line": 56,
           "text": "3. Verification that no real value exists"
         },
         {
           "level": 2,
-          "line": 73,
+          "line": 74,
           "text": "4. Issuance: how value enters a shielded-only ledger"
         },
         {
           "level": 2,
-          "line": 117,
+          "line": 118,
           "text": "5. Frozen-invariant equivalence (stop condition 1)"
         },
         {
           "level": 2,
-          "line": 145,
+          "line": 146,
           "text": "6. Voice/value wall (stop condition 2)"
         },
         {
           "level": 2,
-          "line": 176,
+          "line": 177,
           "text": "7. Migration design, crate by crate"
         },
         {
           "level": 2,
-          "line": 216,
+          "line": 220,
           "text": "8. What remains transparent, and why"
         },
         {
           "level": 2,
-          "line": 228,
+          "line": 232,
           "text": "9. Honest limits"
+        },
+        {
+          "level": 2,
+          "line": 240,
+          "text": "10. Mutation evidence (final tree, run during D-0714)"
         }
       ],
       "keywords": [
@@ -148296,12 +147344,12 @@
         "paymentclaim",
         "path",
         "payer",
+        "what",
         "survey",
         "value",
         "ledger",
         "payee",
         "sequence",
-        "doc",
         "list",
         "canonicalledgerview",
         "claims",
@@ -148309,16 +147357,16 @@
         "mini-bounty",
         "design",
         "roadmap",
-        "what",
+        "d-0710",
         "every",
         "real",
         "stop",
         "condition",
         "migration"
       ],
-      "lines": 235,
+      "lines": 255,
       "path": "docs/design/retire-transparent-payment.md",
-      "sha256": "358e24d24230c5f723a8ad7e2c42004ff4968f90fb48846f92ee0b4e94cdf6b9",
+      "sha256": "f67af090231f8d614d0e41369c00c274aa94bba5b9503a47dca0bccf2edd8c73",
       "symbols": [],
       "title": "Retiring the transparent payment path (roadmap R3, D-0710)"
     },

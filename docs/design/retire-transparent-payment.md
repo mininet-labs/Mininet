@@ -1,8 +1,9 @@
 # Retiring the transparent payment path (roadmap R3, D-0710)
 
-Status: survey and migration design. This document changes no code. It exists
-so the migration can be done crate by crate against a written inventory rather
-than discovered mid-refactor, and so each stop condition is judged on evidence.
+Status: **implemented** (D-0710 final, D-0711..D-0714). This began as the survey
+and migration design written before any code changed, so the migration could be
+done crate by crate against a written inventory and each stop condition judged
+on evidence; sections 7 and 8 below now record what was actually done.
 
 Founder direction (2026-12-09, given in chat; task authorization, not protocol
 authority): delete the transparent path outright, with no deprecation period,
@@ -195,10 +196,13 @@ Planned order is leaves first, root last, so every PR is green on its own and
    `PaymentAdmissionPool`, and `impl CanonicalLedgerView for LedgerState` from
    `mini-execution`; bump snapshot and body-hash domains. Update
    `mini-consensus` wire, tests and fixtures, and `mini-chain-node` (`claim_view`
-   becomes a key-image lookup; the devnet funds a shielded genesis).
-4. **CLI and diagnostics.** `mini seed fetch --payment-claim` pays with a V3
-   claim file verified by spawning `mini-v3-wallet`; the provider's own wallet
-   recognises the payment and reports the amount. `mini-selftest` replaces the
+   became a key-image lookup; the devnet funds a shielded genesis). As built, the
+   follower verifies through a spawned `mini-claim-verify` process, because a node that
+   links neither value nor bridge crates has no other way to check a spend (D-0713).
+4. **CLI and diagnostics.** (Implemented.) `mini seed fetch --payment-claim` pays
+   with a V3 claim file verified by spawning `mini-v3-wallet claim inspect`; the
+   provider's own wallet recognises the payment and reports the amount, and replay
+   protection reserves key images. `mini-selftest` replaces the
    two settlement checks with a delegated value-layer check (the value layer
    already runs in `mini-value-selftest`), and the coverage rows are updated.
 5. **Root.** Delete `PaymentClaim`, `PaymentClaimV2`, `ChainAnchorV2`, their
@@ -232,3 +236,19 @@ implementation of it is still gated behind the external audit (R12, #72, #93).
 Deleting the transparent path removes a code path; it does not make the private
 path audited, and it does not make the chain a deployed network. Real value
 remains NO-GO.
+
+## 10. Mutation evidence (final tree, run during D-0714)
+
+Each enforcement was deliberately broken, the named crates' tests run with
+`--no-fail-fast`, and the source restored. Every row failed as listed; a
+citation that has not been seen failing is not evidence.
+
+| Row | Break | Tests that failed |
+|---|---|---|
+| M3 | first-wins removed in `apply_nullifiers` | 7: `a_claim_that_overlaps_on_one_input_takes_none_of_them`, `a_qc_cannot_be_reused_for_different_body_bytes_...`, `a_shielded_double_spend_resolves_to_exactly_one_winner_through_real_blocks`, `a_verified_conflicting_group_cannot_steal_a_finalized_key_image`, `the_finalized_map_is_the_one_the_shielded_side_expects`, `the_first_claim_to_take_a_key_image_keeps_it_permanently`, `the_same_holds_when_the_collision_arrives_in_a_later_block` |
+| M1 | all-or-nothing relaxed to any | 4: the overlap, double-spend, finalized-map and later-block tests |
+| M2 | QC gate removed in `LedgerChain` | 2: `an_unfinalized_shielded_block_is_never_applied`, `a_mint_cannot_bypass_finality_either` |
+| M3 | shared rule ignores a conflict | 8 across `mini-settlement`, `mini-private-payment`, `mini-engagement` |
+| M2 | shared rule treats pending as final | 15 across the same crates |
+| M1 | shared rule turns partial finalization into money | 2: `a_view_that_finalized_only_some_inputs_is_an_error_not_money`, `partial_multi_input_finality_is_an_error_not_money` |
+
