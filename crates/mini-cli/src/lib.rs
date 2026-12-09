@@ -83,6 +83,30 @@ mod windows;
 mod witness;
 
 pub use cli::run;
+
+/// Beta builds only: if the tester set `MININET_BETA_DIAGNOSTICS_DIR`, record
+/// coarse local events there (D-0579, D-0700): connection route and outcome
+/// class, and storage-guard levels. A production build does not even read the
+/// variable, and nothing is ever sent anywhere.
+#[cfg(feature = "beta-diagnostics")]
+pub fn install_beta_diagnostics() {
+    let Some(dir) = std::env::var_os("MININET_BETA_DIAGNOSTICS_DIR") else {
+        return;
+    };
+    match mini_diag::open_dir(std::path::Path::new(&dir)) {
+        Ok(diag) => {
+            mini_diag::install(diag);
+            eprintln!(
+                "mini: BETA diagnostics ON: coarse events are stored locally and never sent."
+            );
+        }
+        Err(_) => eprintln!("mini: beta diagnostics directory unusable; continuing without"),
+    }
+}
+
+/// Production build: diagnostics are not compiled in and nothing is read.
+#[cfg(not(feature = "beta-diagnostics"))]
+pub fn install_beta_diagnostics() {}
 pub use error::{CliError, Result};
 
 /// Render a failed command as the same single-line JSON envelope shape

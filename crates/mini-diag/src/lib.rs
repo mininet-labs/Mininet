@@ -103,6 +103,7 @@ pub enum StopReason {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Subsystem {
     Anon,
+    Cli,
 }
 
 /// A coarse error class. Never the error's text.
@@ -143,6 +144,36 @@ pub enum WalletOp {
     Grant,
     Approval,
     Transfer,
+}
+
+/// Which route an outbound `mini` connection took. Coarse on purpose: never the
+/// proxy address, the target, or the peer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SyncRoute {
+    /// An ordinary direct connection.
+    Direct,
+    /// Through the owner's loopback SOCKS5 proxy (anonymous mode).
+    ViaProxy,
+}
+
+/// How an outbound connection attempt ended. Never the error's text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConnectOutcome {
+    Connected,
+    /// The peer or the proxy refused it.
+    Refused,
+    /// It did not complete in time.
+    Timeout,
+    /// Anything else.
+    Failed,
+}
+
+/// The storage guard's coarse level: no byte counts, no paths.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StorageLevel {
+    Ok,
+    Low,
+    Critical,
 }
 
 /// Everything that can be recorded. Closed on purpose: adding a variant is a
@@ -186,6 +217,17 @@ pub enum Event {
     WalletCommit {
         op: WalletOp,
         ok: bool,
+    },
+    /// An outbound `mini` connection attempt (sync, remote, seed, search,
+    /// witness, build): the route and how it ended, never who or where.
+    SyncConnect {
+        route: SyncRoute,
+        outcome: ConnectOutcome,
+    },
+    /// The storage guard's level before and after its housekeeping pass.
+    StorageGuard {
+        before: StorageLevel,
+        after: StorageLevel,
     },
 }
 
@@ -277,11 +319,41 @@ impl fmt::Display for Event {
                 },
                 u8::from(*ok)
             ),
+            Event::SyncConnect { route, outcome } => write!(
+                f,
+                "sync_connect route={} outcome={}",
+                match route {
+                    SyncRoute::Direct => "direct",
+                    SyncRoute::ViaProxy => "via_proxy",
+                },
+                match outcome {
+                    ConnectOutcome::Connected => "connected",
+                    ConnectOutcome::Refused => "refused",
+                    ConnectOutcome::Timeout => "timeout",
+                    ConnectOutcome::Failed => "failed",
+                }
+            ),
+            Event::StorageGuard { before, after } => {
+                fn level(l: &StorageLevel) -> &'static str {
+                    match l {
+                        StorageLevel::Ok => "ok",
+                        StorageLevel::Low => "low",
+                        StorageLevel::Critical => "critical",
+                    }
+                }
+                write!(
+                    f,
+                    "storage_guard before={} after={}",
+                    level(before),
+                    level(after)
+                )
+            }
             Event::Error { subsystem, class } => write!(
                 f,
                 "error subsystem={} class={}",
                 match subsystem {
                     Subsystem::Anon => "anon",
+                    Subsystem::Cli => "cli",
                 },
                 match class {
                     ErrorClass::Io => "io",
@@ -398,6 +470,21 @@ mod tests {
         ] {
             for ok in [false, true] {
                 v.push(Event::WalletCommit { op, ok });
+            }
+        }
+        for route in [SyncRoute::Direct, SyncRoute::ViaProxy] {
+            for outcome in [
+                ConnectOutcome::Connected,
+                ConnectOutcome::Refused,
+                ConnectOutcome::Timeout,
+                ConnectOutcome::Failed,
+            ] {
+                v.push(Event::SyncConnect { route, outcome });
+            }
+        }
+        for before in [StorageLevel::Ok, StorageLevel::Low, StorageLevel::Critical] {
+            for after in [StorageLevel::Ok, StorageLevel::Low, StorageLevel::Critical] {
+                v.push(Event::StorageGuard { before, after });
             }
         }
         for c in [

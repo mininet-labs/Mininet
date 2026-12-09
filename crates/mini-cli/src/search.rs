@@ -47,7 +47,7 @@
 use std::collections::HashMap;
 use std::fs;
 use std::io::Read;
-use std::net::{SocketAddr, TcpStream};
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -762,8 +762,8 @@ fn ask_peer(
             .map_err(|e| e.to_string())?;
         TcpBearer::from_stream(stream).map_err(|e| e.to_string())?
     } else if let Ok(sock) = addr.parse::<SocketAddr>() {
-        let stream =
-            TcpStream::connect_timeout(&sock, PEER_CONNECT_TIMEOUT).map_err(|e| e.to_string())?;
+        let stream = crate::transport::direct_connect(&sock, PEER_CONNECT_TIMEOUT)
+            .map_err(|e| e.to_string())?;
         stream
             .set_read_timeout(Some(PEER_IO_TIMEOUT))
             .map_err(|e| e.to_string())?;

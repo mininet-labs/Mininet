@@ -2887,6 +2887,7 @@ dependencies = [
  "mini-beta-grants",
  "mini-build-runner-wasmtime",
  "mini-crypto",
+ "mini-diag",
  "mini-durable",
  "mini-forge",
  "mini-installer",

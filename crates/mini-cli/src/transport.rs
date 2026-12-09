@@ -23,6 +23,8 @@ use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::RwLock;
 use std::time::Duration;
 
+use mini_diag::{ConnectOutcome, Event, SyncRoute};
+
 use crate::error::{CliError, Result};
 
 /// Environment variable naming the loopback SOCKS5 proxy (same meaning as
@@ -136,13 +138,58 @@ pub fn anon_dial(target: &str) -> Result<Option<TcpStream>> {
         return Ok(None);
     };
     let (host, port) = split_target(target)?;
-    mini_anon::dial_host_via_socks(proxy, &host, port, dial_timeout())
-        .map(Some)
-        .map_err(|e| {
-            CliError::Sync(format!(
-                "anonymous dial through the SOCKS proxy failed: {e}"
-            ))
-        })
+    let dialed = mini_anon::dial_host_via_socks(proxy, &host, port, dial_timeout());
+    let outcome = match &dialed {
+        Ok(_) => ConnectOutcome::Connected,
+        Err(mini_anon::AnonError::Proxy(_)) => ConnectOutcome::Refused,
+        Err(mini_anon::AnonError::Expired) => ConnectOutcome::Timeout,
+        Err(e) => classify_text(&e.to_string()),
+    };
+    mini_diag::record(Event::SyncConnect {
+        route: SyncRoute::ViaProxy,
+        outcome,
+    });
+    dialed.map(Some).map_err(|e| {
+        CliError::Sync(format!(
+            "anonymous dial through the SOCKS proxy failed: {e}"
+        ))
+    })
+}
+
+/// Coarse class of an error, from its text. The text itself is never kept.
+fn classify_text(text: &str) -> ConnectOutcome {
+    let t = text.to_ascii_lowercase();
+    if t.contains("refused") {
+        ConnectOutcome::Refused
+    } else if t.contains("timed out")
+        || t.contains("timeout")
+        || t.contains("temporarily unavailable")
+    {
+        ConnectOutcome::Timeout
+    } else {
+        ConnectOutcome::Failed
+    }
+}
+
+/// Record the outcome of a **direct** connection attempt (beta diagnostics
+/// only; a no-op in a production build) and pass the result through unchanged.
+pub fn observe_direct<T, E: std::fmt::Display>(
+    result: std::result::Result<T, E>,
+) -> std::result::Result<T, E> {
+    let outcome = match &result {
+        Ok(_) => ConnectOutcome::Connected,
+        Err(e) => classify_text(&e.to_string()),
+    };
+    mini_diag::record(Event::SyncConnect {
+        route: SyncRoute::Direct,
+        outcome,
+    });
+    result
+}
+
+/// `TcpStream::connect_timeout` for a direct dial, recording the outcome class.
+pub fn direct_connect(addr: &SocketAddr, timeout: Duration) -> std::io::Result<TcpStream> {
+    observe_direct(TcpStream::connect_timeout(addr, timeout))
 }
 
 /// `TcpListener::bind`, except that in anonymous mode only a loopback address
@@ -174,6 +221,7 @@ mod tests {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let dial = ["connect", "_timeout("].concat();
         let bearer = ["TcpBearer::", "connect("].concat();
+        let direct = ["direct_", "connect("].concat();
         let mut checked = 0;
         let mut stack = vec![dir];
         while let Some(d) = stack.pop() {
@@ -188,7 +236,7 @@ mod tests {
                     continue;
                 }
                 let text = std::fs::read_to_string(&path).unwrap();
-                if text.contains(&dial) || text.contains(&bearer) {
+                if text.contains(&dial) || text.contains(&bearer) || text.contains(&direct) {
                     checked += 1;
                     assert!(
                         text.contains("transport::anon_dial("),

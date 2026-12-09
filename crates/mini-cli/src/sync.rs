@@ -198,14 +198,14 @@ fn open_bearer(addr: &str) -> Result<TcpBearer> {
         return TcpBearer::from_stream(stream).map_err(|e| CliError::Sync(e.to_string()));
     }
     if let Ok(address) = addr.parse::<std::net::SocketAddr>() {
-        let stream =
-            std::net::TcpStream::connect_timeout(&address, std::time::Duration::from_secs(10))
-                .map_err(sync_err)?;
+        let stream = crate::transport::direct_connect(&address, std::time::Duration::from_secs(10))
+            .map_err(sync_err)?;
         stream.set_read_timeout(Some(timeouts)).map_err(sync_err)?;
         stream.set_write_timeout(Some(timeouts)).map_err(sync_err)?;
         TcpBearer::from_stream(stream).map_err(|e| CliError::Sync(e.to_string()))
     } else {
-        TcpBearer::connect(addr).map_err(|e| CliError::Sync(e.to_string()))
+        crate::transport::observe_direct(TcpBearer::connect(addr))
+            .map_err(|e| CliError::Sync(e.to_string()))
     }
 }
 
@@ -538,7 +538,7 @@ pub fn connect_authenticated_report(
             let address: std::net::SocketAddr = addr.parse().map_err(|_| {
                 CliError::Usage("authenticated sync requires numeric IP:port".into())
             })?;
-            std::net::TcpStream::connect_timeout(&address, std::time::Duration::from_secs(10))
+            crate::transport::direct_connect(&address, std::time::Duration::from_secs(10))
                 .map_err(|e| CliError::Sync(e.to_string()))?
         }
     };

@@ -738,8 +738,11 @@ fn connect_until(home: &Path, address: &str, peer: &Did, deadline: Instant) -> R
             let address = address
                 .parse()
                 .map_err(|_| err("numeric IP:port required"))?;
-            TcpStream::connect_timeout(&address, remaining(deadline)?.min(Duration::from_secs(10)))
-                .map_err(err)?
+            crate::transport::direct_connect(
+                &address,
+                remaining(deadline)?.min(Duration::from_secs(10)),
+            )
+            .map_err(err)?
         }
     };
     stream

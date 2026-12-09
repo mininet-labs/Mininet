@@ -770,7 +770,7 @@ fn dial(addr: &str) -> Result<EncryptedLink<TcpBearer>> {
                 .map_err(|e| CliError::Sync(format!("{addr}: {e}")))?
                 .next()
                 .ok_or_else(|| CliError::Sync(format!("{addr}: no address")))?;
-            TcpStream::connect_timeout(&target, Duration::from_secs(10))
+            crate::transport::direct_connect(&target, Duration::from_secs(10))
                 .map_err(|e| CliError::Sync(format!("connect {addr}: {e}")))?
         }
     };
