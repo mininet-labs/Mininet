@@ -153,7 +153,7 @@ fn connection_classes_are_recorded_and_nothing_identifying_is() {
             .unwrap();
         stored.push_str(&text);
     }
-    for secret in [
+    let forbidden = [
         "secret-home-dir",
         "examplepeer",
         "onion",
@@ -164,8 +164,14 @@ fn connection_classes_are_recorded_and_nothing_identifying_is() {
         &direct_target.port().to_string(),
         &closed.port().to_string(),
         tmp.path().to_str().unwrap(),
-    ] {
-        assert!(!stored.contains(secret), "{secret} leaked:\n{stored}");
+    ];
+    // The failure message names only the position of the forbidden string, never
+    // the string or the stored text, so a failing run does not echo them.
+    for (index, secret) in forbidden.iter().enumerate() {
+        assert!(
+            !stored.contains(*secret),
+            "forbidden string #{index} leaked into the diagnostics store"
+        );
     }
     // Only the closed vocabulary: lowercase words, digits, '_', '=', ' ', and the
     // header comment lines.
@@ -177,7 +183,8 @@ fn connection_classes_are_recorded_and_nothing_identifying_is() {
             line.bytes().all(|b| b.is_ascii_lowercase()
                 || b.is_ascii_digit()
                 || matches!(b, b'_' | b'=' | b' ')),
-            "{line}"
+            "a stored line is outside the closed vocabulary (length {})",
+            line.len()
         );
     }
 }
