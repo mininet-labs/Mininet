@@ -688,6 +688,24 @@ given time.
   on who has been proven faulty is a governance question; and re-admission
   is undecided. 13 tests, most of them about accusations that must fail.
 
+- **shipped (D-0730)** — `mini-consensus::mesh` wires D-0207/D-0460/D-0462/D-0463
+  into an **opt-in, identity-gated dynamic mesh** (`TcpMesh::establish` is
+  unchanged). Links are admitted only after the frozen anonymous handshake
+  plus the validator attestation for a pinned validator, and fail closed
+  otherwise; topology comes from a bootstrap list, announced addresses and
+  in-band PEX with a lower-id-dials rule and bounded tables, dials,
+  handshakes and per-prefix load; `NodeRunner` does bounded, verified,
+  fail-closed catch-up before any round; detected equivocation becomes a
+  verified, deduplicated, gossiped `EquivocationProof`. **Nothing excludes a
+  validator by default**: `RecordOnly` is the default policy and adopting an
+  exclusion is a governance matter (recommendation in D-0730). Tested over
+  real loopback TCP, including refused non-validator, replayed, impersonating
+  and wrong-network dialers, PEX poisoning, fabricated evidence and
+  catch-up from a bad-QC peer. Honest limits: unaudited, loopback only,
+  pinned static validator set, no retransmission, startup-only catch-up
+  served from bounded in-memory history, coarse prefix cap, a Byzantine
+  validator can still misdirect hints. R8 stays `active`.
+
 - **shipped (D-0463)** — `mini-consensus` gains a **validator-authenticated
   bearer handshake**, closing R8's last remaining named gap.
   `validator_channel::ValidatorHandshakeAttestation` lets a validator device
@@ -3636,3 +3654,19 @@ whole-payload digest, and only then writes the output. Tested with the real bina
 and misbehaving hosts only. **Not anonymity:** nothing ran over real Tor, peers are given by hand (no discovery),
 hosts are not authenticated, sizes and timing are visible, and nothing is audited. Not built: repair, incentives,
 `mini-seed`/`mini-store` integration, resumable fetch.
+
+## R9 close-out: assurance gate and false-attestation consequence (D-0740)
+
+`did-mini::AssurancePolicy` is an opt-in, fail-closed gate over `KelAssurance`; `mini-forge`'s
+`verify_governed_release_gated`/`verify_release_artifact_gated` apply it to counting a release attester (the level
+comes from the attester's own signed KEL and the verifier's own pins, duplicity and false-attestation state; a caller
+can only present witness evidence, never a level). Refused attesters come back with typed reasons. The default is no
+gate, existing callers are byte-for-byte unchanged, and the 2-attestation and timelock floors still run first.
+`FalseAttestationProof` (controller's signed unavailability attestation plus that witness's own receipt inside the
+claimed window, after a 1-epoch skew margin) verifies offline, is recorded in a bounded, deduplicated
+`FalseAttestationRegistry`, caps the identity's assurance at `Direct`, and refuses that controller's dead-witness
+recovery: loss of assurance only, no stake or payment. `mini kel gate` and `mini witness false-attestation
+verify|record|status` expose both (real-binary, one-process-per-command tests). **Awaiting Founder confirmation:**
+every policy default, listed as D-0740 items 1-11. **Not built:** exposure on `mini release verify`/`mini
+installer`, rebuttal or expiry, proof gossip carrier, persistence in `mini-witness-service`; a compromised witness or
+a leaked retired key can frame a controller; unaudited.

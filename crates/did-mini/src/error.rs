@@ -188,6 +188,32 @@ pub enum IdentityError {
     /// two rival policy-changing successors by asking each old witness
     /// separately, one certificate per rival.
     ConflictingPolicyTransitionCertification,
+    /// A false-attestation proof's witness receipt does not fall strictly
+    /// inside the claimed unreachability window once the clock-skew margin
+    /// is removed from both ends (R9, D-0740) -- so it does not contradict
+    /// the claim, and no proof exists.
+    ReceiptNotInsideClaimedWindow {
+        receipt_epoch: u64,
+        first_unreachable_epoch: u64,
+        last_attempt_epoch: u64,
+        margin_epochs: u64,
+    },
+    /// A false-attestation proof is structurally unsound: the attestation
+    /// is not tied to a real witness-set-changing rotation of the same
+    /// controller KEL, or the receipt names an event that is not in it.
+    FalseAttestationProofMalformed(&'static str),
+    /// The caller asked for a clock-skew margin below the protocol floor.
+    FalseAttestationSkewMarginBelowFloor { floor: u64, got: u64 },
+    /// `DuplicityDetected` was named as a required assurance level (D-0740).
+    UnrequirableAssuranceLevel,
+    /// A dead-witness recovery was refused because the registry holds a
+    /// valid false-attestation proof against that controller (D-0740).
+    DeadWitnessRecoveryRefusedProvenFalse,
+    /// The false-attestation registry is at its bound (D-0740).
+    FalseAttestationRegistryFull,
+    /// The proof relies on a witness this verifier holds an equivocation
+    /// proof against; its receipt cannot ground a consequence (D-0740).
+    FalseAttestationWitnessDistrusted,
 }
 
 impl fmt::Display for IdentityError {
@@ -346,6 +372,36 @@ impl fmt::Display for IdentityError {
             IdentityError::InsufficientUnavailabilityEvidence { needed, got } => write!(
                 f,
                 "not enough distinct old witnesses attested unreachable: needed {needed}, got {got}"
+            ),
+            IdentityError::ReceiptNotInsideClaimedWindow {
+                receipt_epoch,
+                first_unreachable_epoch,
+                last_attempt_epoch,
+                margin_epochs,
+            } => write!(
+                f,
+                "receipt epoch {receipt_epoch} is not inside the claimed window [{first_unreachable_epoch}, {last_attempt_epoch}] after a {margin_epochs}-epoch skew margin"
+            ),
+            IdentityError::FalseAttestationProofMalformed(why) => {
+                write!(f, "false-attestation proof malformed: {why}")
+            }
+            IdentityError::UnrequirableAssuranceLevel => {
+                write!(f, "DuplicityDetected is not a requirable assurance level")
+            }
+            IdentityError::FalseAttestationSkewMarginBelowFloor { floor, got } => write!(
+                f,
+                "false-attestation skew margin {got} is below the protocol floor {floor}"
+            ),
+            IdentityError::DeadWitnessRecoveryRefusedProvenFalse => write!(
+                f,
+                "dead-witness recovery refused: a valid false-attestation proof exists against this controller"
+            ),
+            IdentityError::FalseAttestationRegistryFull => {
+                write!(f, "false-attestation registry is full")
+            }
+            IdentityError::FalseAttestationWitnessDistrusted => write!(
+                f,
+                "false-attestation proof relies on a witness with a recorded equivocation proof"
             ),
             IdentityError::ConflictingPolicyTransitionCertification => write!(
                 f,
