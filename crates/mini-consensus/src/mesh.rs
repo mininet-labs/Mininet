@@ -1813,7 +1813,8 @@ pub struct NodeRunner {
     /// ours, with that height: the evidence that this node is behind.
     ahead: HashMap<String, (Did, u64)>,
     /// One in-flight mid-run re-sync request: the peer and when it was sent.
-    resync: Option<(Did, Instant)>,
+    resync: Option<(Did, Instant, u64)>,
+    resync_failures: HashMap<String, u32>,
     resync_bad: HashSet<String>,
     resync_attempts: u32,
     next_resync_at: Option<Instant>,
@@ -1841,6 +1842,7 @@ impl NodeRunner {
             outcome: None,
             ahead: HashMap::new(),
             resync: None,
+            resync_failures: HashMap::new(),
             resync_bad: HashSet::new(),
             resync_attempts: 0,
             next_resync_at: None,
@@ -2044,8 +2046,14 @@ impl NodeRunner {
     ) {
         let height = node.current_height();
         self.ahead.retain(|_, (_, seen)| *seen > height);
-        if let Some((_, sent)) = &self.resync {
+        if let Some((root, sent, _)) = &self.resync {
             if sent.elapsed() > startup.request_timeout {
+                // An unresponsive source is deprioritised so the next attempt
+                // rotates to another peer that has the blocks.
+                *self
+                    .resync_failures
+                    .entry(root.scid().to_string())
+                    .or_insert(0) += 1;
                 self.resync = None;
                 self.next_resync_at = Some(Instant::now() + RESYNC_COOLDOWN);
             }
@@ -2060,7 +2068,10 @@ impl NodeRunner {
             .ahead
             .iter()
             .filter(|(scid, _)| !self.resync_bad.contains(*scid))
-            .max_by_key(|(_, (_, seen))| *seen)
+            .max_by_key(|(scid, (_, seen))| {
+                let failures = self.resync_failures.get(*scid).copied().unwrap_or(0);
+                (std::cmp::Reverse(failures), *seen)
+            })
             .map(|(_, (root, _))| root.clone());
         let Some(root) = target else {
             return;
@@ -2072,7 +2083,12 @@ impl NodeRunner {
         self.resync_attempts += 1;
         self.next_resync_at = Some(Instant::now() + RESYNC_COOLDOWN);
         if mesh.send_sync_request(&root, request) {
-            self.resync = Some((root, Instant::now()));
+            self.resync = Some((root, Instant::now(), request.from_height));
+        } else {
+            *self
+                .resync_failures
+                .entry(root.scid().to_string())
+                .or_insert(0) += 1;
         }
     }
 
@@ -2087,10 +2103,11 @@ impl NodeRunner {
         let expected = self
             .resync
             .as_ref()
-            .is_some_and(|(root, _)| root.scid() == from.scid());
+            .is_some_and(|(root, _, _)| root.scid() == from.scid());
         if !expected {
             return; // unsolicited: ignored
         }
+        let requested_from = self.resync.as_ref().map_or(0, |(_, _, h)| *h);
         self.resync = None;
         match node.apply_state_sync(response) {
             Ok(emits) => {
@@ -2099,7 +2116,14 @@ impl NodeRunner {
                 self.next_resync_at = Some(Instant::now() + RESYNC_COOLDOWN);
             }
             Err(_) => {
-                self.resync_bad.insert(from.scid().to_string());
+                if node.finalized_height() != requested_from {
+                    // Live consensus finalized blocks while this request was
+                    // in flight: an honest answer can now overlap the local
+                    // chain. That is a race, not evidence against the peer.
+                    self.next_resync_at = Some(Instant::now() + RESYNC_COOLDOWN);
+                } else {
+                    self.resync_bad.insert(from.scid().to_string());
+                }
             }
         }
     }

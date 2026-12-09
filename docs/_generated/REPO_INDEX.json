@@ -45478,7 +45478,7 @@
       "title": "mod catchup;"
     },
     {
-      "bytes": 116280,
+      "bytes": 117502,
       "group": "crate:mini-consensus",
       "headings": [],
       "keywords": [
@@ -45507,9 +45507,9 @@
         "catch-up",
         "address"
       ],
-      "lines": 3035,
+      "lines": 3059,
       "path": "crates/mini-consensus/src/mesh.rs",
-      "sha256": "36cfc7419cfbd03e6875d14b1a9acc3af47ed3aade5dd186f7e726a06dfd8479",
+      "sha256": "1e8eeacd43d32206fd63819cf16c589cc51fbefb0130015428af01d352d85485",
       "symbols": [
         {
           "kind": "struct",
@@ -46048,297 +46048,297 @@
         },
         {
           "kind": "const",
-          "line": 1824,
+          "line": 1825,
           "name": "RESYNC_COOLDOWN"
         },
         {
           "kind": "impl",
-          "line": 1826,
+          "line": 1827,
           "name": "Default"
         },
         {
           "kind": "fn",
-          "line": 1827,
+          "line": 1828,
           "name": "default"
         },
         {
           "kind": "impl",
-          "line": 1832,
+          "line": 1833,
           "name": "NodeRunner"
         },
         {
           "kind": "fn",
-          "line": 1833,
+          "line": 1834,
           "name": "new"
         },
         {
           "kind": "fn",
-          "line": 1851,
+          "line": 1853,
           "name": "catch_up_outcome"
         },
         {
           "kind": "fn",
-          "line": 1858,
+          "line": 1860,
           "name": "stage"
         },
         {
           "kind": "fn",
-          "line": 1872,
+          "line": 1874,
           "name": "catch_up"
         },
         {
           "kind": "fn",
-          "line": 2013,
+          "line": 2015,
           "name": "note_ahead"
         },
         {
           "kind": "fn",
-          "line": 2039,
+          "line": 2041,
           "name": "drive_resync"
         },
         {
           "kind": "fn",
-          "line": 2080,
+          "line": 2096,
           "name": "on_resync_response"
         },
         {
           "kind": "fn",
-          "line": 2117,
+          "line": 2141,
           "name": "run"
         },
         {
           "kind": "fn",
-          "line": 2176,
+          "line": 2200,
           "name": "process_message"
         },
         {
           "kind": "fn",
-          "line": 2191,
+          "line": 2215,
           "name": "handle_emits"
         },
         {
           "kind": "fn",
-          "line": 2218,
+          "line": 2242,
           "name": "run_node"
         },
         {
           "kind": "mod",
-          "line": 2229,
+          "line": 2253,
           "name": "tests"
         },
         {
           "kind": "const",
-          "line": 2240,
+          "line": 2264,
           "name": "NET"
         },
         {
           "kind": "struct",
-          "line": 2243,
+          "line": 2267,
           "name": "Directory"
         },
         {
           "kind": "impl",
-          "line": 2244,
+          "line": 2268,
           "name": "ValidatorOracle"
         },
         {
           "kind": "fn",
-          "line": 2245,
+          "line": 2269,
           "name": "kel"
         },
         {
           "kind": "fn",
-          "line": 2250,
+          "line": 2274,
           "name": "seed"
         },
         {
           "kind": "fn",
-          "line": 2254,
+          "line": 2278,
           "name": "keys"
         },
         {
           "kind": "fn",
-          "line": 2267,
+          "line": 2291,
           "name": "device"
         },
         {
           "kind": "struct",
-          "line": 2274,
+          "line": 2298,
           "name": "Fx"
         },
         {
           "kind": "fn",
-          "line": 2281,
+          "line": 2305,
           "name": "fx"
         },
         {
           "kind": "fn",
-          "line": 2300,
+          "line": 2324,
           "name": "limits"
         },
         {
           "kind": "fn",
-          "line": 2311,
+          "line": 2335,
           "name": "mesh"
         },
         {
           "kind": "fn",
-          "line": 2333,
+          "line": 2357,
           "name": "pump"
         },
         {
           "kind": "fn",
-          "line": 2347,
+          "line": 2371,
           "name": "linked_pair"
         },
         {
           "kind": "fn",
-          "line": 2357,
+          "line": 2381,
           "name": "configuration_is_validated_fail_closed"
         },
         {
           "kind": "fn",
-          "line": 2391,
+          "line": 2415,
           "name": "attack_victim"
         },
         {
           "kind": "fn",
-          "line": 2406,
+          "line": 2430,
           "name": "raw_link"
         },
         {
           "kind": "fn",
-          "line": 2411,
+          "line": 2435,
           "name": "admission_for"
         },
         {
           "kind": "fn",
-          "line": 2428,
+          "line": 2452,
           "name": "send_attestation"
         },
         {
           "kind": "fn",
-          "line": 2439,
+          "line": 2463,
           "name": "a_non_validator_dialer_is_refused"
         },
         {
           "kind": "fn",
-          "line": 2461,
+          "line": 2485,
           "name": "an_attestation_for_another_channel_is_refused"
         },
         {
           "kind": "fn",
-          "line": 2476,
+          "line": 2500,
           "name": "a_replayed_attestation_from_an_earlier_channel_is_refused"
         },
         {
           "kind": "fn",
-          "line": 2500,
+          "line": 2524,
           "name": "a_validator_impersonating_another_validator_is_refused"
         },
         {
           "kind": "fn",
-          "line": 2520,
+          "line": 2544,
           "name": "a_missing_attestation_and_a_wrong_network_are_refused"
         },
         {
           "kind": "fn",
-          "line": 2543,
+          "line": 2567,
           "name": "a_genuine_validator_is_admitted_and_a_duplicate_link_is_resolved"
         },
         {
           "kind": "fn",
-          "line": 2551,
+          "line": 2575,
           "name": "pex_poisoning_is_bounded_and_unroutable_addresses_are_dropped"
         },
         {
           "kind": "fn",
-          "line": 2619,
+          "line": 2643,
           "name": "an_announce_for_a_third_party_address_is_rejected"
         },
         {
           "kind": "fn",
-          "line": 2632,
+          "line": 2656,
           "name": "equivocation"
         },
         {
           "kind": "fn",
-          "line": 2641,
+          "line": 2665,
           "name": "triangle"
         },
         {
           "kind": "fn",
-          "line": 2652,
+          "line": 2676,
           "name": "valid_evidence_is_verified_recorded_relayed_and_deduplicated"
         },
         {
           "kind": "fn",
-          "line": 2672,
+          "line": 2696,
           "name": "fabricated_evidence_is_rejected_not_recorded_not_relayed"
         },
         {
           "kind": "struct",
-          "line": 2711,
+          "line": 2735,
           "name": "Suppress"
         },
         {
           "kind": "impl",
-          "line": 2712,
+          "line": 2736,
           "name": "ExclusionPolicy"
         },
         {
           "kind": "fn",
-          "line": 2713,
+          "line": 2737,
           "name": "decide"
         },
         {
           "kind": "fn",
-          "line": 2719,
+          "line": 2743,
           "name": "a_caller_policy_may_suppress_local_votes_but_never_changes_the_set"
         },
         {
           "kind": "fn",
-          "line": 2748,
+          "line": 2772,
           "name": "a_sync_page_is_a_contiguous_prefix_bounded_by_bytes"
         },
         {
           "kind": "fn",
-          "line": 2761,
+          "line": 2785,
           "name": "mesh_on"
         },
         {
           "kind": "fn",
-          "line": 2790,
+          "line": 2814,
           "name": "mutually_bootstrapped_validators_do_not_redial_forever"
         },
         {
           "kind": "fn",
-          "line": 2824,
+          "line": 2848,
           "name": "a_prefix_saturated_candidate_does_not_block_other_candidates"
         },
         {
           "kind": "fn",
-          "line": 2866,
+          "line": 2890,
           "name": "stalled_inbound_handshakes_cannot_starve_outbound_dials"
         },
         {
           "kind": "fn",
-          "line": 2914,
+          "line": 2938,
           "name": "prefix_keys_carry_the_whole_ipv6_32_and_ipv4_16_prefix"
         },
         {
           "kind": "fn",
-          "line": 2929,
+          "line": 2953,
           "name": "repeating_known_hints_does_not_exhaust_the_source_quota"
         },
         {
           "kind": "fn",
-          "line": 2967,
+          "line": 2991,
           "name": "pex_is_not_marked_outstanding_when_the_queue_drops_it_and_expires_when_unanswered"
         },
         {
           "kind": "fn",
-          "line": 3019,
+          "line": 3043,
           "name": "sync_budgets_throttle_sustained_work_and_recover_over_time"
         }
       ],
