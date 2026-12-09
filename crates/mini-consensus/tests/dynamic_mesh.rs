@@ -140,7 +140,7 @@ impl Fixture {
             device: device_copy(seed(i)),
             validators: self.validators.clone(),
             oracle: self.oracle.clone(),
-            body_source: Box::new(|_| SettlementBlockBody::new(Vec::new())),
+            body_source: Box::new(|_| SettlementBlockBody::new()),
         })
     }
 }
