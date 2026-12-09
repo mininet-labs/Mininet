@@ -617,8 +617,8 @@ given time.
   identity recoverable — PQ recovery Class C (an identity with no
   pre-break anchor cannot be distinguished from an attacker) remains
   exactly as unsolved as before.
-- **not started** — device hierarchy beyond current single-tier
-  delegation ([#14](../../issues/14)), on-chain pre-rotation anchoring
+- **shipped (PR #360, closes #14)** — a tiered device-hierarchy policy layer over
+  `did-mini` delegation. **Still not started:** on-chain pre-rotation anchoring
   (needs the chain).
 - **shipped (D-0485)** — 9 signature-bearing wire codecs across
   `mini-chain`, `mini-consensus`, `mini-objects`, `mini-bridge`,
@@ -1213,7 +1213,9 @@ given time.
   non-Unix hosts can now build and test the rest of the workspace.
 - **partial** — `mini-bootstrap` (genesis/capsule protocol logic) is
   shipped, and now proven live over real TCP (D-0062, closes #23, see §8);
-  real BLE/Wi-Fi radio adapters remain not started (need phone hardware).
+  the Rust-side BLE bearer, its UniFFI radio callback and BLE multi-hop mesh relay
+  have shipped (PRs #259, #260, #333); evidence on physical devices and real
+  Wi-Fi radio adapters remain not done (need phone hardware).
 - **not started** — the emergency-update-path question
   ([#53](../../issues/53)) and fork-legitimacy criteria (F1,
   `docs/INVARIANTS.md` §5) beyond the frozen statement of the requirement
@@ -2832,7 +2834,7 @@ the top development priority.
   is right to), bit-reproducible compiler output for the binaries inside the
   container (SPEC-11), a per-machine install, installer localization,
   and wiring `mini-update`'s adoption/provenance gates to this install path.
-- **not started** — mobile and browser clients.
+- **partial** — an Android shell exists (`app/android`, loads `mini-ffi`, builds in CI) but is not verified on physical devices; the only browser surface is the local `mini-anon` loopback adapter. There is no general browser client.
 
 See `docs/PLATFORM_PRODUCT_ARCHITECTURE.md` for the unified product shell,
 backend composition, maturity matrix, and implementation order.
@@ -3121,15 +3123,15 @@ dishonest `treasury_balance_micro` input.
   signed network-bound discovery, validity-window replay retention, local
   prefix-diverse dial planning, real three-hop destination-encrypted onion
   forwarding, and a runtime-fail-closed Mixed/Burst gate.
-- **implemented in draft PR #296** — `AuthenticatedConnection<B>` fuses one
+- **shipped in PR #296 (merged)** — `AuthenticatedConnection<B>` fuses one
   bearer, exact CH1 channel, and peer verified on that channel. The TCP path
   performs signed-advertisement dial, responder-first proof, exact
   advertisement/session binding, and transactional freshness/replay commit.
-- **implemented in draft PR #296** — bounded local retry discards every failed
+- **shipped in PR #296 (merged)** — bounded local retry discards every failed
   attempt whole; bridge-created channels enter the same authentication seam
   through the existing `mini-bridge` boundary; verified onion route assembly
   rejects visible endpoint/routing-key/root/device reuse across roles.
-- **implemented in draft PR #296** — optional named F6 search uses the distinct
+- **shipped in PR #296 (merged)** — optional named F6 search uses the distinct
   `SearchQuery` purpose, derives a provider pseudonym from the verified advertised
   endpoint, keeps it stable across channels so F3 tie-breaks remain deterministic,
   and seals the authenticated merge input behind private fields. Anonymous search
@@ -3437,7 +3439,7 @@ CLI and unit checks cover end-to-end handoff, stale metadata/governance, untrust
 head provenance and missing-store refusal. No hardware or production claim.
 ## Proposed integrated runtime delivery slice
 
-Draft PR #379 extends the existing application core with a bounded durable
+PR #379 (merged) extends the existing application core with a bounded durable
 public-post outbox, persistent peer authorization, authenticated exact-object
 delivery, verified-storage acknowledgments, retry/cancellation state and idle
 service scheduling. Networking stays default off and requires an unlocked
@@ -3507,7 +3509,7 @@ claimed; unaudited.
 
 `mini-anon-node --external-tor --tor-control-port N` uses a Tor the system already runs instead of spawning a pinned one: it waits for the SOCKS port, optionally for Tor's own `PROGRESS=100`, and asks the control port for one ephemeral, non-detached v3 onion service (`DiscardPK`), through a typed, loopback-only control client that sends only four fixed request kinds. The node stops itself if the control connection dies and closes it on every exit path. `tools/linux/build-anon-beta-bundle.sh` packages the node, the offline owner tool, a launcher and a runbook (`docs/guides/tails-beta-testing.md`) with a SHA-256 manifest. The bundle also ships `egress_check.py`, a point-in-time `/proc` check that a process holds only loopback sockets (listeners, connections and UDP); it is not a packet capture. **Tested** with a fake control port and SOCKS listener; **not run** against a real Tails or Tor, the onion address is ephemeral per run (readers need the new locator), key files are plaintext seeds, the bundle is unsigned, `mininet-desktop` and `mini` do not use `mini-anon`, and no anonymity claim is made.
 
-### `mini-anon` beta operations (D-0571; draft PR #448)
+### `mini-anon` beta operations (D-0571; PR #448, merged)
 
 An opt-in `--inbox DIR` allows the running reader to import bounded, strictly
 verified `.contact` locator files and `.retirement` proof bundles through the
