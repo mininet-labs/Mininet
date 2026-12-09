@@ -2,13 +2,6 @@
  "schema": 1,
  "approvals": [
   {
-   "id": "D-0019",
-   "approved_by": "Founder",
-   "approved_at": "2026-12-09",
-   "recorded_in": "D-0771",
-   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
-  },
-  {
    "id": "D-0101",
    "approved_by": "Founder",
    "approved_at": "2026-12-09",
@@ -31,13 +24,6 @@
   },
   {
    "id": "D-0377",
-   "approved_by": "Founder",
-   "approved_at": "2026-12-09",
-   "recorded_in": "D-0771",
-   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
-  },
-  {
-   "id": "D-0407",
    "approved_by": "Founder",
    "approved_at": "2026-12-09",
    "recorded_in": "D-0771",
@@ -156,13 +142,6 @@
    "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
   },
   {
-   "id": "D-0427",
-   "approved_by": "Founder",
-   "approved_at": "2026-12-09",
-   "recorded_in": "D-0771",
-   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
-  },
-  {
    "id": "D-0428",
    "approved_by": "Founder",
    "approved_at": "2026-12-09",
@@ -212,13 +191,6 @@
    "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
   },
   {
-   "id": "D-0442",
-   "approved_by": "Founder",
-   "approved_at": "2026-12-09",
-   "recorded_in": "D-0771",
-   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
-  },
-  {
    "id": "D-0443",
    "approved_by": "Founder",
    "approved_at": "2026-12-09",
@@ -234,13 +206,6 @@
   },
   {
    "id": "D-0445",
-   "approved_by": "Founder",
-   "approved_at": "2026-12-09",
-   "recorded_in": "D-0771",
-   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
-  },
-  {
-   "id": "D-0447",
    "approved_by": "Founder",
    "approved_at": "2026-12-09",
    "recorded_in": "D-0771",
@@ -605,13 +570,6 @@
   },
   {
    "id": "D-0499",
-   "approved_by": "Founder",
-   "approved_at": "2026-12-09",
-   "recorded_in": "D-0771",
-   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
-  },
-  {
-   "id": "D-0502",
    "approved_by": "Founder",
    "approved_at": "2026-12-09",
    "recorded_in": "D-0771",

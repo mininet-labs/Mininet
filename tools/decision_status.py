@@ -46,6 +46,49 @@ def entries(text: str) -> dict[str, str]:
     return {m.group(1): heading_status(m.group(2)) for m in HEADING.finditer(text)}
 
 
+# `**Supersedes:** D-0019 (...)` / `**Supersedes / superseded by:** supersedes D-0019`.
+# Conservative on purpose: only ids named right after a supersede/replace/reject
+# verb in a Supersedes line count, so "supersedes nothing" and "builds on D-0100"
+# never mark anything.
+_SUPERSEDES_LINE = re.compile(r"\*\*Supersedes[^*\n]*\*\*:?([^\n]*)", re.IGNORECASE)
+_VERB_IDS = re.compile(
+    r"(?:supersedes|supersede|supersedes\s+and\s+rejects|replaces|rejects)\s+"
+    r"((?:D-\d{4}(?:\s*(?:,|/|and|&)\s*)?)+)",
+    re.IGNORECASE,
+)
+# `**Supersedes:** D-0019 (...)` — the label itself is the verb.
+_LABEL_IDS = re.compile(
+    r"\*\*Supersedes:\*\*\s*((?:D-\d{4}(?:\s*(?:,|/|and|&)\s*)?)+)", re.IGNORECASE
+)
+_ID = re.compile(r"D-\d{4}")
+
+
+def supersessions(text: str) -> dict[str, int]:
+    """Decision id -> the lowest decision number that explicitly supersedes it."""
+    found: dict[str, int] = {}
+    matches = list(HEADING.finditer(text))
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        body = text[match.start() : end]
+        me = match.group(1)
+        mine = int(me[2:])
+        for line in _SUPERSEDES_LINE.finditer(body):
+            lead = line.group(0)
+            # The line may continue on the next physical line of the entry.
+            tail = body[line.end() : line.end() + 160].split("\n\n")[0]
+            segment = re.sub(r"\s+", " ", lead + " " + tail)
+            claimed = list(_VERB_IDS.finditer(segment)) + list(_LABEL_IDS.finditer(lead))
+            for verb in claimed:
+                # "does not supersede D-0040" names an id without superseding it.
+                before = segment[max(0, verb.start() - 24) : verb.start()].lower()
+                if re.search(r"(?:\bnot|\bnever|\bno|n't)\s*$", before):
+                    continue
+                for did in _ID.findall(verb.group(1)):
+                    if did != me and (did not in found or mine < found[did]):
+                        found[did] = mine
+    return found
+
+
 def is_proposed(status: str) -> bool:
     low = status.lower()
     if "proposed" not in low:
@@ -67,6 +110,7 @@ def validate(root: Path, text: str, canonical_record: dict | None = None) -> lis
     if record.get("schema") != SCHEMA:
         errors.append(f"{APPROVALS}: schema must be {SCHEMA}")
     known = entries(text)
+    superseded = supersessions(text)
     seen: set[str] = set()
     for item in record.get("approvals", []):
         did = item.get("id", "")
@@ -81,6 +125,14 @@ def validate(root: Path, text: str, canonical_record: dict | None = None) -> lis
         recorded_in = item.get("recorded_in", "")
         if recorded_in not in known:
             errors.append(f"{APPROVALS}: {did} cites {recorded_in!r}, which is not a log entry")
+        elif did in superseded and superseded[did] <= int(recorded_in[2:]):
+            # Superseded by an entry no later than the approval itself, so the
+            # approval would revive a decision the log had already replaced. A
+            # supersession written after the approval is a legitimate later change.
+            errors.append(
+                f"{APPROVALS}: {did} was already superseded by D-{superseded[did]:04d}"
+                f" when it was approved in {recorded_in}"
+            )
         if item.get("approved_by") != "Founder":
             errors.append(f"{APPROVALS}: {did} approved_by must be 'Founder'")
         try:
@@ -88,6 +140,8 @@ def validate(root: Path, text: str, canonical_record: dict | None = None) -> lis
         except ValueError:
             errors.append(f"{APPROVALS}: {did} approved_at is not an ISO date")
     if canonical_record is not None:
+        # Compared whether or not the file exists in the candidate: deleting the
+        # file must not make every earlier approval disappear.
         kept = {a.get("id"): a for a in record.get("approvals", [])}
         for old in canonical_record.get("approvals", []):
             if kept.get(old.get("id")) != old:
@@ -96,11 +150,18 @@ def validate(root: Path, text: str, canonical_record: dict | None = None) -> lis
 
 
 def effective(text: str, record: dict) -> dict[str, str]:
-    approved = {a["id"] for a in record.get("approvals", [])}
-    return {
-        did: ("Approved (Founder, recorded)" if did in approved else status or "(no status)")
-        for did, status in entries(text).items()
-    }
+    approved = {a["id"]: a for a in record.get("approvals", [])}
+    superseded = supersessions(text)
+    out: dict[str, str] = {}
+    for did, status in entries(text).items():
+        if did in superseded and (did not in approved or
+                                  superseded[did] <= int(approved[did]["recorded_in"][2:])):
+            out[did] = f"Superseded by D-{superseded[did]:04d} (heading says: {status or 'none'})"
+        elif did in approved:
+            out[did] = "Approved (Founder, recorded)"
+        else:
+            out[did] = status or "(no status)"
+    return out
 
 
 def cmd_list(root: Path, only_proposed: bool) -> int:
@@ -125,8 +186,13 @@ def cmd_approve(root: Path, ids: list[str], all_proposed: bool, recorded_in: str
     record = load(root)
     have = {a["id"] for a in record["approvals"]}
     targets = list(ids)
+    superseded = supersessions(text)
     if all_proposed:
-        targets += [d for d, s in base.items() if is_proposed(s)]
+        targets += [d for d, st in base.items() if is_proposed(st) and d not in superseded]
+    skipped = sorted(d for d in set(targets) if d in superseded)
+    targets = [d for d in targets if d not in superseded]
+    for did in skipped:
+        print(f"skipped {did}: superseded by D-{superseded[did]:04d}", file=sys.stderr)
     added = 0
     for did in sorted(set(targets)):
         if did in have:

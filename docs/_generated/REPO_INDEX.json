@@ -1,8 +1,8 @@
 {
   "counts": {
     "crates": 108,
-    "files": 1525,
-    "headings": 4718,
+    "files": 1526,
+    "headings": 4728,
     "rust_symbols": 19542
   },
   "crates": {
@@ -138169,7 +138169,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1867429,
+      "bytes": 1868155,
       "group": "docs",
       "headings": [
         {
@@ -138601,7 +138601,7 @@
       ],
       "lines": 27578,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "caf4bc11ac8ee004bff55e37e05e9f27c6f779da9f46f63ec52a0053462ea1b1",
+      "sha256": "5b05ed3e19e08a3d49739cac2012eea251f0840ffd88db73b889777a0321c7e4",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -145077,7 +145077,7 @@
       "title": "Team leaders and architects welcome pack"
     },
     {
-      "bytes": 19341,
+      "bytes": 18171,
       "group": "docs",
       "headings": [],
       "keywords": [
@@ -145095,20 +145095,20 @@
         "json",
         "schema",
         "approvals",
-        "d-0019",
         "d-0101",
         "d-0207",
         "d-0373",
         "d-0377",
-        "d-0407",
         "d-0408",
         "d-0409",
         "d-0413",
-        "d-0414"
+        "d-0414",
+        "d-0415",
+        "d-0416"
       ],
-      "lines": 699,
+      "lines": 657,
       "path": "docs/decision-approvals.json",
-      "sha256": "df19ddbb7862470438b0794fe640f6e7d0f4a632aa77c56e18e7a5d4ca438417",
+      "sha256": "9cbd3cea584a1954b52f36638d4611506f40110b1bbe65867518ca152c475310",
       "symbols": [],
       "title": "{"
     },
@@ -172097,7 +172097,7 @@
       "title": "\"\"\"Validate Beta interchange JSON before constructing a signed Rust object."
     },
     {
-      "bytes": 12816,
+      "bytes": 13015,
       "group": "tools",
       "headings": [
         {
@@ -172137,9 +172137,9 @@
         "root",
         "errors"
       ],
-      "lines": 310,
+      "lines": 316,
       "path": "tools/check_decisions.py",
-      "sha256": "42b87127427576a3f02fe970d067f6e13b854b4b6185a376610472beb24ddbcb",
+      "sha256": "ed7c6ffbdd722f5bd88db1471fb34b89866cf29c77d605c0b5715874182e443a",
       "symbols": [],
       "title": "`### D-0123 \u2014 Title  \u00b7  *Status*`"
     },
@@ -172448,40 +172448,66 @@
       "title": "One-line, faithful distillations of each directive's own text below \u2014"
     },
     {
-      "bytes": 7313,
+      "bytes": 10705,
       "group": "tools",
-      "headings": [],
+      "headings": [
+        {
+          "level": 1,
+          "line": 49,
+          "text": "`**Supersedes:** D-0019 (...)` / `**Supersedes / superseded by:** supersedes D-0019`."
+        },
+        {
+          "level": 1,
+          "line": 50,
+          "text": "Conservative on purpose: only ids named right after a supersede/replace/reject"
+        },
+        {
+          "level": 1,
+          "line": 51,
+          "text": "verb in a Supersedes line count, so \"supersedes nothing\" and \"builds on D-0100\""
+        },
+        {
+          "level": 1,
+          "line": 52,
+          "text": "never mark anything."
+        },
+        {
+          "level": 1,
+          "line": 59,
+          "text": "`**Supersedes:** D-0019 (...)` \u2014 the label itself is the verb."
+        }
+      ],
       "keywords": [
-        "did",
-        "approvals",
+        "supersedes",
         "str",
         "text",
-        "get",
-        "record",
-        "errors",
-        "status",
-        "path",
-        "return",
-        "root",
-        "def",
-        "append",
-        "entries",
+        "did",
+        "approvals",
+        "verb",
+        "line",
         "heading",
-        "founder",
+        "path",
+        "d-0019",
+        "status",
+        "record",
+        "list",
         "import",
         "schema",
-        "recorded_in",
-        "entry",
-        "approved",
-        "effective",
-        "old",
-        "list"
+        "return",
+        "def",
+        "never",
+        "decision",
+        "compile",
+        "dict",
+        "group",
+        "finditer",
+        "found"
       ],
-      "lines": 185,
+      "lines": 251,
       "path": "tools/decision_status.py",
-      "sha256": "477c59b285c578e3ebe9aa649064d9e0e92445fe0612a78ccbdf497b21e63137",
+      "sha256": "dfd5d15405fa141a8fa7c7c7dc60b97ba5a0fe2ae314ef9dfe77922ab438dade",
       "symbols": [],
-      "title": "\"\"\"Effective status of decision-log entries, with an append-only approvals record."
+      "title": "`**Supersedes:** D-0019 (...)` / `**Supersedes / superseded by:** supersedes D-0019`."
     },
     {
       "bytes": 7654,
@@ -173308,6 +173334,68 @@
       "sha256": "f2f8ae3642ac7de37de20771a16516b2cd056be0ab1f24e965684a4eadaec7ad",
       "symbols": [],
       "title": "R1 \u2014 First thing \u00b7 `active`"
+    },
+    {
+      "bytes": 4413,
+      "group": "tools",
+      "headings": [
+        {
+          "level": 3,
+          "line": 16,
+          "text": "D-0001 \u2014 Old idea  \u00b7  *Proposed*"
+        },
+        {
+          "level": 3,
+          "line": 20,
+          "text": "D-0002 \u2014 Replacement  \u00b7  *Accepted*"
+        },
+        {
+          "level": 3,
+          "line": 24,
+          "text": "D-0003 \u2014 Live proposal  \u00b7  *Proposed*"
+        },
+        {
+          "level": 3,
+          "line": 28,
+          "text": "D-0004 \u2014 Another live one  \u00b7  *Proposed (founder veto open)*"
+        },
+        {
+          "level": 3,
+          "line": 32,
+          "text": "D-0005 \u2014 Approval record  \u00b7  *Accepted*"
+        }
+      ],
+      "keywords": [
+        "root",
+        "self",
+        "approval",
+        "none",
+        "log",
+        "d-0004",
+        "tmp",
+        "path",
+        "def",
+        "d-0003",
+        "approvals",
+        "errors",
+        "d-0001",
+        "import",
+        "write",
+        "proposed",
+        "tempfile",
+        "supersedes",
+        "assertequal",
+        "validate",
+        "accepted",
+        "superseded",
+        "unittest",
+        "temporarydirectory"
+      ],
+      "lines": 121,
+      "path": "tools/test_decision_status.py",
+      "sha256": "7d408e0b855df4b29d0372fe9a41b8ec2ad7189983d84b932aa407d1b3a88766",
+      "symbols": [],
+      "title": "D-0001 \u2014 Old idea  \u00b7  *Proposed*"
     },
     {
       "bytes": 6436,

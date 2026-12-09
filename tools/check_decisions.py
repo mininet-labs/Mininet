@@ -225,8 +225,6 @@ def check_approvals(root: Path, canonical: str | None, text: str, errors: list[s
     """The Founder-approvals record (tools/decision_status.py) must stay sound
     and append-only. Old log headings are never edited; approvals live in
     docs/decision-approvals.json instead, so this file may only grow."""
-    if not (root / "docs/decision-approvals.json").is_file():
-        return
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import decision_status  # noqa: PLC0415
 
@@ -235,6 +233,14 @@ def check_approvals(root: Path, canonical: str | None, text: str, errors: list[s
         old = read_canonical(root, canonical, Path("docs/decision-approvals.json"))
         if old:
             prior = json.loads(old)
+    present = (root / "docs/decision-approvals.json").is_file()
+    if not present and prior is None:
+        return
+    if not present:
+        errors.append(
+            "docs/decision-approvals.json was deleted; recorded approvals are append-only"
+        )
+        return
     errors.extend(decision_status.validate(root, text, prior))
 
 
