@@ -1609,6 +1609,33 @@ pub struct StartupSync {
     pub request_timeout: Duration,
     /// Overall bound for the whole phase.
     pub overall_timeout: Duration,
+    /// Let catch-up finish **degraded** when at least one peer has served
+    /// verified data but fewer than the required distinct roots could confirm
+    /// freshness (for example only one validator is reachable). This is safe:
+    /// every block is verified against the pinned validator set, so a lying
+    /// peer can make a node *stale* but never *wrong*, and a stale node
+    /// repairs itself during [`NodeRunner::run`] by re-syncing as soon as it
+    /// sees an authenticated validator at a higher height. The outcome is
+    /// reported by [`NodeRunner::catch_up_outcome`], never hidden. `false`
+    /// keeps the strict behaviour: no round starts without full confirmation.
+    pub allow_degraded: bool,
+    /// How long catch-up waits for full confirmation before it may finish
+    /// degraded. Ignored when `allow_degraded` is false.
+    pub degraded_after: Duration,
+}
+
+/// How a startup catch-up ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CatchUpOutcome {
+    /// Enough distinct roots confirmed there was nothing further.
+    Confirmed { confirmations: usize },
+    /// Finished with verified data from at least one peer but fewer than the
+    /// required distinct confirmations (see [`StartupSync::allow_degraded`]).
+    /// The node will re-sync mid-run if it observes a higher height.
+    Degraded {
+        confirmations: usize,
+        required: usize,
+    },
 }
 
 impl StartupSync {
@@ -1632,6 +1659,8 @@ impl Default for StartupSync {
             followup_interval: Duration::from_millis(60),
             request_timeout: Duration::from_secs(2),
             overall_timeout: Duration::from_secs(30),
+            allow_degraded: true,
+            degraded_after: Duration::from_secs(5),
         }
     }
 }
@@ -1779,7 +1808,20 @@ pub struct NodeRunner {
     carried_emits: Vec<Emit>,
     caught_up: bool,
     started: bool,
+    outcome: Option<CatchUpOutcome>,
+    /// Link roots that delivered an authenticated message from a height above
+    /// ours, with that height: the evidence that this node is behind.
+    ahead: HashMap<String, (Did, u64)>,
+    /// One in-flight mid-run re-sync request: the peer and when it was sent.
+    resync: Option<(Did, Instant)>,
+    resync_bad: HashSet<String>,
+    resync_attempts: u32,
+    next_resync_at: Option<Instant>,
 }
+
+/// Pause between mid-run re-sync requests, so a lagging node cannot be turned
+/// into a request flood and an honest peer's per-link sync limit is respected.
+const RESYNC_COOLDOWN: Duration = Duration::from_millis(250);
 
 impl Default for NodeRunner {
     fn default() -> Self {
@@ -1796,7 +1838,18 @@ impl NodeRunner {
             carried_emits: Vec::new(),
             caught_up: false,
             started: false,
+            outcome: None,
+            ahead: HashMap::new(),
+            resync: None,
+            resync_bad: HashSet::new(),
+            resync_attempts: 0,
+            next_resync_at: None,
         }
+    }
+
+    /// How the startup catch-up ended, once it has.
+    pub fn catch_up_outcome(&self) -> Option<CatchUpOutcome> {
+        self.outcome
     }
 
     /// Stage a consensus message a host received while it was polling the mesh
@@ -1835,12 +1888,22 @@ impl NodeRunner {
         // Distinct roots that confirmed "nothing further" at the node's
         // current height; cleared whenever a response advances the node.
         let mut confirmed: HashSet<String> = HashSet::new();
+        // Roots that served a response this node verified (progress or not).
+        let mut verified_sources: HashSet<String> = HashSet::new();
         let mut attempts = 0u32;
         let mut bad: HashSet<String> = HashSet::new();
         let mut timeouts: HashMap<String, u32> = HashMap::new();
         let mut next_request_at = Instant::now();
         let mut outstanding: Option<(Did, Instant)> = None;
-        while confirmed.len() < required || mesh.link_roots().len() < cfg.min_links {
+        loop {
+            let degraded_ready = cfg.allow_degraded
+                && !verified_sources.is_empty()
+                && started.elapsed() >= cfg.degraded_after;
+            if (confirmed.len() >= required || degraded_ready)
+                && mesh.link_roots().len() >= cfg.min_links
+            {
+                break;
+            }
             if started.elapsed() > cfg.overall_timeout || attempts > cfg.max_attempts {
                 return Err(ConsensusError::StartupSyncFailed);
             }
@@ -1848,7 +1911,8 @@ impl NodeRunner {
             for event in mesh.poll() {
                 idle = false;
                 match event {
-                    MeshEvent::Consensus { msg, .. } => {
+                    MeshEvent::Consensus { from, msg } => {
+                        self.note_ahead(node, &from, &msg);
                         if self.stash.len() < 4096 {
                             self.stash.push(msg);
                         }
@@ -1867,6 +1931,7 @@ impl NodeRunner {
                         let before = node.finalized_height();
                         match node.apply_state_sync(response) {
                             Ok(emits) if node.finalized_height() > before => {
+                                verified_sources.insert(from.scid().to_string());
                                 // apply_state_sync already started the round
                                 // for the new height; keep only its last emits.
                                 self.carried_emits = emits;
@@ -1878,6 +1943,7 @@ impl NodeRunner {
                                 next_request_at = Instant::now() + cfg.followup_interval;
                             }
                             Ok(_) => {
+                                verified_sources.insert(from.scid().to_string());
                                 confirmed.insert(from.scid().to_string());
                                 next_request_at = Instant::now() + cfg.followup_interval;
                             }
@@ -1926,7 +1992,116 @@ impl NodeRunner {
             }
         }
         self.caught_up = true;
+        self.outcome = Some(if confirmed.len() >= required {
+            CatchUpOutcome::Confirmed {
+                confirmations: confirmed.len(),
+            }
+        } else {
+            CatchUpOutcome::Degraded {
+                confirmations: confirmed.len(),
+                required,
+            }
+        });
         Ok(())
+    }
+
+    /// Record that `from` delivered an authenticated message for a height above
+    /// this node's: evidence the node is behind. Only an authenticated author
+    /// in the pinned validator set counts, and only the *delivering link* is
+    /// remembered, since that is the peer asked for the blocks. Bounded by the
+    /// validator-set size.
+    fn note_ahead<O: ValidatorOracle>(
+        &mut self,
+        node: &ConsensusNode<O>,
+        from: &Did,
+        msg: &ConsensusMessage,
+    ) {
+        let Some((_, height)) = node.authenticated_participation(msg) else {
+            return;
+        };
+        if height <= node.current_height() {
+            return;
+        }
+        let entry = self
+            .ahead
+            .entry(from.scid().to_string())
+            .or_insert((from.clone(), height));
+        if height > entry.1 {
+            entry.1 = height;
+        }
+    }
+
+    /// Mid-run self-repair: when an authenticated validator is seen at a
+    /// higher height, ask the delivering peer for the blocks and apply only
+    /// what [`ConsensusNode::apply_state_sync`] verifies against the pinned
+    /// set. One request in flight, paced, bounded by `startup.max_attempts`,
+    /// and a peer whose answer fails verification is not asked again this run.
+    fn drive_resync<O: ValidatorOracle>(
+        &mut self,
+        node: &mut ConsensusNode<O>,
+        mesh: &mut DynamicMesh,
+        startup: &StartupSync,
+    ) {
+        let height = node.current_height();
+        self.ahead.retain(|_, (_, seen)| *seen > height);
+        if let Some((_, sent)) = &self.resync {
+            if sent.elapsed() > startup.request_timeout {
+                self.resync = None;
+                self.next_resync_at = Some(Instant::now() + RESYNC_COOLDOWN);
+            }
+            return;
+        }
+        if self.resync_attempts >= startup.max_attempts
+            || self.next_resync_at.is_some_and(|at| Instant::now() < at)
+        {
+            return;
+        }
+        let target = self
+            .ahead
+            .iter()
+            .filter(|(scid, _)| !self.resync_bad.contains(*scid))
+            .max_by_key(|(_, (_, seen))| *seen)
+            .map(|(_, (root, _))| root.clone());
+        let Some(root) = target else {
+            return;
+        };
+        let request = StateSyncRequest {
+            network_id: node.state().network_id(),
+            from_height: node.finalized_height(),
+        };
+        self.resync_attempts += 1;
+        self.next_resync_at = Some(Instant::now() + RESYNC_COOLDOWN);
+        if mesh.send_sync_request(&root, request) {
+            self.resync = Some((root, Instant::now()));
+        }
+    }
+
+    /// Apply a mid-run sync response if it is the one asked for.
+    fn on_resync_response<O: ValidatorOracle>(
+        &mut self,
+        node: &mut ConsensusNode<O>,
+        mesh: &mut DynamicMesh,
+        from: &Did,
+        response: StateSyncResponse,
+    ) {
+        let expected = self
+            .resync
+            .as_ref()
+            .is_some_and(|(root, _)| root.scid() == from.scid());
+        if !expected {
+            return; // unsolicited: ignored
+        }
+        self.resync = None;
+        match node.apply_state_sync(response) {
+            Ok(emits) => {
+                self.handle_emits(emits, mesh);
+                // Progress may reveal more to fetch; ask again after a pause.
+                self.next_resync_at = Some(Instant::now() + RESYNC_COOLDOWN);
+            }
+            Err(_) => {
+                self.resync_bad.insert(from.scid().to_string());
+            }
+        }
     }
 
     /// Drive `node` over `mesh` until it finalizes `target_height`.
@@ -1969,13 +2144,19 @@ impl NodeRunner {
             for event in mesh.poll() {
                 did_work = true;
                 match event {
-                    MeshEvent::Consensus { msg, .. } => self.process_message(node, mesh, msg)?,
+                    MeshEvent::Consensus { from, msg } => {
+                        self.note_ahead(node, &from, &msg);
+                        self.process_message(node, mesh, msg)?;
+                    }
                     MeshEvent::SyncRequest { from, request } => {
                         serve_sync_request(node, mesh, &from, request);
                     }
-                    MeshEvent::SyncResponse { .. } => {} // unsolicited after startup
+                    MeshEvent::SyncResponse { from, response } => {
+                        self.on_resync_response(node, mesh, &from, response);
+                    }
                 }
             }
+            self.drive_resync(node, mesh, startup);
             let now = Instant::now();
             let timers = std::mem::take(&mut self.timers);
             let (ready, pending): (Vec<Timer>, Vec<Timer>) =
