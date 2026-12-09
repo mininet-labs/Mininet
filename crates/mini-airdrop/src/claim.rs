@@ -2,12 +2,12 @@
 //! root with the same keys `did-mini` already trusts (no bespoke
 //! signature scheme), and this module verifies that proof against the
 //! snapshot and a [`crate::registry::ClaimedRegistry`] before returning a
-//! [`ClaimOutcome`] -- **not** a `mini_settlement::PaymentClaim`. Actually
+//! [`ClaimOutcome`] -- **not** a payment claim. Actually
 //! moving value is a separate step this crate deliberately does not
 //! perform: whatever process holds the airdrop treasury's real signing
 //! authority (a `mini-treasury` FROST quorum, in production) takes a
-//! `ClaimOutcome`'s `recipient`/`amount_micro` and builds/signs its own
-//! `mini_settlement::PaymentClaim` from it. This crate never sees, needs,
+//! `ClaimOutcome`'s `recipient`/`amount_micro` and builds its own
+//! private payment claim from it. This crate never sees, needs,
 //! or could hold that authority.
 
 use did_mini::{Did, IndexedSig, Kel};
@@ -43,7 +43,7 @@ pub struct ClaimRequest {
     /// a cryptographic nonce: `did_mini::Controller::sign_message` is
     /// deterministic Ed25519 signing with no caller-supplied nonce, and
     /// this field never feeds an AEAD or stream cipher (D-0058 renamed
-    /// `mini-settlement::PaymentClaim`'s field for the identical reason).
+    /// the former transparent claim's field for the identical reason).
     pub sequence: u64,
 }
 

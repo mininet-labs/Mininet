@@ -27,7 +27,6 @@ pub const AREAS: &[&str] = &[
     "sync",
     "forge",
     "consensus",
-    "settlement",
     "personhood",
     "reward",
     "network",
@@ -228,18 +227,6 @@ pub fn all_checks() -> Vec<(&'static str, &'static str, bool, CheckFn)> {
             "another root's device cannot cast this root's vote",
             true,
             check_another_roots_device_cannot_cast_your_vote,
-        ),
-        (
-            "settlement",
-            "an offline payment claim signs and verifies",
-            false,
-            check_settlement_claim_round_trip,
-        ),
-        (
-            "settlement",
-            "raising the amount on a signed claim invalidates it",
-            true,
-            check_settlement_amount_cannot_be_edited,
         ),
         (
             "storage",
@@ -1543,51 +1530,6 @@ fn check_another_roots_device_cannot_cast_your_vote(_scratch: &Path) -> Result<S
         Ok(()) => {
             Err("an undelegated device cast a vote for a root it does not belong to".to_string())
         }
-    }
-}
-
-// --- settlement ------------------------------------------------------------
-
-fn check_settlement_claim_round_trip(_scratch: &Path) -> Result<String, String> {
-    let payer = mini_crypto::SigningKey::from_seed(&[0x21; 32]);
-    let claim = mini_settlement::sign_claim(
-        &payer,
-        b"payee-label",
-        1_500_000,
-        1,
-        2_000,
-        b"last-known-chain",
-        1_000,
-    )
-    .map_err(|error| format!("signing a claim failed: {error}"))?;
-    mini_settlement::verify_claim_signature(&claim)
-        .map_err(|error| format!("a genuine claim did not verify: {error}"))?;
-    Ok(format!(
-        "an offline payment claim for {} micro-MINI signed and verified",
-        claim.amount_micro
-    ))
-}
-
-fn check_settlement_amount_cannot_be_edited(_scratch: &Path) -> Result<String, String> {
-    let payer = mini_crypto::SigningKey::from_seed(&[0x23; 32]);
-    let mut claim = mini_settlement::sign_claim(
-        &payer,
-        b"payee-label",
-        1_000_000,
-        1,
-        2_000,
-        b"last-known-chain",
-        1_000,
-    )
-    .map_err(|error| format!("signing a claim failed: {error}"))?;
-    claim.amount_micro = 9_000_000;
-    match mini_settlement::verify_claim_signature(&claim) {
-        Err(_) => Ok(
-            "raising the amount on a signed claim invalidated it, so the payer's signature \
-             covers the amount"
-                .to_string(),
-        ),
-        Ok(()) => Err("an edited amount still verified against the payer's signature".to_string()),
     }
 }
 

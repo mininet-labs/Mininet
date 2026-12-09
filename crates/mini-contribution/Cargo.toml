@@ -13,15 +13,14 @@ publish = false
 # Identity vocabulary and content addressing only.
 did-mini = { path = "../did-mini" }
 mini-objects = { path = "../mini-objects" }
-# Settlement claims are real, and signing one needs a real key.
-mini-crypto = { path = "../mini-crypto" }
-mini-settlement = { path = "../mini-settlement" }
 # The escrowed work primitive this crate settles on top of.
 mini-engagement = { path = "../mini-engagement" }
 # Verified delivery evidence (ServeVerdict) this crate binds to an engagement.
 mini-storage = { path = "../mini-storage" }
 
 [dev-dependencies]
+mini-crypto = { path = "../mini-crypto" }
+mini-settlement = { path = "../mini-settlement" }
 # Integration test only: a real publish -> seed -> settle vertical slice.
 mini-chain = { path = "../mini-chain" }
 mini-economy = { path = "../mini-economy" }

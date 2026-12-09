@@ -296,7 +296,7 @@ pub fn verify_witness_rotation(
 /// any) is a real change from `old` — different threshold, or a different
 /// witness *set* (membership, not list order: re-declaring the same
 /// witnesses in a different sequence is not a policy change).
-fn is_policy_change(old: &WitnessPolicy, new: Option<&WitnessPolicy>) -> bool {
+pub(crate) fn is_policy_change(old: &WitnessPolicy, new: Option<&WitnessPolicy>) -> bool {
     match new {
         None => true,
         Some(new) => {

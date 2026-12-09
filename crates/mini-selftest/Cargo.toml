@@ -38,7 +38,6 @@ mini-resource-pricing = { path = "../mini-resource-pricing" }
 mini-query = { path = "../mini-query" }
 mini-ranker = { path = "../mini-ranker" }
 mini-reward = { path = "../mini-reward" }
-mini-settlement = { path = "../mini-settlement" }
 mini-uniqueness = { path = "../mini-uniqueness" }
 mini-web-extract = { path = "../mini-web-extract" }
 mini-media = { path = "../mini-media" }

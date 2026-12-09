@@ -4,6 +4,11 @@
 //! forged certificate, a fork under the same validator keys, a stale peer and a
 //! rolled-back local archive never move or corrupt the follower's verified head.
 //!
+//! The devnet and the follower both verify every shielded spend and mint by
+//! spawning the value-side `mini-claim-verify` binary (D-0710); the chain is
+//! built from a real fixture: a shielded genesis, two real V3 spends and a
+//! mint. No block is accepted on a quorum certificate alone.
+//!
 //! Honest limits: loopback on one machine, a 4-validator devnet with public
 //! deterministic seeds, one peer at a time. This is evidence the follower's
 //! verification path works through real processes and sockets, not that a
@@ -14,11 +19,41 @@ use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::process::{Child, Command, Output, Stdio};
 
-use mini_crypto::SigningKey;
+use std::sync::OnceLock;
+
+use mini_execution::process_wire::{decode_plan_text, PlanStep};
 use tempfile::TempDir;
+
+mod common;
+use common::{verify_bin, write_fixture};
 
 const NODE: &str = env!("CARGO_BIN_EXE_mini-chain-node");
 const DEVNET: &str = env!("CARGO_BIN_EXE_mini-chain-devnet");
+
+/// One fixture (genesis, real evidence, plans) shared read-only by every test
+/// in this file; each test still gets its own chains and follower state.
+fn fx() -> &'static Path {
+    static FIXTURE: OnceLock<&'static TempDir> = OnceLock::new();
+    FIXTURE
+        .get_or_init(|| {
+            let dir = Box::leak(Box::new(TempDir::new().unwrap()));
+            write_fixture(dir.path());
+            dir
+        })
+        .path()
+}
+
+fn verifier_args(command: &mut Command) -> &mut Command {
+    command
+        .arg("--claim-evidence")
+        .arg(fx().join("evidence"))
+        .arg("--claim-verify-bin")
+        .arg(verify_bin())
+}
+
+fn plan() -> Vec<PlanStep> {
+    decode_plan_text(&fs::read_to_string(fx().join("plan.txt")).unwrap()).unwrap()
+}
 
 fn produce(dir: &Path, name: &str, heights: u64, extra: &[&str]) -> (String, String) {
     let state = dir.join(format!("{name}-state"));
@@ -29,6 +64,10 @@ fn produce(dir: &Path, name: &str, heights: u64, extra: &[&str]) -> (String, Str
         .arg("--trust-out")
         .arg(&trust)
         .args(["--heights", &heights.to_string()])
+        .arg("--fixture")
+        .arg(fx())
+        .arg("--claim-verify-bin")
+        .arg(verify_bin())
         .args(extra)
         .output()
         .unwrap();
@@ -80,22 +119,22 @@ fn serve(state: &str, connections: u64) -> Server {
 }
 
 fn follow(state: &Path, trust: &str, peer: &str) -> Output {
-    Command::new(NODE)
+    let mut command = Command::new(NODE);
+    command
         .args(["follow", "--state"])
         .arg(state)
-        .args(["--trust", trust, "--peer", peer])
-        .output()
-        .unwrap()
+        .args(["--trust", trust, "--peer", peer]);
+    verifier_args(&mut command).output().unwrap()
 }
 
 fn status(state: &Path, trust: &str, extra: &[&str]) -> Output {
-    Command::new(NODE)
+    let mut command = Command::new(NODE);
+    command
         .args(["status", "--state"])
         .arg(state)
         .args(["--trust", trust])
-        .args(extra)
-        .output()
-        .unwrap()
+        .args(extra);
+    verifier_args(&mut command).output().unwrap()
 }
 
 fn field(out: &Output, key: &str) -> String {
@@ -142,15 +181,41 @@ fn follower_verifies_persists_and_survives_restart_across_processes() {
     assert_eq!(field(&again, "head_height"), "3");
     assert_eq!(field(&again, "state_commitment"), commitment);
 
-    // The locally verified ledger answers through CanonicalLedgerView. The
-    // devnet's genesis funds nobody, so its claims are canonically rejected
-    // (not finalized): the view honestly reports no finalized sequence.
-    let payer = SigningKey::from_seed(&[1u8; 32]).verifying_key().to_bytes();
-    let view = status(&fstate, &trust, &["--payer", &mini_chain_node::hex(&payer)]);
+    // The locally verified ledger answers through FinalityView: the first
+    // claim to take a key image, nothing about who paid whom. Block 1 of the
+    // plan spends claim A; its key image resolves to A's digest.
+    let PlanStep::Spend { digest, key_images } = &plan()[0] else {
+        panic!("plan step 1 is a spend");
+    };
+    let view = status(
+        &fstate,
+        &trust,
+        &["--key-image", &mini_chain_node::hex(&key_images[0])],
+    );
     assert!(view.status.success(), "{}", stderr(&view));
-    assert_eq!(field(&view, "claim_finalized_sequence"), "none");
-    assert_eq!(field(&view, "claim_digest"), "none");
-    let bad = status(&fstate, &trust, &["--payer", "zz"]);
+    assert_eq!(field(&view, "claim_digest"), mini_chain_node::hex(digest));
+    assert_eq!(field(&view, "nullifiers"), "2");
+    // Genesis outputs, plus one output from each spend and the mint.
+    let genesis_outputs = fs::read_to_string(fx().join("genesis.txt"))
+        .unwrap()
+        .lines()
+        .count();
+    assert_eq!(
+        field(&view, "shielded_outputs"),
+        (genesis_outputs + 3).to_string()
+    );
+    // The public pool total is genesis plus the mint minus the fees the two
+    // spends paid into the unallocated bucket; nothing here is a balance.
+    let pool: u128 = field(&view, "shielded_pool_micro").parse().unwrap();
+    let unallocated: u128 = field(&view, "unallocated_micro").parse().unwrap();
+    assert_eq!(pool + unallocated, genesis_outputs as u128 * 10_000);
+    let unknown = status(
+        &fstate,
+        &trust,
+        &["--key-image", &mini_chain_node::hex(&[0x5a; 32])],
+    );
+    assert_eq!(field(&unknown, "claim_digest"), "none");
+    let bad = status(&fstate, &trust, &["--key-image", "zz"]);
     assert!(!bad.status.success());
 
     // Idempotent re-follow of the same peer applies nothing new.
@@ -335,21 +400,18 @@ fn watch_mode_survives_a_bad_peer_iteration_and_reports_failure_without_moving_h
         );
     }
     let s = serve(&rogue, 2);
-    let out = Command::new(NODE)
-        .args(["follow", "--state"])
-        .arg(&fstate)
-        .args([
-            "--trust",
-            &trust,
-            "--peer",
-            &s.addr,
-            "--interval-secs",
-            "1",
-            "--iterations",
-            "2",
-        ])
-        .output()
-        .unwrap();
+    let mut command = Command::new(NODE);
+    command.args(["follow", "--state"]).arg(&fstate).args([
+        "--trust",
+        &trust,
+        "--peer",
+        &s.addr,
+        "--interval-secs",
+        "1",
+        "--iterations",
+        "2",
+    ]);
+    let out = verifier_args(&mut command).output().unwrap();
     assert!(
         out.status.success(),
         "watch mode reports and continues: {}",

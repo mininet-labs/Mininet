@@ -514,51 +514,171 @@ fn save_evidence(home: &Path, e: &Evidence) -> Result<()> {
     let bytes = serde_json::to_vec(e).map_err(err)?;
     mini_durable::atomic_replace(&dir.join(format!("{}.json", e.id)), &bytes).map_err(err)
 }
-fn check_payment(
+/// Largest V3 private claim file paid seeding accepts. The claim travels
+/// inside the JSON evidence record (`MAX_RECORD`), where each byte costs up to
+/// four characters, so this is deliberately far below the wallet's own limit.
+const MAX_PAYMENT_CLAIM_BYTES: usize = 24 * 1024;
+/// A seeding payment is a V3 private claim FILE (the format
+/// `mini v3 claim export` writes and `mini v3 receive import` reads). `mini`
+/// never links the value stack (P1, Directive 16), so every judgement about
+/// the claim is made by spawning `mini-v3-wallet`; if that binary is missing
+/// or refuses, the payment is refused (fail closed).
+fn wallet_inspect(home: &Path, payment: &[u8]) -> Result<Value> {
+    if payment.len() > MAX_PAYMENT_CLAIM_BYTES {
+        return Err(err(
+            "payment claim file exceeds the paid-seeding size limit",
+        ));
+    }
+    let dir = home.join("seed-payment-inspect");
+    safe_dir(&dir)?;
+    let path = dir.join(format!("{}.claim", blake3::hash(payment).to_hex()));
+    mini_durable::atomic_replace(&path, payment).map_err(err)?;
+    let spawned = crate::v3::dispatch(
+        home,
+        vec![
+            "claim".into(),
+            "inspect".into(),
+            "--file".into(),
+            path.display().to_string(),
+        ],
+        true,
+    );
+    let _ = fs::remove_file(&path);
+    let text = spawned.map_err(|e| {
+        err(format!(
+            "payment refused (fails closed): the V3 wallet could not verify the payment claim file. \
+             Paid seeding takes a V3 private claim file written by `mini v3 claim export`; the old \
+             transparent signed-promise claim format was removed (R3) and no longer decodes. \
+             Wallet: {e}. This home needs an initialised `mini v3` wallet and `mini-v3-wallet` installed next to `mini` or on PATH."
+        ))
+    })?;
+    let value: Value = serde_json::from_str(&text).map_err(err)?;
+    if value["ok"] != true {
+        return Err(err("payment refused: wallet did not accept the claim"));
+    }
+    Ok(value)
+}
+fn inspected_images(inspected: &Value) -> Result<Vec<String>> {
+    let images: Vec<String> = inspected["key_images"]
+        .as_array()
+        .ok_or_else(|| err("wallet reported no key images"))?
+        .iter()
+        .map(|v| v.as_str().map(str::to_owned))
+        .collect::<Option<_>>()
+        .ok_or_else(|| err("wallet reported a malformed key image"))?;
+    if images.is_empty() || images.len() > 64 {
+        return Err(err("payment claim has no usable key images"));
+    }
+    Ok(images)
+}
+/// What a verified payment is, for reservation: the claim id and the key
+/// images it spends (a replay key that survives re-signing or re-packaging).
+struct PaymentRef {
+    network: [u8; 32],
+    claim_id: String,
+    key_images: Vec<String>,
+}
+fn network_of(inspected: &Value) -> Result<[u8; 32]> {
+    let hex = inspected["network"]
+        .as_str()
+        .ok_or_else(|| err("wallet reported no network"))?;
+    decode_hex(hex)?
+        .try_into()
+        .map_err(|_| err("wallet reported a malformed network"))
+}
+/// Provider side: the claim must verify, be on the quoted network, and be
+/// addressed to THIS provider's wallet for exactly the quoted amount. The
+/// provider's own view key does the recognising; nothing is trusted from the
+/// payer's description of the claim.
+fn check_payment_provider(
+    home: &Path,
     payment: Option<&[u8]>,
     offer: &Offer,
-) -> Result<Option<mini_settlement::PaymentClaim>> {
+) -> Result<Option<PaymentRef>> {
     if offer.amount_micro == 0 {
         if payment.is_some() {
             return Err(err("free transfer cannot accept a payment claim"));
         }
         return Ok(None);
     }
-    let claim = mini_settlement::PaymentClaim::from_wire_bytes(payment.ok_or_else(|| {
-        err("provider requires an explicitly supplied signed wallet payment claim")
-    })?)
-    .map_err(err)?;
-    mini_settlement::verify_claim_signature(&claim).map_err(err)?;
-    if claim.amount_micro != offer.amount_micro
-        || claim.payee != offer.price.payee
-        || claim.network_id != offer.price.network_id
-        || claim.valid_until_ms <= now()
+    let payment = payment.ok_or_else(|| {
+        err("provider requires an explicitly supplied V3 private claim file (mini v3 claim export)")
+    })?;
+    let inspected = wallet_inspect(home, payment)?;
+    let network = network_of(&inspected)?;
+    let payee_matches = inspected["address"]
+        .as_str()
+        .is_some_and(|a| a.as_bytes() == offer.price.payee.as_slice());
+    if network != offer.price.network_id
+        || !payee_matches
+        || inspected["unreadable_to_me"] == true
+        || inspected["total_micro"].as_u64() != Some(offer.amount_micro)
     {
         return Err(err(
-            "payment promise does not match live quote/network/payee/validity",
+            "payment claim does not match the live quote: it must verify on the quoted network and pay exactly the quoted amount to this provider's wallet",
         ));
     }
-    Ok(Some(claim))
+    Ok(Some(PaymentRef {
+        network,
+        claim_id: inspected["claim_id"]
+            .as_str()
+            .ok_or_else(|| err("wallet reported no claim id"))?
+            .to_owned(),
+        key_images: inspected_images(&inspected)?,
+    }))
 }
-fn reserve_payment(home: &Path, claim: &mini_settlement::PaymentClaim) -> Result<()> {
-    let dir = home.join("seed-payment-claims");
+/// Payer side: the payer's wallet cannot read the payee's output (that is the
+/// point of the shielded path), so it can check validity and network but not
+/// the amount; the provider enforces the amount.
+fn check_payment_payer(home: &Path, payment: Option<&[u8]>, offer: &Offer) -> Result<()> {
+    if offer.amount_micro == 0 {
+        if payment.is_some() {
+            return Err(err("free transfer cannot accept a payment claim"));
+        }
+        return Ok(());
+    }
+    let payment = payment.ok_or_else(|| {
+        err("provider requires an explicitly supplied V3 private claim file (mini v3 claim export)")
+    })?;
+    let inspected = wallet_inspect(home, payment)?;
+    inspected_images(&inspected)?;
+    if network_of(&inspected)? != offer.price.network_id {
+        return Err(err("payment claim is not on the quoted network"));
+    }
+    Ok(())
+}
+/// Durably reserve every key image of the claim, all or nothing: one payment
+/// cannot pay for two fetches, and a claim that overlaps an earlier one on
+/// even a single input takes none of them.
+fn reserve_payment(home: &Path, payment: &PaymentRef) -> Result<()> {
+    let dir = home.join("seed-payment-reservations");
     safe_dir(&dir)?;
     let _lock = mini_durable::lock_exclusive(&dir.join("claims.lock")).map_err(err)?;
     let mut count = 0;
     for e in fs::read_dir(&dir).map_err(err)? {
         e.map_err(err)?;
         count += 1;
-        if count > MAX_RECORDS {
+        if count + payment.key_images.len() > MAX_RECORDS {
             return Err(err("payment journal full"));
         }
     }
-    let key = serde_json::to_vec(&(claim.network_id, &claim.payer, claim.sequence)).map_err(err)?;
-    let dest = dir.join(format!("{}.claim", blake3::hash(&key).to_hex()));
-    // Exact sequence slot is reserved durably before bytes leave; failure never reuses it.
-    if dest.try_exists().map_err(err)? {
-        return Err(err("payment sequence already used on this provider"));
+    let slot = |image: &str| -> Result<std::path::PathBuf> {
+        let key =
+            serde_json::to_vec(&("mini/seed-payment/v3", payment.network, image)).map_err(err)?;
+        Ok(dir.join(format!("{}.key-image", blake3::hash(&key).to_hex())))
+    };
+    for image in &payment.key_images {
+        if slot(image)?.try_exists().map_err(err)? {
+            return Err(err(
+                "payment already used on this provider (key image reserved)",
+            ));
+        }
     }
-    mini_durable::atomic_replace(&dest, &claim.to_wire_bytes().map_err(err)?).map_err(err)
+    // Reserved durably before any acknowledgement leaves; failure never reuses a slot.
+    for image in &payment.key_images {
+        mini_durable::atomic_replace(&slot(image)?, payment.claim_id.as_bytes()).map_err(err)?;
+    }
+    Ok(())
 }
 fn offer(home: &Path, id: &str) -> Result<Offer> {
     let lease = pool(home)?.lease(id, now()).map_err(err)?;
@@ -698,7 +818,7 @@ pub(crate) fn serve_stream(
             e.witness_sig = ack.witness_sig;
             e.payment = ack.payment;
             e.verify(home)?;
-            let claim = check_payment(e.payment.as_deref(), &o)?;
+            let claim = check_payment_provider(home, e.payment.as_deref(), &o)?;
             if let Some(claim) = &claim {
                 reserve_payment(home, claim)?;
             }
@@ -868,7 +988,7 @@ fn fetch(
     {
         return Err(err("invalid/stale/over-budget offer"));
     }
-    check_payment(payment.as_deref(), &o)?;
+    check_payment_payer(home, payment.as_deref(), &o)?;
     let mut bytes = Vec::with_capacity(o.bytes as usize);
     while bytes.len() < o.bytes as usize {
         let chunk = receive_bytes(&mut s.bearer, &mut s.channel, CHUNK)?;
@@ -1123,11 +1243,18 @@ pub fn dispatch(home: &Path, store: &Path, mut args: Vec<String>, as_json: bool)
         }
         "price" => {
             let rate = number(&need(&mut args, "--micro-per-mib")?)?;
-            let payee = decode_hex(&need(&mut args, "--payee-hex")?)?;
+            // The payee is the provider's `mini v3 address` (`mnv3t:...`), stored as its
+            // UTF-8 text. The provider's own wallet must recognise payments to it.
+            let payee = need(&mut args, "--payee-address")?.into_bytes();
             let network = decode_hex(&need(&mut args, "--network-hex")?)?;
             done(&args)?;
             if network.len() != 32 || (rate > 0 && payee.is_empty()) {
                 return Err(err("network must be32 bytes; paid offers require a payee"));
+            }
+            if !payee.is_empty() && !payee.starts_with(b"mnv3t:") {
+                return Err(err(
+                    "--payee-address must be a V3 wallet address (mnv3t:...; see `mini v3 address`); the transparent --payee-hex form was removed (R3)",
+                ));
             }
             let mut network_id = [0; 32];
             network_id.copy_from_slice(&network);
@@ -1155,7 +1282,7 @@ pub fn dispatch(home: &Path, store: &Path, mut args: Vec<String>, as_json: bool)
                     .transpose()?
                     .unwrap_or(0);
                 let payment = take(&mut args, "--payment-claim")?
-                    .map(|s| read_file(Path::new(&s), mini_settlement::MAX_PAYMENT_CLAIM_BYTES))
+                    .map(|s| read_file(Path::new(&s), MAX_PAYMENT_CLAIM_BYTES))
                     .transpose()?;
                 let days = take(&mut args, "--reseed-days")?
                     .map(|s| number(&s).and_then(|n| u16::try_from(n).map_err(err)))

@@ -554,6 +554,7 @@ fn dispatch_kel(home: &Path, mut args: Vec<String>, json: bool) -> Result<String
             store::cmd_trust_kel_result(home, &hex, confirm.as_deref())
         }
         "freshness" => witness::cmd_freshness(home, args),
+        "gate" => witness::cmd_gate(home, args),
         other => Err(CliError::Usage(format!(
             "unknown `kel` subcommand: {other:?}"
         ))),

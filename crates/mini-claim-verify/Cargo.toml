@@ -1,0 +1,34 @@
+[package]
+name = "mini-claim-verify"
+version = "0.0.1"
+description = "The process-boundary shielded-claim verifier (D-0710): a small binary that links mini-shielded-verify so a chain node never has to. A node spawns it with one bounded request on stdin and reads one bounded answer from stdout; any error, timeout or oversize is a rejection. Also writes a value-side devnet fixture (genesis, evidence, plan). Unaudited; real value NO-GO."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+name = "mini_claim_verify"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mini-claim-verify"
+path = "src/main.rs"
+
+# This crate is the bridge, exactly as mini-shielded-verify is: it links the
+# execution side (mini-execution, hence mini-chain) and the value side
+# (mini-shielded-verify -> mini-private-payment -> mini-value). It is a leaf
+# BINARY: nothing may depend on it. `mini-chain-node` reaches it only by
+# spawning it as a separate process, so the chain node never links the value
+# stack (P1, Directive 16) and a vote count can never read a balance.
+[dependencies]
+mini-execution = { path = "../mini-execution" }
+mini-shielded-verify = { path = "../mini-shielded-verify" }
+mini-private-payment = { path = "../mini-private-payment" }
+mini-value = { path = "../mini-value" }
+mini-settlement = { path = "../mini-settlement" }
+
+[dev-dependencies]
+tempfile = "3"

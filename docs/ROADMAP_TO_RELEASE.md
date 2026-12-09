@@ -89,24 +89,39 @@ real value moves. It is worth much more if what it reviews is a *complete*
 path rather than a promising set of pieces. These rows exist to make the audit
 scope a whole system.
 
-### R3 — Retire the transparent payment path · `ready`
-`mini-contribution`, `mini-engagement`, `mini-bounty`, `mini-execution` and
-`mini-chain` still settle through `mini_settlement::PaymentClaim`, with a
-stable payer key, a cleartext amount, and a per-payer `sequence` counter — a
-complete public transaction graph.
-**Why it blocks:** D-0451 established that if both a transparent and a private
+### R3 — Retire the transparent payment path · `done`
+`mini_settlement::PaymentClaim` (a stable payer key, a cleartext amount, a
+per-payer `sequence` counter) and its V2 sibling were a complete public
+transaction graph, and `mini-execution`, `mini-consensus`, `mini-chain-node`,
+`mini-cli`, `mini-engagement`, `mini-contribution`, `mini-attest` and
+`mini-airdrop-treasury` settled through it. (The row originally named
+`mini-bounty` and `mini-chain`; neither ever did.)
+**Why it blocked:** D-0451 established that if both a transparent and a private
 format exist, *choosing* the private one is itself a signal. Until the
-transparent path is gone, privacy is opt-in, and opt-in privacy is privacy for
+transparent path was gone, privacy was opt-in, and opt-in privacy is privacy for
 nobody.
-**No longer blocked.** R4 shipped the change and fee model these crates
-needed and R5 shipped the finality they settle against, so the shielded path
-can now do everything the transparent one does. What remains is a migration
-decision rather than a missing capability: whether the transparent path is
-deleted outright or deprecated first, and what happens to claims already
-settled under it. That is a founder call with a D-number, not something to
-pick unilaterally while touching five crates' public APIs.
-**Closed by:** the five crates settling only through `mini-private-payment`,
-with a decision recording what each lost or kept.
+**Founder call (2026-12-09):** delete outright, no deprecation period, because
+Mininet follows Monero's privacy model. No live network or persisted real-value
+claim exists (real value is NO-GO), so there was nothing to migrate.
+**Closed by:** D-0710 (decision, survey, design and what each crate lost or
+kept), D-0711 (public-amount zero-blinding mints; shielded records on the
+consensus wire), D-0712 (an opaque `SettlementRef` and one shared key-image
+reconciliation rule for the coordination crates), D-0713 (shielded-only
+execution; the process-boundary verifier a chain follower spawns), D-0714 (the
+`mini-settlement` trim and the M1/M2/M3 Enforced-by update). Exit criterion
+met: no crate settles through anything but `mini-private-payment`, and a search
+of the tree finds no transparent claim type, signing function, balance map or
+sequence counter. M1/M2/M3 rule text is unchanged; each shielded enforcement was
+seen failing against a deliberately broken version.
+**What it did not close:** the offline credit receivables
+(`mini_settlement::credit_permit`) are still transparent (a stable issuer key
+and a cleartext limit); a mint's amount and one-time key, genesis amounts, and a
+claim's fee and input/output counts are public by construction; **who may mint,
+and when, is not decided** (a mint is bounded by finalized unallocated issuance
+and publicly auditable, but inclusion is a validator-set decision and vesting is
+not enforced by the ledger); a follower gets claim evidence as operator-supplied
+files, not over the network; and none of it is audited (R12). Real value stays
+NO-GO.
 
 ### R4 — Fees, change, and multi-output claims · `done`
 A private claim now spends up to 16 inputs and creates up to 16 outputs, and
@@ -208,19 +223,23 @@ validator is on the other end of an already-established channel.
 catch-up/state-sync primitives: QC-bound exact execution snapshots, a local
 journaled archive, bounded recent history, and encrypted snapshot-plus-suffix
 transfer.
-**What none of the four automatically does:** none of D-0207/D-0460/D-0462/
-D-0463 is wired into `net::TcpMesh::establish` itself. That constructor's
-deadlock-free dial/accept convention still needs one consistent,
-fully-resolved address list every node agrees on up front, and its links
-stay anonymous by their own existing, documented design (consensus messages
-already self-identify at the payload level). All four are real, tested,
-callable primitives a caller reaches for — a validator-authenticated link,
-a discovered peer set, a caught-up node, an excluded equivocator — not
-capabilities the mesh performs on its own. Turning any of them into the
-mesh's default behavior (identity-gated admission, dynamic topology,
-automatic catch-up on startup, automatic exclusion adoption) is separate,
-later, host/deployment-level work — named here rather than hidden.
-**R8 remains active.** These primitives do not close deployed admission,
+**What the four did not do on their own, and what D-0730 now wires (opt-in):**
+`net::TcpMesh::establish` and `establish_topology` are unchanged and still need
+one agreed, fully-resolved address list. D-0730 adds `mini_consensus::mesh`
+(`DynamicMesh`, `NodeRunner`), an opt-in alternative that starts from a
+bootstrap list: every link runs the D-0463 attestation and is admitted only for
+a pinned validator (fail closed); topology grows from PEX and announced
+addresses with a lower-id-dials rule and bounded tables, dial rates and
+handshakes; a node runs bounded, verified, fail-closed state-sync catch-up
+before it takes part in a round; and detected double-votes become
+self-verifying `EquivocationProof`s that are verified, deduplicated and
+gossiped. **Adopting an exclusion is still not automatic:** the default
+`RecordOnly` policy excludes nobody, a caller policy can at most stop feeding
+an offender's votes to the local node, and the validator-set change itself
+(recommended: a QC-finalized block carrying the proof) is a governance and
+Tier-F matter left to the Founder. Loopback-tested, unaudited; no mid-run
+re-sync, no retransmission, pinned static set.
+**R8 remains active.** These primitives and the D-0730 wiring do not close deployed admission,
 freshness, recovery and accountability requirements. PR #332 follow-up makes
 shielded verification fail closed: a missing verifier rejects a shielded body.
 Verification checks canonical key/commitment membership and applies outputs,
@@ -301,10 +320,22 @@ so plainly: nothing can cryptographically prove a third party is
 unreachable from outside that party's own cooperation, so the honest
 tradeoff is a durable, non-repudiable, historically-anchored controller
 claim rather than a stronger guarantee this codebase cannot actually
-make. **Remaining:** a real call site that *gates* an authority decision
-on an assurance level, and any dispute-resolution consequence for a
-controller found to have attested falsely — both founder-facing policy
-calls, not engineering choices this phase can make for them.
+make. **Closed by D-0740:** both remaining items are built as mechanism
+with conservative, opt-in, reversible defaults. `AssurancePolicy` gates one
+real authority decision, counting a release attester toward the
+independent-attester quorum (`mini_forge::verify_governed_release_gated`),
+with typed, explainable refusals; the default is no gate, today's behaviour.
+`FalseAttestationProof` (the controller's signed unavailability claim plus
+that witness's own receipt inside the claimed window) caps the identity's
+assurance at `Direct` and refuses its dead-witness recovery: a loss of
+assurance only, never a penalty (D-0460). **Read before treating this as
+safe:** every default (gated decision, levels, actions, cap, 1-epoch skew
+margin, registry bounds, permanence) is a *recommendation awaiting Founder
+confirmation* (D-0740 items 1-11); the gate is opt-in and not yet exposed on
+`mini release verify`/`mini installer`; a compromised witness or a leaked
+retired key can frame a controller (stated limit, no rebuttal path); the
+registry is local; and it is unaudited (D-0047), so the stale-KEL replay
+case is still closed only by pins unless a project opts in.
 
 ### R10 — BLE and local-radio transport · `outside`
 Needs real phone hardware and Kotlin radio wiring. The BLE-first bootstrap
