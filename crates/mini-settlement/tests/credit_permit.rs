@@ -249,3 +249,30 @@ fn durable_sender_budget_survives_restart_and_refuses_tampering() {
     assert!(FileCreditJournal::create(&dir, permit, key).is_err());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn a_derived_journal_key_is_bound_to_its_secret_and_its_permit() {
+    use mini_settlement::credit_journal::{derive_journal_key, FileCreditJournal};
+    let (issuer, _borrower, signed) = signed();
+    let permit = verify_credit_permit(&signed, &issuer.verifying_key(), &[3; 32], 10).unwrap();
+    let secret = [9u8; 32];
+    let dir = std::env::temp_dir().join(format!(
+        "mini-credit-derived-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let key = derive_journal_key(&secret, permit.id()).unwrap();
+    FileCreditJournal::create(&dir, permit.clone(), key).unwrap();
+    // The same secret and permit re-derive the same key and recover the journal.
+    let again = derive_journal_key(&secret, permit.id()).unwrap();
+    assert!(FileCreditJournal::open(&dir, permit.clone(), again).is_ok());
+    // A different device secret, or a different permit id, derives another key.
+    let other_secret = derive_journal_key(&[10u8; 32], permit.id()).unwrap();
+    assert!(FileCreditJournal::open(&dir, permit.clone(), other_secret).is_err());
+    let other_permit = derive_journal_key(&secret, &[1u8; 32]).unwrap();
+    assert!(FileCreditJournal::open(&dir, permit, other_permit).is_err());
+    std::fs::remove_dir_all(dir).unwrap();
+}

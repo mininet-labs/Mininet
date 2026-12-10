@@ -1,9 +1,9 @@
 {
   "counts": {
     "crates": 108,
-    "files": 1543,
-    "headings": 4765,
-    "rust_symbols": 20052
+    "files": 1548,
+    "headings": 4766,
+    "rust_symbols": 20060
   },
   "crates": {
     "askama_derive": {
@@ -2227,7 +2227,7 @@
       ],
       "lines": 543,
       "path": "README.md",
-      "sha256": "cc6ce55d1564646771804bfcf3c96f5faa466792e7012b0093e042736fbf724d",
+      "sha256": "76c648f5e9f9194e6b57444c587bc9f2627c90dda3728f42776c421a205040e1",
       "symbols": [],
       "title": "Mininet"
     },
@@ -2399,6 +2399,91 @@
       "sha256": "dd8523a50991b1587b5b20b06d6588568638212298b8663dc21aa43e814ffd2c",
       "symbols": [],
       "title": "The Mininet Whitepaper"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "checksums",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/9.5.0/checksums/checksums.lock",
+      "sha256": "eebd5db0a8d207dc5f66f503d3d72855f3bb5b4879a2c65fa4e183a8f12ddbca",
+      "symbols": [],
+      "title": "checksums.lock"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "filehashes",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/9.5.0/fileHashes/fileHashes.lock",
+      "sha256": "21ffdd520cf72af87a036a252b2cb605bd1c89e20d61a9d281b635ad1981802d",
+      "symbols": [],
+      "title": "fileHashes.lock"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "kotlin-dsl-plugin-entries",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/9.5.0/kotlin-dsl-plugin-entries/kotlin-dsl-plugin-entries.lock",
+      "sha256": "cc0baf0e8bc298edb744b955a4408c8d6318b4c00b70e2b83843bb83fe182814",
+      "symbols": [],
+      "title": "kotlin-dsl-plugin-entries.lock"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "signature-verification",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/9.5.0/signature-verification/signature-verification.lock",
+      "sha256": "d993ef7299d9b05b48e13f1931879b9a908aca5e6c4969e064ff20895557c93e",
+      "symbols": [],
+      "title": "signature-verification.lock"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "buildoutputcleanup",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/buildOutputCleanup/buildOutputCleanup.lock",
+      "sha256": "2c50c5a83ffb6e365031f317d89fad7b395b3e5e13a5c34ea3ec9e69216c2379",
+      "symbols": [],
+      "title": "buildOutputCleanup.lock"
     },
     {
       "bytes": 1162,
@@ -28351,7 +28436,7 @@
       "title": "use std::collections::BTreeSet;"
     },
     {
-      "bytes": 37985,
+      "bytes": 42934,
       "group": "crate:mini-chain-node",
       "headings": [],
       "keywords": [
@@ -28380,9 +28465,9 @@
         "every",
         "quorum"
       ],
-      "lines": 929,
+      "lines": 1027,
       "path": "crates/mini-chain-node/src/lib.rs",
-      "sha256": "d0a6fb45b6d3ba6fe619be5de8d670dbcef2ee9d2e83dbaf28f4805f94a79bab",
+      "sha256": "9ee9117d1bdd7c030b2db5cbb9fadaa1758cebf9873b3b7511dd4b8c34a2e7a8",
       "symbols": [
         {
           "kind": "mod",
@@ -28591,169 +28676,174 @@
         },
         {
           "kind": "fn",
-          "line": 399,
+          "line": 402,
           "name": "read_checkpoint_record"
         },
         {
           "kind": "fn",
-          "line": 408,
+          "line": 432,
           "name": "read_bounded"
         },
         {
           "kind": "struct",
-          "line": 422,
+          "line": 446,
           "name": "HeadRecord"
         },
         {
           "kind": "impl",
-          "line": 429,
+          "line": 453,
           "name": "HeadRecord"
         },
         {
           "kind": "fn",
-          "line": 430,
+          "line": 454,
           "name": "encode"
         },
         {
           "kind": "fn",
-          "line": 438,
+          "line": 462,
           "name": "decode"
         },
         {
           "kind": "fn",
-          "line": 455,
+          "line": 479,
           "name": "read"
         },
         {
           "kind": "fn",
-          "line": 470,
+          "line": 494,
           "name": "write"
         },
         {
           "kind": "enum",
-          "line": 497,
+          "line": 521,
           "name": "CatchUp"
         },
         {
           "kind": "impl",
-          "line": 514,
+          "line": 538,
           "name": "CatchUp"
         },
         {
           "kind": "fn",
-          "line": 515,
+          "line": 539,
           "name": "sanitize"
         },
         {
           "kind": "fn",
-          "line": 529,
+          "line": 553,
           "name": "encode"
         },
         {
           "kind": "fn",
-          "line": 542,
+          "line": 566,
           "name": "decode"
         },
         {
           "kind": "fn",
-          "line": 559,
+          "line": 583,
           "name": "read"
         },
         {
           "kind": "fn",
-          "line": 575,
+          "line": 599,
           "name": "render"
         },
         {
           "kind": "struct",
-          "line": 593,
-          "name": "Status"
-        },
-        {
-          "kind": "impl",
           "line": 617,
           "name": "Status"
         },
         {
+          "kind": "impl",
+          "line": 641,
+          "name": "Status"
+        },
+        {
           "kind": "fn",
-          "line": 619,
+          "line": 643,
           "name": "render"
         },
         {
           "kind": "struct",
-          "line": 638,
+          "line": 662,
           "name": "SyncOutcome"
         },
         {
           "kind": "struct",
-          "line": 648,
+          "line": 672,
           "name": "Follower"
         },
         {
           "kind": "impl",
-          "line": 656,
+          "line": 688,
           "name": "fmt::Debug"
         },
         {
           "kind": "fn",
-          "line": 657,
+          "line": 689,
           "name": "fmt"
         },
         {
           "kind": "impl",
-          "line": 665,
+          "line": 697,
           "name": "Follower"
         },
         {
           "kind": "fn",
-          "line": 674,
+          "line": 706,
           "name": "open"
         },
         {
           "kind": "fn",
-          "line": 684,
+          "line": 716,
           "name": "open_with"
         },
         {
           "kind": "fn",
-          "line": 820,
+          "line": 873,
           "name": "persist_head"
         },
         {
           "kind": "fn",
-          "line": 829,
+          "line": 882,
           "name": "status"
         },
         {
           "kind": "fn",
-          "line": 848,
+          "line": 901,
           "name": "claim_for_key_image"
         },
         {
           "kind": "fn",
-          "line": 855,
+          "line": 908,
           "name": "sync_from"
         },
         {
           "kind": "fn",
-          "line": 880,
+          "line": 935,
+          "name": "is_quarantined"
+        },
+        {
+          "kind": "fn",
+          "line": 939,
           "name": "sync_from_inner"
         },
         {
           "kind": "fn",
-          "line": 917,
+          "line": 1015,
           "name": "open_archive"
         },
         {
           "kind": "fn",
-          "line": 926,
+          "line": 1024,
           "name": "archive_path"
         }
       ],
       "title": "use std::collections::BTreeMap;"
     },
     {
-      "bytes": 10079,
+      "bytes": 10429,
       "group": "crate:mini-chain-node",
       "headings": [],
       "keywords": [
@@ -28782,9 +28872,9 @@
         "io_timeout",
         "connection_deadline"
       ],
-      "lines": 255,
+      "lines": 261,
       "path": "crates/mini-chain-node/src/main.rs",
-      "sha256": "59945254560026482b4fea99193d58bb1dbc8b7274d139945842fd2746f77d19",
+      "sha256": "78f7f403bece821ae12a9b5576f4449df61c622a8a3208efbeb6b94461cef146",
       "symbols": [
         {
           "kind": "struct",
@@ -28858,7 +28948,7 @@
         },
         {
           "kind": "fn",
-          "line": 246,
+          "line": 252,
           "name": "main"
         }
       ],
@@ -28962,7 +29052,7 @@
       "title": "use std::io::{Read, Write};"
     },
     {
-      "bytes": 10683,
+      "bytes": 16678,
       "group": "crate:mini-chain-node",
       "headings": [],
       "keywords": [
@@ -28991,9 +29081,9 @@
         "server",
         "field"
       ],
-      "lines": 342,
+      "lines": 489,
       "path": "crates/mini-chain-node/tests/checkpoint_processes.rs",
-      "sha256": "18e381a0a4229734147d37cf57593b66fa06f8d3b03f5e2550d65f524768de2e",
+      "sha256": "eb5861ceb9838b323a49c8784ad6cf28f6f6f24fe61dba42e13d8d0b8ffcf165",
       "symbols": [
         {
           "kind": "mod",
@@ -29114,6 +29204,26 @@
           "kind": "fn",
           "line": 322,
           "name": "replaying_an_old_valid_checkpoint_after_a_newer_one_is_refused"
+        },
+        {
+          "kind": "fn",
+          "line": 344,
+          "name": "a_corrupted_checkpoint_record_refuses_start_instead_of_resetting_replay_protection"
+        },
+        {
+          "kind": "fn",
+          "line": 358,
+          "name": "a_renewed_checkpoint_for_the_same_state_wins_whatever_the_file_order"
+        },
+        {
+          "kind": "fn",
+          "line": 386,
+          "name": "sync_must_land_on_a_pinned_checkpoint_and_cannot_skip_or_contradict_it"
+        },
+        {
+          "kind": "fn",
+          "line": 448,
+          "name": "a_watching_follower_stops_after_a_contradicting_sync_and_never_blesses_the_history"
         }
       ],
       "title": "use std::fs;"
@@ -109527,38 +109637,38 @@
       "title": "mini-settlement"
     },
     {
-      "bytes": 7484,
+      "bytes": 8549,
       "group": "crate:mini-settlement",
       "headings": [],
       "keywords": [
         "self",
+        "journal",
+        "creditsignatureerror",
         "directory",
         "permit",
-        "creditsignatureerror",
-        "map_err",
-        "fail",
-        "journal",
         "lock",
-        "bytes",
-        "len",
-        "path",
         "key",
+        "path",
+        "map_err",
         "journalfailure",
+        "result",
+        "bytes",
         "filecreditjournal",
         "fmt",
-        "result",
-        "err",
-        "plain",
         "read",
-        "return",
-        "vec",
+        "new",
+        "aeadkey",
+        "file",
+        "domain",
         "max_bytes",
         "core",
-        "open"
+        "open",
+        "one",
+        "never"
       ],
-      "lines": 196,
+      "lines": 220,
       "path": "crates/mini-settlement/src/credit_journal.rs",
-      "sha256": "4a45e1a6a41afb1b1d278998b4d8c84cdc860adf29724f645b1b083d10ee779d",
+      "sha256": "f6bb0d7db68fafc3a11e143c460007d3be8262d19f8bf5636201e6d4ad8ff9d1",
       "symbols": [
         {
           "kind": "const",
@@ -109568,86 +109678,96 @@
         {
           "kind": "const",
           "line": 17,
-          "name": "MAX_COUPONS"
+          "name": "KEY_DOMAIN"
         },
         {
           "kind": "const",
           "line": 18,
+          "name": "MAX_COUPONS"
+        },
+        {
+          "kind": "const",
+          "line": 19,
           "name": "MAX_BYTES"
         },
         {
+          "kind": "fn",
+          "line": 30,
+          "name": "derive_journal_key"
+        },
+        {
           "kind": "struct",
-          "line": 20,
+          "line": 44,
           "name": "FileCreditJournal"
         },
         {
           "kind": "impl",
-          "line": 25,
+          "line": 49,
           "name": "core::fmt::Debug"
         },
         {
           "kind": "fn",
-          "line": 26,
+          "line": 50,
           "name": "fmt"
         },
         {
           "kind": "impl",
-          "line": 30,
+          "line": 54,
           "name": "FileCreditJournal"
         },
         {
           "kind": "fn",
-          "line": 32,
+          "line": 56,
           "name": "create"
         },
         {
           "kind": "fn",
-          "line": 65,
+          "line": 89,
           "name": "open"
         },
         {
           "kind": "fn",
-          "line": 79,
+          "line": 103,
           "name": "outbox"
         },
         {
           "kind": "fn",
-          "line": 83,
+          "line": 107,
           "name": "path"
         },
         {
           "kind": "fn",
-          "line": 86,
+          "line": 110,
           "name": "lock"
         },
         {
           "kind": "fn",
-          "line": 90,
+          "line": 114,
           "name": "aad"
         },
         {
           "kind": "fn",
-          "line": 95,
+          "line": 119,
           "name": "read"
         },
         {
           "kind": "fn",
-          "line": 143,
+          "line": 167,
           "name": "write"
         },
         {
           "kind": "impl",
-          "line": 161,
+          "line": 185,
           "name": "CreditUseJournal"
         },
         {
           "kind": "fn",
-          "line": 162,
+          "line": 186,
           "name": "load"
         },
         {
           "kind": "fn",
-          "line": 169,
+          "line": 193,
           "name": "compare_and_record"
         }
       ],
@@ -110369,7 +110489,7 @@
       "title": "pub const MININET_NETWORK_ID: [u8; 32] = *b\"mininet-public-settlement-v1\\0\\0\\0\\0\";"
     },
     {
-      "bytes": 9068,
+      "bytes": 10445,
       "group": "crate:mini-settlement",
       "headings": [],
       "keywords": [
@@ -110398,9 +110518,9 @@
         "sign_credit_iou",
         "encode"
       ],
-      "lines": 252,
+      "lines": 279,
       "path": "crates/mini-settlement/tests/credit_permit.rs",
-      "sha256": "f1d04541a13848b75ec1af535ab4356dd9a137fe23abbc04977922ec46d79d61",
+      "sha256": "bf662954c9f2f672f4388c70c385a108f945e2a46d6cd5af247d659cfd4744c3",
       "symbols": [
         {
           "kind": "fn",
@@ -110451,6 +110571,11 @@
           "kind": "fn",
           "line": 199,
           "name": "durable_sender_budget_survives_restart_and_refuses_tampering"
+        },
+        {
+          "kind": "fn",
+          "line": 254,
+          "name": "a_derived_journal_key_is_bound_to_its_secret_and_its_permit"
         }
       ],
       "title": "use mini_crypto::SigningKey;"
@@ -141358,7 +141483,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1913081,
+      "bytes": 1916828,
       "group": "docs",
       "headings": [
         {
@@ -141784,13 +141909,13 @@
         "policy",
         "first",
         "signed",
-        "phase",
         "design",
-        "evidence"
+        "phase",
+        "unaudited"
       ],
-      "lines": 27714,
+      "lines": 27731,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "e184f2beca5f419dd8dfc068830f544dbe16baec8026793915c53971346f1c49",
+      "sha256": "61c2fcd36b96cf2fe054f72fc8538efc9d1643da3e7765b50c80bfced4152ee5",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -143203,7 +143328,7 @@
       "title": "Mininet social network product contract"
     },
     {
-      "bytes": 259804,
+      "bytes": 260496,
       "group": "docs",
       "headings": [
         {
@@ -143480,6 +143605,11 @@
           "level": 2,
           "line": 3734,
           "text": "Persisted identity generations, sealed contact grants and private messages (D-0780)"
+        },
+        {
+          "level": 2,
+          "line": 3739,
+          "text": "Credit journal key custody and a design correction (D-0782)"
         }
       ],
       "keywords": [
@@ -143495,6 +143625,7 @@
         "built",
         "path",
         "founder",
+        "key",
         "node",
         "beta",
         "mini-anon",
@@ -143505,12 +143636,11 @@
         "head",
         "implementation",
         "writes",
-        "temporaries",
-        "proposed"
+        "temporaries"
       ],
-      "lines": 3739,
+      "lines": 3742,
       "path": "docs/STATUS.md",
-      "sha256": "6935c1a13f20e154bebda29793e41af5096e496370720e304f98f6adda799c1c",
+      "sha256": "f4387f0b8fc127d3a1bfd5ce9d040fd99815fb33c45838cbe8330ddeb30d5264",
       "symbols": [],
       "title": "Implementation status"
     },
@@ -149189,7 +149319,7 @@
       "title": "Cold and owner-only storage tiers: giving `Payload::Encrypted` a real construction"
     },
     {
-      "bytes": 4793,
+      "bytes": 5160,
       "group": "docs",
       "headings": [
         {
@@ -149204,54 +149334,54 @@
         },
         {
           "level": 2,
-          "line": 24,
+          "line": 25,
           "text": "2. Three layers, in the order they can be built"
         },
         {
           "level": 2,
-          "line": 60,
+          "line": 64,
           "text": "3. Voice/value wall"
         },
         {
           "level": 2,
-          "line": 67,
+          "line": 71,
           "text": "4. Decision requested"
         },
         {
           "level": 2,
-          "line": 76,
+          "line": 80,
           "text": "5. What this does not claim"
         }
       ],
       "keywords": [
         "key",
         "built",
+        "permit",
         "layer",
-        "design",
         "what",
         "host",
-        "confidential",
+        "design",
         "credit",
-        "does",
-        "permit",
-        "iou",
-        "device",
-        "today",
-        "nothing",
-        "borrower",
         "payee",
+        "file",
+        "iou",
+        "today",
+        "confidential",
+        "does",
+        "borrower",
         "amount",
         "every",
         "one",
-        "journal",
+        "already",
+        "still",
         "proof",
         "receivables",
         "three",
         "layers"
       ],
-      "lines": 82,
+      "lines": 86,
       "path": "docs/design/confidential-credit-receivables.md",
-      "sha256": "b4e18f822d12c3cb8d343fb03bf5b9951976aed021448947fb28070e5072f18f",
+      "sha256": "329af4e3da3bf1835fdfd93d3cf97ce227d12477d8d69830f5e0df343abae6df",
       "symbols": [],
       "title": "Confidential credit receivables: design, and what is not built"
     },
@@ -181147,6 +181277,11 @@
     "README.md",
     "SECURITY.md",
     "WHITEPAPER.md",
+    "app/android/.gradle/9.5.0/checksums/checksums.lock",
+    "app/android/.gradle/9.5.0/fileHashes/fileHashes.lock",
+    "app/android/.gradle/9.5.0/kotlin-dsl-plugin-entries/kotlin-dsl-plugin-entries.lock",
+    "app/android/.gradle/9.5.0/signature-verification/signature-verification.lock",
+    "app/android/.gradle/buildOutputCleanup/buildOutputCleanup.lock",
     "app/android/gradle/libs.versions.toml",
     "app/android/scripts/build-rust.sh",
     "deny.toml",
