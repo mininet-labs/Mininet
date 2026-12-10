@@ -678,6 +678,11 @@ pub struct Follower {
     /// The verified checkpoint still ahead of the head: `(height, state
     /// commitment)`. Sync may not skip past it, and must land on it exactly.
     anchor: Option<(u64, [u8; 32])>,
+    /// Set once a sync contradicted the pinned checkpoint. The response was
+    /// already installed by the consensus node, so this follower can no longer
+    /// be trusted: every later sync fails and a reopen refuses (it re-checks
+    /// the pinned checkpoint against the archive).
+    quarantined: Option<String>,
 }
 
 impl fmt::Debug for Follower {
@@ -859,6 +864,7 @@ impl Follower {
             catch_up: CatchUp::read(state_dir),
             checkpoint,
             anchor: sync_anchor,
+            quarantined: None,
         };
         follower.persist_head()?;
         Ok(follower)
@@ -924,7 +930,18 @@ impl Follower {
         result
     }
 
+    /// Whether a sync contradicted the pinned checkpoint, leaving this
+    /// follower unusable until it is reopened (which refuses).
+    pub fn is_quarantined(&self) -> bool {
+        self.quarantined.is_some()
+    }
+
     fn sync_from_inner(&mut self, peer: SocketAddr) -> Result<SyncOutcome, NodeError> {
+        if let Some(why) = &self.quarantined {
+            return Err(NodeError::Checkpoint(format!(
+                "follower quarantined after a sync contradicted the pinned checkpoint: {why}"
+            )));
+        }
         let before = self.node.finalized_height();
         let mut rounds = 0;
         while rounds < MAX_SYNC_ROUNDS {
@@ -970,9 +987,11 @@ impl Follower {
                     {
                         // The head is not persisted: reopening re-checks the
                         // pinned checkpoint against the archive and refuses.
-                        return Err(NodeError::Checkpoint(format!(
+                        let why = format!(
                             "synced state at height {anchor_height} contradicts the pinned checkpoint"
-                        )));
+                        );
+                        self.quarantined = Some(why.clone());
+                        return Err(NodeError::Checkpoint(why));
                     }
                     self.anchor = None;
                 }

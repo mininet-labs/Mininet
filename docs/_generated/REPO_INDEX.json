@@ -3,7 +3,7 @@
     "crates": 108,
     "files": 1543,
     "headings": 4763,
-    "rust_symbols": 19901
+    "rust_symbols": 19903
   },
   "crates": {
     "askama_derive": {
@@ -28436,7 +28436,7 @@
       "title": "use std::collections::BTreeSet;"
     },
     {
-      "bytes": 42039,
+      "bytes": 42934,
       "group": "crate:mini-chain-node",
       "headings": [],
       "keywords": [
@@ -28465,9 +28465,9 @@
         "every",
         "quorum"
       ],
-      "lines": 1008,
+      "lines": 1027,
       "path": "crates/mini-chain-node/src/lib.rs",
-      "sha256": "204d254f7d88ea6011fd3f2b65a59bb44b5a0dd00b03a5c73270442c33fae504",
+      "sha256": "9ee9117d1bdd7c030b2db5cbb9fadaa1758cebf9873b3b7511dd4b8c34a2e7a8",
       "symbols": [
         {
           "kind": "mod",
@@ -28776,69 +28776,74 @@
         },
         {
           "kind": "impl",
-          "line": 683,
+          "line": 688,
           "name": "fmt::Debug"
         },
         {
           "kind": "fn",
-          "line": 684,
+          "line": 689,
           "name": "fmt"
         },
         {
           "kind": "impl",
-          "line": 692,
+          "line": 697,
           "name": "Follower"
         },
         {
           "kind": "fn",
-          "line": 701,
+          "line": 706,
           "name": "open"
         },
         {
           "kind": "fn",
-          "line": 711,
+          "line": 716,
           "name": "open_with"
         },
         {
           "kind": "fn",
-          "line": 867,
+          "line": 873,
           "name": "persist_head"
         },
         {
           "kind": "fn",
-          "line": 876,
+          "line": 882,
           "name": "status"
         },
         {
           "kind": "fn",
-          "line": 895,
+          "line": 901,
           "name": "claim_for_key_image"
         },
         {
           "kind": "fn",
-          "line": 902,
+          "line": 908,
           "name": "sync_from"
         },
         {
           "kind": "fn",
-          "line": 927,
+          "line": 935,
+          "name": "is_quarantined"
+        },
+        {
+          "kind": "fn",
+          "line": 939,
           "name": "sync_from_inner"
         },
         {
           "kind": "fn",
-          "line": 996,
+          "line": 1015,
           "name": "open_archive"
         },
         {
           "kind": "fn",
-          "line": 1005,
+          "line": 1024,
           "name": "archive_path"
         }
       ],
       "title": "use std::collections::BTreeMap;"
     },
     {
-      "bytes": 10079,
+      "bytes": 10429,
       "group": "crate:mini-chain-node",
       "headings": [],
       "keywords": [
@@ -28867,9 +28872,9 @@
         "io_timeout",
         "connection_deadline"
       ],
-      "lines": 255,
+      "lines": 261,
       "path": "crates/mini-chain-node/src/main.rs",
-      "sha256": "59945254560026482b4fea99193d58bb1dbc8b7274d139945842fd2746f77d19",
+      "sha256": "78f7f403bece821ae12a9b5576f4449df61c622a8a3208efbeb6b94461cef146",
       "symbols": [
         {
           "kind": "struct",
@@ -28943,7 +28948,7 @@
         },
         {
           "kind": "fn",
-          "line": 246,
+          "line": 252,
           "name": "main"
         }
       ],
@@ -29047,7 +29052,7 @@
       "title": "use std::io::{Read, Write};"
     },
     {
-      "bytes": 15015,
+      "bytes": 16678,
       "group": "crate:mini-chain-node",
       "headings": [],
       "keywords": [
@@ -29076,9 +29081,9 @@
         "server",
         "field"
       ],
-      "lines": 446,
+      "lines": 489,
       "path": "crates/mini-chain-node/tests/checkpoint_processes.rs",
-      "sha256": "4009261936d7b936e12400f5dbaddc6bb67891b1a0f2ec3e791afcb47e045041",
+      "sha256": "eb5861ceb9838b323a49c8784ad6cf28f6f6f24fe61dba42e13d8d0b8ffcf165",
       "symbols": [
         {
           "kind": "mod",
@@ -29214,6 +29219,11 @@
           "kind": "fn",
           "line": 386,
           "name": "sync_must_land_on_a_pinned_checkpoint_and_cannot_skip_or_contradict_it"
+        },
+        {
+          "kind": "fn",
+          "line": 448,
+          "name": "a_watching_follower_stops_after_a_contradicting_sync_and_never_blesses_the_history"
         }
       ],
       "title": "use std::fs;"
@@ -140503,7 +140513,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1904874,
+      "bytes": 1905347,
       "group": "docs",
       "headings": [
         {
@@ -140935,7 +140945,7 @@
       ],
       "lines": 27693,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "df0533dfec603ee13c6ec3030c205ac74a700e5fedf06bf4f4128bdfe7ff83bd",
+      "sha256": "334082b2509fa78c410f17f5496565ecc2447129198dab62a38554123f1c60a8",
       "symbols": [],
       "title": "Decision Log"
     },

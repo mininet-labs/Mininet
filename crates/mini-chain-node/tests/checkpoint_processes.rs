@@ -443,3 +443,46 @@ fn sync_must_land_on_a_pinned_checkpoint_and_cannot_skip_or_contradict_it() {
     assert_eq!(field(&status, "head_height"), "6");
     assert_eq!(field(&status, "state_commitment"), real);
 }
+
+#[test]
+fn a_watching_follower_stops_after_a_contradicting_sync_and_never_blesses_the_history() {
+    let tmp = TempDir::new().unwrap();
+    let (prod, trust) = produce(tmp.path(), 6);
+    let (_s, addr) = serve(&prod);
+    let clean = tmp.path().join("clean");
+    let out = node("follow", &clean, &trust, &["--peer", &addr]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let network = field(&node("status", &clean, &trust, &[]), "network_id");
+    let bad = Command::new(DEVNET)
+        .arg("checkpoint")
+        .args(["--height", "6", "--commitment", &"ab".repeat(32)])
+        .args(["--network", &network])
+        .args(["--issued-at-ms", &now_ms().to_string()])
+        .output()
+        .unwrap();
+    fs::write(
+        Path::new(&trust).join("checkpoints.txt"),
+        String::from_utf8_lossy(&bad.stdout).trim().to_string() + "\n",
+    )
+    .unwrap();
+    let victim = tmp.path().join("victim");
+    // Watching mode (interval > 0, several iterations): the first
+    // contradicting sync must end the run, not be retried past the anchor.
+    let out = node(
+        "follow",
+        &victim,
+        &trust,
+        &["--peer", &addr, "--interval-secs", "1", "--iterations", "5"],
+    );
+    assert!(!out.status.success(), "must stop with an error");
+    assert!(
+        !String::from_utf8_lossy(&out.stdout).contains("sync=ok"),
+        "a contradicting history must never be reported as synced"
+    );
+    let again = node("status", &victim, &trust, &[]);
+    if again.status.success() {
+        assert_ne!(field(&again, "head_height"), "6");
+    } else {
+        assert!(stderr(&again).contains("checkpoint-refused"));
+    }
+}
