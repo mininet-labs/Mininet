@@ -246,7 +246,11 @@ fn forged_certificates_from_unpinned_validators_are_rejected_and_head_is_unchang
         let out = follow(&fstate, &trust, &s.addr);
         assert_eq!(field(&out, "verified_after"), "2");
     }
-    let before = field(&status(&fstate, &trust, &[]), "state_commitment");
+    let confirmed = status(&fstate, &trust, &[]);
+    let before = field(&confirmed, "state_commitment");
+    // After an honest sync the recorded catch-up outcome is confirmed.
+    assert_eq!(field(&confirmed, "catch_up"), "confirmed");
+    assert_eq!(field(&confirmed, "catch_up_height"), "2");
 
     let s = serve(&rogue, 1);
     let out = follow(&fstate, &trust, &s.addr);
@@ -260,13 +264,22 @@ fn forged_certificates_from_unpinned_validators_are_rejected_and_head_is_unchang
     let after = status(&fstate, &trust, &[]);
     assert_eq!(field(&after, "head_height"), "2");
     assert_eq!(field(&after, "state_commitment"), before);
+    // The failed attempt is surfaced, not hidden, and the head did not move.
+    assert_eq!(field(&after, "catch_up"), "degraded");
+    assert!(field(&after, "catch_up_reason").contains("rejected-peer-data"));
 
     // And a brand-new follower fed only the rogue chain stays at genesis.
     let fresh = tmp.path().join("fresh");
     let s2 = serve(&rogue, 1);
     let out = follow(&fresh, &trust, &s2.addr);
     assert!(!out.status.success());
-    assert_eq!(field(&status(&fresh, &trust, &[]), "head_height"), "0");
+    let fresh_status = status(&fresh, &trust, &[]);
+    assert_eq!(field(&fresh_status, "head_height"), "0");
+    assert_eq!(field(&fresh_status, "catch_up"), "degraded");
+
+    // A follower that never synced says so.
+    let never = tmp.path().join("never");
+    assert_eq!(field(&status(&never, &trust, &[]), "catch_up"), "never");
 }
 
 #[test]

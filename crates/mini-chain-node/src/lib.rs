@@ -78,6 +78,8 @@ const MAX_VALIDATORS_FILE_BYTES: u64 = 64 * 1024;
 const HEAD_FILE: &str = "head.record";
 const ARCHIVE_DIR: &str = "archive";
 const HEAD_DOMAIN: &str = "mini-chain-node-head/v1";
+const CATCHUP_FILE: &str = "catchup.record";
+const CATCHUP_DOMAIN: &str = "mini-chain-node-catchup/v1";
 /// Upper bound on state-sync round trips in one `sync_from` call.
 const MAX_SYNC_ROUNDS: usize = 4096;
 
@@ -373,6 +375,113 @@ impl HeadRecord {
     }
 }
 
+/// The outcome of this follower's most recent catch-up attempt (D-0778).
+///
+/// **What it does and does not say.** `Confirmed` means the last
+/// [`Follower::sync_from`] finished against one peer, every block it applied
+/// verified against the pinned validator set, and the peer had nothing newer
+/// than the verified head. It does **not** mean the head is the network's
+/// head: one peer can be stale or partitioned, and it proves nothing about
+/// liveness or the absence of a fork elsewhere. `Degraded` means the last
+/// attempt failed (peer unreachable, data that did not verify, or the round
+/// limit reached) and the head may be stale; the verified head itself is
+/// unchanged by a failure. `Never` means no sync has been attempted from this
+/// state directory. The record is as of the last sync, not a live probe.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CatchUp {
+    /// No sync recorded.
+    Never,
+    /// The last sync completed with nothing newer on offer.
+    Confirmed {
+        /// Verified height when it completed.
+        height: u64,
+    },
+    /// The last sync failed or stopped early.
+    Degraded {
+        /// Verified height at that time.
+        height: u64,
+        /// Short, sanitized reason.
+        reason: String,
+    },
+}
+
+impl CatchUp {
+    fn sanitize(reason: &str) -> String {
+        reason
+            .chars()
+            .map(|c| {
+                if c.is_ascii_graphic() || c == ' ' {
+                    c
+                } else {
+                    '?'
+                }
+            })
+            .take(160)
+            .collect()
+    }
+
+    fn encode(&self) -> Option<String> {
+        match self {
+            CatchUp::Never => None,
+            CatchUp::Confirmed { height } => Some(format!(
+                "{CATCHUP_DOMAIN}\nstate=confirmed\nheight={height}\nreason=\n"
+            )),
+            CatchUp::Degraded { height, reason } => Some(format!(
+                "{CATCHUP_DOMAIN}\nstate=degraded\nheight={height}\nreason={}\n",
+                Self::sanitize(reason)
+            )),
+        }
+    }
+
+    fn decode(text: &str) -> Option<Self> {
+        let mut lines = text.lines();
+        if lines.next()? != CATCHUP_DOMAIN {
+            return None;
+        }
+        let state = lines.next()?.strip_prefix("state=")?;
+        let height = lines.next()?.strip_prefix("height=")?.parse().ok()?;
+        let reason = lines.next()?.strip_prefix("reason=")?.to_string();
+        match state {
+            "confirmed" => Some(CatchUp::Confirmed { height }),
+            "degraded" => Some(CatchUp::Degraded { height, reason }),
+            _ => None,
+        }
+    }
+
+    /// Read the record in `state_dir`. A missing record is `Never`; an
+    /// unreadable one is reported as `Degraded`, never as `Confirmed`.
+    pub fn read(state_dir: &Path) -> Self {
+        let unreadable = |why: &str| CatchUp::Degraded {
+            height: 0,
+            reason: why.into(),
+        };
+        match fs::read_to_string(state_dir.join(CATCHUP_FILE)) {
+            Ok(text) if text.len() <= 1024 => {
+                Self::decode(&text).unwrap_or_else(|| unreadable("catch-up record unreadable"))
+            }
+            Ok(_) => unreadable("catch-up record too large"),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => CatchUp::Never,
+            Err(_) => unreadable("catch-up record unreadable"),
+        }
+    }
+
+    /// `key=value` lines for [`Status::render`].
+    fn render(&self) -> String {
+        match self {
+            CatchUp::Never => {
+                "catch_up=never\ncatch_up_height=0\ncatch_up_reason=no sync recorded\n".into()
+            }
+            CatchUp::Confirmed { height } => {
+                format!("catch_up=confirmed\ncatch_up_height={height}\ncatch_up_reason=\n")
+            }
+            CatchUp::Degraded { height, reason } => format!(
+                "catch_up=degraded\ncatch_up_height={height}\ncatch_up_reason={}\n",
+                Self::sanitize(reason)
+            ),
+        }
+    }
+}
+
 /// A snapshot of the follower's verified head.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Status {
@@ -393,13 +502,15 @@ pub struct Status {
     pub shielded_pool_micro: u128,
     /// Finalized issuance not yet placed in the pool, micro-MINI.
     pub unallocated_micro: u128,
+    /// The outcome of the most recent catch-up attempt (see [`CatchUp`]).
+    pub catch_up: CatchUp,
 }
 
 impl Status {
     /// `key=value` lines, stable and easy to script against.
     pub fn render(&self) -> String {
         format!(
-            "head_height={}\nstate_commitment={}\nnetwork_id={}\npinned_validators={}\nnullifiers={}\nshielded_outputs={}\nshielded_pool_micro={}\nunallocated_micro={}\nrole=follower\nvalidator=false\n",
+            "head_height={}\nstate_commitment={}\nnetwork_id={}\npinned_validators={}\nnullifiers={}\nshielded_outputs={}\nshielded_pool_micro={}\nunallocated_micro={}\nrole=follower\nvalidator=false\n{}",
             self.height,
             hex(&self.commitment),
             hex(&self.network_id),
@@ -407,7 +518,8 @@ impl Status {
             self.nullifiers,
             self.shielded_outputs,
             self.shielded_pool_micro,
-            self.unallocated_micro
+            self.unallocated_micro,
+            self.catch_up.render()
         )
     }
 }
@@ -428,6 +540,7 @@ pub struct Follower {
     node: ConsensusNode<KelDirectory>,
     state_dir: PathBuf,
     validators: usize,
+    catch_up: CatchUp,
 }
 
 impl fmt::Debug for Follower {
@@ -521,6 +634,7 @@ impl Follower {
             node,
             state_dir: state_dir.to_path_buf(),
             validators,
+            catch_up: CatchUp::read(state_dir),
         };
         follower.persist_head()?;
         Ok(follower)
@@ -546,6 +660,7 @@ impl Follower {
             shielded_outputs: state.shielded_outputs().len(),
             shielded_pool_micro: state.shielded_pool().as_micro(),
             unallocated_micro: state.unallocated_circulating().as_micro(),
+            catch_up: self.catch_up.clone(),
         }
     }
 
@@ -560,6 +675,31 @@ impl Follower {
     /// locally and persisting after each verified response. On any rejection
     /// the verified head is exactly what it was before the bad response.
     pub fn sync_from(&mut self, peer: SocketAddr) -> Result<SyncOutcome, NodeError> {
+        let result = self.sync_from_inner(peer);
+        let height = self.node.finalized_height();
+        self.catch_up = match &result {
+            Ok(outcome) if outcome.rounds >= MAX_SYNC_ROUNDS => CatchUp::Degraded {
+                height,
+                reason: "round limit reached; the peer may have more".into(),
+            },
+            Ok(_) => CatchUp::Confirmed { height },
+            Err(e) => CatchUp::Degraded {
+                height,
+                reason: e.to_string(),
+            },
+        };
+        if let Some(text) = self.catch_up.encode() {
+            let written =
+                mini_durable::atomic_replace(&self.state_dir.join(CATCHUP_FILE), text.as_bytes())
+                    .map_err(|e| NodeError::Storage(e.to_string()));
+            if result.is_ok() {
+                written?;
+            }
+        }
+        result
+    }
+
+    fn sync_from_inner(&mut self, peer: SocketAddr) -> Result<SyncOutcome, NodeError> {
         let before = self.node.finalized_height();
         let mut rounds = 0;
         while rounds < MAX_SYNC_ROUNDS {

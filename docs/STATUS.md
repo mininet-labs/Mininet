@@ -3717,3 +3717,10 @@ A shielded mint now needs an unlock signed by a standing allocation key configur
 ## Founder directives of 2026-12-09 and the approvals record (D-0770, D-0771)
 
 The Founder answered the open questions left by R3, R8, R9 and the pilot milestones. The outcomes are recorded in D-0770 (claim verification stays out of process; epoch-based mints bound to unlock keys; credit receivables must become confidential; evidence delivered by content id over isolated anonymous circuits; moderation never excludes an account and makes abuse expensive instead; the f+1 single-peer catch-up lockout is replaced; D-0740 and the pilot thresholds confirmed; anonymous passes, CLI journey gaps and the hybrid handshake are to be built; validator admission is pinned genesis plus signed checkpoints; persona keys reuse Argon2; the real Tails and Tor run is left to canary testers). R9 is `done` in the roadmap with the opt-in gate stated as a limit. Every decision entry that still said *Proposed* is approved through the append-only `docs/decision-approvals.json` and `tools/decision_status.py` (D-0771); no old heading was edited. **Not built:** the staged implementations (D-0772 to D-0776); nothing here is audited and real value stays NO-GO.
+
+## Seed encryption, catch-up outcome, blocklist wiring, credit and journey designs (D-0778)
+
+- `mini identity encrypt|decrypt` seal the identity seed files under a passphrase (Argon2id plus the AEAD of `mini-crypto`), read from `--passphrase-file`; unaudited, covers the two identity seed files only.
+- `mini-chain-node status` shows `catch_up=never|confirmed|degraded` from the last sync (one peer's answer, not proof of the network head).
+- `remote add --peer`, `remote sync` and `service run --allow-peer` consult the `mini safety` blocklist.
+- Design only: `docs/design/confidential-credit-receivables.md`, `docs/design/cli-journey-carriers.md`. Contact grants, private messages, pseudonymous posts, full-KEL recovery and signed checkpoints are **not built**.
