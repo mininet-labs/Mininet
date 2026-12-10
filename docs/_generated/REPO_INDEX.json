@@ -2,8 +2,8 @@
   "counts": {
     "crates": 108,
     "files": 1550,
-    "headings": 4789,
-    "rust_symbols": 20000
+    "headings": 4792,
+    "rust_symbols": 20219
   },
   "crates": {
     "askama_derive": {
@@ -2399,91 +2399,6 @@
       "sha256": "dd8523a50991b1587b5b20b06d6588568638212298b8663dc21aa43e814ffd2c",
       "symbols": [],
       "title": "The Mininet Whitepaper"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "checksums",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/9.5.0/checksums/checksums.lock",
-      "sha256": "eebd5db0a8d207dc5f66f503d3d72855f3bb5b4879a2c65fa4e183a8f12ddbca",
-      "symbols": [],
-      "title": "checksums.lock"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "filehashes",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/9.5.0/fileHashes/fileHashes.lock",
-      "sha256": "21ffdd520cf72af87a036a252b2cb605bd1c89e20d61a9d281b635ad1981802d",
-      "symbols": [],
-      "title": "fileHashes.lock"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "kotlin-dsl-plugin-entries",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/9.5.0/kotlin-dsl-plugin-entries/kotlin-dsl-plugin-entries.lock",
-      "sha256": "cc0baf0e8bc298edb744b955a4408c8d6318b4c00b70e2b83843bb83fe182814",
-      "symbols": [],
-      "title": "kotlin-dsl-plugin-entries.lock"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "signature-verification",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/9.5.0/signature-verification/signature-verification.lock",
-      "sha256": "d993ef7299d9b05b48e13f1931879b9a908aca5e6c4969e064ff20895557c93e",
-      "symbols": [],
-      "title": "signature-verification.lock"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "buildoutputcleanup",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/buildOutputCleanup/buildOutputCleanup.lock",
-      "sha256": "2c50c5a83ffb6e365031f317d89fad7b395b3e5e13a5c34ea3ec9e69216c2379",
-      "symbols": [],
-      "title": "buildOutputCleanup.lock"
     },
     {
       "bytes": 1162,
@@ -33896,7 +33811,7 @@
       "title": "use std::path::{Path, PathBuf};"
     },
     {
-      "bytes": 63328,
+      "bytes": 63816,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
@@ -33925,9 +33840,9 @@
         "reject_json",
         "dispatch"
       ],
-      "lines": 1532,
+      "lines": 1538,
       "path": "crates/mini-cli/src/cli.rs",
-      "sha256": "fc53c9263c2443dc8e1c4c321ce1f3626331f25b3f24be51ebe91de336c1331d",
+      "sha256": "acb66c37b32d3f1b99d2652426c533b012dd84e29045b5ce4a875fe38f7490d7",
       "symbols": [
         {
           "kind": "fn",
@@ -33976,151 +33891,453 @@
         },
         {
           "kind": "fn",
-          "line": 218,
+          "line": 220,
           "name": "dispatch_beta"
         },
         {
           "kind": "fn",
-          "line": 300,
+          "line": 302,
           "name": "dispatch_campaign"
         },
         {
           "kind": "fn",
-          "line": 319,
+          "line": 321,
           "name": "dispatch_finding"
         },
         {
           "kind": "fn",
-          "line": 336,
+          "line": 338,
           "name": "dispatch_disposition"
         },
         {
           "kind": "fn",
-          "line": 353,
+          "line": 355,
           "name": "dispatch_team"
         },
         {
           "kind": "fn",
-          "line": 376,
+          "line": 378,
           "name": "dispatch_task"
         },
         {
           "kind": "fn",
-          "line": 406,
+          "line": 408,
           "name": "dispatch_identity"
         },
         {
           "kind": "fn",
-          "line": 423,
+          "line": 429,
           "name": "dispatch_intake"
         },
         {
           "kind": "fn",
-          "line": 449,
+          "line": 455,
           "name": "dispatch_search"
         },
         {
           "kind": "fn",
-          "line": 548,
+          "line": 554,
           "name": "dispatch_kel"
         },
         {
           "kind": "fn",
-          "line": 583,
+          "line": 589,
           "name": "dispatch_repo"
         },
         {
           "kind": "fn",
-          "line": 752,
+          "line": 758,
           "name": "dispatch_pr"
         },
         {
           "kind": "fn",
-          "line": 909,
+          "line": 915,
           "name": "dispatch_sync"
         },
         {
           "kind": "fn",
-          "line": 978,
+          "line": 984,
           "name": "dispatch_keystone"
         },
         {
           "kind": "fn",
-          "line": 993,
+          "line": 999,
           "name": "now_ms_wall_clock"
         },
         {
           "kind": "fn",
-          "line": 1000,
+          "line": 1006,
           "name": "extract_u64_flag"
         },
         {
           "kind": "fn",
-          "line": 1009,
+          "line": 1015,
           "name": "extract_u32_flag"
         },
         {
           "kind": "fn",
-          "line": 1018,
+          "line": 1024,
           "name": "required_u64_flag"
         },
         {
           "kind": "fn",
-          "line": 1022,
+          "line": 1028,
           "name": "required_path_flag"
         },
         {
           "kind": "fn",
-          "line": 1028,
+          "line": 1034,
           "name": "dispatch_build"
         },
         {
           "kind": "fn",
-          "line": 1116,
+          "line": 1122,
           "name": "dispatch_release"
         },
         {
           "kind": "fn",
-          "line": 1244,
+          "line": 1250,
           "name": "dispatch_provenance"
         },
         {
           "kind": "fn",
-          "line": 1297,
+          "line": 1303,
           "name": "dispatch_selftest"
         },
         {
           "kind": "fn",
-          "line": 1333,
+          "line": 1339,
           "name": "dispatch_windows"
         },
         {
           "kind": "fn",
-          "line": 1345,
+          "line": 1351,
           "name": "reject_leftover"
         },
         {
           "kind": "fn",
-          "line": 1355,
+          "line": 1361,
           "name": "dispatch_windows_noun"
         },
         {
           "kind": "fn",
-          "line": 1430,
+          "line": 1436,
           "name": "windows_install_options"
         },
         {
           "kind": "fn",
-          "line": 1449,
+          "line": 1455,
           "name": "dispatch_installer"
         },
         {
           "kind": "fn",
-          "line": 1526,
+          "line": 1532,
           "name": "next"
         }
       ],
       "title": "use std::path::{Path, PathBuf};"
+    },
+    {
+      "bytes": 52167,
+      "group": "crate:mini-cli",
+      "headings": [],
+      "keywords": [
+        "card",
+        "path",
+        "sealed",
+        "args",
+        "usage",
+        "result",
+        "clierror",
+        "contact",
+        "map_err",
+        "name",
+        "to_string",
+        "string",
+        "std",
+        "some",
+        "missing",
+        "hex",
+        "msg",
+        "grant",
+        "bob",
+        "runs",
+        "prekeys",
+        "send",
+        "const",
+        "str"
+      ],
+      "lines": 1247,
+      "path": "crates/mini-cli/src/contact.rs",
+      "sha256": "b51f01e2e3d2ea167679eefcff8a68a5a2f49f95351b5d2e96e406d539d14873",
+      "symbols": [
+        {
+          "kind": "const",
+          "line": 42,
+          "name": "MAX_LEDGER_BYTES"
+        },
+        {
+          "kind": "const",
+          "line": 44,
+          "name": "MAX_BUDGET"
+        },
+        {
+          "kind": "const",
+          "line": 45,
+          "name": "MAX_LIVE_PREKEYS"
+        },
+        {
+          "kind": "const",
+          "line": 47,
+          "name": "CARD_TTL_MS"
+        },
+        {
+          "kind": "fn",
+          "line": 49,
+          "name": "usage"
+        },
+        {
+          "kind": "fn",
+          "line": 53,
+          "name": "hex"
+        },
+        {
+          "kind": "fn",
+          "line": 57,
+          "name": "unhex16"
+        },
+        {
+          "kind": "fn",
+          "line": 63,
+          "name": "take_flag"
+        },
+        {
+          "kind": "fn",
+          "line": 75,
+          "name": "need"
+        },
+        {
+          "kind": "fn",
+          "line": 79,
+          "name": "none_left"
+        },
+        {
+          "kind": "fn",
+          "line": 91,
+          "name": "private_dir"
+        },
+        {
+          "kind": "fn",
+          "line": 116,
+          "name": "write_new_private"
+        },
+        {
+          "kind": "fn",
+          "line": 135,
+          "name": "write_private_replace"
+        },
+        {
+          "kind": "fn",
+          "line": 139,
+          "name": "read_bounded"
+        },
+        {
+          "kind": "fn",
+          "line": 153,
+          "name": "prekey_dir"
+        },
+        {
+          "kind": "fn",
+          "line": 157,
+          "name": "live_prekeys"
+        },
+        {
+          "kind": "fn",
+          "line": 163,
+          "name": "new_prekeys"
+        },
+        {
+          "kind": "fn",
+          "line": 187,
+          "name": "load_prekey"
+        },
+        {
+          "kind": "fn",
+          "line": 206,
+          "name": "erase_prekey"
+        },
+        {
+          "kind": "fn",
+          "line": 224,
+          "name": "cards_dir"
+        },
+        {
+          "kind": "fn",
+          "line": 230,
+          "name": "mark_card_consumed"
+        },
+        {
+          "kind": "fn",
+          "line": 265,
+          "name": "retire_prekeys_locked"
+        },
+        {
+          "kind": "fn",
+          "line": 384,
+          "name": "cards_cover"
+        },
+        {
+          "kind": "fn",
+          "line": 392,
+          "name": "used_dir"
+        },
+        {
+          "kind": "fn",
+          "line": 399,
+          "name": "take_card_prekey"
+        },
+        {
+          "kind": "fn",
+          "line": 418,
+          "name": "commit_new_file"
+        },
+        {
+          "kind": "fn",
+          "line": 430,
+          "name": "is_whole_marker"
+        },
+        {
+          "kind": "fn",
+          "line": 440,
+          "name": "reserve_prekey"
+        },
+        {
+          "kind": "fn",
+          "line": 473,
+          "name": "choose_unreserved_prekey"
+        },
+        {
+          "kind": "fn",
+          "line": 499,
+          "name": "outbox_count"
+        },
+        {
+          "kind": "struct",
+          "line": 516,
+          "name": "Distrusted"
+        },
+        {
+          "kind": "impl",
+          "line": 520,
+          "name": "sealed::KeyStatePolicy"
+        },
+        {
+          "kind": "fn",
+          "line": 521,
+          "name": "is_revoked"
+        },
+        {
+          "kind": "fn",
+          "line": 529,
+          "name": "distrust_dir"
+        },
+        {
+          "kind": "fn",
+          "line": 533,
+          "name": "load_distrusted"
+        },
+        {
+          "kind": "fn",
+          "line": 552,
+          "name": "issued_path"
+        },
+        {
+          "kind": "fn",
+          "line": 555,
+          "name": "held_path"
+        },
+        {
+          "kind": "fn",
+          "line": 558,
+          "name": "outbox_path"
+        },
+        {
+          "kind": "struct",
+          "line": 564,
+          "name": "Record"
+        },
+        {
+          "kind": "impl",
+          "line": 566,
+          "name": "Record"
+        },
+        {
+          "kind": "fn",
+          "line": 567,
+          "name": "parse"
+        },
+        {
+          "kind": "fn",
+          "line": 579,
+          "name": "get"
+        },
+        {
+          "kind": "fn",
+          "line": 586,
+          "name": "num"
+        },
+        {
+          "kind": "fn",
+          "line": 591,
+          "name": "set"
+        },
+        {
+          "kind": "fn",
+          "line": 598,
+          "name": "render"
+        },
+        {
+          "kind": "fn",
+          "line": 603,
+          "name": "save_record"
+        },
+        {
+          "kind": "fn",
+          "line": 611,
+          "name": "load_record"
+        },
+        {
+          "kind": "fn",
+          "line": 615,
+          "name": "field"
+        },
+        {
+          "kind": "fn",
+          "line": 619,
+          "name": "result"
+        },
+        {
+          "kind": "fn",
+          "line": 623,
+          "name": "card_from_file"
+        },
+        {
+          "kind": "fn",
+          "line": 638,
+          "name": "rollback_card"
+        },
+        {
+          "kind": "fn",
+          "line": 653,
+          "name": "fresh_card"
+        },
+        {
+          "kind": "fn",
+          "line": 995,
+          "name": "write_outbox_object"
+        }
+      ],
+      "title": "use std::fs;"
     },
     {
       "bytes": 42760,
@@ -34871,38 +35088,38 @@
       "title": "use std::collections::{BTreeMap, BTreeSet, VecDeque};"
     },
     {
-      "bytes": 22527,
+      "bytes": 37961,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
-        "clierror",
-        "path",
-        "bytes",
-        "file",
         "identity",
-        "zeroizing",
-        "metadata",
-        "unix",
-        "std",
-        "map_err",
-        "seed_file_len",
+        "home",
+        "generation",
+        "layout",
         "human",
         "device",
         "seed",
-        "new",
-        "to_string",
-        "len",
+        "path",
+        "clierror",
+        "join",
+        "one",
+        "kel",
+        "std",
+        "pathbuf",
+        "gen",
         "self",
         "did",
-        "home",
-        "current",
-        "next",
-        "copy_from_slice",
-        "return"
+        "legacy",
+        "err",
+        "controller",
+        "human_seed",
+        "device_seed",
+        "corrupt",
+        "lines"
       ],
-      "lines": 633,
+      "lines": 981,
       "path": "crates/mini-cli/src/identity.rs",
-      "sha256": "bef98f0866bbe5eff5a24f9d92b641260e2de3572fae6ddb6d3d74196f033d2f",
+      "sha256": "c6d2a9443161d3c6c10f11f26978819e370945b6a91b5904271a22c516e247df",
       "symbols": [
         {
           "kind": "const",
@@ -34930,144 +35147,241 @@
           "name": "device_did"
         },
         {
-          "kind": "fn",
-          "line": 46,
-          "name": "human_seed_path"
+          "kind": "const",
+          "line": 55,
+          "name": "GENERATION_FILE"
+        },
+        {
+          "kind": "const",
+          "line": 56,
+          "name": "GENERATION_HEADER"
         },
         {
           "kind": "fn",
-          "line": 50,
-          "name": "device_seed_path"
+          "line": 134,
+          "name": "set_fault_after"
         },
         {
           "kind": "fn",
-          "line": 54,
-          "name": "write_seed_file"
+          "line": 142,
+          "name": "fault_points_seen"
         },
         {
           "kind": "type",
-          "line": 76,
-          "name": "SeedPair"
+          "line": 146,
+          "name": "PauseSlot"
         },
         {
           "kind": "fn",
-          "line": 78,
-          "name": "read_seed_file"
+          "line": 153,
+          "name": "set_pause_at"
         },
         {
           "kind": "fn",
-          "line": 99,
-          "name": "read_seed_bytes"
+          "line": 204,
+          "name": "is_identity_artifact"
         },
         {
           "kind": "fn",
-          "line": 140,
+          "line": 249,
+          "name": "write_seed_file"
+        },
+        {
+          "kind": "fn",
+          "line": 335,
           "name": "init"
         },
         {
           "kind": "fn",
-          "line": 186,
+          "line": 411,
+          "name": "restore_human"
+        },
+        {
+          "kind": "fn",
+          "line": 427,
           "name": "load"
         },
         {
           "kind": "fn",
-          "line": 231,
+          "line": 508,
           "name": "load_or_init"
         },
         {
-          "kind": "fn",
-          "line": 242,
-          "name": "replace_seed_file"
-        },
-        {
           "kind": "enum",
-          "line": 270,
+          "line": 551,
           "name": "Convert"
         },
         {
           "kind": "fn",
-          "line": 275,
+          "line": 559,
+          "name": "purge_obsolete_artifacts"
+        },
+        {
+          "kind": "fn",
+          "line": 576,
           "name": "convert_seeds"
         },
         {
           "kind": "fn",
-          "line": 354,
+          "line": 664,
           "name": "cmd_init"
         },
         {
           "kind": "fn",
-          "line": 369,
+          "line": 679,
           "name": "cmd_show"
         },
         {
+          "kind": "const",
+          "line": 704,
+          "name": "PLAINTEXT_WARNING"
+        },
+        {
           "kind": "fn",
-          "line": 382,
+          "line": 715,
           "name": "identity_result"
         },
         {
           "kind": "fn",
-          "line": 406,
+          "line": 746,
           "name": "cmd_export_kel"
         },
         {
           "kind": "fn",
-          "line": 433,
+          "line": 779,
           "name": "bundle_kels"
         },
         {
           "kind": "fn",
-          "line": 470,
+          "line": 818,
           "name": "hex_encode"
         },
         {
-          "kind": "fn",
-          "line": 500,
-          "name": "fresh_seed_pair"
-        },
-        {
           "kind": "mod",
-          "line": 510,
+          "line": 858,
           "name": "tests"
         },
         {
           "kind": "fn",
-          "line": 514,
+          "line": 862,
           "name": "init_then_load_reconstructs_the_identical_identity"
         },
         {
           "kind": "fn",
-          "line": 535,
+          "line": 883,
           "name": "init_twice_is_rejected"
         },
         {
           "kind": "fn",
-          "line": 542,
+          "line": 890,
           "name": "loading_before_init_fails"
         },
         {
           "kind": "fn",
-          "line": 548,
+          "line": 896,
           "name": "two_homes_get_different_identities"
         },
         {
           "kind": "fn",
-          "line": 557,
+          "line": 905,
           "name": "partial_initialization_never_overwrites_an_existing_device"
         },
         {
           "kind": "fn",
-          "line": 577,
+          "line": 925,
           "name": "secret_files_are_private_and_links_or_widened_permissions_are_refused"
         },
         {
           "kind": "fn",
-          "line": 599,
+          "line": 947,
           "name": "concurrent_initializers_publish_only_one_identity"
         },
         {
           "kind": "fn",
-          "line": 620,
+          "line": 968,
           "name": "tempdir"
+        }
+      ],
+      "title": "use std::fs::{self, OpenOptions};"
+    },
+    {
+      "bytes": 16993,
+      "group": "crate:mini-cli",
+      "headings": [],
+      "keywords": [
+        "kel",
+        "identity",
+        "seed",
+        "new",
+        "clierror",
+        "home",
+        "generation",
+        "human",
+        "pair",
+        "device",
+        "escrow",
+        "current",
+        "std",
+        "path",
+        "seal",
+        "live",
+        "exported",
+        "result",
+        "leaves",
+        "next",
+        "fault_point",
+        "replace_seed_file",
+        "change",
+        "len"
+      ],
+      "lines": 437,
+      "path": "crates/mini-cli/src/identity_lifecycle.rs",
+      "sha256": "b7fcf4c1d15272c3ce18a737971817df59a8a9e1091c6176807439efa5244010",
+      "symbols": [
+        {
+          "kind": "fn",
+          "line": 33,
+          "name": "id_err"
+        },
+        {
+          "kind": "fn",
+          "line": 39,
+          "name": "seed_pair_bytes"
+        },
+        {
+          "kind": "fn",
+          "line": 63,
+          "name": "lock"
+        },
+        {
+          "kind": "fn",
+          "line": 73,
+          "name": "stage_and_commit"
+        },
+        {
+          "kind": "fn",
+          "line": 119,
+          "name": "result"
+        },
+        {
+          "kind": "fn",
+          "line": 214,
+          "name": "take_flag"
+        },
+        {
+          "kind": "fn",
+          "line": 226,
+          "name": "hex"
+        },
+        {
+          "kind": "const",
+          "line": 230,
+          "name": "ESCROW_HEADER"
+        },
+        {
+          "kind": "fn",
+          "line": 399,
+          "name": "private_dir_all"
         }
       ],
       "title": "use std::fs::{self, OpenOptions};"
@@ -35581,17 +35895,17 @@
       "title": "use std::path::Path;"
     },
     {
-      "bytes": 5865,
+      "bytes": 5914,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
         "json",
         "build",
-        "error",
         "repo",
         "sync",
         "beta",
         "cli",
+        "error",
         "git",
         "identity",
         "release",
@@ -35610,9 +35924,9 @@
         "result",
         "native"
       ],
-      "lines": 158,
+      "lines": 161,
       "path": "crates/mini-cli/src/lib.rs",
-      "sha256": "e618f36e0cb4a24669d0f948aca52342b1c064603e7bcfd24f148fb1093f68a0",
+      "sha256": "695e967cef5b2c4daad50897f49cbe4c0f3ad92f3d6972cad1c5f61ad541fec3",
       "symbols": [
         {
           "kind": "mod",
@@ -35652,186 +35966,201 @@
         {
           "kind": "mod",
           "line": 54,
-          "name": "coordination"
+          "name": "contact"
         },
         {
           "kind": "mod",
           "line": 55,
-          "name": "corroboration"
+          "name": "coordination"
         },
         {
           "kind": "mod",
           "line": 56,
-          "name": "error"
+          "name": "corroboration"
         },
         {
           "kind": "mod",
           "line": 57,
-          "name": "git"
+          "name": "error"
         },
         {
           "kind": "mod",
           "line": 58,
-          "name": "identity"
+          "name": "git"
         },
         {
           "kind": "mod",
           "line": 59,
-          "name": "installer"
+          "name": "identity"
         },
         {
           "kind": "mod",
           "line": 60,
-          "name": "intake"
+          "name": "identity_lifecycle"
         },
         {
           "kind": "mod",
           "line": 61,
-          "name": "json"
+          "name": "installer"
         },
         {
           "kind": "mod",
           "line": 62,
-          "name": "keystone"
+          "name": "intake"
         },
         {
           "kind": "mod",
           "line": 63,
-          "name": "maintenance"
+          "name": "json"
         },
         {
           "kind": "mod",
           "line": 64,
-          "name": "pr"
+          "name": "keystone"
         },
         {
           "kind": "mod",
           "line": 65,
-          "name": "project"
+          "name": "maintenance"
         },
         {
           "kind": "mod",
           "line": 66,
-          "name": "provenance"
+          "name": "pr"
         },
         {
           "kind": "mod",
           "line": 67,
-          "name": "release"
+          "name": "project"
         },
         {
           "kind": "mod",
           "line": 68,
-          "name": "remote"
+          "name": "provenance"
         },
         {
           "kind": "mod",
           "line": 69,
-          "name": "repo"
+          "name": "release"
         },
         {
           "kind": "mod",
           "line": 70,
-          "name": "resident"
+          "name": "remote"
         },
         {
           "kind": "mod",
           "line": 71,
-          "name": "safety"
+          "name": "repo"
         },
         {
           "kind": "mod",
           "line": 72,
-          "name": "seal"
+          "name": "resident"
         },
         {
           "kind": "mod",
           "line": 73,
-          "name": "search"
+          "name": "safety"
         },
         {
           "kind": "mod",
           "line": 74,
-          "name": "seed"
+          "name": "seal"
         },
         {
           "kind": "mod",
           "line": 75,
-          "name": "selftest"
+          "name": "sealed"
         },
         {
           "kind": "mod",
           "line": 76,
-          "name": "sequence"
+          "name": "search"
         },
         {
           "kind": "mod",
           "line": 77,
-          "name": "service"
+          "name": "seed"
         },
         {
           "kind": "mod",
           "line": 78,
-          "name": "standing"
+          "name": "selftest"
         },
         {
           "kind": "mod",
           "line": 79,
-          "name": "storage"
+          "name": "sequence"
         },
         {
           "kind": "mod",
           "line": 80,
-          "name": "store"
+          "name": "service"
         },
         {
           "kind": "mod",
           "line": 81,
-          "name": "swarm"
+          "name": "standing"
         },
         {
           "kind": "mod",
           "line": 82,
-          "name": "sync"
+          "name": "storage"
         },
         {
           "kind": "mod",
           "line": 83,
-          "name": "transport"
+          "name": "store"
         },
         {
           "kind": "mod",
           "line": 84,
-          "name": "v3"
+          "name": "swarm"
         },
         {
           "kind": "mod",
           "line": 85,
-          "name": "windows"
+          "name": "sync"
         },
         {
           "kind": "mod",
           "line": 86,
+          "name": "transport"
+        },
+        {
+          "kind": "mod",
+          "line": 87,
+          "name": "v3"
+        },
+        {
+          "kind": "mod",
+          "line": 88,
+          "name": "windows"
+        },
+        {
+          "kind": "mod",
+          "line": 89,
           "name": "witness"
         },
         {
           "kind": "fn",
-          "line": 95,
+          "line": 98,
           "name": "install_beta_diagnostics"
         },
         {
           "kind": "fn",
-          "line": 112,
+          "line": 115,
           "name": "install_beta_diagnostics"
         },
         {
           "kind": "fn",
-          "line": 124,
+          "line": 127,
           "name": "json_error_envelope"
         },
         {
           "kind": "fn",
-          "line": 132,
+          "line": 135,
           "name": "command_kind"
         }
       ],
@@ -36422,7 +36751,7 @@
       "title": "use std::collections::BTreeMap;"
     },
     {
-      "bytes": 62083,
+      "bytes": 62901,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
@@ -36451,9 +36780,9 @@
         "maintainers",
         "min_approvals"
       ],
-      "lines": 1729,
+      "lines": 1738,
       "path": "crates/mini-cli/src/repo.rs",
-      "sha256": "cdaabfd047f4c4ad19efd842268e344dd0e3e7f578251d2c53f73a90ef8fb27a",
+      "sha256": "b44f7bdc5a8e7ef1ba7b5631747db3122495a79d6c1c79988e054a1e19051ec0",
       "symbols": [
         {
           "kind": "fn",
@@ -36627,102 +36956,102 @@
         },
         {
           "kind": "fn",
-          "line": 1008,
+          "line": 1017,
           "name": "status"
         },
         {
           "kind": "mod",
-          "line": 1031,
+          "line": 1040,
           "name": "workspace_tests"
         },
         {
           "kind": "fn",
-          "line": 1035,
+          "line": 1044,
           "name": "snapshot_is_sorted_and_omits_repository_metadata"
         },
         {
           "kind": "fn",
-          "line": 1065,
+          "line": 1074,
           "name": "snapshot_excludes_case_variants_of_secret_metadata"
         },
         {
           "kind": "fn",
-          "line": 1080,
+          "line": 1089,
           "name": "snapshot_accepts_checkout_sized_files_with_directory_overhead"
         },
         {
           "kind": "fn",
-          "line": 1103,
+          "line": 1112,
           "name": "snapshot_refuses_duplicate_names_and_exhausted_budget"
         },
         {
           "kind": "fn",
-          "line": 1129,
+          "line": 1138,
           "name": "snapshot_refuses_symlink_files_and_ancestor_directories"
         },
         {
           "kind": "fn",
-          "line": 1144,
+          "line": 1153,
           "name": "native_workspace_preserves_executable_modes"
         },
         {
           "kind": "fn",
-          "line": 1199,
+          "line": 1208,
           "name": "failed_checkout_preserves_existing_destination"
         },
         {
           "kind": "fn",
-          "line": 1227,
+          "line": 1236,
           "name": "snapshot_id"
         },
         {
           "kind": "fn",
-          "line": 1240,
+          "line": 1249,
           "name": "workspace_preview_is_sorted_private_and_binds_bytes_empty_dirs_and_root"
         },
         {
           "kind": "fn",
-          "line": 1320,
+          "line": 1329,
           "name": "confirmed_workspace_rejects_stale_or_wrong_id_before_identity_or_store_creation"
         },
         {
           "kind": "fn",
-          "line": 1363,
+          "line": 1372,
           "name": "confirmed_commit_uses_only_the_reviewed_in_memory_snapshot"
         },
         {
           "kind": "fn",
-          "line": 1432,
+          "line": 1441,
           "name": "review_metadata_limits_fail_without_truncating_large_manifests"
         },
         {
           "kind": "fn",
-          "line": 1445,
+          "line": 1454,
           "name": "deep"
         },
         {
           "kind": "fn",
-          "line": 1461,
+          "line": 1470,
           "name": "plan_id"
         },
         {
           "kind": "fn",
-          "line": 1474,
+          "line": 1483,
           "name": "planned_commit_refuses_changed_metadata_project_profile_and_source_without_writes"
         },
         {
           "kind": "fn",
-          "line": 1559,
+          "line": 1568,
           "name": "commit_plan_preview_requires_existing_backend_and_never_initializes_it"
         },
         {
           "kind": "fn",
-          "line": 1577,
+          "line": 1586,
           "name": "advance_governed_test_branch"
         },
         {
           "kind": "fn",
-          "line": 1655,
+          "line": 1664,
           "name": "plan_checks_governed_parent_and_signing_never_reresolves_captured_context"
         }
       ],
@@ -37088,6 +37417,488 @@
         }
       ],
       "title": "use std::fs;"
+    },
+    {
+      "bytes": 47670,
+      "group": "crate:mini-cli",
+      "headings": [],
+      "keywords": [
+        "prekey",
+        "object",
+        "recipient",
+        "const",
+        "sealed",
+        "sender",
+        "key",
+        "one",
+        "objects",
+        "x25519",
+        "prekeypublic",
+        "fingerprint",
+        "card",
+        "one-time",
+        "ml-kem-768",
+        "prekeys",
+        "identity",
+        "signature",
+        "usize",
+        "mini-cli",
+        "kind",
+        "public",
+        "did",
+        "keystatepolicy"
+      ],
+      "lines": 1269,
+      "path": "crates/mini-cli/src/sealed.rs",
+      "sha256": "8d1c6f63e74f5aa019e9e6eae122423e6eccaeebc3bbf3c76a47e3df20cf5430",
+      "symbols": [
+        {
+          "kind": "const",
+          "line": 65,
+          "name": "SEAL_MAGIC"
+        },
+        {
+          "kind": "const",
+          "line": 66,
+          "name": "CARD_MAGIC"
+        },
+        {
+          "kind": "const",
+          "line": 67,
+          "name": "SEAL_SALT"
+        },
+        {
+          "kind": "const",
+          "line": 68,
+          "name": "CARD_DOMAIN"
+        },
+        {
+          "kind": "const",
+          "line": 69,
+          "name": "INNER_DOMAIN"
+        },
+        {
+          "kind": "const",
+          "line": 71,
+          "name": "MAX_MESSAGE_BYTES"
+        },
+        {
+          "kind": "const",
+          "line": 72,
+          "name": "MAX_DID_BYTES"
+        },
+        {
+          "kind": "const",
+          "line": 73,
+          "name": "MAX_SIGS"
+        },
+        {
+          "kind": "const",
+          "line": 75,
+          "name": "MAX_SEALED_BYTES"
+        },
+        {
+          "kind": "fn",
+          "line": 77,
+          "name": "err"
+        },
+        {
+          "kind": "enum",
+          "line": 82,
+          "name": "Kind"
+        },
+        {
+          "kind": "struct",
+          "line": 91,
+          "name": "PrekeyPublic"
+        },
+        {
+          "kind": "impl",
+          "line": 97,
+          "name": "PrekeyPublic"
+        },
+        {
+          "kind": "fn",
+          "line": 99,
+          "name": "id"
+        },
+        {
+          "kind": "fn",
+          "line": 103,
+          "name": "fingerprint"
+        },
+        {
+          "kind": "struct",
+          "line": 115,
+          "name": "PrekeySecret"
+        },
+        {
+          "kind": "const",
+          "line": 121,
+          "name": "PREKEY_SECRET_LEN"
+        },
+        {
+          "kind": "impl",
+          "line": 123,
+          "name": "PrekeySecret"
+        },
+        {
+          "kind": "fn",
+          "line": 125,
+          "name": "from_bytes"
+        },
+        {
+          "kind": "fn",
+          "line": 147,
+          "name": "generate_bytes"
+        },
+        {
+          "kind": "fn",
+          "line": 160,
+          "name": "public"
+        },
+        {
+          "kind": "fn",
+          "line": 165,
+          "name": "put_str"
+        },
+        {
+          "kind": "fn",
+          "line": 170,
+          "name": "put_sigs"
+        },
+        {
+          "kind": "struct",
+          "line": 179,
+          "name": "Reader"
+        },
+        {
+          "kind": "impl",
+          "line": 184,
+          "name": "Reader<'a>"
+        },
+        {
+          "kind": "fn",
+          "line": 185,
+          "name": "new"
+        },
+        {
+          "kind": "fn",
+          "line": 188,
+          "name": "take"
+        },
+        {
+          "kind": "fn",
+          "line": 200,
+          "name": "u8"
+        },
+        {
+          "kind": "fn",
+          "line": 203,
+          "name": "u32"
+        },
+        {
+          "kind": "fn",
+          "line": 206,
+          "name": "u64"
+        },
+        {
+          "kind": "fn",
+          "line": 209,
+          "name": "did"
+        },
+        {
+          "kind": "fn",
+          "line": 217,
+          "name": "sigs"
+        },
+        {
+          "kind": "fn",
+          "line": 234,
+          "name": "rest"
+        },
+        {
+          "kind": "fn",
+          "line": 237,
+          "name": "finished"
+        },
+        {
+          "kind": "struct",
+          "line": 244,
+          "name": "VerifiedCard"
+        },
+        {
+          "kind": "impl",
+          "line": 254,
+          "name": "VerifiedCard"
+        },
+        {
+          "kind": "fn",
+          "line": 257,
+          "name": "to_bytes"
+        },
+        {
+          "kind": "const",
+          "line": 263,
+          "name": "MAX_CARD_PREKEYS"
+        },
+        {
+          "kind": "fn",
+          "line": 265,
+          "name": "card_transcript"
+        },
+        {
+          "kind": "fn",
+          "line": 286,
+          "name": "make_card"
+        },
+        {
+          "kind": "enum",
+          "line": 338,
+          "name": "CardPolicy"
+        },
+        {
+          "kind": "fn",
+          "line": 347,
+          "name": "verify_card"
+        },
+        {
+          "kind": "struct",
+          "line": 424,
+          "name": "ContactGrantRequest"
+        },
+        {
+          "kind": "struct",
+          "line": 433,
+          "name": "PrivateMessageRequest"
+        },
+        {
+          "kind": "struct",
+          "line": 442,
+          "name": "OpenedContactGrant"
+        },
+        {
+          "kind": "struct",
+          "line": 452,
+          "name": "OpenedPrivateMessage"
+        },
+        {
+          "kind": "fn",
+          "line": 462,
+          "name": "grant_body"
+        },
+        {
+          "kind": "fn",
+          "line": 472,
+          "name": "message_body"
+        },
+        {
+          "kind": "fn",
+          "line": 482,
+          "name": "inner_transcript"
+        },
+        {
+          "kind": "fn",
+          "line": 500,
+          "name": "derive_key"
+        },
+        {
+          "kind": "fn",
+          "line": 527,
+          "name": "aad"
+        },
+        {
+          "kind": "fn",
+          "line": 537,
+          "name": "seal_inner"
+        },
+        {
+          "kind": "fn",
+          "line": 548,
+          "name": "seal_inner_at"
+        },
+        {
+          "kind": "fn",
+          "line": 608,
+          "name": "is_superseded"
+        },
+        {
+          "kind": "fn",
+          "line": 622,
+          "name": "superseded_with_revocation"
+        },
+        {
+          "kind": "fn",
+          "line": 644,
+          "name": "check_issue_anchor"
+        },
+        {
+          "kind": "trait",
+          "line": 663,
+          "name": "KeyStatePolicy"
+        },
+        {
+          "kind": "fn",
+          "line": 666,
+          "name": "is_revoked"
+        },
+        {
+          "kind": "struct",
+          "line": 672,
+          "name": "NoRevocations"
+        },
+        {
+          "kind": "impl",
+          "line": 675,
+          "name": "KeyStatePolicy"
+        },
+        {
+          "kind": "fn",
+          "line": 676,
+          "name": "is_revoked"
+        },
+        {
+          "kind": "fn",
+          "line": 681,
+          "name": "open_inner"
+        },
+        {
+          "kind": "fn",
+          "line": 777,
+          "name": "sealed_prekey_id"
+        },
+        {
+          "kind": "fn",
+          "line": 789,
+          "name": "seal_contact_grant"
+        },
+        {
+          "kind": "fn",
+          "line": 804,
+          "name": "open_contact_grant"
+        },
+        {
+          "kind": "fn",
+          "line": 814,
+          "name": "open_contact_grant_with"
+        },
+        {
+          "kind": "fn",
+          "line": 847,
+          "name": "seal_private_message"
+        },
+        {
+          "kind": "fn",
+          "line": 867,
+          "name": "open_private_message"
+        },
+        {
+          "kind": "fn",
+          "line": 876,
+          "name": "open_private_message_with"
+        },
+        {
+          "kind": "mod",
+          "line": 909,
+          "name": "tests"
+        },
+        {
+          "kind": "const",
+          "line": 914,
+          "name": "FAR"
+        },
+        {
+          "kind": "struct",
+          "line": 916,
+          "name": "Person"
+        },
+        {
+          "kind": "fn",
+          "line": 921,
+          "name": "person"
+        },
+        {
+          "kind": "fn",
+          "line": 947,
+          "name": "dir"
+        },
+        {
+          "kind": "fn",
+          "line": 955,
+          "name": "card"
+        },
+        {
+          "kind": "fn",
+          "line": 966,
+          "name": "msg"
+        },
+        {
+          "kind": "fn",
+          "line": 976,
+          "name": "a_grant_and_a_message_round_trip_between_two_people"
+        },
+        {
+          "kind": "fn",
+          "line": 1012,
+          "name": "only_the_addressed_prekey_opens_and_every_byte_flip_is_refused"
+        },
+        {
+          "kind": "fn",
+          "line": 1039,
+          "name": "a_grant_cannot_be_opened_as_a_message"
+        },
+        {
+          "kind": "fn",
+          "line": 1056,
+          "name": "an_untrusted_sender_or_card_is_refused_and_a_tampered_card_does_not_verify"
+        },
+        {
+          "kind": "fn",
+          "line": 1082,
+          "name": "after_the_prekey_secret_is_gone_nothing_decrypts_even_with_every_identity_key"
+        },
+        {
+          "kind": "fn",
+          "line": 1105,
+          "name": "a_card_survives_rotation_only_as_a_stored_card_and_expires"
+        },
+        {
+          "kind": "struct",
+          "line": 1131,
+          "name": "Revoked"
+        },
+        {
+          "kind": "impl",
+          "line": 1132,
+          "name": "KeyStatePolicy"
+        },
+        {
+          "kind": "fn",
+          "line": 1133,
+          "name": "is_revoked"
+        },
+        {
+          "kind": "fn",
+          "line": 1139,
+          "name": "a_queued_message_survives_the_senders_rotation_and_a_forged_key_state_does_not"
+        },
+        {
+          "kind": "fn",
+          "line": 1195,
+          "name": "a_state_superseded_in_a_recovery_is_refused_without_any_distrust_and_a_routine_one_is_not"
+        },
+        {
+          "kind": "fn",
+          "line": 1236,
+          "name": "an_old_state_message_needs_a_grant_anchored_at_or_before_that_state"
+        },
+        {
+          "kind": "fn",
+          "line": 1254,
+          "name": "a_key_state_the_recipient_marked_compromised_is_refused_even_with_a_valid_signature"
+        }
+      ],
+      "title": "use did_mini::{Controller, Did, EventKind, IndexedSig, Kel, Seal};"
     },
     {
       "bytes": 39434,
@@ -38357,38 +39168,38 @@
       "title": "use crate::error::{CliError, Result};"
     },
     {
-      "bytes": 14132,
+      "bytes": 15153,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
-        "author",
         "home",
-        "sequence",
         "path",
         "error",
+        "sequence",
+        "author",
         "clierror",
-        "err",
-        "store",
-        "std",
-        "u64",
-        "value",
-        "map_err",
-        "checkpoint",
         "floor",
         "identity",
+        "checkpoint",
+        "store",
+        "err",
+        "history",
+        "std",
+        "counter",
         "current",
-        "next",
-        "corruptsequencefile",
-        "return",
-        "lines",
-        "result",
+        "device",
+        "value",
+        "map_err",
         "object",
+        "some",
         "checkpoint_path",
-        "allocate"
+        "allocate",
+        "signed",
+        "result"
       ],
-      "lines": 369,
+      "lines": 389,
       "path": "crates/mini-cli/src/sequence.rs",
-      "sha256": "dc58f8fd05867665f8c6e9b92b2d22f5e5d7d2a9d957768deabcdcac00212e18",
+      "sha256": "8441a862f806cf9b21f002f746e5bcacc1fe55820b756cc7f9735f0cedeffbd7",
       "symbols": [
         {
           "kind": "fn",
@@ -38417,102 +39228,102 @@
         },
         {
           "kind": "fn",
-          "line": 56,
+          "line": 66,
           "name": "allocate"
         },
         {
           "kind": "fn",
-          "line": 104,
+          "line": 124,
           "name": "encode_checkpoint"
         },
         {
           "kind": "fn",
-          "line": 108,
+          "line": 128,
           "name": "decode_checkpoint"
         },
         {
           "kind": "fn",
-          "line": 124,
+          "line": 144,
           "name": "now_ms"
         },
         {
           "kind": "mod",
-          "line": 132,
+          "line": 152,
           "name": "tests"
         },
         {
           "kind": "fn",
-          "line": 134,
+          "line": 154,
           "name": "test_next"
         },
         {
           "kind": "fn",
-          "line": 139,
+          "line": 159,
           "name": "sequence_numbers_increase_and_persist_across_calls"
         },
         {
           "kind": "fn",
-          "line": 155,
+          "line": 175,
           "name": "sequence_lock_is_created_and_reused"
         },
         {
           "kind": "fn",
-          "line": 172,
+          "line": 192,
           "name": "concurrent_allocations_are_unique_and_monotonic"
         },
         {
           "kind": "fn",
-          "line": 198,
+          "line": 218,
           "name": "new_test_home"
         },
         {
           "kind": "fn",
-          "line": 217,
+          "line": 237,
           "name": "empty_nonnumeric_and_overflowing_files_are_refused_not_reset"
         },
         {
           "kind": "fn",
-          "line": 230,
+          "line": 250,
           "name": "invalid_utf8_content_is_refused_not_treated_as_first_use"
         },
         {
           "kind": "fn",
-          "line": 242,
+          "line": 262,
           "name": "a_directory_in_place_of_the_counter_file_is_a_read_error_not_first_use"
         },
         {
           "kind": "fn",
-          "line": 253,
+          "line": 273,
           "name": "an_exhausted_counter_at_u64_max_is_preserved_not_silently_reset"
         },
         {
           "kind": "fn",
-          "line": 264,
+          "line": 284,
           "name": "first_creation_still_starts_at_one"
         },
         {
           "kind": "fn",
-          "line": 273,
+          "line": 293,
           "name": "deleted_or_rolled_back_counter_is_refused_against_retained_checkpoint"
         },
         {
           "kind": "fn",
-          "line": 289,
+          "line": 309,
           "name": "checkpoint_checksum_author_and_counter_pair_must_match"
         },
         {
           "kind": "fn",
-          "line": 303,
+          "line": 323,
           "name": "verified_signed_author_history_refuses_full_local_counter_rollback"
         },
         {
           "kind": "fn",
-          "line": 334,
+          "line": 354,
           "name": "separate_processes_reserve_distinct_sequences"
         },
         {
           "kind": "const",
-          "line": 335,
+          "line": 355,
           "name": "ENV"
         }
       ],
@@ -39067,7 +39878,7 @@
       "title": "use mini_durable::space::{self, SpaceLevel};"
     },
     {
-      "bytes": 12050,
+      "bytes": 12077,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
@@ -39075,8 +39886,8 @@
         "clierror",
         "identity",
         "to_string",
-        "map_err",
         "path",
+        "map_err",
         "home",
         "human",
         "bundle",
@@ -39098,7 +39909,7 @@
       ],
       "lines": 279,
       "path": "crates/mini-cli/src/store.rs",
-      "sha256": "7f6cd913e08421778e76c7b4d01c1d88f527539ea98253736eebecf9651de23e",
+      "sha256": "3a579e7ed2f233805827835e70af16889a7ed0b8df305a463ece2e83e11c0688",
       "symbols": [
         {
           "kind": "fn",
@@ -42432,6 +43243,163 @@
       "title": "use std::net::TcpListener;"
     },
     {
+      "bytes": 29069,
+      "group": "crate:mini-cli",
+      "headings": [],
+      "keywords": [
+        "home",
+        "unwrap",
+        "run",
+        "identity",
+        "dids",
+        "path",
+        "join",
+        "kel",
+        "kel_hex",
+        "to_string",
+        "string",
+        "generation",
+        "tmp",
+        "serial",
+        "str",
+        "human",
+        "assert_eq",
+        "line",
+        "std",
+        "new",
+        "mini_cli",
+        "assert",
+        "clone",
+        "boundary"
+      ],
+      "lines": 825,
+      "path": "crates/mini-cli/tests/identity_lifecycle_cli.rs",
+      "sha256": "185425d25f6085fb3492a0625a3dc847d657ebac0163a7ce8a94736087fcb73d",
+      "symbols": [
+        {
+          "kind": "fn",
+          "line": 11,
+          "name": "run"
+        },
+        {
+          "kind": "fn",
+          "line": 17,
+          "name": "line"
+        },
+        {
+          "kind": "fn",
+          "line": 23,
+          "name": "live_kel_path"
+        },
+        {
+          "kind": "fn",
+          "line": 38,
+          "name": "dids"
+        },
+        {
+          "kind": "fn",
+          "line": 43,
+          "name": "kel_hex"
+        },
+        {
+          "kind": "fn",
+          "line": 48,
+          "name": "rotation_survives_process_boundaries_and_keeps_the_identity"
+        },
+        {
+          "kind": "fn",
+          "line": 72,
+          "name": "an_identity_made_before_the_persisted_kel_still_loads_and_can_rotate"
+        },
+        {
+          "kind": "fn",
+          "line": 90,
+          "name": "interrupt_everywhere"
+        },
+        {
+          "kind": "fn",
+          "line": 146,
+          "name": "rotation_interrupted_at_every_write_boundary_never_mixes_generations"
+        },
+        {
+          "kind": "fn",
+          "line": 153,
+          "name": "device_replacement_interrupted_at_every_write_boundary_never_mixes_generations"
+        },
+        {
+          "kind": "fn",
+          "line": 160,
+          "name": "a_generation_with_a_missing_file_stops_with_an_actionable_error"
+        },
+        {
+          "kind": "fn",
+          "line": 179,
+          "name": "seeds_that_do_not_match_the_kel_fail_closed"
+        },
+        {
+          "kind": "fn",
+          "line": 192,
+          "name": "replacing_the_device_revokes_the_old_one_and_persists"
+        },
+        {
+          "kind": "fn",
+          "line": 213,
+          "name": "lost_device_recovery_from_the_public_kel_and_the_escrow"
+        },
+        {
+          "kind": "fn",
+          "line": 294,
+          "name": "recovery_refuses_a_wrong_or_stale_escrow"
+        },
+        {
+          "kind": "fn",
+          "line": 350,
+          "name": "user_files_that_merely_look_like_identity_files_are_never_deleted"
+        },
+        {
+          "kind": "fn",
+          "line": 422,
+          "name": "home_with_events"
+        },
+        {
+          "kind": "fn",
+          "line": 466,
+          "name": "a_change_whose_exported_bundle_peers_cannot_import_is_refused_and_the_identity_survives"
+        },
+        {
+          "kind": "const",
+          "line": 471,
+          "name": "LIMIT"
+        },
+        {
+          "kind": "fn",
+          "line": 523,
+          "name": "a_corrupt_generation_record_never_lets_init_or_load_or_init_replace_the_identity"
+        },
+        {
+          "kind": "fn",
+          "line": 559,
+          "name": "last_word"
+        },
+        {
+          "kind": "fn",
+          "line": 564,
+          "name": "a_recovered_identity_continues_the_author_sequence_after_a_retained_store_or_refuses"
+        },
+        {
+          "kind": "fn",
+          "line": 678,
+          "name": "a_home_that_keeps_its_recovery_key_in_plaintext_says_so_and_sealing_removes_the_warning"
+        },
+        {
+          "kind": "fn",
+          "line": 750,
+          "name": "encrypting_after_an_interrupted_rotation_leaves_no_plaintext_seed_anywhere"
+        }
+      ],
+      "title": "use std::fs;"
+    },
+    {
       "bytes": 7356,
       "group": "crate:mini-cli",
       "headings": [],
@@ -43162,7 +44130,7 @@
       "title": "use std::fs;"
     },
     {
-      "bytes": 11254,
+      "bytes": 12396,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
@@ -43183,81 +44151,86 @@
         "did",
         "bytes",
         "command",
-        "published",
-        "post",
         "std",
         "output",
-        "assert",
         "from_utf8_lossy",
-        "needle"
+        "needle",
+        "to_str",
+        "init",
+        "note"
       ],
-      "lines": 311,
+      "lines": 350,
       "path": "crates/mini-cli/tests/pilot_journey.rs",
-      "sha256": "604bd8d58492c16c27d1688db0346d7d225d8aee63c5974b58e1a7e7807eef49",
+      "sha256": "58480679045e8d7e69bbf932b2a6a28cfb394a9e377a94107ce585653d0b8797",
       "symbols": [
         {
           "kind": "const",
-          "line": 17,
+          "line": 19,
           "name": "MINI"
         },
         {
           "kind": "fn",
-          "line": 19,
+          "line": 21,
           "name": "mini"
         },
         {
           "kind": "fn",
-          "line": 27,
+          "line": 29,
           "name": "ok"
         },
         {
           "kind": "fn",
-          "line": 43,
+          "line": 45,
           "name": "fails"
         },
         {
           "kind": "fn",
-          "line": 53,
+          "line": 55,
           "name": "did_in"
         },
         {
           "kind": "fn",
-          "line": 62,
+          "line": 64,
           "name": "files"
         },
         {
           "kind": "fn",
-          "line": 78,
+          "line": 80,
           "name": "contains"
         },
         {
           "kind": "fn",
-          "line": 82,
+          "line": 84,
           "name": "hex"
         },
         {
           "kind": "fn",
-          "line": 87,
+          "line": 89,
           "name": "a_fresh_identity_joins_without_a_sponsor_and_is_stable_across_processes"
         },
         {
           "kind": "fn",
-          "line": 112,
+          "line": 114,
           "name": "a_published_post_reaches_the_store_and_no_secret_does"
         },
         {
           "kind": "fn",
-          "line": 178,
+          "line": 180,
           "name": "a_viewer_local_blocklist_persists_across_processes_and_is_honest_about_scope"
         },
         {
           "kind": "fn",
-          "line": 207,
-          "name": "losing_the_device_loses_the_identity_there_is_no_cli_recovery_yet"
+          "line": 209,
+          "name": "losing_the_device_is_recoverable_from_the_escrow_and_the_public_kel"
         },
         {
           "kind": "fn",
-          "line": 238,
+          "line": 246,
+          "name": "private_messages_and_contact_grants_exist_and_pseudonymous_posts_are_still_a_gap"
+        },
+        {
+          "kind": "fn",
+          "line": 277,
           "name": "persona_and_wallet_homes_share_no_identifier"
         }
       ],
@@ -43468,6 +44441,223 @@
         }
       ],
       "title": "use std::path::Path;"
+    },
+    {
+      "bytes": 36585,
+      "group": "crate:mini-cli",
+      "headings": [],
+      "keywords": [
+        "bob",
+        "path",
+        "unwrap",
+        "alice",
+        "run",
+        "home",
+        "string",
+        "world",
+        "out",
+        "text",
+        "card",
+        "grant",
+        "str",
+        "mallory",
+        "to_string",
+        "join",
+        "name",
+        "dir",
+        "send",
+        "prekey_count",
+        "contact",
+        "args",
+        "iter",
+        "map"
+      ],
+      "lines": 1057,
+      "path": "crates/mini-cli/tests/sealed_contacts_cli.rs",
+      "sha256": "b5920f90314a024a1003e169cef3adf495addfdf76073dd93a4a57d89d8deeb5",
+      "symbols": [
+        {
+          "kind": "fn",
+          "line": 13,
+          "name": "run"
+        },
+        {
+          "kind": "fn",
+          "line": 20,
+          "name": "run_process"
+        },
+        {
+          "kind": "fn",
+          "line": 39,
+          "name": "json_field"
+        },
+        {
+          "kind": "struct",
+          "line": 48,
+          "name": "World"
+        },
+        {
+          "kind": "impl",
+          "line": 55,
+          "name": "World"
+        },
+        {
+          "kind": "fn",
+          "line": 56,
+          "name": "path"
+        },
+        {
+          "kind": "fn",
+          "line": 61,
+          "name": "world"
+        },
+        {
+          "kind": "fn",
+          "line": 91,
+          "name": "establish"
+        },
+        {
+          "kind": "fn",
+          "line": 117,
+          "name": "send"
+        },
+        {
+          "kind": "fn",
+          "line": 129,
+          "name": "inbox_count"
+        },
+        {
+          "kind": "fn",
+          "line": 140,
+          "name": "prekey_count_of"
+        },
+        {
+          "kind": "fn",
+          "line": 146,
+          "name": "prekey_count"
+        },
+        {
+          "kind": "fn",
+          "line": 153,
+          "name": "a_grant_and_a_message_flow_between_two_homes_and_spent_prekeys_are_erased"
+        },
+        {
+          "kind": "fn",
+          "line": 184,
+          "name": "a_copied_grant_presented_by_the_wrong_holder_is_refused"
+        },
+        {
+          "kind": "fn",
+          "line": 242,
+          "name": "replay_after_a_process_restart_is_refused"
+        },
+        {
+          "kind": "fn",
+          "line": 261,
+          "name": "revocation_is_honoured_after_the_peer_has_synchronized"
+        },
+        {
+          "kind": "fn",
+          "line": 277,
+          "name": "a_budget_and_an_expired_grant_are_enforced"
+        },
+        {
+          "kind": "fn",
+          "line": 303,
+          "name": "every_boundary"
+        },
+        {
+          "kind": "fn",
+          "line": 315,
+          "name": "a_send_interrupted_at_every_boundary_is_neither_lost_nor_duplicated"
+        },
+        {
+          "kind": "fn",
+          "line": 359,
+          "name": "json_field_num"
+        },
+        {
+          "kind": "fn",
+          "line": 370,
+          "name": "a_receive_interrupted_at_every_boundary_delivers_exactly_once"
+        },
+        {
+          "kind": "fn",
+          "line": 407,
+          "name": "a_card_is_given_to_one_correspondent_and_its_prekeys_run_out"
+        },
+        {
+          "kind": "fn",
+          "line": 451,
+          "name": "a_budget_of_one_survives_an_interruption_at_every_send_boundary"
+        },
+        {
+          "kind": "fn",
+          "line": 520,
+          "name": "revocation_cannot_be_undone_by_a_receipt_that_read_the_ledger_first"
+        },
+        {
+          "kind": "fn",
+          "line": 552,
+          "name": "bob_prekeys"
+        },
+        {
+          "kind": "fn",
+          "line": 557,
+          "name": "spent_cards_and_expired_cards_are_retired_so_the_prekey_cap_never_wedges"
+        },
+        {
+          "kind": "fn",
+          "line": 643,
+          "name": "a_grant_keeps_working_after_the_issuer_rotates_and_the_holder_updates_its_trusted_kel"
+        },
+        {
+          "kind": "fn",
+          "line": 661,
+          "name": "outbox_ids"
+        },
+        {
+          "kind": "fn",
+          "line": 673,
+          "name": "an_empty_or_partial_reservation_marker_is_repaired_from_the_outbox"
+        },
+        {
+          "kind": "fn",
+          "line": 776,
+          "name": "pause_in"
+        },
+        {
+          "kind": "fn",
+          "line": 792,
+          "name": "retire_cannot_erase_a_card_or_a_grant_that_is_mid_creation"
+        },
+        {
+          "kind": "fn",
+          "line": 869,
+          "name": "bob_cards"
+        },
+        {
+          "kind": "fn",
+          "line": 876,
+          "name": "a_card_or_grant_that_cannot_be_written_leaves_no_stranded_allocation"
+        },
+        {
+          "kind": "fn",
+          "line": 951,
+          "name": "a_malformed_card_record_stops_retirement_and_erases_nothing"
+        },
+        {
+          "kind": "fn",
+          "line": 987,
+          "name": "a_message_queued_before_the_senders_rotation_still_delivers_and_a_distrusted_state_does_not"
+        },
+        {
+          "kind": "fn",
+          "line": 1016,
+          "name": "a_message_under_a_superseded_state_needs_an_issue_anchor_on_its_grant"
+        }
+      ],
+      "title": "use std::fs;"
     },
     {
       "bytes": 19738,
@@ -53427,7 +54617,7 @@
       "title": "use hkdf::Hkdf;"
     },
     {
-      "bytes": 9175,
+      "bytes": 9565,
       "group": "crate:mini-crypto",
       "headings": [],
       "keywords": [
@@ -53456,9 +54646,9 @@
         "length",
         "array"
       ],
-      "lines": 239,
+      "lines": 247,
       "path": "crates/mini-crypto/src/kem.rs",
-      "sha256": "51cb5af2f01f386eb135c2c5b1b330dfcb2e4b22f9b591fc083e2b4cf9cf51ca",
+      "sha256": "936b3df849b065818fe4fc9c3104e931cdfea13f4485bca31be20b83af81610c",
       "symbols": [
         {
           "kind": "const",
@@ -53572,67 +54762,72 @@
         },
         {
           "kind": "fn",
-          "line": 138,
+          "line": 141,
+          "name": "from_seed"
+        },
+        {
+          "kind": "fn",
+          "line": 146,
           "name": "generate_from_seed_for_testing"
         },
         {
           "kind": "fn",
-          "line": 149,
+          "line": 157,
           "name": "decapsulate"
         },
         {
           "kind": "struct",
-          "line": 162,
-          "name": "MlKem768SharedSecret"
-        },
-        {
-          "kind": "impl",
-          "line": 164,
-          "name": "core::fmt::Debug"
-        },
-        {
-          "kind": "fn",
-          "line": 165,
-          "name": "fmt"
-        },
-        {
-          "kind": "impl",
           "line": 170,
           "name": "MlKem768SharedSecret"
         },
         {
+          "kind": "impl",
+          "line": 172,
+          "name": "core::fmt::Debug"
+        },
+        {
           "kind": "fn",
-          "line": 171,
+          "line": 173,
+          "name": "fmt"
+        },
+        {
+          "kind": "impl",
+          "line": 178,
+          "name": "MlKem768SharedSecret"
+        },
+        {
+          "kind": "fn",
+          "line": 179,
           "name": "as_bytes"
         },
         {
           "kind": "mod",
-          "line": 177,
+          "line": 185,
           "name": "tests"
         },
         {
           "kind": "fn",
-          "line": 181,
+          "line": 189,
           "name": "sizes_match_fips_203_for_ml_kem_768"
         },
         {
           "kind": "fn",
-          "line": 188,
+          "line": 196,
           "name": "a_round_trip_agrees_and_fresh_encapsulations_differ"
         },
         {
           "kind": "fn",
-          "line": 199,
+          "line": 207,
           "name": "a_tampered_ciphertext_yields_an_unrelated_secret_by_implicit_rejection"
         },
         {
           "kind": "fn",
-          "line": 212,
+          "line": 220,
           "name": "wrong_lengths_and_a_noncanonical_public_key_are_rejected"
         },
         {
           "kind": "fn",
-          "line": 229,
+          "line": 237,
           "name": "a_modified_public_key_never_agrees_with_the_original_secret_key"
         }
       ],
@@ -141146,7 +142341,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1928774,
+      "bytes": 1946683,
       "group": "docs",
       "headings": [
         {
@@ -141553,8 +142748,8 @@
       "keywords": [
         "accepted",
         "proposed",
-        "real",
         "implementation",
+        "real",
         "founder",
         "issue",
         "shipped",
@@ -141565,20 +142760,20 @@
         "slice",
         "gate",
         "audited",
+        "claim",
         "review",
         "local",
-        "claim",
+        "unaudited",
         "policy",
         "evidence",
-        "unaudited",
         "first",
         "one",
         "signed",
         "design"
       ],
-      "lines": 27797,
+      "lines": 27816,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "bb5d951e92ad180d782b32a2390abd19f81b5615bc41ea6029ec9194385db54f",
+      "sha256": "42bca45098af425ac511c59e1cb4708fecefe3603a9d1f52deae27ab575d4ea9",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -142991,7 +144186,7 @@
       "title": "Mininet social network product contract"
     },
     {
-      "bytes": 262018,
+      "bytes": 263137,
       "group": "docs",
       "headings": [
         {
@@ -143267,21 +144462,26 @@
         {
           "level": 2,
           "line": 3734,
+          "text": "Persisted identity generations, sealed contact grants and private messages (D-0780)"
+        },
+        {
+          "level": 2,
+          "line": 3739,
           "text": "Credit journal key custody and a design correction (D-0782)"
         },
         {
           "level": 2,
-          "line": 3738,
+          "line": 3743,
           "text": "First contact for isolated low-end senders: a fair comparison and welcome desks (D-0781)"
         },
         {
           "level": 2,
-          "line": 3742,
+          "line": 3747,
           "text": "Credit journal rotation and restore gate (D-0784)"
         },
         {
           "level": 2,
-          "line": 3745,
+          "line": 3750,
           "text": "Three-home acceptance harness (D-0783)"
         }
       ],
@@ -143311,9 +144511,9 @@
         "implementation",
         "writes"
       ],
-      "lines": 3748,
+      "lines": 3755,
       "path": "docs/STATUS.md",
-      "sha256": "bedd00756faf69ff41ba91b10e0c27fa648a29da6fdd4d870460e7ba0c164b3e",
+      "sha256": "138878481e6b8229d436bb115e5e80a697b279766cde3e616bb0e1bae15155a6",
       "symbols": [],
       "title": "Implementation status"
     },
@@ -148870,7 +150070,7 @@
       "title": "What each kind of client accepts, refuses, or reports degraded (D-0773, D-0779)"
     },
     {
-      "bytes": 4473,
+      "bytes": 8745,
       "group": "docs",
       "headings": [
         {
@@ -148907,37 +150107,47 @@
           "level": 2,
           "line": 76,
           "text": "6. Order of work"
+        },
+        {
+          "level": 2,
+          "line": 82,
+          "text": "7. What D-0780 built, and where it differs from the sketch above"
+        },
+        {
+          "level": 3,
+          "line": 101,
+          "text": "Review changes (#500)"
         }
       ],
       "keywords": [
+        "built",
         "kel",
         "grant",
-        "built",
         "identity",
-        "file",
-        "design",
         "what",
+        "file",
+        "seeds",
+        "full",
         "key",
         "device",
-        "seeds",
+        "design",
         "contact",
-        "full",
+        "messages",
+        "posts",
         "choice",
         "home",
         "seed",
         "cli",
         "persistence",
         "exchange",
-        "messages",
-        "posts",
+        "pseudonymous",
         "delegation",
         "recovery",
-        "blocklist",
-        "wiring"
+        "d-0780"
       ],
-      "lines": 81,
+      "lines": 141,
       "path": "docs/design/cli-journey-carriers.md",
-      "sha256": "1c87550e670356767f63e72e481e123579fd5d76dcb65270426efca21086dc0b",
+      "sha256": "2f7e676b8f7195cdbc2fdf3b75fb2a4e057c54399221e27fc16174d2d306239c",
       "symbols": [],
       "title": "CLI journey gaps: carrier and persistence designs, and what is not built"
     },
@@ -149034,7 +150244,7 @@
       "title": "Cold and owner-only storage tiers: giving `Payload::Encrypted` a real construction"
     },
     {
-      "bytes": 13522,
+      "bytes": 14678,
       "group": "docs",
       "headings": [
         {
@@ -149059,74 +150269,74 @@
         },
         {
           "level": 3,
-          "line": 78,
+          "line": 84,
           "text": "3.1 Predecessor delivery (so one lost IOU does not stall the rest)"
         },
         {
           "level": 2,
-          "line": 106,
+          "line": 116,
           "text": "4. What is genuinely new, and what is not"
         },
         {
           "level": 2,
-          "line": 119,
+          "line": 129,
           "text": "5. Hard cases the statement must answer"
         },
         {
           "level": 2,
-          "line": 150,
+          "line": 160,
           "text": "6. Leakage model for C1"
         },
         {
           "level": 2,
-          "line": 171,
+          "line": 181,
           "text": "7. Cost and denial of service (to be measured, not asserted)"
         },
         {
           "level": 2,
-          "line": 178,
+          "line": 188,
           "text": "8. What would be asked of an external reviewer"
         },
         {
           "level": 2,
-          "line": 191,
+          "line": 201,
           "text": "9. Where code would live, and what it must not do"
         },
         {
           "level": 2,
-          "line": 199,
+          "line": 209,
           "text": "10. What this note does not claim"
         }
       ],
       "keywords": [
         "permit",
         "public",
-        "iou",
         "a_k",
+        "proof",
         "what",
-        "payee",
+        "iou",
         "key",
+        "ious",
+        "statement",
+        "payee",
+        "commitment",
         "same",
         "c_k",
-        "proof",
-        "statement",
+        "two",
         "borrower",
-        "commitment",
-        "s_k",
-        "k-1",
+        "layer",
         "hidden",
         "amounts",
         "today",
-        "two",
+        "k-1",
+        "code",
+        "one",
         "would",
-        "ious",
-        "range",
-        "layer",
-        "code"
+        "here"
       ],
-      "lines": 204,
+      "lines": 214,
       "path": "docs/design/confidential-credit-balance-update-spec.md",
-      "sha256": "a9237b41ff0b586d0d9515edde240808096344d60160feebc5675d5b22d34205",
+      "sha256": "55d89b74c493336e94eae2e979c183ffc33fcff2f5c4244f630cae46825f4e06",
       "symbols": [],
       "title": "Layer C proof statement: hidden credit amounts under a permit cap (specification, no code)"
     },
@@ -153325,7 +154535,7 @@
       "title": "Networked BFT consensus \u2014 `mini-consensus` (D-0200 through D-0207)"
     },
     {
-      "bytes": 21085,
+      "bytes": 21547,
       "group": "docs",
       "headings": [
         {
@@ -153386,13 +154596,14 @@
         "stage",
         "journey",
         "plan",
-        "cli",
         "post",
         "pilot",
         "acceptance",
+        "cli",
         "founder",
         "section",
         "nothing",
+        "contact",
         "design",
         "three-phone",
         "observer",
@@ -153402,12 +154613,11 @@
         "suite",
         "what",
         "repository",
-        "claim",
-        "here"
+        "claim"
       ],
       "lines": 218,
       "path": "docs/design/pilot-three-phone-journey.md",
-      "sha256": "9f22fb4b29089627c6313371c8709dae0624a4ce5b0381528053286966de07a5",
+      "sha256": "dba0c27c3c9d380f68ddce2658928afe28289d04e513735eb9795569772596f7",
       "symbols": [],
       "title": "The three-phone pilot: stage plan, journey, and observer matrix"
     },
@@ -181166,11 +182376,6 @@
     "README.md",
     "SECURITY.md",
     "WHITEPAPER.md",
-    "app/android/.gradle/9.5.0/checksums/checksums.lock",
-    "app/android/.gradle/9.5.0/fileHashes/fileHashes.lock",
-    "app/android/.gradle/9.5.0/kotlin-dsl-plugin-entries/kotlin-dsl-plugin-entries.lock",
-    "app/android/.gradle/9.5.0/signature-verification/signature-verification.lock",
-    "app/android/.gradle/buildOutputCleanup/buildOutputCleanup.lock",
     "app/android/gradle/libs.versions.toml",
     "app/android/scripts/build-rust.sh",
     "deny.toml",

@@ -36,7 +36,12 @@ pub fn next(home: &Path, store_path: &Path) -> Result<u64> {
     let human_kel = identity.human.kel();
     let device_kel = identity.device.kel();
     drop(identity);
-    allocate(home, author.as_str(), || {
+    // Key histories retained from before a recovery: objects the lost device
+    // signed verify against the KEL as it stood then, not against the revoked
+    // device of today.
+    let history = crate::identity_lifecycle::load_history(home)?;
+    let recovered = !history.is_empty();
+    allocate(home, author.as_str(), recovered, || {
         let store = crate::store::open_store(store_path)?;
         let mut floor = 0;
         for id in store
@@ -45,7 +50,12 @@ pub fn next(home: &Path, store_path: &Path) -> Result<u64> {
         {
             let object = store.get(&id).map_err(|e| CliError::Store(e.to_string()))?;
             // Unauthenticated inserted content cannot raise the counter.
-            if mini_objects::verify_provenance(&object, &human_kel, &device_kel).is_ok() {
+            let verified = mini_objects::verify_provenance(&object, &human_kel, &device_kel)
+                .is_ok()
+                || history
+                    .iter()
+                    .any(|(h, d)| mini_objects::verify_provenance(&object, h, d).is_ok());
+            if verified {
                 floor = floor.max(object.sequence);
             }
         }
@@ -56,6 +66,7 @@ pub fn next(home: &Path, store_path: &Path) -> Result<u64> {
 fn allocate(
     home: &Path,
     author: &str,
+    reconcile_floor: bool,
     signed_sequence_floor: impl FnOnce() -> Result<u64>,
 ) -> Result<u64> {
     mini_durable::create_dir_all(home).map_err(io)?;
@@ -84,7 +95,16 @@ fn allocate(
     // This is the public sequence number of a provenance-verified object,
     // not confidential identity material. Keep integrity and secrecy distinct.
     let floor = signed_sequence_floor()?;
-    let current = current.unwrap_or(0);
+    // A home rebuilt by `identity recover` has no counter yet. When it carries
+    // the pre-recovery key history, the floor was verified against that
+    // history (objects the lost device signed), so start the counter there
+    // instead of at 0: the sequence continues after the identity's own past.
+    // Any other home that lost its counter still refuses (below).
+    let current = match current {
+        Some(c) => c,
+        None if reconcile_floor && checkpoint.is_none() => floor,
+        None => 0,
+    };
     if current < floor {
         return Err(CliError::CorruptSequenceFile);
     }
@@ -132,7 +152,7 @@ pub fn now_ms() -> u64 {
 mod tests {
     use super::*;
     fn test_next(home: &Path) -> Result<u64> {
-        allocate(home, "test-home", || Ok(0))
+        allocate(home, "test-home", false, || Ok(0))
     }
 
     #[test]
@@ -289,7 +309,7 @@ mod tests {
     fn checkpoint_checksum_author_and_counter_pair_must_match() {
         let home = new_test_home("checkpoint-binding");
         test_next(&home).unwrap();
-        assert!(allocate(&home, "different-author", || Ok(0)).is_err());
+        assert!(allocate(&home, "different-author", false, || Ok(0)).is_err());
         let bytes = fs::read_to_string(checkpoint_path(&home)).unwrap();
         fs::write(
             checkpoint_path(&home),

@@ -134,6 +134,14 @@ impl MlKem768DecapsKey {
 
     /// Deterministic key generation from FIPS 203's `d` and `z` seeds, for
     /// known-answer tests only.
+    /// Rebuild a key pair from its two FIPS 203 key-generation seeds `d` and
+    /// `z`: the compact form to persist (a decapsulation key is derived from
+    /// them, never stored expanded). Keep the seeds exactly as secret as the
+    /// key itself.
+    pub fn from_seed(d: [u8; 32], z: [u8; 32]) -> (MlKem768EncapsKey, Self) {
+        Self::generate_from_seed_for_testing(d, z)
+    }
+
     #[doc(hidden)]
     pub fn generate_from_seed_for_testing(d: [u8; 32], z: [u8; 32]) -> (MlKem768EncapsKey, Self) {
         let (ek, dk) = ml_kem_768::KG::keygen_from_seed(d, z);

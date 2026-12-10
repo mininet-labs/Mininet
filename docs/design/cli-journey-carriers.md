@@ -1,7 +1,7 @@
 # CLI journey gaps: carrier and persistence designs, and what is not built
 
-**Status: design with owner-chosen defaults (D-0778). Nothing here is implemented
-except the blocklist wiring noted in section 5.** Founder directive D-0770 asked the
+**Status: sections 1, 2 and 4 are built (D-0780, with the changes noted under each);
+section 3 (pseudonymous posts) is not built; section 5 is built (D-0778).** Founder directive D-0770 asked the
 agent to take ownership of design choices; this note makes them concrete so each gap
 in `docs/design/pilot-three-phone-journey.md` can be built next, one at a time. No new
 cryptography: every construction below is existing `mini-crypto`, `mini-objects`,
@@ -78,3 +78,63 @@ inbox exists to filter. Process-level test: `crates/mini-cli/tests/safety_wiring
 KEL persistence (4) first, because rotation and recovery change what a seed file means;
 then grants (1), since messages (2) and persona posts (3) need an addressable,
 consenting counterpart. Items 2 and 3 can proceed in parallel after 4.
+
+## 7. What D-0780 built, and where it differs from the sketch above
+
+- **Section 4 (full KEL, rotate, recover): built**, but not as "write the seeds, then
+  write the KEL": that leaves a window in which they belong to different generations.
+  Every change writes a complete numbered generation and switches with one atomic
+  `identity.gen` commit; interruption is tested at every write boundary.
+- **Sections 1 and 2 (grants and messages): built as one mechanism**, with two
+  changes. (a) The carrier is a file: there is **no relay mailbox store** in the tree,
+  so nothing is delivered through a mailbox. (b) The hash-chain ratchet sketched in
+  section 2 was **not** used: a ratchet seeded from a static key leaves every recorded
+  message readable after a later compromise of that key, so deleting chain keys would
+  protect nothing. Objects are sealed to **one-time prekeys** (ephemeral-ephemeral
+  hybrid X25519 + ML-KEM-768 with static-key authentication through the signed card),
+  erased after delivery. The exact account (what is generated, where it is erased,
+  what binds the session to the contact, what a relay can and cannot do) is in the
+  module docs of `crates/mini-cli/src/sealed.rs` and in D-0780. The CH2 bearer
+  handshake protects a link only and is not end-to-end protection.
+- **Section 3 (pseudonymous posts): not built.**
+
+### Review changes (#500)
+
+- **Journal before reserving.** A send records the message in the outbox first, then
+  reserves the prekey under the message's id; the budget is the count of outbox
+  records. No interruption can spend the only prekey of a budget-1 grant without
+  leaving a record to resume from.
+- **Revocation and receipt share one lock** (`contacts.lock`), so a stale receipt
+  cannot undo a revocation.
+- **Card lifetimes.** `mini contact retire` erases unused prekey secrets of cards
+  that are expired, spent (one-correspondent cards whose grant was accepted) or tied
+  to a grant that has ended; a full prekey cap reclaims automatically.
+- **Cards across key rotation.** A card binds the KEL sequence number of its signing
+  key state and a signed expiry. A card offered to us needs the owner's current key
+  (`CurrentKey`); a stored, already accepted card is verified against its recorded
+  historical key state (`StoredHistorical`, `Kel::verify_message_at`), accepted only
+  inside its signed validity window and only because it was authenticated while
+  current. The holder must still refresh its trusted KEL after the issuer rotates.
+- **Second review round.** Reservation markers are committed atomically and a partial
+  one is rebuilt from the outbox under the contacts lock; card and grant creation
+  are single transactions under that lock (a grant with no ledger yet counts as
+  live); generation cleanup matches only the exact file names the code writes, so
+  an escrow such as `<home>/human.seed.escrow` is never touched.
+- **Third review round.** Directory entries of prekeys are flushed before a card is
+  published; an unpublished card or grant is rolled back; `contact retire` erases
+  nothing unless the whole card inventory parsed; a lifecycle change that would push
+  the KEL past the loader's bounds is refused before it touches the current
+  generation.
+- **Fourth review round.** A damaged generation record is an error, never a fall back
+  to the legacy layout. A sealed message binds its sender's signing key-state
+  sequence and is verified at that state (queued messages survive a sender
+  rotation after a KEL refresh); `contact distrust` is the explicit input that marks
+  compromised states. `identity recover` keeps the pre-recovery key history so the
+  author sequence continues above the retained store, and `repo branch --set` refuses
+  to report an ignored update as success.
+- **Recovery credential on the device.** The default plaintext `human.seed` holds the
+  next key that `identity recover` accepts, so a stolen unprotected device is stolen
+  recovery authority (a competing branch is the standing witness problem). The CLI
+  now reports `seed_storage` and warns on plaintext homes; sealing (`identity
+  encrypt`) and an off-device escrow mitigate it. An off-device recovery credential
+  is not built and needs a Founder-level design.
