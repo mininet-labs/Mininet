@@ -143,11 +143,15 @@ fn publish_post(home: &Path, store: &Path, scratch: &Path, body: &str) {
     assert!(out.starts_with("published post "), "{out}");
 }
 
-/// Probe a command the journey needs. Unknown/usage refusal => gap.
+/// Probe a command the journey needs. Only the specific top-level refusal
+/// `unknown command: "<name>"` counts as a gap. Any other outcome (success, a
+/// usage error about missing arguments, a runtime error) means the command now
+/// exists, so the report is stale and `needs_update` is raised.
 fn probe(home: &Path, name: &'static str, command: &str, why: &str) -> Step {
     let out = mini(home, None, &[command]);
-    let t = text(&out).to_lowercase();
-    if !out.status.success() && (t.contains("unknown") || t.contains("usage")) {
+    let t = text(&out);
+    let unknown = format!("unknown command: {command:?}");
+    if !out.status.success() && t.contains(&unknown) {
         Step {
             name,
             status: "gap",
@@ -296,6 +300,10 @@ fn three_homes_and_an_observer_produce_an_evidence_report() {
         }
     }
     assert_eq!(observer_secret_hits, 0, "a seed reached the shared store");
+    assert!(
+        post_visible,
+        "the published post text must be present in the shared store, or delivery failed"
+    );
     steps.push(Step {
         name: "post_reaches_store_observer_reads_only_public_material",
         status: "works",
