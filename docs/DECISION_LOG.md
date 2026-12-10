@@ -27730,6 +27730,21 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** Founder choice of whether to adopt the staffing precondition; desk discovery, funding and recipient-side deselection of a saturated or over-issuing desk; assisted pass issuance once `mini-pass` exists; field evidence.
 
 **Supersedes / superseded by:** extends D-0777; supersedes nothing.
+### D-0783 — Three-home acceptance harness with an observer and an evidence report (pilot stage 1)  ·  *Accepted; test and tooling only; unaudited*
+
+**Date:** 2026-12-10 · **Refs:** D-0761, D-0762 (pilot plan and journey), D-0770 (Founder directives), D-0778, D-0782, P1, Directive 16
+
+**Decision:** Add `crates/mini-cli/tests/pilot_acceptance.rs` and `tools/pilot_acceptance.sh`. The harness drives the real `mini` binary with three separate homes and a fourth observer that sees only the shared store, and emits a structured evidence report with `works`, `gap`, `available` and `not_run_here` statuses. A gap whose command later appears flips to `available` and raises `needs_update` rather than failing, so the journey table in `docs/design/pilot-three-phone-journey.md` is forced to be revisited when a carrier ships (the older `pilot_journey.rs` still asserts the gaps and breaks when one closes; both are kept).
+
+**Reason:** The Founder asked for the acceptance harness to start now so that the riskiest assumptions of the carrier work are turned into evidence before the next carrier depends on them. Evidence has to say what it did not show.
+
+**Constitutional impact:** P1 and Directive 16 (a test of `mini-cli` only; no dependency added; the wallet stays a separate binary behind the wall). Directive 14: nothing new to trust; the harness uses only the CLI.
+
+**Implementation status:** One test, about two minutes in a debug build (three real Argon2id seed encryptions). It exercises: join without a sponsor, identity stable across restarts, sealed seeds, a published post with an observer, a persisted and consulted block. Gaps recorded with exact refusals: contact grant, private message, device recovery, pseudonymous post. Not run here: newcomer first contact, a disconnected recipient's pending state, real hardware.
+
+**Failure point:** It shows nothing about phones, radios, anonymity or a real network, and the observer is a byte scan of the shared store, not a traffic analyst. A green report is not an acceptance result.
+
+**Required follow-up:** Run `tools/pilot_acceptance.sh` on a real low-end device once the carriers land; add scenarios for restart, rotation interruption, replay, revocation and the isolated newcomer as PR-G and PR-H land.
 ### D-0785 — Evidence note: what each client class accepts, refuses or reports degraded (checkpoints and catch-up)  ·  *Accepted; documentation only; no policy decided*
 
 **Date:** 2026-12-10 · **Refs:** D-0765, D-0773, D-0779, Founder direction of 2026-12-10 (checkpoint and catch-up integration evidence)
