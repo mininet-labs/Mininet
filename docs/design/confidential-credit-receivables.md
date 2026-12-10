@@ -31,7 +31,11 @@ missing, truncated, wrong-key or wrong-permit file (tests in
 `crates/mini-settlement/tests/credit_permit.rs`). *What was missing was key custody,
 now added:* `credit_journal::derive_journal_key(device_secret, permit_id)` derives the
 journal key with HKDF-SHA256 from a 32-byte device secret, domain-separated and bound
-to one permit, so no new passphrase prompt is needed. *Still not built:* a caller that
+to one permit, so no new passphrase prompt is needed. *Rotation and restore (D-0784):* `JournalKey` is a typed key; `rekey` re-seals under a
+successor key with a verified staged copy; `open_restored` refuses to sign until the
+caller reconciles with the canonical host, because AEAD authenticates a snapshot but
+not its freshness. *Still not built:* the identity-and-journal shared recovery
+boundary (waits on PR-G's generation record), a caller that
 wires it (no shipped binary opens a credit journal today; only the example and tests
 do), and encryption of the permit and IOU wire objects themselves. It protects a
 copied or backed-up file only; the issuer, the payee and a canonical host still read
