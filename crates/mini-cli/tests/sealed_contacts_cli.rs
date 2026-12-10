@@ -657,3 +657,211 @@ fn a_grant_keeps_working_after_the_issuer_rotates_and_the_holder_updates_its_tru
     assert!(out.contains("after rotation"), "{out}");
     assert_eq!(inbox_count(&w.alice), 1);
 }
+
+fn outbox_ids(home: &Path) -> Vec<String> {
+    fs::read_dir(home.join("outbox"))
+        .map(|rd| {
+            rd.filter_map(|e| e.ok())
+                .map(|e| e.file_name().to_string_lossy().to_string())
+                .filter(|n| !n.contains('.'))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+#[test]
+fn an_empty_or_partial_reservation_marker_is_repaired_from_the_outbox() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let w = world();
+    let id = establish(&w, 1);
+    let f = w.path("m.sealed");
+    // Interrupt the send right at the reservation boundary: the journal is
+    // committed, the marker is absent.
+    mini_cli::identity::set_fault_after(None);
+    let mut n = 0u64;
+    loop {
+        let w2 = world();
+        let id2 = establish(&w2, 1);
+        mini_cli::identity::set_fault_after(Some(n));
+        let attempt = run(
+            &w2.bob,
+            &[
+                "msg",
+                "send",
+                "--grant",
+                &id2,
+                "--text",
+                "x",
+                "--out",
+                &w2.path("a.sealed"),
+            ],
+        );
+        mini_cli::identity::set_fault_after(None);
+        if attempt.is_ok() {
+            break;
+        }
+        // Whenever a journal exists and the marker does not, the marker is
+        // either absent or complete (never partial) and the retry succeeds.
+        if let Some(mid) = outbox_ids(&w2.bob).first() {
+            for e in fs::read_dir(w2.bob.join("contacts/used"))
+                .into_iter()
+                .flatten()
+                .flatten()
+            {
+                let len = fs::metadata(e.path()).unwrap().len();
+                assert!(
+                    len == 32 || len == 5,
+                    "boundary {n}: a partial marker was left ({len} bytes)"
+                );
+            }
+            run(
+                &w2.bob,
+                &["msg", "send", "--retry", mid, "--out", &w2.path("b.sealed")],
+            )
+            .unwrap();
+        }
+        n += 1;
+    }
+
+    // The legacy damage: an EMPTY marker left by an interruption between
+    // creating the file and writing the message id.
+    let sent = run(
+        &w.bob,
+        &["msg", "send", "--grant", &id, "--text", "only", "--out", &f],
+    )
+    .unwrap();
+    assert!(sent.contains("written"), "{sent}");
+    let mid = outbox_ids(&w.bob).remove(0);
+    let record = fs::read_to_string(w.bob.join("outbox").join(&mid)).unwrap();
+    let prekey = record
+        .lines()
+        .find_map(|l| l.strip_prefix("prekey_id="))
+        .unwrap()
+        .to_string();
+    let marker = w.bob.join("contacts/used").join(&prekey);
+    for damage in [Vec::new(), b"3f".to_vec()] {
+        fs::write(&marker, &damage).unwrap();
+        // The retry rebuilds the marker from the outbox record and succeeds.
+        run(
+            &w.bob,
+            &["msg", "send", "--retry", &mid, "--out", &w.path("r.sealed")],
+        )
+        .unwrap();
+        assert_eq!(fs::read_to_string(&marker).unwrap(), mid);
+        // A fresh send still correctly fails on the budget of one (not on a
+        // bogus "reserved by another message").
+        fs::write(&marker, &damage).unwrap();
+        let err = run(
+            &w.bob,
+            &[
+                "msg",
+                "send",
+                "--grant",
+                &id,
+                "--text",
+                "two",
+                "--out",
+                &w.path("z.sealed"),
+            ],
+        )
+        .unwrap_err();
+        assert!(err.contains("budget"), "{err}");
+    }
+    // The re-sealed object delivers exactly once.
+    run(&w.alice, &["msg", "receive", &w.path("r.sealed")]).unwrap();
+    assert!(run(&w.alice, &["msg", "receive", &f]).is_err());
+    assert_eq!(inbox_count(&w.alice), 1);
+}
+
+fn pause_in<F: FnOnce() + Send + 'static>(
+    label: &str,
+    skip: u32,
+    mid_transaction: impl FnOnce(),
+    creator: F,
+) {
+    let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
+    mini_cli::identity::set_pause_at(label, skip, barrier.clone());
+    let t = std::thread::spawn(creator);
+    barrier.wait(); // the creator is now paused mid-transaction
+    mid_transaction();
+    barrier.wait(); // let it finish
+    t.join().unwrap();
+}
+
+#[test]
+fn retire_cannot_erase_a_card_or_a_grant_that_is_mid_creation() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    // A card: paused after its 16 prekeys are written, before its record.
+    let w = world();
+    let bob = w.bob.clone();
+    let card = w.path("c.card");
+    let bob2 = w.bob.clone();
+    pause_in(
+        "writing a ledger record",
+        0,
+        move || {
+            let b = bob2.clone();
+            let retire = std::thread::spawn(move || run(&b, &["contact", "retire"]));
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            assert!(
+                !retire.is_finished(),
+                "retire must wait for the card creation to finish"
+            );
+            // Let the creator proceed (the barrier release happens in pause_in);
+            // retire then completes after it.
+            std::mem::forget(retire);
+        },
+        move || {
+            run(&bob, &["contact", "card", "--out", &card]).unwrap();
+        },
+    );
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    // Whatever the order, the finished card's 16 secrets are all still there
+    // (an unexpired, unspent card is not retirable).
+    assert_eq!(prekey_count(&w.bob), 16);
+    assert!(fs::read_dir(w.bob.join("contacts/cards")).unwrap().count() == 1);
+
+    // A grant: paused between its card record and its issued ledger.
+    let w = world();
+    let card = w.path("bob.card");
+    run(&w.bob, &["contact", "card", "--out", &card]).unwrap();
+    let alice = w.alice.clone();
+    let alice2 = w.alice.clone();
+    let g = w.path("g.sealed");
+    pause_in(
+        "writing the sealed grant",
+        0,
+        move || {
+            let a = alice2.clone();
+            let retire = std::thread::spawn(move || run(&a, &["contact", "retire"]));
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            assert!(
+                !retire.is_finished(),
+                "retire must wait for the grant creation to finish"
+            );
+            std::mem::forget(retire);
+        },
+        move || {
+            run(
+                &alice,
+                &[
+                    "contact",
+                    "grant",
+                    "--card",
+                    &card,
+                    "--budget",
+                    "2",
+                    "--valid-secs",
+                    "3600",
+                    "--out",
+                    &g,
+                ],
+            )
+            .unwrap();
+        },
+    );
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    // The grant is live: its issuer card's prekeys survived the retire.
+    assert_eq!(prekey_count(&w.alice), 2);
+    run(&w.bob, &["contact", "accept", &w.path("g.sealed")]).unwrap();
+}

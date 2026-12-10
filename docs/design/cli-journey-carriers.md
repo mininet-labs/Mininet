@@ -115,3 +115,8 @@ consenting counterpart. Items 2 and 3 can proceed in parallel after 4.
   historical key state (`StoredHistorical`, `Kel::verify_message_at`), accepted only
   inside its signed validity window and only because it was authenticated while
   current. The holder must still refresh its trusted KEL after the issuer rotates.
+- **Second review round.** Reservation markers are committed atomically and a partial
+  one is rebuilt from the outbox under the contacts lock; card and grant creation
+  are single transactions under that lock (a grant with no ledger yet counts as
+  live); generation cleanup matches only the exact file names the code writes, so
+  an escrow such as `<home>/human.seed.escrow` is never touched.

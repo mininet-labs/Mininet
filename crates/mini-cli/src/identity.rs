@@ -143,9 +143,35 @@ pub fn fault_points_seen() -> u64 {
     POINTS_SEEN.load(std::sync::atomic::Ordering::SeqCst)
 }
 
+type PauseSlot = Option<(String, u32, std::sync::Arc<std::sync::Barrier>)>;
+static PAUSE: std::sync::Mutex<PauseSlot> = std::sync::Mutex::new(None);
+
+/// Test hook: the `skip`-th (0-based) time any thread reaches the write
+/// boundary named `label`, it waits on `barrier` twice (arrive, then resume),
+/// so a test can run another command while this one is mid-transaction.
+#[doc(hidden)]
+pub fn set_pause_at(label: &str, skip: u32, barrier: std::sync::Arc<std::sync::Barrier>) {
+    *PAUSE.lock().unwrap_or_else(|e| e.into_inner()) = Some((label.to_string(), skip, barrier));
+}
+
 /// A write boundary: before the step it names, a test may stop the world.
 pub(crate) fn fault_point(label: &str) -> Result<(), CliError> {
     use std::sync::atomic::Ordering::SeqCst;
+    let paused = {
+        let mut slot = PAUSE.lock().unwrap_or_else(|e| e.into_inner());
+        match slot.as_mut() {
+            Some((l, skip, _)) if l == label && *skip > 0 => {
+                *skip -= 1;
+                None
+            }
+            Some((l, _, _)) if l == label => slot.take().map(|(_, _, b)| b),
+            _ => None,
+        }
+    };
+    if let Some(b) = paused {
+        b.wait();
+        b.wait();
+    }
     POINTS_SEEN.fetch_add(1, SeqCst);
     let left = FAULT_AFTER.load(SeqCst);
     if left == 0 {
@@ -169,6 +195,38 @@ pub(crate) fn commit_generation(home: &Path, generation: u64) -> Result<(), CliE
     )
 }
 
+#[doc(hidden)]
+/// Whether `name` is EXACTLY a file this module writes: a seed or KEL under
+/// the legacy name, a numbered generation (`human.seed.3`), or a temporary
+/// of either (`human.seed.3.4242.tmp`, `human.seed.4242.tmp`). Anything else
+/// in the home (for example an escrow written to `human.seed.escrow`) is the
+/// user's and is never touched.
+pub fn is_identity_artifact(name: &str) -> bool {
+    for base in ["human.seed", "device.seed", "human.kel"] {
+        let Some(rest) = name.strip_prefix(base) else {
+            continue;
+        };
+        if rest.is_empty() {
+            return true;
+        }
+        let Some(rest) = rest.strip_prefix('.') else {
+            continue;
+        };
+        let parts: Vec<&str> = rest.split('.').collect();
+        let digits = |p: &str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit());
+        let ok = match parts.as_slice() {
+            [n] => digits(n),
+            [n, pid, "tmp"] => digits(n) && digits(pid),
+            [pid, "tmp"] => digits(pid),
+            _ => false,
+        };
+        if ok {
+            return true;
+        }
+    }
+    false
+}
+
 /// Remove every identity file that is not part of `live` (older generations,
 /// the legacy files, stale staging files). Idempotent; a failure here never
 /// affects which identity loads.
@@ -180,13 +238,7 @@ pub(crate) fn collect_garbage(home: &Path, live: &Layout) -> Result<(), CliError
     };
     for entry in rd.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
-        let ours = name == "human.seed"
-            || name == "device.seed"
-            || name == "human.kel"
-            || name.starts_with("human.seed.")
-            || name.starts_with("device.seed.")
-            || name.starts_with("human.kel.");
-        if ours && !keep.contains(&&entry.path()) {
+        if is_identity_artifact(&name) && !keep.contains(&&entry.path()) {
             fault_point("cleanup of a superseded file")?;
             let _ = fs::remove_file(entry.path());
         }

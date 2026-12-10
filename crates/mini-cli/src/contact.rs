@@ -142,7 +142,7 @@ fn new_prekeys(home: &Path, n: usize) -> Result<Vec<PrekeySecret>> {
     if live_prekeys(home) + n > MAX_LIVE_PREKEYS {
         // Reclaim what is safe to reclaim (expired cards, the unused prekeys
         // of cards whose purpose is complete) before refusing.
-        retire_prekeys(home, crate::sequence::now_ms())?;
+        retire_prekeys_locked(home, crate::sequence::now_ms())?;
     }
     if live_prekeys(home) + n > MAX_LIVE_PREKEYS {
         return Err(CliError::Identity(format!(
@@ -233,6 +233,12 @@ pub(crate) fn retire_prekeys(home: &Path, now_ms: u64) -> Result<(usize, usize)>
     private_dir(home)?;
     let _lock = mini_durable::lock_exclusive(&home.join("contacts.lock"))
         .map_err(|e| CliError::Io(e.to_string()))?;
+    retire_prekeys_locked(home, now_ms)
+}
+
+/// [`retire_prekeys`] for a caller that already holds `contacts.lock` (the
+/// lock is not re-entrant).
+fn retire_prekeys_locked(home: &Path, now_ms: u64) -> Result<(usize, usize)> {
     let mut erased = 0usize;
     let mut retired = 0usize;
     let mut referenced: std::collections::BTreeSet<String> = Default::default();
@@ -258,7 +264,8 @@ pub(crate) fn retire_prekeys(home: &Path, now_ms: u64) -> Result<(usize, usize)>
                             || g.num("expires_ms").map(|t| t < now_ms).unwrap_or(true)
                             || g.num("used").unwrap_or(0) >= g.num("budget").unwrap_or(0)
                     })
-                    .unwrap_or(true),
+                    // No issued ledger (yet): the grant is not finished.
+                    .unwrap_or(false),
                 _ => rec.get("consumed").unwrap_or("0") == "1",
             };
             if expired || done {
@@ -306,7 +313,7 @@ fn take_card_prekey(home: &Path, card: &sealed::VerifiedCard) -> Result<usize> {
         let mark = used_dir(home).join(hex(&p.id()));
         if mark.symlink_metadata().is_err() {
             fault_point("marking a recipient prekey spent")?;
-            write_new_private(&mark, b"grant")?;
+            commit_new_file(&mark, b"grant")?;
             return Ok(i);
         }
     }
@@ -316,20 +323,58 @@ fn take_card_prekey(home: &Path, card: &sealed::VerifiedCard) -> Result<usize> {
     ))
 }
 
-/// Reserve `prekey` for message `mid`, idempotently: the marker names the
-/// message, so a resumed send finds its own reservation and a different message
-/// cannot take it.
+/// Write `bytes` to `path` so that it is either absent or complete: a flushed
+/// temporary in the same directory, hard-linked into place (which fails if the
+/// name exists), then the temporary is removed.
+fn commit_new_file(path: &Path, bytes: &[u8]) -> Result<()> {
+    let mut tmp_name = path.file_name().unwrap_or_default().to_os_string();
+    tmp_name.push(format!(".{}.tmp", std::process::id()));
+    let tmp = path.with_file_name(tmp_name);
+    let _ = fs::remove_file(&tmp);
+    write_new_private(&tmp, bytes)?;
+    let linked = fs::hard_link(&tmp, path).map_err(|e| CliError::Io(e.to_string()));
+    let _ = fs::remove_file(&tmp);
+    linked?;
+    mini_durable::sync_parent(path).map_err(|e| CliError::Io(e.to_string()))
+}
+
+fn is_whole_marker(bytes: &[u8]) -> bool {
+    bytes == b"grant" || (bytes.len() == 32 && bytes.iter().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// Reserve `prekey` for message `mid`, idempotently and atomically. The
+/// marker names the message, so a resumed send finds its own reservation and
+/// another message cannot take it. A marker that is empty or partial (left by
+/// an interruption in an earlier version of this step) is rebuilt from the
+/// durable outbox record, which names the message and its chosen prekey. The
+/// caller holds `contacts.lock`.
 fn reserve_prekey(home: &Path, prekey: &[u8; 16], mid: &[u8; 16]) -> Result<()> {
     private_dir(&used_dir(home))?;
     let mark = used_dir(home).join(hex(prekey));
     match fs::read(&mark) {
         Ok(existing) if existing == hex(mid).as_bytes() => Ok(()),
-        Ok(_) => Err(CliError::Identity(
+        Ok(existing) if is_whole_marker(&existing) => Err(CliError::Identity(
             "that prekey is already reserved by another message".into(),
         )),
+        Ok(_) => {
+            // Partial marker: believe it only if the outbox says it is ours.
+            let ob = load_record(&outbox_path(home, mid))?;
+            if ob
+                .get("prekey_id")
+                .map(|p| p == hex(prekey))
+                .unwrap_or(false)
+            {
+                fault_point("repairing a partial prekey marker")?;
+                write_private_replace(&mark, hex(mid).as_bytes())
+            } else {
+                Err(CliError::Identity(
+                    "that prekey has a damaged reservation that this message does not own".into(),
+                ))
+            }
+        }
         Err(_) => {
             fault_point("marking a recipient prekey spent")?;
-            write_new_private(&mark, hex(mid).as_bytes())
+            commit_new_file(&mark, hex(mid).as_bytes())
         }
     }
 }
@@ -514,6 +559,11 @@ pub(crate) fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -
             }
             let identity = identity::load(home)?;
             let expires = crate::sequence::now_ms().saturating_add(valid_secs.saturating_mul(1000));
+            private_dir(home)?;
+            // One transaction under the contacts lock: prekeys, then the card
+            // record, so `contact retire` can never see (and erase) half a card.
+            let _lock = mini_durable::lock_exclusive(&home.join("contacts.lock"))
+                .map_err(|e| CliError::Io(e.to_string()))?;
             let bytes = fresh_card(home, &identity.human, MAX_CARD_PREKEYS, expires, None)?;
             write_new_private(Path::new(&out), &bytes)?;
             result(
@@ -547,6 +597,12 @@ pub(crate) fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -
             let oracle = crate::store::build_oracle(home, &identity)?;
             let holder = card_from_file(&card_file, &oracle)?;
             crate::safety::refuse_if_blocked(home, &holder.owner)?;
+            // The whole creation (their prekey marker, our card's prekeys and
+            // record, the issued ledger) is one transaction under the contacts
+            // lock, so `contact retire` never sees a half-built card or grant.
+            private_dir(home)?;
+            let _lock = mini_durable::lock_exclusive(&home.join("contacts.lock"))
+                .map_err(|e| CliError::Io(e.to_string()))?;
             let idx = take_card_prekey(home, &holder)?;
             let id = mini_crypto::random_32().map_err(|e| CliError::Identity(e.to_string()))?;
             let mut grant_id = [0u8; 16];
@@ -763,6 +819,11 @@ pub(crate) fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Re
                 if load_record(&outbox_path(home, &mid)).is_err() {
                     return Err(usage("no such message in the outbox"));
                 }
+                // Under the contacts lock: repairing a partial reservation
+                // must not race a concurrent send.
+                private_dir(home)?;
+                let _lock = mini_durable::lock_exclusive(&home.join("contacts.lock"))
+                    .map_err(|e| CliError::Io(e.to_string()))?;
                 write_outbox_object(home, &mid, &out)?;
                 result(
                     format!("message {} re-sealed to {out} (same message id: it cannot be delivered twice)", hex(&mid)),

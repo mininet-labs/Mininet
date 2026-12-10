@@ -345,3 +345,75 @@ fn recovery_refuses_a_wrong_or_stale_escrow() {
     assert!(!err.is_empty());
     assert!(!tmp.path().join("y").join("human.seed").exists());
 }
+
+#[test]
+fn user_files_that_merely_look_like_identity_files_are_never_deleted() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("h");
+    run(&home, &["identity", "init"]).unwrap();
+    // The reported case: an escrow written into the home under a name that
+    // starts like an identity file, plus other look-alikes.
+    let escrow = home.join("human.seed.escrow");
+    run(
+        &home,
+        &["identity", "backup", "--out", escrow.to_str().unwrap()],
+    )
+    .unwrap();
+    let others = [
+        "device.seed.bak",
+        "human.kel.old",
+        "human.seed.1.copy",
+        "human.kel.pub.txt",
+    ];
+    for o in others {
+        fs::write(home.join(o), b"mine").unwrap();
+    }
+    let survives = |home: &Path| {
+        assert!(
+            home.join("human.seed.escrow").exists(),
+            "the escrow was deleted"
+        );
+        for o in others {
+            assert!(home.join(o).exists(), "{o} was deleted");
+        }
+    };
+    run(&home, &["identity", "rotate"]).unwrap();
+    survives(&home);
+    run(&home, &["identity", "replace-device"]).unwrap();
+    survives(&home);
+    // Also when the operation FAILS at any write boundary (cleanup runs
+    // before staging, so a failed run must not have destroyed anything).
+    for n in 0..12u64 {
+        mini_cli::identity::set_fault_after(Some(n));
+        let _ = run(&home, &["identity", "rotate"]);
+        mini_cli::identity::set_fault_after(None);
+        survives(&home);
+    }
+    // The strict matcher: only the names this code writes.
+    for yes in [
+        "human.seed",
+        "device.seed",
+        "human.kel",
+        "human.seed.3",
+        "device.seed.12",
+        "human.kel.7",
+        "human.seed.3.4242.tmp",
+        "human.kel.9.1.tmp",
+        "human.seed.4242.tmp",
+    ] {
+        assert!(mini_cli::identity::is_identity_artifact(yes), "{yes}");
+    }
+    for no in [
+        "human.seed.escrow",
+        "human.seed.",
+        "human.seed.1.copy",
+        "human.seed.1.2",
+        "human.kel.old",
+        "device.seed.bak",
+        "xhuman.seed",
+        "human.seed.tmp",
+    ] {
+        assert!(!mini_cli::identity::is_identity_artifact(no), "{no}");
+    }
+}
