@@ -116,10 +116,12 @@ seen failing against a deliberately broken version.
 **What it did not close:** the offline credit receivables
 (`mini_settlement::credit_permit`) are still transparent (a stable issuer key
 and a cleartext limit); a mint's amount and one-time key, genesis amounts, and a
-claim's fee and input/output counts are public by construction; **who may mint,
-and when, is not decided** (a mint is bounded by finalized unallocated issuance
-and publicly auditable, but inclusion is a validator-set decision and vesting is
-not enforced by the ledger); a follower gets claim evidence as operator-supplied
+claim's fee and input/output counts are public by construction; **who may mint was
+open here and is now closed by D-0772** (a mint needs an unlock signed by a
+standing allocation key configured in the pinned genesis, bounded per unlock
+period, which opens once per finalized monetary epoch; with no allowance
+configured, no mint is accepted; the allocation holders themselves and the
+epoch cadence remain network configuration for the Founder to set); a follower gets claim evidence as operator-supplied
 files, not over the network; and none of it is audited (R12). Real value stays
 NO-GO.
 
@@ -257,7 +259,7 @@ and weak-device/partition evidence must be assessed separately. The
 [current audit matrix](audits/PR332_REMEDIATION_STATUS.md) records the actual
 PARTIAL findings; the existence of helpers is not their closure.
 
-### R9 — KEL freshness and witnesses (M3) · `active`
+### R9 — KEL freshness and witnesses (M3) · `done`
 The stale-KEL revocation gap, audit #12 finding F4. A device whose delegation
 was revoked can still be accepted by a peer holding an old key event log.
 **Why it blocks:** it is a live identity-security hole, not a design question —
@@ -330,8 +332,8 @@ that witness's own receipt inside the claimed window) caps the identity's
 assurance at `Direct` and refuses its dead-witness recovery: a loss of
 assurance only, never a penalty (D-0460). **Read before treating this as
 safe:** every default (gated decision, levels, actions, cap, 1-epoch skew
-margin, registry bounds, permanence) is a *recommendation awaiting Founder
-confirmation* (D-0740 items 1-11); the gate is opt-in and not yet exposed on
+margin, registry bounds, permanence) was **confirmed by the Founder on
+2026-12-09** (D-0740 items 1-11, recorded in D-0770); the gate is opt-in and not yet exposed on
 `mini release verify`/`mini installer`; a compromised witness or a leaked
 retired key can frame a controller (stated limit, no rebuttal path); the
 registry is local; and it is unaudited (D-0047), so the stale-KEL replay

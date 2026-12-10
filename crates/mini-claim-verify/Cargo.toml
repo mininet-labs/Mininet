@@ -24,6 +24,7 @@ path = "src/main.rs"
 # spawning it as a separate process, so the chain node never links the value
 # stack (P1, Directive 16) and a vote count can never read a balance.
 [dependencies]
+mini-crypto = { path = "../mini-crypto" }
 mini-execution = { path = "../mini-execution" }
 mini-shielded-verify = { path = "../mini-shielded-verify" }
 mini-private-payment = { path = "../mini-private-payment" }

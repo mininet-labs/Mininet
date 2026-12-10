@@ -51,6 +51,14 @@
 //! Which issuer set, if any, is a question for the Founder (see
 //! `docs/design/pilot-three-phone-journey.md`).
 //!
+//! ## Moderation economics
+//!
+//! [`moderation`] adds reach dampening from independent block/report signals
+//! (strictly positive floor, per-cluster cap, opt-in), a capped hosting-cost
+//! surcharge, report-abuse dampening and first-contact rate/cost, with a
+//! simulation in `tests/moderation_sim.rs` (D-0777). It never excludes an
+//! account and never lets payment buy reach.
+//!
 //! ## Honest limits
 //!
 //! The grant/invitation/introducer identities here are opaque 32-byte ids the
@@ -67,6 +75,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+pub mod moderation;
 pub mod sim;
 
 /// A logical tick (the caller's clock). Never read from the system.

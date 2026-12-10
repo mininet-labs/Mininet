@@ -44,7 +44,7 @@ fn plan_dispatch_checks_immutable_request_before_any_tcp_application_frame() {
             .unwrap();
         let mut bearer = TcpBearer::from_stream(stream).unwrap();
         let hello = bearer.recv().unwrap();
-        let (channel, reply) = Responder::respond(&hello).unwrap();
+        let (channel, reply) = Responder::respond_default(&hello).unwrap();
         bearer.send(&reply).unwrap();
         let mut connection = authenticate_established_responder(
             bearer,
@@ -62,7 +62,7 @@ fn plan_dispatch_checks_immutable_request_before_any_tcp_application_frame() {
         connection.recv(b"publication").unwrap()
     });
     let mut bearer = TcpBearer::connect(address).unwrap();
-    let (initiator, hello) = Initiator::start().unwrap();
+    let (initiator, hello) = Initiator::start_default().unwrap();
     bearer.send(&hello).unwrap();
     let channel = initiator.finish(&bearer.recv().unwrap()).unwrap();
     let mut connection = authenticate_established_initiator(

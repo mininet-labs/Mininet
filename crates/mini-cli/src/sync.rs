@@ -180,7 +180,7 @@ fn serve_listener(
         crate::admission_gate::Gate::new(admission.clone(), peer.ip())
             .check(&mut bearer, &hello)?;
         let (mut chan, response) =
-            Responder::respond(&hello).map_err(|e| CliError::Sync(e.to_string()))?;
+            Responder::respond_default(&hello).map_err(|e| CliError::Sync(e.to_string()))?;
         bearer
             .send(&response)
             .map_err(|e| CliError::Sync(e.to_string()))?;
@@ -242,7 +242,7 @@ pub fn connect_report(home: &Path, store_path: &Path, addr: &str) -> Result<Inge
     // Saved endpoints are numeric addresses: bound connection and stalled-peer
     // I/O without introducing DNS or changing the legacy hostname path.
     let mut bearer = open_bearer(addr)?;
-    let (init, hello) = Initiator::start().map_err(|e| CliError::Sync(e.to_string()))?;
+    let (init, hello) = Initiator::start_default().map_err(|e| CliError::Sync(e.to_string()))?;
     bearer
         .send(&hello)
         .map_err(|e| CliError::Sync(e.to_string()))?;
@@ -305,7 +305,7 @@ pub fn retrieve_release(
     // peer that accepts and then goes silent cannot hold the one-shot
     // retrieval open indefinitely.
     let mut bearer = open_bearer(addr)?;
-    let (init, hello) = Initiator::start().map_err(|e| CliError::Sync(e.to_string()))?;
+    let (init, hello) = Initiator::start_default().map_err(|e| CliError::Sync(e.to_string()))?;
     bearer
         .send(&hello)
         .map_err(|e| CliError::Sync(e.to_string()))?;
@@ -358,7 +358,7 @@ pub fn serve_release(store_path: &Path, addr: &str) -> Result<ServeReleaseReport
 
     let hello = bearer.recv().map_err(|e| CliError::Sync(e.to_string()))?;
     let (mut chan, response) =
-        Responder::respond(&hello).map_err(|e| CliError::Sync(e.to_string()))?;
+        Responder::respond_default(&hello).map_err(|e| CliError::Sync(e.to_string()))?;
     bearer
         .send(&response)
         .map_err(|e| CliError::Sync(e.to_string()))?;
@@ -404,7 +404,7 @@ pub(crate) fn serve_stream(
     let hello = bearer.recv().map_err(|e| CliError::Sync(e.to_string()))?;
     gate.check(&mut bearer, &hello)?;
     let (mut channel, response) =
-        Responder::respond(&hello).map_err(|e| CliError::Sync(e.to_string()))?;
+        Responder::respond_default(&hello).map_err(|e| CliError::Sync(e.to_string()))?;
     bearer
         .send(&response)
         .map_err(|e| CliError::Sync(e.to_string()))?;
@@ -577,7 +577,8 @@ pub fn connect_authenticated_report(
         })
         .map_err(|e| CliError::Sync(e.to_string()))?;
     let mut bearer = TcpBearer::from_stream(stream).map_err(|e| CliError::Sync(e.to_string()))?;
-    let (initiator, hello) = Initiator::start().map_err(|e| CliError::Sync(e.to_string()))?;
+    let (initiator, hello) =
+        Initiator::start_default().map_err(|e| CliError::Sync(e.to_string()))?;
     bearer
         .send(&hello)
         .map_err(|e| CliError::Sync(e.to_string()))?;

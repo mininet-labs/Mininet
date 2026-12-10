@@ -93,7 +93,9 @@ fn load(home: &Path) -> Result<BTreeMap<String, Remote>> {
 pub fn dispatch(home: &Path, store: &Path, args: Vec<String>, json: bool) -> Result<String> {
     let verb = args.first().map(String::as_str).unwrap_or("");
     let peer = if verb == "add" && args.len() == 5 && args[3] == "--peer" {
-        Some(did_mini::Did::parse(&args[4]).map_err(|e| CliError::Identity(e.to_string()))?)
+        let did = did_mini::Did::parse(&args[4]).map_err(|e| CliError::Identity(e.to_string()))?;
+        crate::safety::refuse_if_blocked(home, &did)?;
+        Some(did)
     } else {
         None
     };
@@ -204,6 +206,9 @@ pub fn dispatch(home: &Path, store: &Path, args: Vec<String>, json: bool) -> Res
                 .ok_or_else(|| usage("unknown remote"))?
                 .clone();
             drop(lock);
+            if let Some(peer) = &remote.peer {
+                crate::safety::refuse_if_blocked(home, peer)?;
+            }
             let report = match &remote.peer {
                 Some(peer) => {
                     crate::sync::connect_authenticated_report(home, store, &remote.address, peer)?

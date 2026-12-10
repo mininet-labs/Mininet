@@ -643,14 +643,14 @@ mod tests {
             let (stream, _) = listener.accept().unwrap();
             let mut bearer = TcpBearer::from_stream(stream).unwrap();
             let hello = bearer.recv().unwrap();
-            let (mut channel, hello_response) = Responder::respond(&hello).unwrap();
+            let (mut channel, hello_response) = Responder::respond_default(&hello).unwrap();
             bearer.send(&hello_response).unwrap();
             recv_validator_handshake(&mut bearer, &mut channel, &members, &directory).unwrap()
         });
 
         let stream = TcpStream::connect(addr).unwrap();
         let mut bearer = TcpBearer::from_stream(stream).unwrap();
-        let (initiator, hello) = Initiator::start().unwrap();
+        let (initiator, hello) = Initiator::start_default().unwrap();
         bearer.send(&hello).unwrap();
         let hello_response = bearer.recv().unwrap();
         let mut channel = initiator.finish(&hello_response).unwrap();
@@ -674,7 +674,7 @@ mod tests {
             let (stream, _) = listener.accept().unwrap();
             let mut bearer = TcpBearer::from_stream(stream).unwrap();
             let hello = bearer.recv().unwrap();
-            let (channel, hello_response) = Responder::respond(&hello).unwrap();
+            let (channel, hello_response) = Responder::respond_default(&hello).unwrap();
             bearer.send(&hello_response).unwrap();
 
             let sealed = bearer.recv().unwrap();
@@ -689,7 +689,7 @@ mod tests {
 
         let stream = TcpStream::connect(addr).unwrap();
         let mut bearer = TcpBearer::from_stream(stream).unwrap();
-        let (initiator, hello) = Initiator::start().unwrap();
+        let (initiator, hello) = Initiator::start_default().unwrap();
         bearer.send(&hello).unwrap();
         let hello_response = bearer.recv().unwrap();
         let mut channel = initiator.finish(&hello_response).unwrap();

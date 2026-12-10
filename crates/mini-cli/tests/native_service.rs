@@ -103,7 +103,7 @@ fn reject_replayed_proof(address: &str, home: &Path, owner: &str) {
             .set_read_timeout(Some(Duration::from_secs(2)))
             .unwrap();
         let mut bearer = TcpBearer::from_stream(stream).unwrap();
-        let (initiator, hello) = Initiator::start().unwrap();
+        let (initiator, hello) = Initiator::start_default().unwrap();
         bearer.send(&hello).unwrap();
         let response = bearer.recv().unwrap();
         let channel = initiator.finish(&response).unwrap();

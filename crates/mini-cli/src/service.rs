@@ -171,6 +171,7 @@ pub fn dispatch(home: &Path, store: &Path, args: Vec<String>, json: bool) -> Res
                     "--addr" => address = value.clone(),
                     "--allow-peer" => {
                         let did = did_mini::Did::parse(value).map_err(|e| CliError::Identity(e.to_string()))?;
+                        crate::safety::refuse_if_blocked(home, &did)?;
                         if allowed_peers.len() >= 64 || allowed_peers.contains(&did) { return Err(usage("peer allowlist duplicate or exceeds64")); }
                         allowed_peers.push(did);
                     }

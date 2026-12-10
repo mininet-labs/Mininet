@@ -788,8 +788,8 @@ fn check_sync_loopback(scratch: &Path) -> Result<String, String> {
         let hello = bearer
             .recv()
             .map_err(|error| format!("handshake receive failed: {error}"))?;
-        let (mut channel, response) =
-            Responder::respond(&hello).map_err(|error| format!("handshake failed: {error}"))?;
+        let (mut channel, response) = Responder::respond_default(&hello)
+            .map_err(|error| format!("handshake failed: {error}"))?;
         bearer
             .send(&response)
             .map_err(|error| format!("handshake send failed: {error}"))?;
@@ -826,7 +826,7 @@ fn check_sync_loopback(scratch: &Path) -> Result<String, String> {
     let mut bearer =
         TcpBearer::from_stream(stream).map_err(|error| format!("bearer setup failed: {error}"))?;
     let (initiator, hello) =
-        Initiator::start().map_err(|error| format!("handshake start failed: {error}"))?;
+        Initiator::start_default().map_err(|error| format!("handshake start failed: {error}"))?;
     bearer
         .send(&hello)
         .map_err(|error| format!("handshake send failed: {error}"))?;

@@ -75,7 +75,28 @@ fn write_seed_file(path: &Path, current: &[u8; 32], next: &[u8; 32]) -> Result<(
 
 type SeedPair = (Zeroizing<[u8; 32]>, Zeroizing<[u8; 32]>);
 
-fn read_seed_file(path: &Path) -> Result<SeedPair, CliError> {
+fn read_seed_file(path: &Path, role: &str) -> Result<SeedPair, CliError> {
+    let bytes = read_seed_bytes(path)?;
+    let pair = if crate::seal::is_sealed(&bytes) {
+        let pass = crate::seal::passphrase()?;
+        crate::seal::open(role, &bytes, &pass)?
+    } else if bytes.len() == SEED_FILE_LEN {
+        let mut b = Zeroizing::new([0u8; SEED_FILE_LEN]);
+        b.copy_from_slice(&bytes);
+        b
+    } else {
+        return Err(CliError::CorruptSeedFile);
+    };
+    let mut current = Zeroizing::new([0u8; 32]);
+    let mut next = Zeroizing::new([0u8; 32]);
+    current.copy_from_slice(&pair[..32]);
+    next.copy_from_slice(&pair[32..]);
+    Ok((current, next))
+}
+
+/// The raw bytes of a seed file (plaintext or sealed) after the owner-only,
+/// no-symlink, single-link checks.
+fn read_seed_bytes(path: &Path) -> Result<Zeroizing<Vec<u8>>, CliError> {
     let metadata = fs::symlink_metadata(path).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
             CliError::NotInitialized
@@ -104,17 +125,14 @@ fn read_seed_file(path: &Path) -> Result<SeedPair, CliError> {
             return Err(CliError::CorruptSeedFile);
         }
     }
-    if opened.len() != SEED_FILE_LEN as u64 {
+    let len = opened.len();
+    if len != SEED_FILE_LEN as u64 && len != crate::seal::SEALED_LEN as u64 {
         return Err(CliError::CorruptSeedFile);
     }
-    let mut bytes = Zeroizing::new([0u8; SEED_FILE_LEN]);
-    file.read_exact(bytes.as_mut())
+    let mut bytes = Zeroizing::new(vec![0u8; len as usize]);
+    file.read_exact(bytes.as_mut_slice())
         .map_err(|_| CliError::CorruptSeedFile)?;
-    let mut current = Zeroizing::new([0u8; 32]);
-    let mut next = Zeroizing::new([0u8; 32]);
-    current.copy_from_slice(&bytes[..32]);
-    next.copy_from_slice(&bytes[32..]);
-    Ok((current, next))
+    Ok(bytes)
 }
 
 /// Create a fresh human root + delegated device identity under `home`.
@@ -176,11 +194,11 @@ pub fn load(home: &Path) -> Result<Identity, CliError> {
     }
     let _identity_lock = mini_durable::lock_exclusive(&home.join("identity.lock"))
         .map_err(|e| CliError::Io(e.to_string()))?;
-    let (h_current, h_next) = read_seed_file(&human_seed_path(home))?;
+    let (h_current, h_next) = read_seed_file(&human_seed_path(home), "human")?;
     let mut human = Controller::incept_single_from_seeds(&h_current, &h_next)
         .map_err(|e| CliError::Identity(e.to_string()))?;
 
-    let (d_current, d_next) = read_seed_file(&device_seed_path(home))?;
+    let (d_current, d_next) = read_seed_file(&device_seed_path(home), "device")?;
     let device = Controller::incept_device_single_from_seeds(&human.did(), &d_current, &d_next)
         .map_err(|e| CliError::Identity(e.to_string()))?;
     human
@@ -204,7 +222,7 @@ pub(crate) fn human_root_seed(home: &Path) -> Result<Zeroizing<[u8; 32]>, CliErr
     }
     let _identity_lock = mini_durable::lock_exclusive(&home.join("identity.lock"))
         .map_err(|e| CliError::Io(e.to_string()))?;
-    let (current, _next) = read_seed_file(&human_seed_path(home))?;
+    let (current, _next) = read_seed_file(&human_seed_path(home), "human")?;
     Ok(current)
 }
 
@@ -216,6 +234,120 @@ pub fn load_or_init(home: &Path) -> Result<Identity, CliError> {
     } else {
         init(home)
     }
+}
+
+/// Replace a seed file atomically, keeping owner-only permissions from the
+/// first byte: a private temporary file in the same directory, flushed, then
+/// renamed over the target.
+fn replace_seed_file(path: &Path, bytes: &[u8]) -> Result<(), CliError> {
+    let temp = path.with_extension(format!("seed.{}.tmp", std::process::id()));
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options
+        .open(&temp)
+        .map_err(|e| CliError::Io(e.to_string()))?;
+    let written = file
+        .write_all(bytes)
+        .and_then(|_| file.sync_all())
+        .map_err(|e| CliError::Io(e.to_string()));
+    drop(file);
+    let result =
+        written.and_then(|_| fs::rename(&temp, path).map_err(|e| CliError::Io(e.to_string())));
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+        return result;
+    }
+    mini_durable::sync_parent(path).map_err(|e| CliError::Io(e.to_string()))
+}
+
+/// Which way to convert the seed files.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Convert {
+    Encrypt,
+    Decrypt,
+}
+
+fn convert_seeds(home: &Path, direction: Convert) -> Result<usize, CliError> {
+    if !human_seed_path(home).exists() {
+        return Err(CliError::NotInitialized);
+    }
+    if home.is_symlink() {
+        return Err(CliError::Identity(
+            "identity home must not be a symlink".into(),
+        ));
+    }
+    let _lock = mini_durable::lock_exclusive(&home.join("identity.lock"))
+        .map_err(|e| CliError::Io(e.to_string()))?;
+    let pass = crate::seal::passphrase()?;
+    let mut changed = 0;
+    // The device seed first; the human seed is the publication marker.
+    for (path, role) in [
+        (device_seed_path(home), "device"),
+        (human_seed_path(home), "human"),
+    ] {
+        let raw = read_seed_bytes(&path)?;
+        let sealed = crate::seal::is_sealed(&raw);
+        match (direction, sealed) {
+            (Convert::Encrypt, false) => {
+                let mut pair = Zeroizing::new([0u8; SEED_FILE_LEN]);
+                pair.copy_from_slice(&raw);
+                let out = crate::seal::seal(role, &pair, &pass, crate::seal::PRODUCTION)?;
+                // Never replace the only copy of a secret with bytes that do
+                // not open back to it.
+                let back = crate::seal::open(role, &out, &pass)?;
+                if *back != *pair {
+                    return Err(CliError::Identity(
+                        "seed encryption self-check failed".into(),
+                    ));
+                }
+                replace_seed_file(&path, &out)?;
+                changed += 1;
+            }
+            (Convert::Decrypt, true) => {
+                let pair = crate::seal::open(role, &raw, &pass)?;
+                replace_seed_file(&path, pair.as_ref())?;
+                changed += 1;
+            }
+            _ => {}
+        }
+    }
+    Ok(changed)
+}
+
+/// `mini identity encrypt`: seal both seed files under the configured
+/// passphrase. Idempotent: an already sealed file is left alone.
+pub(crate) fn cmd_encrypt_result(home: &Path) -> Result<CommandResult, CliError> {
+    let changed = convert_seeds(home, Convert::Encrypt)?;
+    Ok(CommandResult::new(format!(
+        "identity seeds encrypted at rest ({changed} file(s) changed)"
+    ))
+    .field(
+        "result",
+        JsonValue::Object(vec![
+            ("seed_storage".into(), JsonValue::str("encrypted")),
+            ("files_changed".into(), JsonValue::num(changed as u64)),
+        ]),
+    ))
+}
+
+/// `mini identity decrypt`: write the seed files back as owner-only plaintext.
+pub(crate) fn cmd_decrypt_result(home: &Path) -> Result<CommandResult, CliError> {
+    let changed = convert_seeds(home, Convert::Decrypt)?;
+    Ok(CommandResult::new(format!(
+        "identity seeds decrypted to plaintext at rest ({changed} file(s) changed)"
+    ))
+    .field(
+        "result",
+        JsonValue::Object(vec![
+            ("seed_storage".into(), JsonValue::str("plaintext")),
+            ("files_changed".into(), JsonValue::num(changed as u64)),
+        ]),
+    ))
 }
 
 /// `mini identity init`

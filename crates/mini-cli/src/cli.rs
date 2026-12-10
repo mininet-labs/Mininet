@@ -76,6 +76,22 @@ pub fn run(raw_args: &[String]) -> Result<String> {
         crate::transport::configure(Some(String::new()))?;
     }
     crate::transport::configure(anon_flag)?;
+    // `--passphrase-file PATH|-` (or MININET_PASSPHRASE_FILE): where the
+    // passphrase for sealed identity seeds is read from. Reset every call.
+    crate::seal::configure(extract_flag(&mut args, "--passphrase-file"));
+    // `--handshake required|preferred|classical` (or MININET_HANDSHAKE): the
+    // bearer handshake policy for this invocation (D-0775). The default is
+    // `required`: the hybrid X25519 + ML-KEM-768 handshake, refusing a peer that
+    // cannot do it. `preferred` also accepts classical peers when listening;
+    // `classical` speaks only the legacy handshake, for old peers. The flag
+    // sets a process-wide policy and is not reset by a later invocation in the
+    // same process (the real binary runs one command per process).
+    if let Some(mode) = extract_flag(&mut args, "--handshake") {
+        let policy = mini_bearer::HandshakePolicy::parse(&mode).ok_or_else(|| {
+            CliError::Usage("--handshake takes required, preferred or classical".to_string())
+        })?;
+        mini_bearer::HandshakePolicy::set_process_default(policy);
+    }
     let home = extract_flag(&mut args, "--home")
         .map(PathBuf::from)
         .unwrap_or_else(default_home);
@@ -395,6 +411,8 @@ fn dispatch_identity(home: &Path, mut args: Vec<String>, json: bool) -> Result<S
     let result = match noun.as_str() {
         "init" => identity::cmd_init_result(home),
         "show" => identity::cmd_show_result(home),
+        "encrypt" => identity::cmd_encrypt_result(home),
+        "decrypt" => identity::cmd_decrypt_result(home),
         other => Err(CliError::Usage(format!(
             "unknown `identity` subcommand: {other:?}"
         ))),

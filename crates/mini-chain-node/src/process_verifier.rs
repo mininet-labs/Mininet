@@ -160,9 +160,14 @@ impl ClaimVerifier for ProcessClaimVerifier {
     }
 
     fn verify_mint(&self, network_id: &[u8; 32], mint: &ShieldedMint) -> bool {
+        // Only the commitment is asked of the value-side process; the unlock is
+        // verified by execution itself (D-0772).
         self.ask(&ProcessRequest::Mint {
             network_id: *network_id,
-            mint: mint.clone(),
+            commitment: ShieldedGenesisAllocation {
+                output: mint.output.clone(),
+                amount_micro: mint.amount_micro,
+            },
         })
         .is_some()
     }

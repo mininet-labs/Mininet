@@ -68,4 +68,7 @@ pub use nullifier::{
 pub use snapshot::{MAX_LEDGER_SNAPSHOT_BYTES, MAX_LEDGER_SNAPSHOT_ENTRIES};
 pub use state::{apply_block, apply_block_with_verifier, LedgerState};
 
-pub use shielded::{ShieldedClaimEffects, ShieldedGenesisAllocation, ShieldedMint, ShieldedOutput};
+pub use shielded::{
+    MintAllocation, MintUnlock, MintUnlockRequest, ShieldedClaimEffects, ShieldedGenesisAllocation,
+    ShieldedMint, ShieldedOutput, MAX_MINT_ALLOCATIONS, MINT_UNLOCK_DOMAIN,
+};
