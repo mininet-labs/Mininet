@@ -77,8 +77,74 @@ fn flag(args: &mut Vec<String>, name: &str) -> Option<String> {
     Some(v)
 }
 
+/// `mini-chain-devnet checkpoint --height H --commitment HEX --network HEX
+/// --issued-at-ms MS [--validators N] [--seed-base S] [--signers K]`: print one
+/// hex-encoded signed checkpoint (the format of a trust directory's
+/// `checkpoints.txt`) signed by the first `K` devnet validators (default all).
+/// DEV ONLY: the seeds are public, so anyone can forge this.
+fn checkpoint_command(mut args: Vec<String>) -> Result<(), String> {
+    let num = |v: Option<String>, name: &str| -> Result<u64, String> {
+        v.ok_or(format!("{name} required"))?
+            .parse()
+            .map_err(|_| format!("{name} must be a number"))
+    };
+    let height = num(flag(&mut args, "--height"), "--height")?;
+    let issued_at_ms = num(flag(&mut args, "--issued-at-ms"), "--issued-at-ms")?;
+    let n = flag(&mut args, "--validators").map_or(Ok(4), |v| v.parse::<usize>());
+    let n = n.map_err(|_| "--validators must be a number")?;
+    let seed_base = flag(&mut args, "--seed-base").map_or(Ok(10), |v| v.parse::<u16>());
+    let seed_base = seed_base.map_err(|_| "--seed-base must be a small number")?;
+    let signer_count = match flag(&mut args, "--signers") {
+        Some(v) => v
+            .parse::<usize>()
+            .map_err(|_| "--signers must be a number")?,
+        None => n,
+    };
+    let hex32 = |v: Option<String>, name: &str| -> Result<[u8; 32], String> {
+        mini_chain_node::unhex(&v.ok_or(format!("{name} required"))?)
+            .and_then(|b| b.try_into().ok())
+            .ok_or(format!("{name} must be 64 hex characters"))
+    };
+    let commitment = hex32(flag(&mut args, "--commitment"), "--commitment")?;
+    let network = hex32(flag(&mut args, "--network"), "--network")?;
+    if !args.is_empty()
+        || !(1..=7).contains(&n)
+        || signer_count > n
+        || u32::from(seed_base) + (n as u32 - 1) * 10 + 3 > 255
+    {
+        return Err(format!("bad arguments: {args:?}"));
+    }
+    let seed_base = seed_base as u8;
+    let validators: Vec<(Controller, Controller)> = (0..n as u8)
+        .map(|i| validator(seed_base + i * 10))
+        .collect();
+    let set = ValidatorSet::new(validators.iter().map(|(r, _)| r.did()).collect())
+        .map_err(|e| e.to_string())?;
+    let checkpoint = mini_chain::Checkpoint {
+        network_id: network,
+        height,
+        state_commitment: commitment,
+        validator_set_commitment: mini_chain::validator_set_commitment(&set),
+        issued_at_ms,
+    };
+    let signed = mini_chain::SignedCheckpoint {
+        checkpoint: checkpoint.clone(),
+        signatures: validators
+            .iter()
+            .take(signer_count)
+            .map(|(root, device)| mini_chain::sign_checkpoint(&checkpoint, &root.did(), device))
+            .collect(),
+    };
+    println!("{}", mini_chain_node::hex(&signed.to_wire_bytes()));
+    Ok(())
+}
+
 fn run() -> Result<(), String> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("checkpoint") {
+        args.remove(0);
+        return checkpoint_command(args);
+    }
     if args.first().map(String::as_str) != Some("produce") {
         return Err("usage: mini-chain-devnet produce --state DIR --trust-out DIR --heights H [--validators N] [--seed-base S] [--body-salt K]".into());
     }

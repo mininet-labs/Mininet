@@ -31,6 +31,7 @@
 #![warn(missing_debug_implementations)]
 
 mod block;
+mod checkpoint;
 mod equivocation;
 mod error;
 mod finality;
@@ -38,6 +39,12 @@ mod validator;
 mod vote;
 
 pub use block::{BlockHeader, BLOCK_HEADER_VERSION};
+pub use checkpoint::{
+    evaluate_checkpoint, sign_checkpoint, validator_set_commitment, verify_checkpoint, Accepted,
+    Checkpoint, CheckpointError, CheckpointSignature, LocalAnchor, Refusal, Relation,
+    SignedCheckpoint, VerifiedCheckpoint, WeakSubjectivity, CHECKPOINT_SIGN_DOMAIN,
+    MAX_CHECKPOINT_SIGNATURES,
+};
 pub use equivocation::{EquivocationProof, EquivocationRegistry, EQUIVOCATION_DOMAIN};
 pub use error::{ChainError, Result};
 pub use finality::{

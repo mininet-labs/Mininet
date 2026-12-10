@@ -3724,3 +3724,9 @@ The Founder answered the open questions left by R3, R8, R9 and the pilot milesto
 - `mini-chain-node status` shows `catch_up=never|confirmed|degraded` from the last sync (one peer's answer, not proof of the network head).
 - `remote add --peer`, `remote sync` and `service run --allow-peer` consult the `mini safety` blocklist.
 - Design only: `docs/design/confidential-credit-receivables.md`, `docs/design/cli-journey-carriers.md`. Contact grants, private messages, pseudonymous posts, full-KEL recovery and signed checkpoints are **not built**.
+
+## Signed checkpoints and a weak-subjectivity window (D-0779)
+
+- `mini-chain::checkpoint`: typed `Checkpoint`, `CheckpointSignature` (only `sign_checkpoint`), threshold verification against the pinned set (same threshold as a QC), and `evaluate_checkpoint` with a typed `Refusal` (wrong network, stale by time or height, future-dated, replay below an accepted checkpoint, node too far behind, conflict at the same height).
+- `mini-chain-node`: optional `checkpoints.txt` in the trust directory; `status` shows `checkpoint=none|accepted`. A refused or unverifiable checkpoint stops the node from starting. No checkpoint, no change in behaviour.
+- Bounds long-range attacks only as far as the window and the operator's pinned set hold; installs no state; **set transitions via QC-finalized blocks are not built**; unaudited.

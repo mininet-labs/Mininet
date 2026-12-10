@@ -173,3 +173,13 @@ This document reads source and prior documents. It does not model an
 adversary, measure a network, or prove any liveness property. The Byzantine
 and timing assumptions in section 3 are the standard ones the algorithms need;
 the repository does not itself prove they hold for Mininet's population.
+
+## 8. Status update (D-0779)
+
+Option 1 (pinned genesis plus signed checkpoints, with a weak-subjectivity window)
+is now implemented as `mini-chain::checkpoint` and the optional `checkpoints.txt`
+in `mini-chain-node`'s trust directory. It anchors a returning node and refuses
+stale, replayed, wrong-network, forged, sub-threshold and conflicting checkpoints;
+it does not move the head, distribute checkpoints or admit anyone. Option 3
+(set transitions in QC-finalized blocks) remains design-only. Questions 1 and 2 of
+section 6 are still open; the window defaults are placeholders.
