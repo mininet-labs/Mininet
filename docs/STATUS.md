@@ -3738,3 +3738,6 @@ The Founder answered the open questions left by R3, R8, R9 and the pilot milesto
 ## Credit journal rotation and restore gate (D-0784)
 
 `credit_journal::JournalKey` (typed), `FileCreditJournal::rekey` (verified staged re-seal; old key works until the replace, new key after, never neither), and `open_restored` / `mark_reconciled` (a restored backup is authentic but may be stale, so it will not sign until reconciled with the canonical host). **Not built:** the identity-rotation and journal-rekey shared recovery boundary (needs PR-G's generation record), any caller (no shipped binary opens a credit journal), and any defence against whole-directory rollback beyond the host's own M3 detection. Crash points are simulated, not process-killed. Unaudited.
+## Three-home acceptance harness (D-0783)
+
+`crates/mini-cli/tests/pilot_acceptance.rs` and `tools/pilot_acceptance.sh`: three separate `mini` homes plus an observer that sees only the shared store, producing a structured evidence report (`works` / `gap` / `available` / `not_run_here`). It shows the CLI half of the journey only; it says nothing about phones, radios, anonymity or a real network. **Not run:** any real low-end device; newcomer first contact; a disconnected recipient's pending state. Unaudited.
