@@ -51,7 +51,7 @@
 //! Sender anonymity towards the recipient is not provided. No transport:
 //! objects travel as files. Unaudited.
 
-use did_mini::{Controller, Did, IndexedSig};
+use did_mini::{Controller, Did, EventKind, IndexedSig, Kel, Seal};
 use mini_crypto::{
     AeadKey, AeadNonce, AeadSuite, AgreementPublicKey, AgreementSecretKey, KdfSuite,
     KeyAgreementSuite, MlKem768Ciphertext, MlKem768DecapsKey, MlKem768EncapsKey, Signature,
@@ -243,6 +243,9 @@ impl<'a> Reader<'a> {
 #[derive(Clone, Debug)]
 pub struct VerifiedCard {
     pub owner: Did,
+    /// The KEL sequence of the owner's key state that signed this card: the
+    /// anchor a grant issued to it records (see [`check_issue_anchor`]).
+    pub signing_sn: u64,
     pub prekeys: Vec<PrekeyPublic>,
     #[cfg_attr(not(test), allow(dead_code))]
     bytes: Vec<u8>,
@@ -406,6 +409,7 @@ pub fn verify_card(
     }
     Ok(VerifiedCard {
         owner,
+        signing_sn,
         prekeys,
         bytes: bytes.to_vec(),
     })
@@ -447,6 +451,8 @@ pub struct OpenedContactGrant {
 #[derive(Debug, Clone)]
 pub struct OpenedPrivateMessage {
     pub sender: Did,
+    /// The sender's KEL key-state sequence the message is signed under.
+    pub signing_sn: u64,
     pub grant_id: [u8; 16],
     pub message_id: [u8; 16],
     pub sent_at_ms: u64,
@@ -598,8 +604,60 @@ fn seal_inner_at(
     Ok(out)
 }
 
+/// Whether key state `sn` was superseded by a rotation in `kel`.
+pub fn is_superseded(kel: &Kel, sn: u64) -> bool {
+    kel.events()
+        .iter()
+        .any(|e| e.sn > sn && matches!(e.kind, EventKind::Rotation(_)))
+}
+
+/// Whether key state `sn` was superseded AND the KEL records a device
+/// revocation (`Seal::Revoke`) after that first superseding rotation.
+///
+/// The KEL has no distinct "recovery" or "compromise" event: a recovery is an
+/// ordinary rotation followed by revocation seals for the lost devices. This is
+/// therefore a conservative heuristic, not proof: it refuses queued objects
+/// under such a state even after a legitimate later `replace-device`
+/// (fail-closed), and it cannot see a thief's rotation that revokes nothing.
+pub fn superseded_with_revocation(kel: &Kel, sn: u64) -> bool {
+    let events = kel.events();
+    let Some(first) = events
+        .iter()
+        .position(|e| e.sn > sn && matches!(e.kind, EventKind::Rotation(_)))
+    else {
+        return false;
+    };
+    events[first + 1..].iter().any(|e| match &e.kind {
+        EventKind::Seal { seals } => seals.iter().any(|s| matches!(s, Seal::Revoke { .. })),
+        _ => false,
+    })
+}
+
+/// The acceptance window for an object signed under a SUPERSEDED key state.
+///
+/// A grant is issued to the holder's card, which records the key state
+/// (`anchor`) the holder had then; a legitimate holder signs at or after it.
+/// So an object under a state older than that anchor was signed with a key the
+/// holder had already rotated away from when the grant was issued, and a
+/// superseded state with no recorded anchor (a grant from before this check)
+/// cannot be placed against the KEL: both are refused, never guessed.
+pub fn check_issue_anchor(kel: &Kel, signing_sn: u64, anchor: Option<u64>) -> Result<(), CliError> {
+    if !is_superseded(kel, signing_sn) {
+        return Ok(());
+    }
+    match anchor {
+        None => Err(err(
+            "the message is signed under a key state the sender has since rotated away from, and this grant records no issue anchor to place it against: refused; ask the sender to send again under their current keys",
+        )),
+        Some(a) if signing_sn < a => Err(err(
+            "the message is signed under a key state the sender had already rotated away from when this grant was issued: refused",
+        )),
+        Some(_) => Ok(()),
+    }
+}
+
 /// Open a sealed object, verify the sender's signature against `oracle` and
-/// return `(sender, body)`.
+/// return `(sender, signing_sn, body)`.
 /// What the recipient has decided about a sender's key states: the one place
 /// revocation enters sealed-object verification.
 pub trait KeyStatePolicy {
@@ -626,7 +684,7 @@ fn open_inner(
     bytes: &[u8],
     oracle: &dyn IdentityOracle,
     policy: &dyn KeyStatePolicy,
-) -> Result<(Did, Vec<u8>), CliError> {
+) -> Result<(Did, u64, Vec<u8>), CliError> {
     if bytes.len() > MAX_SEALED_BYTES {
         return Err(err("sealed object too large"));
     }
@@ -703,7 +761,15 @@ fn open_inner(
         &sigs,
     )
     .map_err(|_| err("the sender's signature does not verify"))?;
-    Ok((sender, body))
+    // A key state the KEL itself shows was superseded in the course of a
+    // revocation (the owner revoked a device after rotating away from it, as a
+    // recovery does) is refused without any manual `contact distrust`.
+    if superseded_with_revocation(kel, signing_sn) {
+        return Err(err(
+            "the sender's key state this message was signed under was superseded and the KEL records a device revocation after that rotation (a recovery): refused; ask the sender to send again under their current keys",
+        ));
+    }
+    Ok((sender, signing_sn, body))
 }
 
 /// The id of the prekey an object was sealed to, so the caller can fetch the
@@ -752,7 +818,7 @@ pub fn open_contact_grant_with(
     now_ms: u64,
     policy: &dyn KeyStatePolicy,
 ) -> Result<OpenedContactGrant, CliError> {
-    let (issuer, body) = open_inner(Kind::ContactGrant, inbox, bytes, oracle, policy)?;
+    let (issuer, _signing_sn, body) = open_inner(Kind::ContactGrant, inbox, bytes, oracle, policy)?;
     let mut r = Reader::new(&body);
     let mut grant_id = [0u8; 16];
     grant_id.copy_from_slice(r.take(16)?);
@@ -813,7 +879,8 @@ pub fn open_private_message_with(
     oracle: &dyn IdentityOracle,
     policy: &dyn KeyStatePolicy,
 ) -> Result<OpenedPrivateMessage, CliError> {
-    let (sender, body) = open_inner(Kind::PrivateMessage, inbox, bytes, oracle, policy)?;
+    let (sender, signing_sn, body) =
+        open_inner(Kind::PrivateMessage, inbox, bytes, oracle, policy)?;
     let mut r = Reader::new(&body);
     let mut grant_id = [0u8; 16];
     grant_id.copy_from_slice(r.take(16)?);
@@ -830,6 +897,7 @@ pub fn open_private_message_with(
     }
     Ok(OpenedPrivateMessage {
         sender,
+        signing_sn,
         grant_id,
         message_id,
         sent_at_ms,
@@ -1121,6 +1189,65 @@ mod tests {
         )
         .unwrap();
         assert!(open_private_message(&alice.prekeys[2], &wrong_state, &after).is_err());
+    }
+
+    #[test]
+    fn a_state_superseded_in_a_recovery_is_refused_without_any_distrust_and_a_routine_one_is_not() {
+        let alice = person(10);
+        let bob = person(40);
+        let before = dir(&[&alice, &bob]);
+        let alice_card = card(&alice, &before);
+        let queued = seal_private_message(&msg("queued"), &bob.human, &alice_card, 0).unwrap();
+        let queued2 = seal_private_message(&msg("queued2"), &bob.human, &alice_card, 1).unwrap();
+
+        // Routine: only a rotation. The queued message still opens.
+        let mut routine = person(40);
+        routine
+            .human
+            .rotate_with_next(vec![mini_crypto::SigningKey::from_seed(&[222; 32])])
+            .unwrap();
+        let routine_dir = dir(&[&alice, &routine]);
+        assert!(open_private_message(&alice.prekeys[0], &queued, &routine_dir).is_ok());
+
+        // Recovery-style: the rotation is followed by the revocation of the
+        // old device. The KEL itself marks the old state; no `distrust` needed.
+        let mut recovered = person(40);
+        recovered
+            .human
+            .rotate_with_next(vec![mini_crypto::SigningKey::from_seed(&[222; 32])])
+            .unwrap();
+        let old_device = Controller::incept_device_single_from_seeds(
+            &recovered.human.did(),
+            &[42; 32],
+            &[43; 32],
+        )
+        .unwrap()
+        .did();
+        recovered.human.revoke_device(&old_device).unwrap();
+        let recovered_dir = dir(&[&alice, &recovered]);
+        let e = open_private_message(&alice.prekeys[1], &queued2, &recovered_dir).unwrap_err();
+        assert!(e.to_string().contains("recovery"), "{e}");
+        // A message under the NEW state still opens.
+        let fresh = seal_private_message(&msg("fresh"), &recovered.human, &alice_card, 2).unwrap();
+        assert!(open_private_message(&alice.prekeys[2], &fresh, &recovered_dir).is_ok());
+    }
+
+    #[test]
+    fn an_old_state_message_needs_a_grant_anchored_at_or_before_that_state() {
+        let mut bob = person(40);
+        let state = bob.human.kel().events().len() as u64 - 1;
+        // Current state: no anchor needed.
+        assert!(check_issue_anchor(&bob.human.kel(), state, None).is_ok());
+        bob.human
+            .rotate_with_next(vec![mini_crypto::SigningKey::from_seed(&[222; 32])])
+            .unwrap();
+        let kel = bob.human.kel();
+        // Superseded state: refused with no anchor, or an anchor after it.
+        assert!(check_issue_anchor(&kel, state, None).is_err());
+        assert!(check_issue_anchor(&kel, state, Some(state + 1)).is_err());
+        // Anchored at or before the state: accepted (routine rotation).
+        assert!(check_issue_anchor(&kel, state, Some(state)).is_ok());
+        assert!(check_issue_anchor(&kel, state, Some(0)).is_ok());
     }
 
     #[test]

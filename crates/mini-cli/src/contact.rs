@@ -781,6 +781,9 @@ pub(crate) fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -
                 let bytes = sealed::seal_contact_grant(&request, &identity.human, &holder, idx)?;
                 let mut rec = Record::default();
                 rec.set("holder", holder.owner.as_str().to_string());
+                // The holder's key state when the grant was issued: messages
+                // under an older, since-rotated state are refused.
+                rec.set("holder_sn", holder.signing_sn.to_string());
                 rec.set("budget", budget.to_string());
                 rec.set("used", "0".into());
                 rec.set("expires_ms", expires.to_string());
@@ -1162,6 +1165,10 @@ pub(crate) fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Re
             if rec.get("revoked")? == "1" {
                 return Err(CliError::Identity("this grant was revoked".into()));
             }
+            // Acceptance window for a message under a superseded key state.
+            let sender_kel = mini_forge::IdentityOracle::kel(&oracle, &msg.sender)
+                .ok_or_else(|| CliError::Identity("the sender's KEL is not trusted".into()))?;
+            sealed::check_issue_anchor(sender_kel, msg.signing_sn, rec.num("holder_sn").ok())?;
             if rec.num("expires_ms")? < crate::sequence::now_ms() {
                 return Err(CliError::Identity("this grant has expired".into()));
             }

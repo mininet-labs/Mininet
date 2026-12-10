@@ -1011,3 +1011,46 @@ fn a_message_queued_before_the_senders_rotation_still_delivers_and_a_distrusted_
     run(&w.alice, &["msg", "receive", &queued2]).unwrap();
     assert_eq!(inbox_count(&w.alice), 2);
 }
+
+#[test]
+fn a_message_under_a_superseded_state_needs_an_issue_anchor_on_its_grant() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let w = world();
+    let id = establish(&w, 3);
+    let queued = send(&w, &id, "queued before the rotation", "a1.sealed");
+    run(&w.bob, &["identity", "rotate"]).unwrap();
+    let new_kel = run(&w.bob, &["kel", "export"]).unwrap().trim().to_string();
+    run(&w.alice, &["kel", "trust", &new_kel]).unwrap();
+    // A grant record from before anchors existed (no `holder_sn`) cannot place
+    // an old-state message against the KEL: refused, not guessed.
+    let path = w.alice.join("contacts/issued").join(&id);
+    let original = fs::read_to_string(&path).unwrap();
+    assert!(original.contains("holder_sn"), "{original}");
+    let stripped: String = original
+        .lines()
+        .filter(|l| !l.starts_with("holder_sn"))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    fs::write(&path, &stripped).unwrap();
+    let err = run(&w.alice, &["msg", "receive", &queued]).unwrap_err();
+    assert!(err.contains("issue anchor"), "{err}");
+    // A grant anchored AFTER the sender's state at that sequence: refused.
+    let late: String = original
+        .lines()
+        .map(|l| {
+            if l.starts_with("holder_sn") {
+                "holder_sn=999".to_string()
+            } else {
+                l.to_string()
+            }
+        })
+        .map(|l| format!("{l}\n"))
+        .collect();
+    fs::write(&path, &late).unwrap();
+    let err = run(&w.alice, &["msg", "receive", &queued]).unwrap_err();
+    assert!(err.contains("already rotated away"), "{err}");
+    // The genuine anchor: the routine-rotation queued message delivers.
+    fs::write(&path, &original).unwrap();
+    let out = run(&w.alice, &["msg", "receive", &queued]).unwrap();
+    assert!(out.contains("queued before the rotation"), "{out}");
+}

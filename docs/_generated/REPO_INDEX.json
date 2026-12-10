@@ -3,7 +3,7 @@
     "crates": 108,
     "files": 1550,
     "headings": 4792,
-    "rust_symbols": 20213
+    "rust_symbols": 20219
   },
   "crates": {
     "askama_derive": {
@@ -34038,7 +34038,7 @@
       "title": "use std::path::{Path, PathBuf};"
     },
     {
-      "bytes": 51601,
+      "bytes": 52167,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
@@ -34067,9 +34067,9 @@
         "const",
         "str"
       ],
-      "lines": 1240,
+      "lines": 1247,
       "path": "crates/mini-cli/src/contact.rs",
-      "sha256": "f4b3c5502a8e1132c341e486e97ae643666f5c136e7796840f44266f7009c20c",
+      "sha256": "b51f01e2e3d2ea167679eefcff8a68a5a2f49f95351b5d2e96e406d539d14873",
       "symbols": [
         {
           "kind": "const",
@@ -34333,7 +34333,7 @@
         },
         {
           "kind": "fn",
-          "line": 992,
+          "line": 995,
           "name": "write_outbox_object"
         }
       ],
@@ -37419,7 +37419,7 @@
       "title": "use std::fs;"
     },
     {
-      "bytes": 41518,
+      "bytes": 47670,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
@@ -37448,9 +37448,9 @@
         "did",
         "keystatepolicy"
       ],
-      "lines": 1142,
+      "lines": 1269,
       "path": "crates/mini-cli/src/sealed.rs",
-      "sha256": "7732ae94021095daa311a2353c2aeb7fd08823ca0bf51f7dbd963b68b6846df8",
+      "sha256": "8d1c6f63e74f5aa019e9e6eae122423e6eccaeebc3bbf3c76a47e3df20cf5430",
       "symbols": [
         {
           "kind": "const",
@@ -37629,251 +37629,276 @@
         },
         {
           "kind": "impl",
-          "line": 251,
+          "line": 254,
           "name": "VerifiedCard"
         },
         {
           "kind": "fn",
-          "line": 254,
+          "line": 257,
           "name": "to_bytes"
         },
         {
           "kind": "const",
-          "line": 260,
+          "line": 263,
           "name": "MAX_CARD_PREKEYS"
         },
         {
           "kind": "fn",
-          "line": 262,
+          "line": 265,
           "name": "card_transcript"
         },
         {
           "kind": "fn",
-          "line": 283,
+          "line": 286,
           "name": "make_card"
         },
         {
           "kind": "enum",
-          "line": 335,
+          "line": 338,
           "name": "CardPolicy"
         },
         {
           "kind": "fn",
-          "line": 344,
+          "line": 347,
           "name": "verify_card"
         },
         {
           "kind": "struct",
-          "line": 420,
+          "line": 424,
           "name": "ContactGrantRequest"
         },
         {
           "kind": "struct",
-          "line": 429,
+          "line": 433,
           "name": "PrivateMessageRequest"
         },
         {
           "kind": "struct",
-          "line": 438,
+          "line": 442,
           "name": "OpenedContactGrant"
         },
         {
           "kind": "struct",
-          "line": 448,
+          "line": 452,
           "name": "OpenedPrivateMessage"
         },
         {
           "kind": "fn",
-          "line": 456,
+          "line": 462,
           "name": "grant_body"
         },
         {
           "kind": "fn",
-          "line": 466,
+          "line": 472,
           "name": "message_body"
         },
         {
           "kind": "fn",
-          "line": 476,
+          "line": 482,
           "name": "inner_transcript"
         },
         {
           "kind": "fn",
-          "line": 494,
+          "line": 500,
           "name": "derive_key"
         },
         {
           "kind": "fn",
-          "line": 521,
+          "line": 527,
           "name": "aad"
         },
         {
           "kind": "fn",
-          "line": 531,
+          "line": 537,
           "name": "seal_inner"
         },
         {
           "kind": "fn",
-          "line": 542,
+          "line": 548,
           "name": "seal_inner_at"
-        },
-        {
-          "kind": "trait",
-          "line": 605,
-          "name": "KeyStatePolicy"
         },
         {
           "kind": "fn",
           "line": 608,
+          "name": "is_superseded"
+        },
+        {
+          "kind": "fn",
+          "line": 622,
+          "name": "superseded_with_revocation"
+        },
+        {
+          "kind": "fn",
+          "line": 644,
+          "name": "check_issue_anchor"
+        },
+        {
+          "kind": "trait",
+          "line": 663,
+          "name": "KeyStatePolicy"
+        },
+        {
+          "kind": "fn",
+          "line": 666,
           "name": "is_revoked"
         },
         {
           "kind": "struct",
-          "line": 614,
+          "line": 672,
           "name": "NoRevocations"
         },
         {
           "kind": "impl",
-          "line": 617,
+          "line": 675,
           "name": "KeyStatePolicy"
         },
         {
           "kind": "fn",
-          "line": 618,
+          "line": 676,
           "name": "is_revoked"
         },
         {
           "kind": "fn",
-          "line": 623,
+          "line": 681,
           "name": "open_inner"
         },
         {
           "kind": "fn",
-          "line": 711,
+          "line": 777,
           "name": "sealed_prekey_id"
         },
         {
           "kind": "fn",
-          "line": 723,
+          "line": 789,
           "name": "seal_contact_grant"
         },
         {
           "kind": "fn",
-          "line": 738,
+          "line": 804,
           "name": "open_contact_grant"
         },
         {
           "kind": "fn",
-          "line": 748,
+          "line": 814,
           "name": "open_contact_grant_with"
         },
         {
           "kind": "fn",
-          "line": 781,
+          "line": 847,
           "name": "seal_private_message"
         },
         {
           "kind": "fn",
-          "line": 801,
+          "line": 867,
           "name": "open_private_message"
         },
         {
           "kind": "fn",
-          "line": 810,
+          "line": 876,
           "name": "open_private_message_with"
         },
         {
           "kind": "mod",
-          "line": 841,
+          "line": 909,
           "name": "tests"
         },
         {
           "kind": "const",
-          "line": 846,
+          "line": 914,
           "name": "FAR"
         },
         {
           "kind": "struct",
-          "line": 848,
+          "line": 916,
           "name": "Person"
         },
         {
           "kind": "fn",
-          "line": 853,
+          "line": 921,
           "name": "person"
         },
         {
           "kind": "fn",
-          "line": 879,
+          "line": 947,
           "name": "dir"
         },
         {
           "kind": "fn",
-          "line": 887,
+          "line": 955,
           "name": "card"
         },
         {
           "kind": "fn",
-          "line": 898,
+          "line": 966,
           "name": "msg"
         },
         {
           "kind": "fn",
-          "line": 908,
+          "line": 976,
           "name": "a_grant_and_a_message_round_trip_between_two_people"
         },
         {
           "kind": "fn",
-          "line": 944,
+          "line": 1012,
           "name": "only_the_addressed_prekey_opens_and_every_byte_flip_is_refused"
         },
         {
           "kind": "fn",
-          "line": 971,
+          "line": 1039,
           "name": "a_grant_cannot_be_opened_as_a_message"
         },
         {
           "kind": "fn",
-          "line": 988,
+          "line": 1056,
           "name": "an_untrusted_sender_or_card_is_refused_and_a_tampered_card_does_not_verify"
         },
         {
           "kind": "fn",
-          "line": 1014,
+          "line": 1082,
           "name": "after_the_prekey_secret_is_gone_nothing_decrypts_even_with_every_identity_key"
         },
         {
           "kind": "fn",
-          "line": 1037,
+          "line": 1105,
           "name": "a_card_survives_rotation_only_as_a_stored_card_and_expires"
         },
         {
           "kind": "struct",
-          "line": 1063,
+          "line": 1131,
           "name": "Revoked"
         },
         {
           "kind": "impl",
-          "line": 1064,
+          "line": 1132,
           "name": "KeyStatePolicy"
         },
         {
           "kind": "fn",
-          "line": 1065,
+          "line": 1133,
           "name": "is_revoked"
         },
         {
           "kind": "fn",
-          "line": 1071,
+          "line": 1139,
           "name": "a_queued_message_survives_the_senders_rotation_and_a_forged_key_state_does_not"
         },
         {
           "kind": "fn",
-          "line": 1127,
+          "line": 1195,
+          "name": "a_state_superseded_in_a_recovery_is_refused_without_any_distrust_and_a_routine_one_is_not"
+        },
+        {
+          "kind": "fn",
+          "line": 1236,
+          "name": "an_old_state_message_needs_a_grant_anchored_at_or_before_that_state"
+        },
+        {
+          "kind": "fn",
+          "line": 1254,
           "name": "a_key_state_the_recipient_marked_compromised_is_refused_even_with_a_valid_signature"
         }
       ],
-      "title": "use did_mini::{Controller, Did, IndexedSig};"
+      "title": "use did_mini::{Controller, Did, EventKind, IndexedSig, Kel, Seal};"
     },
     {
       "bytes": 39434,
@@ -44418,7 +44443,7 @@
       "title": "use std::path::Path;"
     },
     {
-      "bytes": 34691,
+      "bytes": 36585,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
@@ -44447,9 +44472,9 @@
         "iter",
         "map"
       ],
-      "lines": 1014,
+      "lines": 1057,
       "path": "crates/mini-cli/tests/sealed_contacts_cli.rs",
-      "sha256": "fdb362c8339c4a79b7f7bdd05bc6e3749fa550e57a82d5629e3f2af4e35ac151",
+      "sha256": "b5920f90314a024a1003e169cef3adf495addfdf76073dd93a4a57d89d8deeb5",
       "symbols": [
         {
           "kind": "fn",
@@ -44625,6 +44650,11 @@
           "kind": "fn",
           "line": 987,
           "name": "a_message_queued_before_the_senders_rotation_still_delivers_and_a_distrusted_state_does_not"
+        },
+        {
+          "kind": "fn",
+          "line": 1016,
+          "name": "a_message_under_a_superseded_state_needs_an_issue_anchor_on_its_grant"
         }
       ],
       "title": "use std::fs;"
@@ -142311,7 +142341,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1945265,
+      "bytes": 1946683,
       "group": "docs",
       "headings": [
         {
@@ -142743,7 +142773,7 @@
       ],
       "lines": 27816,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "061c381dcd794c10fde0b0228972963eaa9ae17f8251018515cdd44dd75c23ef",
+      "sha256": "42bca45098af425ac511c59e1cb4708fecefe3603a9d1f52deae27ab575d4ea9",
       "symbols": [],
       "title": "Decision Log"
     },
