@@ -53,7 +53,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use did_mini::{Capabilities, Controller, Did, Kel};
-use mini_chain::{ValidatorOracle, ValidatorSet};
+use mini_chain::{
+    evaluate_checkpoint, verify_checkpoint, LocalAnchor, Relation, SignedCheckpoint,
+    ValidatorOracle, ValidatorSet, WeakSubjectivity,
+};
 use mini_consensus::net::fetch_state_sync_over_tcp;
 use mini_consensus::{
     ConsensusArchive, ConsensusArchiveConfig, ConsensusError, ConsensusNode, StateSyncPayload,
@@ -78,6 +81,14 @@ const MAX_VALIDATORS_FILE_BYTES: u64 = 64 * 1024;
 const HEAD_FILE: &str = "head.record";
 const ARCHIVE_DIR: &str = "archive";
 const HEAD_DOMAIN: &str = "mini-chain-node-head/v1";
+/// Optional file of operator-pinned signed checkpoints (D-0779), one
+/// hex-encoded `SignedCheckpoint` per line, `#` comments allowed. Absent means
+/// the follower behaves exactly as before.
+pub const CHECKPOINTS_FILE: &str = "checkpoints.txt";
+const MAX_CHECKPOINTS_FILE_BYTES: u64 = 4 * 1024 * 1024;
+const MAX_CHECKPOINTS: usize = 64;
+const CHECKPOINT_RECORD_FILE: &str = "checkpoint.record";
+const CHECKPOINT_RECORD_DOMAIN: &str = "mini-chain-node-checkpoint/v1";
 const CATCHUP_FILE: &str = "catchup.record";
 const CATCHUP_DOMAIN: &str = "mini-chain-node-catchup/v1";
 /// Upper bound on state-sync round trips in one `sync_from` call.
@@ -109,6 +120,10 @@ pub enum NodeError {
     /// The peer could not be reached or the transport failed. The follower's
     /// head is unchanged.
     Transport(String),
+    /// A pinned checkpoint did not verify or was refused by the
+    /// weak-subjectivity window (D-0779). Fail closed: remove or replace the
+    /// `checkpoints.txt` entry only after confirming it out of band.
+    Checkpoint(String),
     /// The peer's data was reachable but did not verify (forged or wrong
     /// certificate, fork, bad state commitment, wrong network, unavailable
     /// range). The follower's head is unchanged.
@@ -129,6 +144,7 @@ impl fmt::Display for NodeError {
                 f,
                 "local-conflict: the archive recovered to height {height} with a different state commitment than the one recorded as verified; refusing to start (remove {HEAD_FILE} only if you intentionally replaced the archive)"
             ),
+            NodeError::Checkpoint(m) => write!(f, "checkpoint-refused: {m}"),
             NodeError::Transport(m) => write!(f, "transport: {m}"),
             NodeError::Rejected(m) => write!(f, "rejected-peer-data: {m}"),
         }
@@ -206,6 +222,10 @@ pub struct Trust {
     /// (D-0772). With none, no mint is ever accepted: a proposer cannot place
     /// unallocated issuance anywhere.
     pub mint_allowances: Vec<mini_execution::MintAllocation>,
+    /// Operator-pinned signed checkpoints (D-0779); empty when the optional
+    /// `checkpoints.txt` is absent. Parsed only: verified in
+    /// [`Follower::open_with`] against the pinned set.
+    pub checkpoints: Vec<SignedCheckpoint>,
 }
 
 impl Trust {
@@ -274,11 +294,13 @@ impl Trust {
                 Err(_) if !dir.join(GENESIS_FILE).exists() => (Vec::new(), Vec::new()),
                 Err(e) => return Err(e),
             };
+        let checkpoints = load_checkpoints(dir)?;
         Ok(Trust {
             validators,
             oracle,
             genesis,
             mint_allowances,
+            checkpoints,
         })
     }
 
@@ -297,6 +319,90 @@ impl Trust {
         }
         Ok(())
     }
+}
+
+fn load_checkpoints(dir: &Path) -> Result<Vec<SignedCheckpoint>, NodeError> {
+    let path = dir.join(CHECKPOINTS_FILE);
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    let text = String::from_utf8(read_bounded(&path, MAX_CHECKPOINTS_FILE_BYTES)?)
+        .map_err(|_| NodeError::Trust(format!("{CHECKPOINTS_FILE} is not UTF-8")))?;
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if out.len() >= MAX_CHECKPOINTS {
+            return Err(NodeError::Trust(format!(
+                "more than {MAX_CHECKPOINTS} checkpoints"
+            )));
+        }
+        let bytes = unhex(line)
+            .ok_or_else(|| NodeError::Trust(format!("{CHECKPOINTS_FILE}: line is not hex")))?;
+        out.push(
+            SignedCheckpoint::from_wire_bytes(&bytes)
+                .map_err(|e| NodeError::Trust(format!("{CHECKPOINTS_FILE}: {e}")))?,
+        );
+    }
+    Ok(out)
+}
+
+/// Whether a pinned checkpoint was applied, and how it relates to the head
+/// (D-0779). Read it with the caveats of `mini_chain::checkpoint`: it bounds
+/// long-range attacks only as far as the window and the operator's pinned
+/// validator set hold, it installs no state and it does not move the head.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CheckpointStatus {
+    /// No `checkpoints.txt`: behaves as before.
+    None,
+    /// The newest pinned checkpoint verified against the pinned set at the QC
+    /// threshold and passed the weak-subjectivity window.
+    Accepted {
+        /// Its height.
+        height: u64,
+        /// `matches`, `ahead:N` or `behind:N` relative to the verified head.
+        relation: String,
+        /// Distinct validator roots that signed it.
+        signers: usize,
+    },
+}
+
+impl CheckpointStatus {
+    fn render(&self) -> String {
+        match self {
+            CheckpointStatus::None => {
+                "checkpoint=none\ncheckpoint_height=0\ncheckpoint_relation=\ncheckpoint_signers=0\n".into()
+            }
+            CheckpointStatus::Accepted {
+                height,
+                relation,
+                signers,
+            } => format!(
+                "checkpoint=accepted\ncheckpoint_height={height}\ncheckpoint_relation={relation}\ncheckpoint_signers={signers}\n"
+            ),
+        }
+    }
+}
+
+/// The weak-subjectivity configuration of a follower, and the clock it uses.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CheckpointPolicy {
+    /// The window (placeholder defaults; see `mini_chain::WeakSubjectivity`).
+    pub window: WeakSubjectivity,
+    /// The local clock in ms since the Unix epoch; `None` reads the system
+    /// clock when the follower opens.
+    pub now_ms: Option<u64>,
+}
+
+fn read_checkpoint_record(state_dir: &Path) -> Option<u64> {
+    let text = fs::read_to_string(state_dir.join(CHECKPOINT_RECORD_FILE)).ok()?;
+    let mut lines = text.lines();
+    if lines.next()? != CHECKPOINT_RECORD_DOMAIN {
+        return None;
+    }
+    lines.next()?.strip_prefix("height=")?.parse().ok()
 }
 
 fn read_bounded(path: &Path, max: u64) -> Result<Vec<u8>, NodeError> {
@@ -504,13 +610,15 @@ pub struct Status {
     pub unallocated_micro: u128,
     /// The outcome of the most recent catch-up attempt (see [`CatchUp`]).
     pub catch_up: CatchUp,
+    /// The pinned-checkpoint outcome (see [`CheckpointStatus`]).
+    pub checkpoint: CheckpointStatus,
 }
 
 impl Status {
     /// `key=value` lines, stable and easy to script against.
     pub fn render(&self) -> String {
         format!(
-            "head_height={}\nstate_commitment={}\nnetwork_id={}\npinned_validators={}\nnullifiers={}\nshielded_outputs={}\nshielded_pool_micro={}\nunallocated_micro={}\nrole=follower\nvalidator=false\n{}",
+            "head_height={}\nstate_commitment={}\nnetwork_id={}\npinned_validators={}\nnullifiers={}\nshielded_outputs={}\nshielded_pool_micro={}\nunallocated_micro={}\nrole=follower\nvalidator=false\n{}{}",
             self.height,
             hex(&self.commitment),
             hex(&self.network_id),
@@ -519,7 +627,8 @@ impl Status {
             self.shielded_outputs,
             self.shielded_pool_micro,
             self.unallocated_micro,
-            self.catch_up.render()
+            self.catch_up.render(),
+            self.checkpoint.render()
         )
     }
 }
@@ -541,6 +650,7 @@ pub struct Follower {
     state_dir: PathBuf,
     validators: usize,
     catch_up: CatchUp,
+    checkpoint: CheckpointStatus,
 }
 
 impl fmt::Debug for Follower {
@@ -566,6 +676,24 @@ impl Follower {
         trust: Trust,
         verifier: Option<Arc<dyn ClaimVerifier>>,
     ) -> Result<Self, NodeError> {
+        Self::open_with(state_dir, trust, verifier, CheckpointPolicy::default())
+    }
+
+    /// [`Self::open`] with an explicit weak-subjectivity policy for pinned
+    /// checkpoints. With no `checkpoints.txt` the policy is not consulted.
+    pub fn open_with(
+        state_dir: &Path,
+        trust: Trust,
+        verifier: Option<Arc<dyn ClaimVerifier>>,
+        policy: CheckpointPolicy,
+    ) -> Result<Self, NodeError> {
+        let pinned = (!trust.checkpoints.is_empty()).then(|| {
+            (
+                trust.checkpoints.clone(),
+                trust.validators.clone(),
+                trust.oracle.clone(),
+            )
+        });
         fs::create_dir_all(state_dir).map_err(|e| NodeError::Storage(e.to_string()))?;
         let archive = ConsensusArchive::open(
             state_dir.join(ARCHIVE_DIR),
@@ -630,11 +758,60 @@ impl Follower {
                 });
             }
         }
+        let checkpoint = match pinned {
+            None => CheckpointStatus::None,
+            Some((checkpoints, set, oracle)) => {
+                // Every pinned checkpoint must verify against the pinned set
+                // at the QC threshold; the newest one is then held to the
+                // weak-subjectivity window. Any failure refuses to start.
+                let mut best: Option<mini_chain::VerifiedCheckpoint> = None;
+                for (i, signed) in checkpoints.iter().enumerate() {
+                    let verified = verify_checkpoint(signed, &set, &oracle)
+                        .map_err(|e| NodeError::Checkpoint(format!("checkpoint {}: {e}", i + 1)))?;
+                    if best
+                        .as_ref()
+                        .is_none_or(|b| verified.checkpoint().height > b.checkpoint().height)
+                    {
+                        best = Some(verified);
+                    }
+                }
+                let verified = best.expect("pinned checkpoints are non-empty");
+                let now_ms = policy.now_ms.unwrap_or_else(|| {
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map_or(0, |d| d.as_millis() as u64)
+                });
+                let anchor = LocalAnchor {
+                    network_id: node.state().network_id(),
+                    finalized_height: node.finalized_height(),
+                    state_commitment: node.commitment(),
+                    last_accepted_height: read_checkpoint_record(state_dir),
+                    now_ms,
+                };
+                let accepted = evaluate_checkpoint(&verified, &policy.window, &anchor)
+                    .map_err(|r| NodeError::Checkpoint(r.to_string()))?;
+                mini_durable::atomic_replace(
+                    &state_dir.join(CHECKPOINT_RECORD_FILE),
+                    format!("{CHECKPOINT_RECORD_DOMAIN}\nheight={}\n", accepted.height).as_bytes(),
+                )
+                .map_err(|e| NodeError::Storage(e.to_string()))?;
+                CheckpointStatus::Accepted {
+                    height: accepted.height,
+                    relation: match accepted.relation {
+                        Relation::Matches => "matches".to_string(),
+                        Relation::Ahead(n) => format!("ahead:{n}"),
+                        Relation::Behind(n) => format!("behind:{n}"),
+                    },
+                    signers: verified.signers(),
+                }
+            }
+        };
         let follower = Follower {
             node,
             state_dir: state_dir.to_path_buf(),
             validators,
             catch_up: CatchUp::read(state_dir),
+            checkpoint,
         };
         follower.persist_head()?;
         Ok(follower)
@@ -661,6 +838,7 @@ impl Follower {
             shielded_pool_micro: state.shielded_pool().as_micro(),
             unallocated_micro: state.unallocated_circulating().as_micro(),
             catch_up: self.catch_up.clone(),
+            checkpoint: self.checkpoint.clone(),
         }
     }
 
