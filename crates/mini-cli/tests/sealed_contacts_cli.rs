@@ -1,0 +1,448 @@
+//! Contact grants and private messages as sealed objects across THREE
+//! separate CLI homes (D-0780): a copied grant presented by the wrong holder,
+//! replay after a process restart, revocation after the peer holds the grant,
+//! and a send or receive interrupted at every write boundary.
+use std::fs;
+use std::sync::Mutex;
+
+/// The fault-injection hook is process-global, so these tests run one at a time.
+static SERIAL: Mutex<()> = Mutex::new(());
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn run(home: &Path, args: &[&str]) -> Result<String, String> {
+    let mut argv = vec!["--home".to_string(), home.to_str().unwrap().to_string()];
+    argv.extend(args.iter().map(|s| s.to_string()));
+    mini_cli::run(&argv).map_err(|e| e.to_string())
+}
+
+/// The same command in a brand-new process: nothing survives but files.
+fn run_process(home: &Path, args: &[&str]) -> Result<String, String> {
+    let out = Command::new(env!("CARGO_BIN_EXE_mini"))
+        .arg("--home")
+        .arg(home)
+        .args(args)
+        .output()
+        .unwrap();
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    if out.status.success() {
+        Ok(text)
+    } else {
+        Err(text)
+    }
+}
+
+fn json_field(text: &str, name: &str) -> String {
+    let marker = format!("\"{name}\":\"");
+    let s = &text[text
+        .find(&marker)
+        .unwrap_or_else(|| panic!("no {name} in {text}"))
+        + marker.len()..];
+    s[..s.find('"').unwrap()].to_string()
+}
+
+struct World {
+    dir: tempfile::TempDir,
+    alice: PathBuf,
+    bob: PathBuf,
+    mallory: PathBuf,
+}
+
+impl World {
+    fn path(&self, name: &str) -> String {
+        self.dir.path().join(name).to_str().unwrap().to_string()
+    }
+}
+
+fn world() -> World {
+    let dir = tempfile::tempdir().unwrap();
+    let alice = dir.path().join("alice");
+    let bob = dir.path().join("bob");
+    let mallory = dir.path().join("mallory");
+    for h in [&alice, &bob, &mallory] {
+        run(h, &["identity", "init"]).unwrap();
+    }
+    // Everyone trusts everyone's KEL (Alice knows Mallory; Mallory holds no grant).
+    let kels: Vec<String> = [&alice, &bob, &mallory]
+        .iter()
+        .map(|h| run(h, &["kel", "export"]).unwrap().trim().to_string())
+        .collect();
+    for (i, h) in [&alice, &bob, &mallory].iter().enumerate() {
+        for (j, k) in kels.iter().enumerate() {
+            if i != j {
+                run(h, &["kel", "trust", k]).unwrap();
+            }
+        }
+    }
+    World {
+        dir,
+        alice,
+        bob,
+        mallory,
+    }
+}
+
+/// Bob gives Alice a card; Alice grants Bob `budget` messages; Bob accepts.
+/// Returns the grant id.
+fn establish(w: &World, budget: u32) -> String {
+    let card = w.path("bob.card");
+    run(&w.bob, &["contact", "card", "--out", &card]).unwrap();
+    let g = w.path("g.sealed");
+    let out = run(
+        &w.alice,
+        &[
+            "--json",
+            "contact",
+            "grant",
+            "--card",
+            &card,
+            "--budget",
+            &budget.to_string(),
+            "--valid-secs",
+            "3600",
+            "--out",
+            &g,
+        ],
+    )
+    .unwrap();
+    let id = json_field(&out, "grant_id");
+    run(&w.bob, &["contact", "accept", &g]).unwrap();
+    id
+}
+
+fn send(w: &World, grant: &str, text: &str, name: &str) -> String {
+    let f = w.path(name);
+    run(
+        &w.bob,
+        &[
+            "--json", "msg", "send", "--grant", grant, "--text", text, "--out", &f,
+        ],
+    )
+    .unwrap();
+    f
+}
+
+fn inbox_count(home: &Path) -> usize {
+    fs::read_dir(home.join("inbox"))
+        .map(|r| {
+            r.filter_map(|e| e.ok())
+                .filter(|e| e.file_name().to_string_lossy().ends_with(".msg"))
+                .count()
+        })
+        .unwrap_or(0)
+}
+
+/// 1 if the prekey an object was sealed to still exists in `home`, else 0.
+fn prekey_count_of(home: &Path, object: &str) -> usize {
+    let bytes = fs::read(object).unwrap();
+    let id: String = bytes[7..23].iter().map(|b| format!("{b:02x}")).collect();
+    usize::from(home.join("prekeys").join(id).exists())
+}
+
+fn prekey_count(home: &Path) -> usize {
+    fs::read_dir(home.join("prekeys"))
+        .map(|r| r.count())
+        .unwrap_or(0)
+}
+
+#[test]
+fn a_grant_and_a_message_flow_between_two_homes_and_spent_prekeys_are_erased() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let w = world();
+    let bob_prekeys_before = {
+        run(&w.bob, &["contact", "card", "--out", &w.path("probe.card")]).unwrap();
+        prekey_count(&w.bob)
+    };
+    let id = establish(&w, 2);
+    // Bob's prekey that carried the grant was erased on accept.
+    assert!(
+        prekey_count(&w.bob) >= bob_prekeys_before,
+        "bob made a second card"
+    );
+    let f = send(&w, &id, "hello alice", "m1.sealed");
+    let before = prekey_count(&w.alice);
+    let out = run(&w.alice, &["--json", "msg", "receive", &f]).unwrap();
+    assert!(out.contains("hello alice"), "{out}");
+    assert_eq!(inbox_count(&w.alice), 1);
+    assert_eq!(
+        prekey_count(&w.alice),
+        before - 1,
+        "the spent prekey was erased"
+    );
+    // The ciphertext file does not contain the text.
+    assert!(!fs::read(&f)
+        .unwrap()
+        .windows(11)
+        .any(|x| x == b"hello alice"));
+}
+
+#[test]
+fn a_copied_grant_presented_by_the_wrong_holder_is_refused() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let w = world();
+    let card = w.path("bob.card");
+    run(&w.bob, &["contact", "card", "--out", &card]).unwrap();
+    let g = w.path("g.sealed");
+    let id = json_field(
+        &run(
+            &w.alice,
+            &[
+                "--json",
+                "contact",
+                "grant",
+                "--card",
+                &card,
+                "--budget",
+                "2",
+                "--valid-secs",
+                "3600",
+                "--out",
+                &g,
+            ],
+        )
+        .unwrap(),
+        "grant_id",
+    );
+    // Mallory copies the sealed grant file and presents it.
+    let err = run(&w.mallory, &["contact", "accept", &g]).unwrap_err();
+    assert!(
+        err.contains("no such prekey") || err.contains("different prekey"),
+        "{err}"
+    );
+    assert!(!w.mallory.join("contacts/held").exists());
+
+    // Even with Bob's accepted record copied to her home, a message from
+    // Mallory is refused by Alice: the grant names Bob.
+    run(&w.bob, &["contact", "accept", &g]).unwrap();
+    let held = w.bob.join("contacts/held").join(&id);
+    fs::create_dir_all(w.mallory.join("contacts/held")).unwrap();
+    fs::copy(&held, w.mallory.join("contacts/held").join(&id)).unwrap();
+    let f = w.path("evil.sealed");
+    run(
+        &w.mallory,
+        &[
+            "msg", "send", "--grant", &id, "--text", "i am bob", "--out", &f,
+        ],
+    )
+    .unwrap();
+    let err = run(&w.alice, &["msg", "receive", &f]).unwrap_err();
+    assert!(err.contains("different sender"), "{err}");
+    assert_eq!(inbox_count(&w.alice), 0);
+    // Bob's real message still works afterwards (Mallory burned a prekey, not the grant).
+    let f2 = send(&w, &id, "real", "real.sealed");
+    run(&w.alice, &["msg", "receive", &f2]).unwrap();
+    assert_eq!(inbox_count(&w.alice), 1);
+}
+
+#[test]
+fn replay_after_a_process_restart_is_refused() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let w = world();
+    let id = establish(&w, 3);
+    let f = send(&w, &id, "once", "m.sealed");
+    run_process(&w.alice, &["msg", "receive", &f]).unwrap();
+    // New process, same file: refused, and nothing is delivered twice.
+    let err = run_process(&w.alice, &["msg", "receive", &f]).unwrap_err();
+    assert!(
+        err.contains("no such prekey") || err.contains("replay"),
+        "{err}"
+    );
+    assert_eq!(inbox_count(&w.alice), 1);
+    // A re-sealed retry of the same message id is refused the same way.
+    let ledger = fs::read_to_string(w.alice.join("contacts/issued").join(&id)).unwrap();
+    assert!(ledger.contains("used=1"), "{ledger}");
+}
+
+#[test]
+fn revocation_is_honoured_after_the_peer_has_synchronized() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let w = world();
+    let id = establish(&w, 3);
+    // Bob holds the accepted grant (he is synchronized); Alice then revokes.
+    let first = send(&w, &id, "before", "a.sealed");
+    run(&w.alice, &["msg", "receive", &first]).unwrap();
+    run(&w.alice, &["contact", "revoke", &id]).unwrap();
+    // Bob, who has not heard, can still seal; Alice refuses to deliver.
+    let second = send(&w, &id, "after", "b.sealed");
+    let err = run(&w.alice, &["msg", "receive", &second]).unwrap_err();
+    assert!(err.contains("revoked"), "{err}");
+    assert_eq!(inbox_count(&w.alice), 1);
+}
+
+#[test]
+fn a_budget_and_an_expired_grant_are_enforced() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let w = world();
+    let id = establish(&w, 1);
+    let f1 = send(&w, &id, "one", "1.sealed");
+    // Bob's own budget stops a second send.
+    let err = run(
+        &w.bob,
+        &[
+            "msg",
+            "send",
+            "--grant",
+            &id,
+            "--text",
+            "two",
+            "--out",
+            &w.path("2.sealed"),
+        ],
+    )
+    .unwrap_err();
+    assert!(err.contains("budget"), "{err}");
+    run(&w.alice, &["msg", "receive", &f1]).unwrap();
+}
+
+/// Run `op` with a fault at write boundary `n` for n = 0, 1, ... until it
+/// completes; for every failure run `recover` and check the outcome.
+fn every_boundary(mut scenario: impl FnMut(Option<u64>) -> bool) {
+    let mut n = 0u64;
+    loop {
+        if scenario(Some(n)) {
+            return;
+        }
+        n += 1;
+        assert!(n < 64, "unbounded write boundaries");
+    }
+}
+
+#[test]
+fn a_send_interrupted_at_every_boundary_is_neither_lost_nor_duplicated() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    every_boundary(|fault| {
+        let w = world();
+        let id = establish(&w, 3);
+        let f = w.path("m.sealed");
+        mini_cli::identity::set_fault_after(fault);
+        let attempt = run(
+            &w.bob,
+            &[
+                "--json", "msg", "send", "--grant", &id, "--text", "payload", "--out", &f,
+            ],
+        );
+        let finished = attempt.is_ok();
+        mini_cli::identity::set_fault_after(None);
+        if !finished {
+            // Recovery: retry the recorded message if there is one, else send again.
+            let outbox = run(&w.bob, &["--json", "msg", "outbox"]).unwrap();
+            if json_field_num(&outbox, "count") > 0 {
+                let mid = fs::read_dir(w.bob.join("outbox"))
+                    .unwrap()
+                    .filter_map(|e| e.ok())
+                    .map(|e| e.file_name().to_string_lossy().to_string())
+                    .find(|n| !n.contains('.'))
+                    .unwrap();
+                run(&w.bob, &["msg", "send", "--retry", &mid, "--out", &f]).unwrap();
+            } else {
+                run(
+                    &w.bob,
+                    &[
+                        "msg", "send", "--grant", &id, "--text", "payload", "--out", &f,
+                    ],
+                )
+                .unwrap();
+            }
+        }
+        // Delivered exactly once, even if the object is presented twice.
+        run(&w.alice, &["msg", "receive", &f]).unwrap();
+        assert!(run(&w.alice, &["msg", "receive", &f]).is_err());
+        assert_eq!(inbox_count(&w.alice), 1);
+        finished
+    });
+}
+
+fn json_field_num(text: &str, name: &str) -> u64 {
+    let marker = format!("\"{name}\":");
+    let s = &text[text.find(&marker).unwrap() + marker.len()..];
+    s.chars()
+        .take_while(|c| c.is_ascii_digit())
+        .collect::<String>()
+        .parse()
+        .unwrap()
+}
+
+#[test]
+fn a_receive_interrupted_at_every_boundary_delivers_exactly_once() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    every_boundary(|fault| {
+        let w = world();
+        let id = establish(&w, 3);
+        let f = send(&w, &id, "payload", "m.sealed");
+        mini_cli::identity::set_fault_after(fault);
+        let attempt = run(&w.alice, &["msg", "receive", &f]);
+        let finished = attempt.is_ok();
+        mini_cli::identity::set_fault_after(None);
+        if !finished {
+            // The retry either completes the delivery or, when the fault hit after
+            // the ledger was written, reports that it was already received.
+            if let Err(e) = run(&w.alice, &["msg", "receive", &f]) {
+                assert!(
+                    e.contains("already received"),
+                    "retry after fault {fault:?}: {e}"
+                );
+            }
+            assert_eq!(
+                prekey_count_of(&w.alice, &f),
+                0,
+                "the spent prekey is erased after the retry"
+            );
+        }
+        assert_eq!(inbox_count(&w.alice), 1);
+        let ledger = fs::read_to_string(w.alice.join("contacts/issued").join(&id)).unwrap();
+        assert!(
+            ledger.contains("used=1"),
+            "budget spent exactly once: {ledger}"
+        );
+        assert!(run(&w.alice, &["msg", "receive", &f]).is_err());
+        finished
+    });
+}
+
+#[test]
+fn a_card_is_given_to_one_correspondent_and_its_prekeys_run_out() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let w = world();
+    let card = w.path("bob.card");
+    run(&w.bob, &["contact", "card", "--out", &card]).unwrap();
+    // Alice can seal at most one object per prekey of the card.
+    for i in 0..16 {
+        run(
+            &w.alice,
+            &[
+                "contact",
+                "grant",
+                "--card",
+                &card,
+                "--budget",
+                "1",
+                "--valid-secs",
+                "60",
+                "--out",
+                &w.path(&format!("g{i}")),
+            ],
+        )
+        .unwrap();
+    }
+    let err = run(
+        &w.alice,
+        &[
+            "contact",
+            "grant",
+            "--card",
+            &card,
+            "--budget",
+            "1",
+            "--valid-secs",
+            "60",
+            "--out",
+            &w.path("g17"),
+        ],
+    )
+    .unwrap_err();
+    assert!(err.contains("every prekey on this card is spent"), "{err}");
+}

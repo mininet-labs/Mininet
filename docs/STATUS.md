@@ -3730,3 +3730,9 @@ The Founder answered the open questions left by R3, R8, R9 and the pilot milesto
 - `mini-chain::checkpoint`: typed `Checkpoint`, `CheckpointSignature` (only `sign_checkpoint`), threshold verification against the pinned set (same threshold as a QC), and `evaluate_checkpoint` with a typed `Refusal` (wrong network, stale by time or height, future-dated, replay below an accepted checkpoint, node too far behind, conflict at the same height).
 - `mini-chain-node`: optional `checkpoints.txt` in the trust directory; `status` shows `checkpoint=none|accepted`. A refused or unverifiable checkpoint stops the node from starting. No checkpoint, no change in behaviour.
 - Bounds long-range attacks only as far as the window and the operator's pinned set hold; installs no state; **set transitions via QC-finalized blocks are not built**; unaudited.
+
+## Persisted identity generations, sealed contact grants and private messages (D-0780)
+
+- `mini identity rotate|replace-device|backup|recover`: full KEL persisted; every change is a new numbered generation switched by one atomic `identity.gen` commit; fault-injection tests at every write boundary.
+- `mini contact card|grant|accept|list|revoke` and `mini msg send|receive|list|outbox` (all with `--json`): hybrid X25519 + ML-KEM-768 sealed boxes to one-time prekeys erased after delivery, signed inner records, an issuer-side grant ledger, retry without loss or duplication. Files only: **no relay mailbox store exists**; unaudited.
+- **Not built:** pseudonymous posts under a per-scope delegation.

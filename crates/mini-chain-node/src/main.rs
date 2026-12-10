@@ -186,12 +186,6 @@ fn run(argv: Vec<String>) -> Result<(), NodeError> {
                     }
                     // A bad peer must not kill a watching follower, and must
                     // never move its head; one-shot runs report and fail.
-                    // A follower that synced a state contradicting its pinned
-                    // checkpoint is not retried: it stops, and a restart refuses.
-                    Err(e) if follower.is_quarantined() => {
-                        print!("{}", follower.status().render());
-                        return Err(e);
-                    }
                     Err(e) if !one_shot => {
                         eprintln!("error: {e}");
                         println!("sync=failed");

@@ -5,9 +5,11 @@
 //! What exists and is tested here: a fresh identity with no sponsor, a stable
 //! identity across processes, a published post through the intake bridge, and
 //! the fact that no secret leaks into the store. What the CLI does NOT have is
-//! recorded as asserted gaps (below) rather than faked: there is no contact
-//! grant, private message, pseudonymous post or key-recovery subcommand. A
-//! viewer-local `safety block` list exists (and nothing consults it yet). See
+//! recorded as asserted gaps (below) rather than faked: there is no
+//! pseudonymous-post subcommand. Contact grants, private messages (D-0780
+//! sealed objects) and key recovery now exist and are tested in
+//! `sealed_contacts_cli.rs` and `identity_lifecycle_cli.rs`. A viewer-local
+//! `safety block` list exists and pairing commands consult it. See
 //! `docs/design/pilot-three-phone-journey.md`.
 
 use std::fs;
@@ -204,22 +206,59 @@ fn a_viewer_local_blocklist_persists_across_processes_and_is_honest_about_scope(
 }
 
 #[test]
-fn losing_the_device_loses_the_identity_there_is_no_cli_recovery_yet() {
-    // ASSERTED GAP, not a feature: `did-mini` has `recover_from_kel` as a
-    // library call, but no `mini` subcommand reaches it. A user who loses the
-    // home directory cannot get the same identity back from the CLI.
+fn losing_the_device_is_recoverable_from_the_escrow_and_the_public_kel() {
+    // CLOSED (D-0780): `identity backup` writes the escrow, `kel export` is
+    // the public half, and `identity recover` rebuilds the SAME identity in an
+    // empty home through `did-mini`'s `recover_from_kel`.
     let dir = tempfile::tempdir().unwrap();
     let home = dir.path().join("home");
     let home = home.to_str().unwrap();
     let did = did_in(&ok(&["--home", home, "identity", "init"]));
-    let exported = ok(&["--home", home, "kel", "export"]);
-    assert!(!exported.is_empty(), "the public KEL can be exported");
+    let escrow = dir.path().join("escrow.txt");
+    ok(&[
+        "--home",
+        home,
+        "identity",
+        "backup",
+        "--out",
+        escrow.to_str().unwrap(),
+    ]);
+    let bundle = dir.path().join("bundle.hex");
+    fs::write(&bundle, ok(&["--home", home, "kel", "export"]).trim()).unwrap();
     fs::remove_dir_all(home).unwrap();
-    // The lost home cannot be shown, and a fresh init is a different person.
+    // The lost home cannot be shown...
     assert!(!fails(&["--home", home, "identity", "show"]).is_empty());
-    let reborn = did_in(&ok(&["--home", home, "identity", "init"]));
-    assert_ne!(reborn, did, "recovery is not possible from the CLI today");
-    for missing in ["recover", "contact", "message", "post"] {
+    // ...but the same person comes back.
+    ok(&[
+        "--home",
+        home,
+        "identity",
+        "recover",
+        "--bundle",
+        bundle.to_str().unwrap(),
+        "--escrow",
+        escrow.to_str().unwrap(),
+    ]);
+    assert_eq!(did_in(&ok(&["--home", home, "identity", "show"])), did);
+}
+
+#[test]
+fn private_messages_and_contact_grants_exist_and_pseudonymous_posts_are_still_a_gap() {
+    // CLOSED (D-0780): `contact` and `msg` exist (see `sealed_contacts_cli`).
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("home");
+    let home = home.to_str().unwrap();
+    ok(&["--home", home, "identity", "init"]);
+    let out = fails(&["--home", home, "contact"]);
+    assert!(
+        out.contains("contact card|grant|accept|list|revoke"),
+        "{out}"
+    );
+    let out = fails(&["--home", home, "msg"]);
+    assert!(out.contains("msg send|receive"), "{out}");
+    // ASSERTED GAP, not a feature: a pseudonymous post under a per-scope
+    // delegation is not built; `post` is not a command.
+    for missing in ["message", "post"] {
         let out = fails(&["--home", home, missing]);
         assert!(
             out.to_lowercase().contains("unknown") || out.to_lowercase().contains("usage"),

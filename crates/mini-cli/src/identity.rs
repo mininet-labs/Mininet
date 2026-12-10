@@ -17,7 +17,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use zeroize::Zeroizing;
 
-use did_mini::{Capabilities, Controller, Did};
+use did_mini::{verify_delegation, Capabilities, Controller, Did, Kel};
 use mini_crypto::SigningKey;
 
 use crate::json::{CommandResult, JsonValue};
@@ -43,12 +43,155 @@ impl Identity {
     }
 }
 
-fn human_seed_path(home: &Path) -> PathBuf {
-    home.join("human.seed")
+// ---- generations -------------------------------------------------------------
+//
+// An identity created by `init` lives in the legacy layout (`human.seed`,
+// `device.seed`, `human.kel`). Every change after that (rotate, replace the
+// device, recover) writes a complete new **generation** of those three files
+// under numbered names, then switches with ONE atomic commit point: replacing
+// `identity.gen`. A load therefore sees a complete old generation or a
+// complete new one, never seeds from one and a KEL from the other.
+
+const GENERATION_FILE: &str = "identity.gen";
+const GENERATION_HEADER: &str = "mini-identity-generation/v1";
+
+/// Which files are live.
+#[derive(Debug, Clone)]
+pub(crate) struct Layout {
+    /// 0 for the legacy layout, otherwise the committed generation number.
+    pub generation: u64,
+    pub human_seed: PathBuf,
+    pub device_seed: PathBuf,
+    pub human_kel: PathBuf,
 }
 
-fn device_seed_path(home: &Path) -> PathBuf {
-    home.join("device.seed")
+pub(crate) fn layout_for(home: &Path, generation: u64) -> Layout {
+    if generation == 0 {
+        Layout {
+            generation,
+            human_seed: home.join("human.seed"),
+            device_seed: home.join("device.seed"),
+            human_kel: home.join("human.kel"),
+        }
+    } else {
+        Layout {
+            generation,
+            human_seed: home.join(format!("human.seed.{generation}")),
+            device_seed: home.join(format!("device.seed.{generation}")),
+            human_kel: home.join(format!("human.kel.{generation}")),
+        }
+    }
+}
+
+/// The live layout: the committed generation if `identity.gen` exists (a
+/// corrupt record is an error, never a silent fall back to older files), else
+/// the legacy layout.
+pub(crate) fn layout(home: &Path) -> Result<Layout, CliError> {
+    let path = home.join(GENERATION_FILE);
+    match fs::read_to_string(&path) {
+        Ok(text) if text.len() <= 256 => {
+            let mut lines = text.lines();
+            let ok = lines.next() == Some(GENERATION_HEADER);
+            let generation = lines
+                .next()
+                .and_then(|l| l.strip_prefix("generation="))
+                .and_then(|n| n.parse::<u64>().ok())
+                .filter(|n| *n >= 1);
+            match (ok, generation) {
+                (true, Some(g)) => Ok(layout_for(home, g)),
+                _ => Err(CliError::Identity(
+                    "identity.gen is corrupt: restore the home from a backup or run `mini identity recover` in an empty home"
+                        .into(),
+                )),
+            }
+        }
+        Ok(_) => Err(CliError::Identity("identity.gen is corrupt".into())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(layout_for(home, 0)),
+        Err(e) => Err(CliError::Io(e.to_string())),
+    }
+}
+
+pub(crate) fn human_seed_path(home: &Path) -> PathBuf {
+    layout(home)
+        .unwrap_or_else(|_| layout_for(home, 0))
+        .human_seed
+}
+
+pub(crate) fn device_seed_path(home: &Path) -> PathBuf {
+    layout(home)
+        .unwrap_or_else(|_| layout_for(home, 0))
+        .device_seed
+}
+
+// ---- fault injection (tests) -----------------------------------------------------
+
+static FAULT_AFTER: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(-1);
+static POINTS_SEEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Test hook: make the Nth write boundary (0-based) of the next lifecycle
+/// operation fail as if the process had died there. `None` disables it.
+#[doc(hidden)]
+pub fn set_fault_after(n: Option<u64>) {
+    use std::sync::atomic::Ordering::SeqCst;
+    FAULT_AFTER.store(n.map_or(-1, |v| v as i64), SeqCst);
+    POINTS_SEEN.store(0, SeqCst);
+}
+
+/// Test hook: how many write boundaries the last operation crossed.
+#[doc(hidden)]
+pub fn fault_points_seen() -> u64 {
+    POINTS_SEEN.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// A write boundary: before the step it names, a test may stop the world.
+pub(crate) fn fault_point(label: &str) -> Result<(), CliError> {
+    use std::sync::atomic::Ordering::SeqCst;
+    POINTS_SEEN.fetch_add(1, SeqCst);
+    let left = FAULT_AFTER.load(SeqCst);
+    if left == 0 {
+        FAULT_AFTER.store(-1, SeqCst);
+        return Err(CliError::Io(format!("injected fault before {label}")));
+    }
+    if left > 0 {
+        FAULT_AFTER.store(left - 1, SeqCst);
+    }
+    Ok(())
+}
+
+/// Atomically switch the live generation to `generation`: the single commit
+/// point of every lifecycle change. All files of the new generation must
+/// already be fully written and flushed.
+pub(crate) fn commit_generation(home: &Path, generation: u64) -> Result<(), CliError> {
+    fault_point("generation commit")?;
+    replace_seed_file(
+        &home.join(GENERATION_FILE),
+        format!("{GENERATION_HEADER}\ngeneration={generation}\n").as_bytes(),
+    )
+}
+
+/// Remove every identity file that is not part of `live` (older generations,
+/// the legacy files, stale staging files). Idempotent; a failure here never
+/// affects which identity loads.
+pub(crate) fn collect_garbage(home: &Path, live: &Layout) -> Result<(), CliError> {
+    let keep: Vec<&PathBuf> = vec![&live.human_seed, &live.device_seed, &live.human_kel];
+    let rd = match fs::read_dir(home) {
+        Ok(r) => r,
+        Err(_) => return Ok(()),
+    };
+    for entry in rd.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let ours = name == "human.seed"
+            || name == "device.seed"
+            || name == "human.kel"
+            || name.starts_with("human.seed.")
+            || name.starts_with("device.seed.")
+            || name.starts_with("human.kel.");
+        if ours && !keep.contains(&&entry.path()) {
+            fault_point("cleanup of a superseded file")?;
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+    Ok(())
 }
 
 fn write_seed_file(path: &Path, current: &[u8; 32], next: &[u8; 32]) -> Result<(), CliError> {
@@ -73,9 +216,9 @@ fn write_seed_file(path: &Path, current: &[u8; 32], next: &[u8; 32]) -> Result<(
     mini_durable::sync_parent(path).map_err(|e| CliError::Io(e.to_string()))
 }
 
-type SeedPair = (Zeroizing<[u8; 32]>, Zeroizing<[u8; 32]>);
+pub(crate) type SeedPair = (Zeroizing<[u8; 32]>, Zeroizing<[u8; 32]>);
 
-fn read_seed_file(path: &Path, role: &str) -> Result<SeedPair, CliError> {
+pub(crate) fn read_seed_file(path: &Path, role: &str) -> Result<SeedPair, CliError> {
     let bytes = read_seed_bytes(path)?;
     let pair = if crate::seal::is_sealed(&bytes) {
         let pass = crate::seal::passphrase()?;
@@ -96,7 +239,7 @@ fn read_seed_file(path: &Path, role: &str) -> Result<SeedPair, CliError> {
 
 /// The raw bytes of a seed file (plaintext or sealed) after the owner-only,
 /// no-symlink, single-link checks.
-fn read_seed_bytes(path: &Path) -> Result<Zeroizing<Vec<u8>>, CliError> {
+pub(crate) fn read_seed_bytes(path: &Path) -> Result<Zeroizing<Vec<u8>>, CliError> {
     let metadata = fs::symlink_metadata(path).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
             CliError::NotInitialized
@@ -157,6 +300,7 @@ pub fn init(home: &Path) -> Result<Identity, CliError> {
         .map_err(|e| CliError::Io(e.to_string()))?;
     if human_seed_path(home).symlink_metadata().is_ok()
         || device_seed_path(home).symlink_metadata().is_ok()
+        || human_kel_path(home).symlink_metadata().is_ok()
     {
         return Err(CliError::AlreadyInitialized);
     }
@@ -177,12 +321,59 @@ pub fn init(home: &Path) -> Result<Identity, CliError> {
     // The human seed is the final publication marker. Interrupted initialization
     // fails closed on a retained device seed; it never invents a replacement.
     write_seed_file(&device_seed_path(home), &d_current, &d_next)?;
+    write_human_kel(home, &human.kel())?;
     write_seed_file(&human_seed_path(home), &h_current, &h_next)?;
     Ok(Identity { human, device })
 }
 
-/// Reconstruct the identity at `home` from its saved seeds, replaying the
-/// same deterministic inception + delegation sequence [`init`] performed.
+pub(crate) fn human_kel_path(home: &Path) -> PathBuf {
+    layout(home)
+        .unwrap_or_else(|_| layout_for(home, 0))
+        .human_kel
+}
+
+const MAX_KEL_FILE_BYTES: u64 = 4 * 1024 * 1024;
+
+/// The persisted full human KEL (public data, owner-only anyway), if any.
+/// An identity created before D-0780 has none and is rebuilt by replay.
+pub(crate) fn read_human_kel_at(path: &Path) -> Result<Option<Kel>, CliError> {
+    let meta = match fs::symlink_metadata(path) {
+        Ok(m) => m,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(CliError::Io(e.to_string())),
+    };
+    if !meta.is_file() || meta.file_type().is_symlink() || meta.len() > MAX_KEL_FILE_BYTES {
+        return Err(CliError::Identity("human.kel is not a plain file".into()));
+    }
+    let bytes = fs::read(path).map_err(|e| CliError::Io(e.to_string()))?;
+    Kel::from_bytes(&bytes)
+        .map(Some)
+        .map_err(|e| CliError::Identity(format!("human.kel does not parse: {e}")))
+}
+
+pub(crate) fn write_human_kel(home: &Path, kel: &Kel) -> Result<(), CliError> {
+    replace_seed_file(&human_kel_path(home), &kel.to_bytes())
+}
+
+/// Rebuild the human controller from its persisted KEL and seed pair. The two
+/// belong to one generation, so any mismatch is an error, never repaired
+/// silently.
+fn restore_human(kel: &Kel, current: &[u8; 32], next: &[u8; 32]) -> Result<Controller, CliError> {
+    Controller::restore(
+        kel,
+        vec![SigningKey::from_seed(current)],
+        vec![SigningKey::from_seed(next)],
+    )
+    .map_err(|_| {
+        CliError::Identity(
+            "the seed files do not match the KEL of this identity generation: restore the home from a backup or run `mini identity recover` in an empty home"
+                .into(),
+        )
+    })
+}
+
+/// Reconstruct the identity at `home`: from the committed generation or the
+/// legacy files, replaying only identities created before the persisted KEL.
 pub fn load(home: &Path) -> Result<Identity, CliError> {
     if !home.exists() {
         return Err(CliError::NotInitialized);
@@ -194,18 +385,54 @@ pub fn load(home: &Path) -> Result<Identity, CliError> {
     }
     let _identity_lock = mini_durable::lock_exclusive(&home.join("identity.lock"))
         .map_err(|e| CliError::Io(e.to_string()))?;
-    let (h_current, h_next) = read_seed_file(&human_seed_path(home), "human")?;
-    let mut human = Controller::incept_single_from_seeds(&h_current, &h_next)
-        .map_err(|e| CliError::Identity(e.to_string()))?;
+    load_locked(home)
+}
 
-    let (d_current, d_next) = read_seed_file(&device_seed_path(home), "device")?;
-    let device = Controller::incept_device_single_from_seeds(&human.did(), &d_current, &d_next)
-        .map_err(|e| CliError::Identity(e.to_string()))?;
-    human
-        .delegate_device(&device.did(), Capabilities::primary())
-        .map_err(|e| CliError::Identity(e.to_string()))?;
-
-    Ok(Identity { human, device })
+/// [`load`] for a caller that already holds `identity.lock` (the lock is not
+/// re-entrant: taking it twice in one process would deadlock).
+pub(crate) fn load_locked(home: &Path) -> Result<Identity, CliError> {
+    let live = layout(home)?;
+    if live.generation > 0 {
+        for f in [&live.human_seed, &live.device_seed, &live.human_kel] {
+            if f.symlink_metadata().is_err() {
+                return Err(CliError::Identity(format!(
+                    "identity generation {} is incomplete ({} is missing): restore the home from a backup or run `mini identity recover` in an empty home",
+                    live.generation,
+                    f.file_name().and_then(|n| n.to_str()).unwrap_or("?")
+                )));
+            }
+        }
+    }
+    let (h_current, h_next) = read_seed_file(&live.human_seed, "human")?;
+    match read_human_kel_at(&live.human_kel)? {
+        Some(kel) => {
+            let human = restore_human(&kel, &h_current, &h_next)?;
+            let (d_current, d_next) = read_seed_file(&live.device_seed, "device")?;
+            let device =
+                Controller::incept_device_single_from_seeds(&human.did(), &d_current, &d_next)
+                    .map_err(|e| CliError::Identity(e.to_string()))?;
+            verify_delegation(&human.kel(), &device.kel()).map_err(|_| {
+                CliError::Identity(
+                    "this device is not delegated by the identity's KEL (it was replaced or revoked)"
+                        .into(),
+                )
+            })?;
+            Ok(Identity { human, device })
+        }
+        // An identity created before the persisted KEL: replay inception and delegation.
+        None => {
+            let mut human = Controller::incept_single_from_seeds(&h_current, &h_next)
+                .map_err(|e| CliError::Identity(e.to_string()))?;
+            let (d_current, d_next) = read_seed_file(&live.device_seed, "device")?;
+            let device =
+                Controller::incept_device_single_from_seeds(&human.did(), &d_current, &d_next)
+                    .map_err(|e| CliError::Identity(e.to_string()))?;
+            human
+                .delegate_device(&device.did(), Capabilities::primary())
+                .map_err(|e| CliError::Identity(e.to_string()))?;
+            Ok(Identity { human, device })
+        }
+    }
 }
 
 /// The human root's current signing seed, for deriving unlinkable
@@ -239,8 +466,11 @@ pub fn load_or_init(home: &Path) -> Result<Identity, CliError> {
 /// Replace a seed file atomically, keeping owner-only permissions from the
 /// first byte: a private temporary file in the same directory, flushed, then
 /// renamed over the target.
-fn replace_seed_file(path: &Path, bytes: &[u8]) -> Result<(), CliError> {
-    let temp = path.with_extension(format!("seed.{}.tmp", std::process::id()));
+pub(crate) fn replace_seed_file(path: &Path, bytes: &[u8]) -> Result<(), CliError> {
+    let mut temp_name = path.file_name().unwrap_or_default().to_os_string();
+    temp_name.push(format!(".{}.tmp", std::process::id()));
+    let temp = path.with_file_name(temp_name);
+    let _ = fs::remove_file(&temp); // a stale temp left by an interrupted run
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -256,8 +486,9 @@ fn replace_seed_file(path: &Path, bytes: &[u8]) -> Result<(), CliError> {
         .and_then(|_| file.sync_all())
         .map_err(|e| CliError::Io(e.to_string()));
     drop(file);
-    let result =
-        written.and_then(|_| fs::rename(&temp, path).map_err(|e| CliError::Io(e.to_string())));
+    let result = written
+        .and_then(|_| fault_point("the rename of a staged file"))
+        .and_then(|_| fs::rename(&temp, path).map_err(|e| CliError::Io(e.to_string())));
     if result.is_err() {
         let _ = fs::remove_file(&temp);
         return result;
@@ -497,7 +728,7 @@ pub(crate) fn hex_decode(s: &str) -> Result<Vec<u8>, CliError> {
         .collect()
 }
 
-fn fresh_seed_pair() -> Result<SeedPair, CliError> {
+pub(crate) fn fresh_seed_pair() -> Result<SeedPair, CliError> {
     let current = SigningKey::generate().map_err(|e| CliError::Identity(e.to_string()))?;
     let next = SigningKey::generate().map_err(|e| CliError::Identity(e.to_string()))?;
     Ok((

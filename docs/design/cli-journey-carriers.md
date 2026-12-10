@@ -1,7 +1,7 @@
 # CLI journey gaps: carrier and persistence designs, and what is not built
 
-**Status: design with owner-chosen defaults (D-0778). Nothing here is implemented
-except the blocklist wiring noted in section 5.** Founder directive D-0770 asked the
+**Status: sections 1, 2 and 4 are built (D-0780, with the changes noted under each);
+section 3 (pseudonymous posts) is not built; section 5 is built (D-0778).** Founder directive D-0770 asked the
 agent to take ownership of design choices; this note makes them concrete so each gap
 in `docs/design/pilot-three-phone-journey.md` can be built next, one at a time. No new
 cryptography: every construction below is existing `mini-crypto`, `mini-objects`,
@@ -78,3 +78,22 @@ inbox exists to filter. Process-level test: `crates/mini-cli/tests/safety_wiring
 KEL persistence (4) first, because rotation and recovery change what a seed file means;
 then grants (1), since messages (2) and persona posts (3) need an addressable,
 consenting counterpart. Items 2 and 3 can proceed in parallel after 4.
+
+## 7. What D-0780 built, and where it differs from the sketch above
+
+- **Section 4 (full KEL, rotate, recover): built**, but not as "write the seeds, then
+  write the KEL": that leaves a window in which they belong to different generations.
+  Every change writes a complete numbered generation and switches with one atomic
+  `identity.gen` commit; interruption is tested at every write boundary.
+- **Sections 1 and 2 (grants and messages): built as one mechanism**, with two
+  changes. (a) The carrier is a file: there is **no relay mailbox store** in the tree,
+  so nothing is delivered through a mailbox. (b) The hash-chain ratchet sketched in
+  section 2 was **not** used: a ratchet seeded from a static key leaves every recorded
+  message readable after a later compromise of that key, so deleting chain keys would
+  protect nothing. Objects are sealed to **one-time prekeys** (ephemeral-ephemeral
+  hybrid X25519 + ML-KEM-768 with static-key authentication through the signed card),
+  erased after delivery. The exact account (what is generated, where it is erased,
+  what binds the session to the contact, what a relay can and cannot do) is in the
+  module docs of `crates/mini-cli/src/sealed.rs` and in D-0780. The CH2 bearer
+  handshake protects a link only and is not end-to-end protection.
+- **Section 3 (pseudonymous posts): not built.**

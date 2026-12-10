@@ -172,6 +172,8 @@ fn dispatch(home: &Path, store_path: &Path, mut args: Vec<String>, json: bool) -
     let verb = args.remove(0);
     match verb.as_str() {
         "identity" => dispatch_identity(home, args, json),
+        "contact" => crate::contact::dispatch_contact(home, args, json),
+        "msg" => crate::contact::dispatch_msg(home, args, json),
         "kel" => dispatch_kel(home, args, json),
         "repo" => dispatch_repo(home, store_path, args, json),
         "pr" => dispatch_pr(home, store_path, args, json),
@@ -405,10 +407,14 @@ fn dispatch_task(
 
 fn dispatch_identity(home: &Path, mut args: Vec<String>, json: bool) -> Result<String> {
     let noun = next(&mut args, "identity")?;
-    if !args.is_empty() {
+    if !matches!(noun.as_str(), "backup" | "recover") && !args.is_empty() {
         return Err(CliError::Usage("unexpected identity arguments".into()));
     }
     let result = match noun.as_str() {
+        "rotate" => crate::identity_lifecycle::cmd_rotate(home),
+        "replace-device" => crate::identity_lifecycle::cmd_replace_device(home),
+        "backup" => crate::identity_lifecycle::cmd_backup(home, &mut args),
+        "recover" => crate::identity_lifecycle::cmd_recover(home, &mut args),
         "init" => identity::cmd_init_result(home),
         "show" => identity::cmd_show_result(home),
         "encrypt" => identity::cmd_encrypt_result(home),
