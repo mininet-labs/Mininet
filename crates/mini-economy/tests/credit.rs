@@ -268,3 +268,58 @@ fn policy_capacity_and_network_fail_closed() {
     );
     assert_eq!(b, snapshot);
 }
+
+#[test]
+fn delivery_over_the_carrier_does_not_change_conflict_detection() {
+    use mini_settlement::credit_delivery::{
+        open_delivery, CreditDeliveryEnvelope, ExpectedRecipient, VerifiedDelivery,
+    };
+    let mut b = book();
+    let p = permit(1, 100, 10);
+    b.register_permit(SUBJECT, p.clone(), 10).unwrap();
+    let borrower = SigningKey::from_seed(&[9; 32]);
+    let signed = |payee: u8, amount: u64| {
+        sign_credit_iou(
+            &borrower,
+            &p,
+            CreditIouTerms {
+                permit_id: *p.id(),
+                sequence: 0,
+                payee_commitment: [payee; 32],
+                amount_micro: amount,
+            },
+        )
+        .unwrap()
+    };
+    // Each IOU travels in its own envelope, to its own payee.
+    let deliver = |payee: u8, amount: u64| {
+        let bytes = CreditDeliveryEnvelope::for_iou(&signed(payee, amount), u64::MAX)
+            .unwrap()
+            .encode()
+            .unwrap();
+        let expected = ExpectedRecipient::Payee {
+            payee_commitment: [payee; 32],
+            permit: &p,
+            observed_height: 10,
+        };
+        match open_delivery(&bytes, expected, 1).unwrap() {
+            VerifiedDelivery::Iou(i) => i,
+            _ => unreachable!(),
+        }
+    };
+    let first = deliver(4, 60);
+    assert!(b.record_iou(&first, 11).unwrap());
+    let snapshot = b.clone();
+    // The SAME IOU delivered a second time (another envelope, another path)
+    // is accepted idempotently: no second debt.
+    assert!(!b.record_iou(&deliver(4, 60), 11).unwrap());
+    assert_eq!(b, snapshot);
+    // A DIFFERENT IOU for the same (permit, sequence), delivered to another
+    // payee in its own envelope, is a conflict: the canonical comparison does
+    // not depend on how the IOUs arrived.
+    assert_eq!(
+        b.record_iou(&deliver(5, 60), 11),
+        Err(CreditError::IouConflict)
+    );
+    assert_eq!(b, snapshot);
+}

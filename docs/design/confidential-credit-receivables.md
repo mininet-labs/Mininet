@@ -41,11 +41,19 @@ do), and encryption of the permit and IOU wire objects themselves. It protects a
 copied or backed-up file only; the issuer, the payee and a canonical host still read
 the IOU.
 
-**Layer B: in transit (small, mostly composition, not built here).** Deliver permits and
-IOUs only inside the sealed-object relay path (section 4 of
-`docs/design/cli-journey-carriers.md`) instead of as bare bytes. The existing module
-comment already requires "deliver only over an encrypted channel"; this makes it
-structural. It hides nothing from the payee or the canonical host.
+**Layer B: in transit (built, D-0787).** Permits and IOUs are delivered only inside
+the sealed-object carrier (`mini msg send --credit-file`, a `CreditObject` kind with an
+opaque payload of at most 16 KiB) instead of as bare bytes, framed by
+`mini-settlement::credit_delivery` (a typed, digest-bound envelope that `open_delivery`
+checks for kind, binding, recipient, deadline and the payload's own signature). The
+existing module comment already required "deliver only over an encrypted channel"; this
+makes it structural. **What it does not do:** it hides nothing from the payee, the
+issuer or the canonical host and gives no anonymity; there is no relay mailbox (objects
+travel as files); amounts remain transparent; no caller yet opens a credit journal from a
+received object (`mini-cli` must not link a value crate, so it stores the bytes and the
+envelope is opened elsewhere); Layer C below is still specification only and unreviewed.
+Delivery is encrypted in transit and at rest in the carrier; it is not confidential from
+the parties.
 
 **Layer C: confidential amounts and payees (large, the actual Monero-style step, not
 built).** Replace plaintext amount and borrower key with:
@@ -76,7 +84,7 @@ direction. A `cargo tree` check on `mini-cli`, `mini-execution`, `mini-consensus
 
 1. Layer A is done as stated above (key derived from a device secret, no passphrase
    prompt, which the Founder can still override). Layer B (deliver permits and IOUs only
-   inside the sealed-object relay path) waits for that carrier to exist.
+   inside the sealed-object carrier) is built (D-0787), files only.
 2. Treat Layer C as a research item: write the balance-update statement as a spec,
    commission external review, then build. Until then offline credit remains a
    **transparent receivable**, and every surface that shows one says so.

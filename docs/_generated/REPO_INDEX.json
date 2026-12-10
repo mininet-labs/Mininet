@@ -1,9 +1,9 @@
 {
   "counts": {
     "crates": 108,
-    "files": 1550,
-    "headings": 4792,
-    "rust_symbols": 20219
+    "files": 1553,
+    "headings": 4793,
+    "rust_symbols": 20308
   },
   "crates": {
     "askama_derive": {
@@ -2227,7 +2227,7 @@
       ],
       "lines": 543,
       "path": "README.md",
-      "sha256": "b0a06f5c98c95f5b7d2911d9bdcd341a65042ec7a546d7a8cf893832a50a13fa",
+      "sha256": "3e28c2da7feaa1d04f614dd2cc9c15e2eaedac60b868f58eaf7d2da56a78ce1f",
       "symbols": [],
       "title": "Mininet"
     },
@@ -34038,7 +34038,7 @@
       "title": "use std::path::{Path, PathBuf};"
     },
     {
-      "bytes": 52167,
+      "bytes": 59964,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
@@ -34067,9 +34067,9 @@
         "const",
         "str"
       ],
-      "lines": 1247,
+      "lines": 1412,
       "path": "crates/mini-cli/src/contact.rs",
-      "sha256": "b51f01e2e3d2ea167679eefcff8a68a5a2f49f95351b5d2e96e406d539d14873",
+      "sha256": "255c6ce0a8c1fe05bd11cc5b567846aaa0decf09f0461b01ad670bf8c9ec6d9d",
       "symbols": [
         {
           "kind": "const",
@@ -34335,6 +34335,21 @@
           "kind": "fn",
           "line": 995,
           "name": "write_outbox_object"
+        },
+        {
+          "kind": "enum",
+          "line": 1043,
+          "name": "Outgoing"
+        },
+        {
+          "kind": "enum",
+          "line": 1049,
+          "name": "Incoming"
+        },
+        {
+          "kind": "struct",
+          "line": 1054,
+          "name": "Received"
         }
       ],
       "title": "use std::fs;"
@@ -37419,38 +37434,38 @@
       "title": "use std::fs;"
     },
     {
-      "bytes": 47670,
+      "bytes": 56455,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
-        "prekey",
         "object",
-        "recipient",
         "const",
+        "prekey",
+        "recipient",
         "sealed",
         "sender",
         "key",
         "one",
-        "objects",
-        "x25519",
-        "prekeypublic",
-        "fingerprint",
-        "card",
-        "one-time",
-        "ml-kem-768",
-        "prekeys",
-        "identity",
-        "signature",
         "usize",
+        "objects",
+        "signature",
         "mini-cli",
         "kind",
-        "public",
-        "did",
-        "keystatepolicy"
+        "fmt",
+        "card",
+        "x25519",
+        "ml-kem-768",
+        "signed",
+        "bytes",
+        "identity",
+        "its",
+        "credit",
+        "fingerprint",
+        "did"
       ],
-      "lines": 1269,
+      "lines": 1510,
       "path": "crates/mini-cli/src/sealed.rs",
-      "sha256": "8d1c6f63e74f5aa019e9e6eae122423e6eccaeebc3bbf3c76a47e3df20cf5430",
+      "sha256": "72fb5d4b22b0cfcceb55540aa2766f46693799d9dee48843b94ae87498a08eea",
       "symbols": [
         {
           "kind": "const",
@@ -37479,422 +37494,507 @@
         },
         {
           "kind": "const",
-          "line": 71,
-          "name": "MAX_MESSAGE_BYTES"
-        },
-        {
-          "kind": "const",
-          "line": 72,
-          "name": "MAX_DID_BYTES"
-        },
-        {
-          "kind": "const",
           "line": 73,
-          "name": "MAX_SIGS"
+          "name": "INNER_DOMAIN_CREDIT"
         },
         {
           "kind": "const",
           "line": 75,
+          "name": "MAX_CREDIT_PAYLOAD_BYTES"
+        },
+        {
+          "kind": "const",
+          "line": 77,
+          "name": "MAX_CREDIT_LABEL_BYTES"
+        },
+        {
+          "kind": "const",
+          "line": 79,
+          "name": "MAX_MESSAGE_BYTES"
+        },
+        {
+          "kind": "const",
+          "line": 80,
+          "name": "MAX_DID_BYTES"
+        },
+        {
+          "kind": "const",
+          "line": 81,
+          "name": "MAX_SIGS"
+        },
+        {
+          "kind": "const",
+          "line": 83,
           "name": "MAX_SEALED_BYTES"
         },
         {
           "kind": "fn",
-          "line": 77,
+          "line": 85,
           "name": "err"
         },
         {
           "kind": "enum",
-          "line": 82,
+          "line": 90,
           "name": "Kind"
         },
         {
+          "kind": "enum",
+          "line": 100,
+          "name": "ObjectKind"
+        },
+        {
+          "kind": "fn",
+          "line": 107,
+          "name": "sealed_kind"
+        },
+        {
           "kind": "struct",
-          "line": 91,
+          "line": 124,
           "name": "PrekeyPublic"
         },
         {
           "kind": "impl",
-          "line": 97,
+          "line": 130,
           "name": "PrekeyPublic"
         },
         {
           "kind": "fn",
-          "line": 99,
+          "line": 132,
           "name": "id"
         },
         {
           "kind": "fn",
-          "line": 103,
+          "line": 136,
           "name": "fingerprint"
         },
         {
           "kind": "struct",
-          "line": 115,
+          "line": 148,
           "name": "PrekeySecret"
         },
         {
           "kind": "const",
-          "line": 121,
+          "line": 154,
           "name": "PREKEY_SECRET_LEN"
         },
         {
           "kind": "impl",
-          "line": 123,
+          "line": 156,
           "name": "PrekeySecret"
         },
         {
           "kind": "fn",
-          "line": 125,
+          "line": 158,
           "name": "from_bytes"
         },
         {
           "kind": "fn",
-          "line": 147,
+          "line": 180,
           "name": "generate_bytes"
         },
         {
           "kind": "fn",
-          "line": 160,
+          "line": 193,
           "name": "public"
         },
         {
           "kind": "fn",
-          "line": 165,
+          "line": 198,
           "name": "put_str"
         },
         {
           "kind": "fn",
-          "line": 170,
+          "line": 203,
           "name": "put_sigs"
         },
         {
           "kind": "struct",
-          "line": 179,
+          "line": 212,
           "name": "Reader"
         },
         {
           "kind": "impl",
-          "line": 184,
+          "line": 217,
           "name": "Reader<'a>"
         },
         {
           "kind": "fn",
-          "line": 185,
+          "line": 218,
           "name": "new"
         },
         {
           "kind": "fn",
-          "line": 188,
+          "line": 221,
           "name": "take"
         },
         {
           "kind": "fn",
-          "line": 200,
+          "line": 233,
           "name": "u8"
         },
         {
           "kind": "fn",
-          "line": 203,
+          "line": 236,
           "name": "u32"
         },
         {
           "kind": "fn",
-          "line": 206,
+          "line": 239,
           "name": "u64"
         },
         {
           "kind": "fn",
-          "line": 209,
+          "line": 242,
           "name": "did"
         },
         {
           "kind": "fn",
-          "line": 217,
+          "line": 250,
           "name": "sigs"
         },
         {
           "kind": "fn",
-          "line": 234,
+          "line": 267,
           "name": "rest"
         },
         {
           "kind": "fn",
-          "line": 237,
+          "line": 270,
           "name": "finished"
         },
         {
           "kind": "struct",
-          "line": 244,
+          "line": 277,
           "name": "VerifiedCard"
         },
         {
           "kind": "impl",
-          "line": 254,
+          "line": 287,
           "name": "VerifiedCard"
         },
         {
           "kind": "fn",
-          "line": 257,
+          "line": 290,
           "name": "to_bytes"
         },
         {
           "kind": "const",
-          "line": 263,
+          "line": 296,
           "name": "MAX_CARD_PREKEYS"
         },
         {
           "kind": "fn",
-          "line": 265,
+          "line": 298,
           "name": "card_transcript"
         },
         {
           "kind": "fn",
-          "line": 286,
+          "line": 319,
           "name": "make_card"
         },
         {
           "kind": "enum",
-          "line": 338,
+          "line": 371,
           "name": "CardPolicy"
         },
         {
           "kind": "fn",
-          "line": 347,
+          "line": 380,
           "name": "verify_card"
         },
         {
           "kind": "struct",
-          "line": 424,
+          "line": 457,
           "name": "ContactGrantRequest"
         },
         {
           "kind": "struct",
-          "line": 433,
+          "line": 466,
           "name": "PrivateMessageRequest"
         },
         {
           "kind": "struct",
-          "line": 442,
+          "line": 477,
+          "name": "CreditObjectRequest"
+        },
+        {
+          "kind": "impl",
+          "line": 485,
+          "name": "core::fmt::Debug"
+        },
+        {
+          "kind": "fn",
+          "line": 486,
+          "name": "fmt"
+        },
+        {
+          "kind": "struct",
+          "line": 493,
+          "name": "OpenedCreditObject"
+        },
+        {
+          "kind": "impl",
+          "line": 504,
+          "name": "core::fmt::Debug"
+        },
+        {
+          "kind": "fn",
+          "line": 505,
+          "name": "fmt"
+        },
+        {
+          "kind": "fn",
+          "line": 511,
+          "name": "validate_credit_label"
+        },
+        {
+          "kind": "fn",
+          "line": 525,
+          "name": "credit_body"
+        },
+        {
+          "kind": "struct",
+          "line": 539,
           "name": "OpenedContactGrant"
         },
         {
           "kind": "struct",
-          "line": 452,
+          "line": 549,
           "name": "OpenedPrivateMessage"
         },
         {
           "kind": "fn",
-          "line": 462,
+          "line": 559,
           "name": "grant_body"
         },
         {
           "kind": "fn",
-          "line": 472,
+          "line": 569,
           "name": "message_body"
         },
         {
           "kind": "fn",
-          "line": 482,
+          "line": 579,
           "name": "inner_transcript"
         },
         {
           "kind": "fn",
-          "line": 500,
+          "line": 600,
           "name": "derive_key"
         },
         {
           "kind": "fn",
-          "line": 527,
+          "line": 627,
           "name": "aad"
         },
         {
           "kind": "fn",
-          "line": 537,
+          "line": 637,
           "name": "seal_inner"
         },
         {
           "kind": "fn",
-          "line": 548,
+          "line": 648,
           "name": "seal_inner_at"
         },
         {
           "kind": "fn",
-          "line": 608,
+          "line": 708,
           "name": "is_superseded"
         },
         {
           "kind": "fn",
-          "line": 622,
+          "line": 722,
           "name": "superseded_with_revocation"
         },
         {
           "kind": "fn",
-          "line": 644,
+          "line": 744,
           "name": "check_issue_anchor"
         },
         {
           "kind": "trait",
-          "line": 663,
+          "line": 763,
           "name": "KeyStatePolicy"
         },
         {
           "kind": "fn",
-          "line": 666,
+          "line": 766,
           "name": "is_revoked"
         },
         {
           "kind": "struct",
-          "line": 672,
+          "line": 772,
           "name": "NoRevocations"
         },
         {
           "kind": "impl",
-          "line": 675,
+          "line": 775,
           "name": "KeyStatePolicy"
         },
         {
           "kind": "fn",
-          "line": 676,
+          "line": 776,
           "name": "is_revoked"
         },
         {
           "kind": "fn",
-          "line": 681,
+          "line": 781,
           "name": "open_inner"
         },
         {
           "kind": "fn",
-          "line": 777,
+          "line": 878,
           "name": "sealed_prekey_id"
         },
         {
           "kind": "fn",
-          "line": 789,
+          "line": 890,
           "name": "seal_contact_grant"
         },
         {
           "kind": "fn",
-          "line": 804,
+          "line": 905,
           "name": "open_contact_grant"
         },
         {
           "kind": "fn",
-          "line": 814,
+          "line": 915,
           "name": "open_contact_grant_with"
         },
         {
           "kind": "fn",
-          "line": 847,
+          "line": 948,
           "name": "seal_private_message"
         },
         {
           "kind": "fn",
-          "line": 867,
+          "line": 967,
+          "name": "seal_credit_object"
+        },
+        {
+          "kind": "fn",
+          "line": 987,
+          "name": "open_credit_object_with"
+        },
+        {
+          "kind": "fn",
+          "line": 1025,
           "name": "open_private_message"
         },
         {
           "kind": "fn",
-          "line": 876,
+          "line": 1034,
           "name": "open_private_message_with"
         },
         {
           "kind": "mod",
-          "line": 909,
+          "line": 1067,
           "name": "tests"
         },
         {
           "kind": "const",
-          "line": 914,
+          "line": 1072,
           "name": "FAR"
         },
         {
           "kind": "struct",
-          "line": 916,
+          "line": 1074,
           "name": "Person"
         },
         {
           "kind": "fn",
-          "line": 921,
+          "line": 1079,
           "name": "person"
         },
         {
           "kind": "fn",
-          "line": 947,
+          "line": 1105,
           "name": "dir"
         },
         {
           "kind": "fn",
-          "line": 955,
+          "line": 1113,
           "name": "card"
         },
         {
           "kind": "fn",
-          "line": 966,
+          "line": 1124,
           "name": "msg"
         },
         {
           "kind": "fn",
-          "line": 976,
+          "line": 1134,
           "name": "a_grant_and_a_message_round_trip_between_two_people"
         },
         {
           "kind": "fn",
-          "line": 1012,
+          "line": 1170,
           "name": "only_the_addressed_prekey_opens_and_every_byte_flip_is_refused"
         },
         {
           "kind": "fn",
-          "line": 1039,
+          "line": 1197,
           "name": "a_grant_cannot_be_opened_as_a_message"
         },
         {
           "kind": "fn",
-          "line": 1056,
+          "line": 1214,
           "name": "an_untrusted_sender_or_card_is_refused_and_a_tampered_card_does_not_verify"
         },
         {
           "kind": "fn",
-          "line": 1082,
+          "line": 1240,
           "name": "after_the_prekey_secret_is_gone_nothing_decrypts_even_with_every_identity_key"
         },
         {
           "kind": "fn",
-          "line": 1105,
+          "line": 1263,
           "name": "a_card_survives_rotation_only_as_a_stored_card_and_expires"
         },
         {
           "kind": "struct",
-          "line": 1131,
+          "line": 1289,
           "name": "Revoked"
         },
         {
           "kind": "impl",
-          "line": 1132,
+          "line": 1290,
           "name": "KeyStatePolicy"
         },
         {
           "kind": "fn",
-          "line": 1133,
+          "line": 1291,
           "name": "is_revoked"
         },
         {
           "kind": "fn",
-          "line": 1139,
+          "line": 1297,
           "name": "a_queued_message_survives_the_senders_rotation_and_a_forged_key_state_does_not"
         },
         {
           "kind": "fn",
-          "line": 1195,
+          "line": 1353,
           "name": "a_state_superseded_in_a_recovery_is_refused_without_any_distrust_and_a_routine_one_is_not"
         },
         {
           "kind": "fn",
-          "line": 1236,
+          "line": 1394,
           "name": "an_old_state_message_needs_a_grant_anchored_at_or_before_that_state"
         },
         {
           "kind": "fn",
-          "line": 1254,
+          "line": 1412,
+          "name": "a_credit_object_round_trips_and_is_not_a_text_message"
+        },
+        {
+          "kind": "fn",
+          "line": 1462,
+          "name": "text_messages_keep_their_original_inner_format"
+        },
+        {
+          "kind": "fn",
+          "line": 1495,
           "name": "a_key_state_the_recipient_marked_compromised_is_refused_even_with_a_valid_signature"
         }
       ],
@@ -42890,6 +42990,158 @@
           "kind": "fn",
           "line": 146,
           "name": "two_homes_can_drive_charter_task_claim_and_review"
+        }
+      ],
+      "title": "use std::fs;"
+    },
+    {
+      "bytes": 18442,
+      "group": "crate:mini-cli",
+      "headings": [],
+      "keywords": [
+        "path",
+        "bob",
+        "unwrap",
+        "world",
+        "alice",
+        "run",
+        "string",
+        "str",
+        "to_string",
+        "out",
+        "sealed",
+        "mallory",
+        "budget",
+        "name",
+        "dir",
+        "card",
+        "payload",
+        "grant",
+        "map",
+        "text",
+        "pathbuf",
+        "home",
+        "iter",
+        "join"
+      ],
+      "lines": 501,
+      "path": "crates/mini-cli/tests/credit_delivery_cli.rs",
+      "sha256": "e71fc71068202fb29836bda6ef35d03b5195dabcbdca48d63dbac8e2019820a6",
+      "symbols": [
+        {
+          "kind": "fn",
+          "line": 14,
+          "name": "run"
+        },
+        {
+          "kind": "fn",
+          "line": 20,
+          "name": "json_field"
+        },
+        {
+          "kind": "struct",
+          "line": 29,
+          "name": "World"
+        },
+        {
+          "kind": "impl",
+          "line": 36,
+          "name": "World"
+        },
+        {
+          "kind": "fn",
+          "line": 37,
+          "name": "path"
+        },
+        {
+          "kind": "fn",
+          "line": 42,
+          "name": "world"
+        },
+        {
+          "kind": "fn",
+          "line": 71,
+          "name": "establish_for"
+        },
+        {
+          "kind": "fn",
+          "line": 97,
+          "name": "establish"
+        },
+        {
+          "kind": "fn",
+          "line": 102,
+          "name": "payload"
+        },
+        {
+          "kind": "fn",
+          "line": 108,
+          "name": "credit_file"
+        },
+        {
+          "kind": "fn",
+          "line": 114,
+          "name": "send_credit"
+        },
+        {
+          "kind": "fn",
+          "line": 139,
+          "name": "credit_entries"
+        },
+        {
+          "kind": "fn",
+          "line": 150,
+          "name": "sha_hex"
+        },
+        {
+          "kind": "fn",
+          "line": 159,
+          "name": "a_credit_object_is_stored_untouched_described_by_digest_and_never_printed"
+        },
+        {
+          "kind": "fn",
+          "line": 203,
+          "name": "duplicate_delivery_and_replay_leave_one_entry_and_one_unit_of_budget"
+        },
+        {
+          "kind": "fn",
+          "line": 232,
+          "name": "an_interrupted_credit_send_retried_delivers_exactly_once_at_every_boundary"
+        },
+        {
+          "kind": "fn",
+          "line": 282,
+          "name": "a_receive_interrupted_at_every_boundary_delivers_the_credit_object_once"
+        },
+        {
+          "kind": "fn",
+          "line": 318,
+          "name": "the_wrong_holder_cannot_open_and_wrong_use_leaves_nothing_behind"
+        },
+        {
+          "kind": "fn",
+          "line": 336,
+          "name": "a_revoked_grant_and_a_distrusted_sender_state_are_refused"
+        },
+        {
+          "kind": "fn",
+          "line": 370,
+          "name": "an_expired_grant_is_refused_by_both_sides"
+        },
+        {
+          "kind": "fn",
+          "line": 386,
+          "name": "an_oversize_or_malformed_payload_is_refused_before_anything_is_journaled"
+        },
+        {
+          "kind": "fn",
+          "line": 441,
+          "name": "a_text_message_and_a_credit_object_cannot_be_confused_for_each_other"
+        },
+        {
+          "kind": "fn",
+          "line": 483,
+          "name": "a_settlement_golden_vector_travels_byte_identical_without_a_dependency_edge"
         }
       ],
       "title": "use std::fs;"
@@ -66491,7 +66743,7 @@
       "title": "use crate::{Amount, EconomyError, MonetaryLedger, Result, VestingPosition, VestingSubject};"
     },
     {
-      "bytes": 8870,
+      "bytes": 10815,
       "group": "crate:mini-economy",
       "headings": [],
       "keywords": [
@@ -66520,9 +66772,9 @@
         "limitexceeded",
         "policy"
       ],
-      "lines": 271,
+      "lines": 326,
       "path": "crates/mini-economy/tests/credit.rs",
-      "sha256": "37b3e14f59030e6a58b14d92f5f68e286024c25cb9339973e1882d485781c868",
+      "sha256": "46f824eb780a070ebf7c4cf5165e32bf3a9433f59732c8d1e01d968200dcb6f2",
       "symbols": [
         {
           "kind": "const",
@@ -66603,6 +66855,11 @@
           "kind": "fn",
           "line": 245,
           "name": "policy_capacity_and_network_fail_closed"
+        },
+        {
+          "kind": "fn",
+          "line": 273,
+          "name": "delivery_over_the_carrier_does_not_change_conflict_detection"
         }
       ],
       "title": "use mini_crypto::SigningKey;"
@@ -110385,6 +110642,178 @@
       "title": "mini-settlement"
     },
     {
+      "bytes": 11611,
+      "group": "crate:mini-settlement",
+      "headings": [],
+      "keywords": [
+        "payload",
+        "fmt",
+        "envelope",
+        "permit",
+        "creditdeliverykind",
+        "core",
+        "iou",
+        "self",
+        "kind",
+        "creditdeliveryenvelope",
+        "recipient",
+        "tag",
+        "payee",
+        "bytes",
+        "creditdeliveryerror",
+        "error",
+        "debug",
+        "payload_digest",
+        "delivery",
+        "names",
+        "digest",
+        "does",
+        "what",
+        "its"
+      ],
+      "lines": 322,
+      "path": "crates/mini-settlement/src/credit_delivery.rs",
+      "sha256": "6ec9166cd7d5bf4409758aad8f2ffc537d0461d3fe0eb141148aaf162fc8cdf8",
+      "symbols": [
+        {
+          "kind": "const",
+          "line": 28,
+          "name": "ENVELOPE_DOMAIN"
+        },
+        {
+          "kind": "const",
+          "line": 29,
+          "name": "DIGEST_DOMAIN"
+        },
+        {
+          "kind": "const",
+          "line": 32,
+          "name": "CREDIT_DELIVERY_VERSION"
+        },
+        {
+          "kind": "const",
+          "line": 34,
+          "name": "MAX_CREDIT_DELIVERY_PAYLOAD"
+        },
+        {
+          "kind": "enum",
+          "line": 38,
+          "name": "CreditDeliveryKind"
+        },
+        {
+          "kind": "impl",
+          "line": 45,
+          "name": "CreditDeliveryKind"
+        },
+        {
+          "kind": "fn",
+          "line": 46,
+          "name": "tag"
+        },
+        {
+          "kind": "fn",
+          "line": 52,
+          "name": "from_tag"
+        },
+        {
+          "kind": "enum",
+          "line": 63,
+          "name": "CreditDeliveryError"
+        },
+        {
+          "kind": "impl",
+          "line": 86,
+          "name": "core::fmt::Display"
+        },
+        {
+          "kind": "fn",
+          "line": 87,
+          "name": "fmt"
+        },
+        {
+          "kind": "impl",
+          "line": 91,
+          "name": "std::error::Error"
+        },
+        {
+          "kind": "struct",
+          "line": 95,
+          "name": "CreditDeliveryEnvelope"
+        },
+        {
+          "kind": "impl",
+          "line": 107,
+          "name": "core::fmt::Debug"
+        },
+        {
+          "kind": "fn",
+          "line": 108,
+          "name": "fmt"
+        },
+        {
+          "kind": "fn",
+          "line": 113,
+          "name": "payload_digest"
+        },
+        {
+          "kind": "impl",
+          "line": 120,
+          "name": "CreditDeliveryEnvelope"
+        },
+        {
+          "kind": "fn",
+          "line": 122,
+          "name": "for_permit"
+        },
+        {
+          "kind": "fn",
+          "line": 136,
+          "name": "for_iou"
+        },
+        {
+          "kind": "fn",
+          "line": 146,
+          "name": "build"
+        },
+        {
+          "kind": "fn",
+          "line": 163,
+          "name": "encode"
+        },
+        {
+          "kind": "fn",
+          "line": 179,
+          "name": "decode"
+        },
+        {
+          "kind": "enum",
+          "line": 226,
+          "name": "ExpectedRecipient"
+        },
+        {
+          "kind": "enum",
+          "line": 247,
+          "name": "VerifiedDelivery"
+        },
+        {
+          "kind": "impl",
+          "line": 252,
+          "name": "VerifiedDelivery"
+        },
+        {
+          "kind": "fn",
+          "line": 254,
+          "name": "key"
+        },
+        {
+          "kind": "fn",
+          "line": 265,
+          "name": "open_delivery"
+        }
+      ],
+      "title": "use mini_crypto::{HashAlgorithm, VerifyingKey};"
+    },
+    {
       "bytes": 14934,
       "group": "crate:mini-settlement",
       "headings": [],
@@ -111158,7 +111587,7 @@
       "title": "use std::collections::BTreeMap;"
     },
     {
-      "bytes": 2364,
+      "bytes": 2389,
       "group": "crate:mini-settlement",
       "headings": [],
       "keywords": [
@@ -111176,6 +111605,7 @@
         "key",
         "finalityview",
         "mini-settlement",
+        "credit_delivery",
         "settlement",
         "roadmap",
         "rule",
@@ -111184,40 +111614,44 @@
         "there",
         "transparent",
         "d-0710",
-        "stable",
-        "payer"
+        "stable"
       ],
-      "lines": 53,
+      "lines": 54,
       "path": "crates/mini-settlement/src/lib.rs",
-      "sha256": "208b447dadfdd1539b2086095c322516a1d9babe15513652d3054eeba74f4206",
+      "sha256": "5af9cf2b1b8d337cb837300f1538c32bbfeb83cfd2ae5beab02ff32208d98caf",
       "symbols": [
         {
           "kind": "mod",
           "line": 40,
-          "name": "credit_permit"
+          "name": "credit_delivery"
         },
         {
           "kind": "mod",
           "line": 41,
-          "name": "error"
+          "name": "credit_permit"
         },
         {
           "kind": "mod",
           "line": 42,
-          "name": "finality"
+          "name": "error"
         },
         {
           "kind": "mod",
           "line": 43,
+          "name": "finality"
+        },
+        {
+          "kind": "mod",
+          "line": 44,
           "name": "state"
         },
         {
           "kind": "mod",
-          "line": 52,
+          "line": 53,
           "name": "credit_journal"
         }
       ],
-      "title": "pub mod credit_permit;"
+      "title": "pub mod credit_delivery;"
     },
     {
       "bytes": 6052,
@@ -111305,6 +111739,128 @@
         }
       ],
       "title": "pub const MININET_NETWORK_ID: [u8; 32] = *b\"mininet-public-settlement-v1\\0\\0\\0\\0\";"
+    },
+    {
+      "bytes": 10614,
+      "group": "crate:mini-settlement",
+      "headings": [],
+      "keywords": [
+        "unwrap",
+        "verified",
+        "payee",
+        "permit",
+        "issuer",
+        "open_delivery",
+        "assert_eq",
+        "network",
+        "keys",
+        "signed",
+        "env",
+        "not_after",
+        "span",
+        "iou",
+        "borrower_key",
+        "iou_envelope",
+        "signingkey",
+        "u64",
+        "borrower",
+        "verifying_key",
+        "clone",
+        "domain",
+        "len",
+        "err"
+      ],
+      "lines": 319,
+      "path": "crates/mini-settlement/tests/credit_delivery.rs",
+      "sha256": "4c24ac75944c4b21cf657eaabad655ee396d847fff1301248b84c82c3967eb69",
+      "symbols": [
+        {
+          "kind": "const",
+          "line": 5,
+          "name": "NETWORK"
+        },
+        {
+          "kind": "const",
+          "line": 6,
+          "name": "NOT_AFTER"
+        },
+        {
+          "kind": "const",
+          "line": 7,
+          "name": "SPAN"
+        },
+        {
+          "kind": "fn",
+          "line": 9,
+          "name": "keys"
+        },
+        {
+          "kind": "fn",
+          "line": 16,
+          "name": "permit"
+        },
+        {
+          "kind": "fn",
+          "line": 36,
+          "name": "iou"
+        },
+        {
+          "kind": "fn",
+          "line": 51,
+          "name": "borrower_key"
+        },
+        {
+          "kind": "fn",
+          "line": 55,
+          "name": "permit_envelope"
+        },
+        {
+          "kind": "fn",
+          "line": 63,
+          "name": "iou_envelope"
+        },
+        {
+          "kind": "fn",
+          "line": 71,
+          "name": "as_borrower"
+        },
+        {
+          "kind": "fn",
+          "line": 84,
+          "name": "a_permit_and_an_iou_open_for_their_recipients_and_are_idempotent"
+        },
+        {
+          "kind": "fn",
+          "line": 105,
+          "name": "every_refusal_is_a_distinct_typed_error"
+        },
+        {
+          "kind": "fn",
+          "line": 233,
+          "name": "digest_of"
+        },
+        {
+          "kind": "fn",
+          "line": 244,
+          "name": "the_same_iou_twice_is_one_digest_and_different_ious_for_one_slot_conflict"
+        },
+        {
+          "kind": "const",
+          "line": 279,
+          "name": "VECTORS"
+        },
+        {
+          "kind": "fn",
+          "line": 282,
+          "name": "golden_vectors_decode_verify_and_are_byte_stable"
+        },
+        {
+          "kind": "fn",
+          "line": 307,
+          "name": "regenerate_golden_vectors_only_when_asked"
+        }
+      ],
+      "title": "use mini_crypto::SigningKey;"
     },
     {
       "bytes": 18520,
@@ -142341,7 +142897,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1946683,
+      "bytes": 1952741,
       "group": "docs",
       "headings": [
         {
@@ -142771,9 +143327,9 @@
         "signed",
         "design"
       ],
-      "lines": 27816,
+      "lines": 27836,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "42bca45098af425ac511c59e1cb4708fecefe3603a9d1f52deae27ab575d4ea9",
+      "sha256": "054e9e1d403f26e58003af60a9e24e1f2a132bd3d8fafc514f227989a56a8ee6",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -144186,7 +144742,7 @@
       "title": "Mininet social network product contract"
     },
     {
-      "bytes": 263137,
+      "bytes": 264153,
       "group": "docs",
       "headings": [
         {
@@ -144483,6 +145039,11 @@
           "level": 2,
           "line": 3750,
           "text": "Three-home acceptance harness (D-0783)"
+        },
+        {
+          "level": 2,
+          "line": 3756,
+          "text": "Credit delivery over the sealed carrier (Layer B, D-0787)"
         }
       ],
       "keywords": [
@@ -144493,12 +145054,12 @@
         "follower",
         "validator",
         "files",
+        "credit",
         "code",
         "real",
         "first",
         "built",
         "path",
-        "credit",
         "founder",
         "key",
         "node",
@@ -144511,9 +145072,9 @@
         "implementation",
         "writes"
       ],
-      "lines": 3755,
+      "lines": 3761,
       "path": "docs/STATUS.md",
-      "sha256": "138878481e6b8229d436bb115e5e80a697b279766cde3e616bb0e1bae15155a6",
+      "sha256": "b02556bb495d946d418083a7b2b9705bdbc636ad5efd4fa612e298a663eaad88",
       "symbols": [],
       "title": "Implementation status"
     },
@@ -150341,7 +150902,7 @@
       "title": "Layer C proof statement: hidden credit amounts under a permit cap (specification, no code)"
     },
     {
-      "bytes": 5523,
+      "bytes": 6178,
       "group": "docs",
       "headings": [
         {
@@ -150361,17 +150922,17 @@
         },
         {
           "level": 2,
-          "line": 68,
+          "line": 76,
           "text": "3. Voice/value wall"
         },
         {
           "level": 2,
-          "line": 75,
+          "line": 83,
           "text": "4. Decision requested"
         },
         {
           "level": 2,
-          "line": 84,
+          "line": 92,
           "text": "5. What this does not claim"
         }
       ],
@@ -150379,31 +150940,31 @@
         "key",
         "built",
         "permit",
-        "host",
-        "design",
         "what",
+        "host",
         "file",
-        "layer",
-        "payee",
-        "iou",
+        "design",
         "confidential",
         "credit",
+        "payee",
+        "iou",
         "today",
         "borrower",
         "amount",
+        "journal",
         "canonical",
+        "layer",
         "already",
         "still",
+        "amounts",
         "proof",
         "receivables",
-        "three",
-        "layers",
-        "value",
+        "does",
         "nothing"
       ],
-      "lines": 90,
+      "lines": 98,
       "path": "docs/design/confidential-credit-receivables.md",
-      "sha256": "92e06c2367f0c054f169cb8ecfa6e82e3a35509f09ad399846efdf62d2452fb0",
+      "sha256": "1316c9c7a33e7c26efc334fb527e1c945c5ea73d4a480964fdabd9debcbd087c",
       "symbols": [],
       "title": "Confidential credit receivables: design, and what is not built"
     },
