@@ -3734,3 +3734,7 @@ The Founder answered the open questions left by R3, R8, R9 and the pilot milesto
 ## Credit journal key custody and a design correction (D-0782)
 
 `FileCreditJournal` was already ChaCha20-Poly1305 sealed at rest under a caller-supplied key (D-0529); the D-0778 design note wrongly called it plaintext and is corrected. New: `credit_journal::derive_journal_key(device_secret, permit_id)` (HKDF-SHA256, domain-separated, bound to one permit) so a caller needs no passphrase prompt. **Not built:** no shipped binary opens a credit journal, so nothing calls it yet; permits and IOUs are still transparent on the wire and to their issuer, payee and canonical host; confidential amounts and payees (Layer C) need a written balance-update spec and external review first. Unaudited.
+
+## Three-home acceptance harness (D-0783)
+
+`crates/mini-cli/tests/pilot_acceptance.rs` and `tools/pilot_acceptance.sh`: three separate `mini` homes plus an observer that sees only the shared store, producing a structured evidence report (`works` / `gap` / `available` / `not_run_here`). It shows the CLI half of the journey only; it says nothing about phones, radios, anonymity or a real network. **Not run:** any real low-end device; newcomer first contact; a disconnected recipient's pending state. Unaudited.
