@@ -43,6 +43,8 @@ const MAX_LEDGER_BYTES: u64 = 256 * 1024;
 /// A grant's budget cannot exceed the one-time prekeys a card can carry.
 const MAX_BUDGET: u32 = MAX_CARD_PREKEYS as u32;
 const MAX_LIVE_PREKEYS: usize = 128;
+/// Default lifetime of a contact card (and so of its unspent prekeys).
+const CARD_TTL_MS: u64 = 30 * 24 * 3600 * 1000;
 
 fn usage(m: &str) -> CliError {
     CliError::Usage(m.to_string())
@@ -138,8 +140,13 @@ fn live_prekeys(home: &Path) -> usize {
 
 fn new_prekeys(home: &Path, n: usize) -> Result<Vec<PrekeySecret>> {
     if live_prekeys(home) + n > MAX_LIVE_PREKEYS {
+        // Reclaim what is safe to reclaim (expired cards, the unused prekeys
+        // of cards whose purpose is complete) before refusing.
+        retire_prekeys(home, crate::sequence::now_ms())?;
+    }
+    if live_prekeys(home) + n > MAX_LIVE_PREKEYS {
         return Err(CliError::Identity(format!(
-            "too many unspent prekeys ({MAX_LIVE_PREKEYS} at most); they are spent when objects are received"
+            "too many unspent prekeys ({MAX_LIVE_PREKEYS} at most) that are still needed; `mini contact retire` reclaims the rest"
         )));
     }
     private_dir(&prekey_dir(home))?;
@@ -183,7 +190,107 @@ fn erase_prekey(home: &Path, id: &[u8; 16]) -> Result<()> {
         let _ = f.sync_all();
     }
     fs::remove_file(&path).map_err(|e| CliError::Io(e.to_string()))?;
-    mini_durable::sync_parent(&path).map_err(|e| CliError::Io(e.to_string()))
+    mini_durable::sync_parent(&path).map_err(|e| CliError::Io(e.to_string()))?;
+    mark_card_consumed(home, id);
+    Ok(())
+}
+
+// ---- card lifetimes and retirement -------------------------------------------------
+
+fn cards_dir(home: &Path) -> PathBuf {
+    home.join("contacts").join("cards")
+}
+
+/// A prekey of one of our cards was spent: remember that the card has done
+/// its job (benign if it races: it only ever flips 0 to 1).
+fn mark_card_consumed(home: &Path, prekey: &[u8; 16]) {
+    let Ok(rd) = fs::read_dir(cards_dir(home)) else {
+        return;
+    };
+    let want = hex(prekey);
+    for e in rd.flatten() {
+        if let Ok(mut rec) = load_record(&e.path()) {
+            let has = rec
+                .get("prekeys")
+                .map(|p| p.split(';').any(|x| x == want))
+                .unwrap_or(false);
+            if has && rec.get("consumed").unwrap_or("0") != "1" {
+                rec.set("consumed", "1".into());
+                let _ = write_private_replace(&e.path(), rec.render().as_bytes());
+            }
+        }
+    }
+}
+
+/// Erase the unspent prekeys of cards that no longer have a purpose, and
+/// forget those cards. A card is retired when it has expired; when it is a
+/// one-correspondent contact card whose grant has been accepted (one prekey
+/// was spent, the rest can never be used); or when it is the issuer card of a
+/// grant that is revoked, expired or fully used. Prekeys that belong to no card
+/// record at all (a card creation that was interrupted) are erased too.
+/// Returns `(prekeys_erased, cards_retired)`.
+pub(crate) fn retire_prekeys(home: &Path, now_ms: u64) -> Result<(usize, usize)> {
+    private_dir(home)?;
+    let _lock = mini_durable::lock_exclusive(&home.join("contacts.lock"))
+        .map_err(|e| CliError::Io(e.to_string()))?;
+    let mut erased = 0usize;
+    let mut retired = 0usize;
+    let mut referenced: std::collections::BTreeSet<String> = Default::default();
+    if let Ok(rd) = fs::read_dir(cards_dir(home)) {
+        for e in rd.flatten() {
+            let Ok(rec) = load_record(&e.path()) else {
+                continue;
+            };
+            let ids: Vec<String> = rec
+                .get("prekeys")
+                .unwrap_or("")
+                .split(';')
+                .filter(|x| !x.is_empty())
+                .map(str::to_string)
+                .collect();
+            let expired = rec.num("expires_ms").map(|t| t < now_ms).unwrap_or(true);
+            let done = match rec.get("kind").unwrap_or("contact") {
+                "grant" => unhex16(rec.get("grant").unwrap_or(""))
+                    .ok()
+                    .and_then(|g| load_record(&issued_path(home, &g)).ok())
+                    .map(|g| {
+                        g.get("revoked").unwrap_or("0") == "1"
+                            || g.num("expires_ms").map(|t| t < now_ms).unwrap_or(true)
+                            || g.num("used").unwrap_or(0) >= g.num("budget").unwrap_or(0)
+                    })
+                    .unwrap_or(true),
+                _ => rec.get("consumed").unwrap_or("0") == "1",
+            };
+            if expired || done {
+                for id in &ids {
+                    if let Ok(raw) = unhex16(id) {
+                        if prekey_dir(home).join(id).symlink_metadata().is_ok() {
+                            erase_prekey(home, &raw)?;
+                            erased += 1;
+                        }
+                    }
+                }
+                fault_point("forgetting a retired card")?;
+                let _ = fs::remove_file(e.path());
+                retired += 1;
+            } else {
+                referenced.extend(ids);
+            }
+        }
+    }
+    // Orphans: prekey files that no live card record accounts for.
+    if let Ok(rd) = fs::read_dir(prekey_dir(home)) {
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            if !referenced.contains(&name) {
+                if let Ok(raw) = unhex16(&name) {
+                    erase_prekey(home, &raw)?;
+                    erased += 1;
+                }
+            }
+        }
+    }
+    Ok((erased, retired))
 }
 
 fn used_dir(home: &Path) -> PathBuf {
@@ -199,7 +306,7 @@ fn take_card_prekey(home: &Path, card: &sealed::VerifiedCard) -> Result<usize> {
         let mark = used_dir(home).join(hex(&p.id()));
         if mark.symlink_metadata().is_err() {
             fault_point("marking a recipient prekey spent")?;
-            write_new_private(&mark, b"")?;
+            write_new_private(&mark, b"grant")?;
             return Ok(i);
         }
     }
@@ -207,6 +314,65 @@ fn take_card_prekey(home: &Path, card: &sealed::VerifiedCard) -> Result<usize> {
         "every prekey on this card is spent: ask for a fresh card (one card per correspondent)"
             .into(),
     ))
+}
+
+/// Reserve `prekey` for message `mid`, idempotently: the marker names the
+/// message, so a resumed send finds its own reservation and a different message
+/// cannot take it.
+fn reserve_prekey(home: &Path, prekey: &[u8; 16], mid: &[u8; 16]) -> Result<()> {
+    private_dir(&used_dir(home))?;
+    let mark = used_dir(home).join(hex(prekey));
+    match fs::read(&mark) {
+        Ok(existing) if existing == hex(mid).as_bytes() => Ok(()),
+        Ok(_) => Err(CliError::Identity(
+            "that prekey is already reserved by another message".into(),
+        )),
+        Err(_) => {
+            fault_point("marking a recipient prekey spent")?;
+            write_new_private(&mark, hex(mid).as_bytes())
+        }
+    }
+}
+
+/// The first prekey of `card` that neither a marker nor an outbox record
+/// already claims.
+fn choose_unreserved_prekey(home: &Path, card: &sealed::VerifiedCard) -> Result<usize> {
+    let mut claimed: std::collections::BTreeSet<String> = Default::default();
+    if let Ok(rd) = fs::read_dir(home.join("outbox")) {
+        for e in rd.flatten() {
+            if let Ok(rec) = load_record(&e.path()) {
+                if let Ok(id) = rec.get("prekey_id") {
+                    claimed.insert(id.to_string());
+                }
+            }
+        }
+    }
+    card.prekeys
+        .iter()
+        .position(|p| {
+            let id = hex(&p.id());
+            !claimed.contains(&id) && used_dir(home).join(&id).symlink_metadata().is_err()
+        })
+        .ok_or_else(|| {
+            CliError::Identity(
+                "every prekey on this card is spent: ask for a fresh card (one card per correspondent)"
+                    .into(),
+            )
+        })
+}
+
+/// Messages recorded in the outbox for `grant` (the sender's budget use).
+fn outbox_count(home: &Path, grant: &[u8; 16]) -> usize {
+    let want = hex(grant);
+    fs::read_dir(home.join("outbox"))
+        .map(|rd| {
+            rd.flatten()
+                .filter(|e| !e.file_name().to_string_lossy().contains('.'))
+                .filter_map(|e| load_record(&e.path()).ok())
+                .filter(|r| r.get("grant").map(|g| g == want).unwrap_or(false))
+                .count()
+        })
+        .unwrap_or(0)
 }
 
 // ---- ledgers ------------------------------------------------------------------
@@ -289,27 +455,66 @@ fn card_from_file(
     sealed::verify_card(
         &read_bounded(Path::new(path), MAX_SEALED_BYTES as u64)?,
         oracle,
+        sealed::CardPolicy::CurrentKey,
+        crate::sequence::now_ms(),
     )
 }
 
-fn fresh_card(home: &Path, human: &did_mini::Controller, n: usize) -> Result<Vec<u8>> {
+/// Issue a card of `n` fresh prekeys valid until `expires_at_ms`, and record
+/// its lifetime so its unused prekeys can be retired. `grant` is set for the
+/// issuer card of a grant, which stays needed until that grant ends.
+fn fresh_card(
+    home: &Path,
+    human: &did_mini::Controller,
+    n: usize,
+    expires_at_ms: u64,
+    grant: Option<&[u8; 16]>,
+) -> Result<Vec<u8>> {
+    private_dir(home)?;
     let secrets = new_prekeys(home, n)?;
     let refs: Vec<&PrekeySecret> = secrets.iter().collect();
-    sealed::make_card(human, &refs)
+    let bytes = sealed::make_card(human, &refs, expires_at_ms)?;
+    let mut rec = Record::default();
+    rec.set(
+        "kind",
+        if grant.is_some() { "grant" } else { "contact" }.into(),
+    );
+    rec.set("grant", grant.map(|g| hex(g)).unwrap_or_default());
+    rec.set("expires_ms", expires_at_ms.to_string());
+    rec.set("consumed", "0".into());
+    rec.set(
+        "prekeys",
+        secrets
+            .iter()
+            .map(|k| hex(&k.public().id()))
+            .collect::<Vec<_>>()
+            .join(";"),
+    );
+    private_dir(&cards_dir(home))?;
+    save_record(&cards_dir(home).join(hex(&secrets[0].public().id())), &rec)?;
+    Ok(bytes)
 }
 
 pub(crate) fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Result<String> {
     let verb = if args.is_empty() {
-        return Err(usage("contact card|grant|accept|list|revoke"));
+        return Err(usage("contact card|grant|accept|list|revoke|retire"));
     } else {
         args.remove(0)
     };
     let r = match verb.as_str() {
         "card" => {
             let out = need(&mut args, "--out")?;
+            let valid_secs: u64 = take_flag(&mut args, "--valid-secs")?
+                .map(|v| v.parse().map_err(|_| usage("--valid-secs is a number")))
+                .transpose()?
+                .unwrap_or(CARD_TTL_MS / 1000);
             none_left(&args)?;
+            if valid_secs == 0 {
+                return Err(usage("--valid-secs must be positive"));
+            }
             let identity = identity::load(home)?;
-            let bytes = fresh_card(home, &identity.human, MAX_CARD_PREKEYS)?;
+            let expires = crate::sequence::now_ms().saturating_add(valid_secs.saturating_mul(1000));
+            let bytes = fresh_card(home, &identity.human, MAX_CARD_PREKEYS, expires, None)?;
             write_new_private(Path::new(&out), &bytes)?;
             result(
                 format!(
@@ -351,7 +556,13 @@ pub(crate) fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -
                 grant_id,
                 budget_messages: budget,
                 expires_at_ms: expires,
-                issuer_card: fresh_card(home, &identity.human, budget as usize)?,
+                issuer_card: fresh_card(
+                    home,
+                    &identity.human,
+                    budget as usize,
+                    expires,
+                    Some(&grant_id),
+                )?,
             };
             let bytes = sealed::seal_contact_grant(&request, &identity.human, &holder, idx)?;
             let mut rec = Record::default();
@@ -386,7 +597,8 @@ pub(crate) fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -
             let bytes = read_bounded(Path::new(&file), MAX_SEALED_BYTES as u64)?;
             let prekey_id = sealed::sealed_prekey_id(&bytes)?;
             let prekey = load_prekey(home, &prekey_id)?;
-            let g = sealed::open_contact_grant(&prekey, &bytes, &oracle)?;
+            let g =
+                sealed::open_contact_grant(&prekey, &bytes, &oracle, crate::sequence::now_ms())?;
             crate::safety::refuse_if_blocked(home, &g.issuer)?;
             if g.expires_at_ms < crate::sequence::now_ms() {
                 return Err(CliError::Identity("this grant has already expired".into()));
@@ -438,7 +650,11 @@ pub(crate) fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -
                         .get("holder")
                         .or_else(|_| rec.get("issuer"))?
                         .to_string();
-                    let used = rec.num("used").or_else(|_| rec.num("sent")).unwrap_or(0);
+                    let used = rec.num("used").unwrap_or_else(|_| {
+                        unhex16(&id)
+                            .map(|g| outbox_count(home, &g) as u64)
+                            .unwrap_or(0)
+                    });
                     let revoked = rec.get("revoked").unwrap_or("0");
                     lines.push(format!(
                         "{kind} {id} peer={who} used={used}/{} revoked={revoked}",
@@ -459,6 +675,11 @@ pub(crate) fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -
         "revoke" => {
             let id = unhex16(&args.pop().ok_or_else(|| usage("contact revoke ID"))?)?;
             none_left(&args)?;
+            // The same lock `msg receive` holds across its read-modify-write, so a
+            // revocation can never be overwritten by a stale receipt.
+            private_dir(home)?;
+            let _lock = mini_durable::lock_exclusive(&home.join("contacts.lock"))
+                .map_err(|e| CliError::Io(e.to_string()))?;
             let path = issued_path(home, &id);
             let mut rec = load_record(&path).map_err(|_| usage("no such issued grant"))?;
             rec.set("revoked", "1".into());
@@ -469,6 +690,17 @@ pub(crate) fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -
                     hex(&id)
                 ),
                 vec![field("revoked", JsonValue::Bool(true))],
+            )
+        }
+        "retire" => {
+            none_left(&args)?;
+            let (erased, retired) = retire_prekeys(home, crate::sequence::now_ms())?;
+            result(
+                format!("retired {retired} card(s); erased {erased} unspent prekey secret(s)"),
+                vec![
+                    field("prekeys_erased", JsonValue::num(erased as u64)),
+                    field("cards_retired", JsonValue::num(retired as u64)),
+                ],
             )
         }
         other => return Err(usage(&format!("unknown `contact` subcommand: {other:?}"))),
@@ -483,9 +715,24 @@ fn write_outbox_object(home: &Path, mid: &[u8; 16], out: &str) -> Result<()> {
     let ob = load_record(&outbox_path(home, mid))?;
     let grant_id = unhex16(ob.get("grant")?)?;
     let held = load_record(&held_path(home, &grant_id))?;
-    let issuer_card = sealed::verify_card(&identity::hex_decode(held.get("card")?)?, &oracle)?;
+    // The held card was verified under `CurrentKey` when the grant was
+    // accepted; re-check the stored bytes under the historical policy so a
+    // routine rotation of the issuer does not break an unexpired grant.
+    let issuer_card = sealed::verify_card(
+        &identity::hex_decode(held.get("card")?)?,
+        &oracle,
+        sealed::CardPolicy::StoredHistorical,
+        crate::sequence::now_ms(),
+    )?;
     crate::safety::refuse_if_blocked(home, &issuer_card.owner)?;
     let prekey_index = ob.num("prekey_index")? as usize;
+    // Idempotent: a resumed send finds its own reservation.
+    let prekey_id = issuer_card
+        .prekeys
+        .get(prekey_index)
+        .ok_or_else(|| CliError::Identity("the recorded prekey is not on the card".into()))?
+        .id();
+    reserve_prekey(home, &prekey_id, mid)?;
     let request = PrivateMessageRequest {
         grant_id,
         message_id: *mid,
@@ -530,37 +777,43 @@ pub(crate) fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Re
                 }
                 let identity = identity::load(home)?;
                 let oracle = crate::store::build_oracle(home, &identity)?;
-                let path = held_path(home, &id);
-                let mut held = load_record(&path)
+                let held = load_record(&held_path(home, &id))
                     .map_err(|_| usage("no such accepted grant (run `contact accept` first)"))?;
                 let now = crate::sequence::now_ms();
                 if held.num("expires_ms")? < now {
                     return Err(CliError::Identity("this grant has expired".into()));
                 }
-                if held.num("sent")? >= held.num("budget")? {
+                let issuer_card = sealed::verify_card(
+                    &identity::hex_decode(held.get("card")?)?,
+                    &oracle,
+                    sealed::CardPolicy::StoredHistorical,
+                    now,
+                )?;
+                crate::safety::refuse_if_blocked(home, &issuer_card.owner)?;
+                let m = mini_crypto::random_32().map_err(|e| CliError::Identity(e.to_string()))?;
+                let mut mid = [0u8; 16];
+                mid.copy_from_slice(&m[..16]);
+                private_dir(home)?;
+                let _lock = mini_durable::lock_exclusive(&home.join("contacts.lock"))
+                    .map_err(|e| CliError::Io(e.to_string()))?;
+                // Journal first: the budget is the number of recorded messages,
+                // and the prekey is reserved only AFTER the record is durable, so
+                // no interruption can spend the only prekey without leaving a
+                // record to resume from.
+                let sent = outbox_count(home, &id) as u64 + 1;
+                if sent > held.num("budget")? {
                     return Err(CliError::Identity(
                         "this grant's message budget is used up".into(),
                     ));
                 }
-                let issuer_card =
-                    sealed::verify_card(&identity::hex_decode(held.get("card")?)?, &oracle)?;
-                crate::safety::refuse_if_blocked(home, &issuer_card.owner)?;
-                let prekey_index = take_card_prekey(home, &issuer_card)?;
-                let m = mini_crypto::random_32().map_err(|e| CliError::Identity(e.to_string()))?;
-                let mut mid = [0u8; 16];
-                mid.copy_from_slice(&m[..16]);
-                // 1. record the message so a crash can neither lose nor
-                //    duplicate it; 2. count it against the budget once;
-                // 3. write the object.
+                let prekey_index = choose_unreserved_prekey(home, &issuer_card)?;
                 let mut ob = Record::default();
                 ob.set("grant", hex(&id));
                 ob.set("text", hex(text.as_bytes()));
                 ob.set("sent_at_ms", now.to_string());
                 ob.set("prekey_index", prekey_index.to_string());
+                ob.set("prekey_id", hex(&issuer_card.prekeys[prekey_index].id()));
                 save_record(&outbox_path(home, &mid), &ob)?;
-                let sent = held.num("sent")? + 1;
-                held.set("sent", sent.to_string());
-                save_record(&path, &held)?;
                 write_outbox_object(home, &mid, &out)?;
                 result(
                     format!(

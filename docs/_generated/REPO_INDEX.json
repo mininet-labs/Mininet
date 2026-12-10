@@ -1,9 +1,9 @@
 {
   "counts": {
     "crates": 108,
-    "files": 1548,
-    "headings": 4766,
-    "rust_symbols": 20060
+    "files": 1543,
+    "headings": 4767,
+    "rust_symbols": 20074
   },
   "crates": {
     "askama_derive": {
@@ -2399,91 +2399,6 @@
       "sha256": "dd8523a50991b1587b5b20b06d6588568638212298b8663dc21aa43e814ffd2c",
       "symbols": [],
       "title": "The Mininet Whitepaper"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "checksums",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/9.5.0/checksums/checksums.lock",
-      "sha256": "eebd5db0a8d207dc5f66f503d3d72855f3bb5b4879a2c65fa4e183a8f12ddbca",
-      "symbols": [],
-      "title": "checksums.lock"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "filehashes",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/9.5.0/fileHashes/fileHashes.lock",
-      "sha256": "21ffdd520cf72af87a036a252b2cb605bd1c89e20d61a9d281b635ad1981802d",
-      "symbols": [],
-      "title": "fileHashes.lock"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "kotlin-dsl-plugin-entries",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/9.5.0/kotlin-dsl-plugin-entries/kotlin-dsl-plugin-entries.lock",
-      "sha256": "cc0baf0e8bc298edb744b955a4408c8d6318b4c00b70e2b83843bb83fe182814",
-      "symbols": [],
-      "title": "kotlin-dsl-plugin-entries.lock"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "signature-verification",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/9.5.0/signature-verification/signature-verification.lock",
-      "sha256": "d993ef7299d9b05b48e13f1931879b9a908aca5e6c4969e064ff20895557c93e",
-      "symbols": [],
-      "title": "signature-verification.lock"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "buildoutputcleanup",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/buildOutputCleanup/buildOutputCleanup.lock",
-      "sha256": "2c50c5a83ffb6e365031f317d89fad7b395b3e5e13a5c34ea3ec9e69216c2379",
-      "symbols": [],
-      "title": "buildOutputCleanup.lock"
     },
     {
       "bytes": 1162,
@@ -34123,7 +34038,7 @@
       "title": "use std::path::{Path, PathBuf};"
     },
     {
-      "bytes": 28873,
+      "bytes": 39176,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
@@ -34134,27 +34049,27 @@
         "usage",
         "sealed",
         "card",
-        "map_err",
         "contact",
-        "string",
-        "format",
-        "name",
-        "home",
-        "identity",
+        "map_err",
         "prekeys",
+        "string",
+        "name",
         "std",
         "to_string",
+        "format",
+        "home",
         "hex",
         "msg",
+        "identity",
         "grant",
         "bob",
         "runs",
         "send",
-        "str"
+        "const"
       ],
-      "lines": 701,
+      "lines": 954,
       "path": "crates/mini-cli/src/contact.rs",
-      "sha256": "52a589ad88999bb3788bfcd4d524e0836dfcf4ed54cb5c3419f67e1485bfd807",
+      "sha256": "95e4cf207002a3baae0c6a696051b31de4a7948ee799f59673998534ddc352cc",
       "symbols": [
         {
           "kind": "const",
@@ -34172,173 +34087,203 @@
           "name": "MAX_LIVE_PREKEYS"
         },
         {
-          "kind": "fn",
+          "kind": "const",
           "line": 47,
+          "name": "CARD_TTL_MS"
+        },
+        {
+          "kind": "fn",
+          "line": 49,
           "name": "usage"
         },
         {
           "kind": "fn",
-          "line": 51,
+          "line": 53,
           "name": "hex"
         },
         {
           "kind": "fn",
-          "line": 55,
+          "line": 57,
           "name": "unhex16"
         },
         {
           "kind": "fn",
-          "line": 61,
+          "line": 63,
           "name": "take_flag"
         },
         {
           "kind": "fn",
-          "line": 73,
+          "line": 75,
           "name": "need"
         },
         {
           "kind": "fn",
-          "line": 77,
+          "line": 79,
           "name": "none_left"
         },
         {
           "kind": "fn",
-          "line": 85,
+          "line": 87,
           "name": "private_dir"
         },
         {
           "kind": "fn",
-          "line": 96,
+          "line": 98,
           "name": "write_new_private"
         },
         {
           "kind": "fn",
-          "line": 111,
+          "line": 113,
           "name": "write_private_replace"
         },
         {
           "kind": "fn",
-          "line": 115,
+          "line": 117,
           "name": "read_bounded"
         },
         {
           "kind": "fn",
-          "line": 129,
+          "line": 131,
           "name": "prekey_dir"
         },
         {
           "kind": "fn",
-          "line": 133,
+          "line": 135,
           "name": "live_prekeys"
         },
         {
           "kind": "fn",
-          "line": 139,
+          "line": 141,
           "name": "new_prekeys"
         },
         {
           "kind": "fn",
-          "line": 156,
+          "line": 163,
           "name": "load_prekey"
         },
         {
           "kind": "fn",
-          "line": 175,
+          "line": 182,
           "name": "erase_prekey"
         },
         {
           "kind": "fn",
-          "line": 189,
+          "line": 200,
+          "name": "cards_dir"
+        },
+        {
+          "kind": "fn",
+          "line": 206,
+          "name": "mark_card_consumed"
+        },
+        {
+          "kind": "fn",
+          "line": 296,
           "name": "used_dir"
         },
         {
           "kind": "fn",
-          "line": 196,
+          "line": 303,
           "name": "take_card_prekey"
         },
         {
           "kind": "fn",
-          "line": 214,
+          "line": 322,
+          "name": "reserve_prekey"
+        },
+        {
+          "kind": "fn",
+          "line": 339,
+          "name": "choose_unreserved_prekey"
+        },
+        {
+          "kind": "fn",
+          "line": 365,
+          "name": "outbox_count"
+        },
+        {
+          "kind": "fn",
+          "line": 380,
           "name": "issued_path"
         },
         {
           "kind": "fn",
-          "line": 217,
+          "line": 383,
           "name": "held_path"
         },
         {
           "kind": "fn",
-          "line": 220,
+          "line": 386,
           "name": "outbox_path"
         },
         {
           "kind": "struct",
-          "line": 226,
+          "line": 392,
           "name": "Record"
         },
         {
           "kind": "impl",
-          "line": 228,
+          "line": 394,
           "name": "Record"
         },
         {
           "kind": "fn",
-          "line": 229,
+          "line": 395,
           "name": "parse"
         },
         {
           "kind": "fn",
-          "line": 241,
+          "line": 407,
           "name": "get"
         },
         {
           "kind": "fn",
-          "line": 248,
+          "line": 414,
           "name": "num"
         },
         {
           "kind": "fn",
-          "line": 253,
+          "line": 419,
           "name": "set"
         },
         {
           "kind": "fn",
-          "line": 260,
+          "line": 426,
           "name": "render"
         },
         {
           "kind": "fn",
-          "line": 265,
+          "line": 431,
           "name": "save_record"
         },
         {
           "kind": "fn",
-          "line": 273,
+          "line": 439,
           "name": "load_record"
         },
         {
           "kind": "fn",
-          "line": 277,
+          "line": 443,
           "name": "field"
         },
         {
           "kind": "fn",
-          "line": 281,
+          "line": 447,
           "name": "result"
         },
         {
           "kind": "fn",
-          "line": 285,
+          "line": 451,
           "name": "card_from_file"
         },
         {
           "kind": "fn",
-          "line": 295,
+          "line": 466,
           "name": "fresh_card"
         },
         {
           "kind": "fn",
-          "line": 480,
+          "line": 712,
           "name": "write_outbox_object"
         }
       ],
@@ -37399,7 +37344,7 @@
       "title": "use std::fs;"
     },
     {
-      "bytes": 30510,
+      "bytes": 35444,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
@@ -37428,9 +37373,9 @@
         "did",
         "msg"
       ],
-      "lines": 860,
+      "lines": 976,
       "path": "crates/mini-cli/src/sealed.rs",
-      "sha256": "83cc372ca56fdf40cbed168a9dc0323b7e35d12c7d3c92c42839b8289ec16dca",
+      "sha256": "49882d794499299e0f69d77a0def9c53aaec5f364f4c67339f64b9e05be8ab41",
       "symbols": [
         {
           "kind": "const",
@@ -37629,148 +37574,163 @@
         },
         {
           "kind": "fn",
-          "line": 274,
+          "line": 283,
           "name": "make_card"
         },
         {
+          "kind": "enum",
+          "line": 335,
+          "name": "CardPolicy"
+        },
+        {
           "kind": "fn",
-          "line": 297,
+          "line": 344,
           "name": "verify_card"
         },
         {
           "kind": "struct",
-          "line": 346,
+          "line": 420,
           "name": "ContactGrantRequest"
         },
         {
           "kind": "struct",
-          "line": 355,
+          "line": 429,
           "name": "PrivateMessageRequest"
         },
         {
           "kind": "struct",
-          "line": 364,
+          "line": 438,
           "name": "OpenedContactGrant"
         },
         {
           "kind": "struct",
-          "line": 374,
+          "line": 448,
           "name": "OpenedPrivateMessage"
         },
         {
           "kind": "fn",
-          "line": 382,
+          "line": 456,
           "name": "grant_body"
         },
         {
           "kind": "fn",
-          "line": 392,
+          "line": 466,
           "name": "message_body"
         },
         {
           "kind": "fn",
-          "line": 402,
+          "line": 476,
           "name": "inner_transcript"
         },
         {
           "kind": "fn",
-          "line": 413,
+          "line": 487,
           "name": "derive_key"
         },
         {
           "kind": "fn",
-          "line": 440,
+          "line": 514,
           "name": "aad"
         },
         {
           "kind": "fn",
-          "line": 450,
+          "line": 524,
           "name": "seal_inner"
         },
         {
           "kind": "fn",
-          "line": 503,
+          "line": 577,
           "name": "open_inner"
         },
         {
           "kind": "fn",
-          "line": 573,
+          "line": 647,
           "name": "sealed_prekey_id"
         },
         {
           "kind": "fn",
-          "line": 585,
+          "line": 659,
           "name": "seal_contact_grant"
         },
         {
           "kind": "fn",
-          "line": 599,
+          "line": 673,
           "name": "open_contact_grant"
         },
         {
           "kind": "fn",
-          "line": 630,
+          "line": 705,
           "name": "seal_private_message"
         },
         {
           "kind": "fn",
-          "line": 649,
+          "line": 724,
           "name": "open_private_message"
         },
         {
           "kind": "mod",
-          "line": 679,
+          "line": 754,
           "name": "tests"
         },
         {
+          "kind": "const",
+          "line": 759,
+          "name": "FAR"
+        },
+        {
           "kind": "struct",
-          "line": 684,
+          "line": 761,
           "name": "Person"
         },
         {
           "kind": "fn",
-          "line": 689,
+          "line": 766,
           "name": "person"
         },
         {
           "kind": "fn",
-          "line": 715,
+          "line": 792,
           "name": "dir"
         },
         {
           "kind": "fn",
-          "line": 723,
+          "line": 800,
           "name": "card"
         },
         {
           "kind": "fn",
-          "line": 728,
+          "line": 811,
           "name": "msg"
         },
         {
           "kind": "fn",
-          "line": 738,
+          "line": 821,
           "name": "a_grant_and_a_message_round_trip_between_two_people"
         },
         {
           "kind": "fn",
-          "line": 774,
+          "line": 857,
           "name": "only_the_addressed_prekey_opens_and_every_byte_flip_is_refused"
         },
         {
           "kind": "fn",
-          "line": 801,
+          "line": 884,
           "name": "a_grant_cannot_be_opened_as_a_message"
         },
         {
           "kind": "fn",
-          "line": 818,
+          "line": 901,
           "name": "an_untrusted_sender_or_card_is_refused_and_a_tampered_card_does_not_verify"
         },
         {
           "kind": "fn",
-          "line": 838,
+          "line": 927,
           "name": "after_the_prekey_secret_is_gone_nothing_decrypts_even_with_every_identity_key"
+        },
+        {
+          "kind": "fn",
+          "line": 950,
+          "name": "a_card_survives_rotation_only_as_a_stored_card_and_expires"
         }
       ],
       "title": "use did_mini::{Controller, Did, IndexedSig};"
@@ -44166,7 +44126,7 @@
       "title": "use std::path::Path;"
     },
     {
-      "bytes": 14486,
+      "bytes": 21957,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
@@ -44195,9 +44155,9 @@
         "iter",
         "map"
       ],
-      "lines": 449,
+      "lines": 660,
       "path": "crates/mini-cli/tests/sealed_contacts_cli.rs",
-      "sha256": "86b66dcc64fc65e47604d649628c3354bc5758a3905ca35dff203a88a7fed4d6",
+      "sha256": "e8f6a155659965af18b6dea085aa4e245a4f03fd69929239d329d2f49095c8b3",
       "symbols": [
         {
           "kind": "fn",
@@ -44308,6 +44268,31 @@
           "kind": "fn",
           "line": 407,
           "name": "a_card_is_given_to_one_correspondent_and_its_prekeys_run_out"
+        },
+        {
+          "kind": "fn",
+          "line": 451,
+          "name": "a_budget_of_one_survives_an_interruption_at_every_send_boundary"
+        },
+        {
+          "kind": "fn",
+          "line": 520,
+          "name": "revocation_cannot_be_undone_by_a_receipt_that_read_the_ledger_first"
+        },
+        {
+          "kind": "fn",
+          "line": 552,
+          "name": "bob_prekeys"
+        },
+        {
+          "kind": "fn",
+          "line": 557,
+          "name": "spent_cards_and_expired_cards_are_retired_so_the_prekey_cap_never_wedges"
+        },
+        {
+          "kind": "fn",
+          "line": 643,
+          "name": "a_grant_keeps_working_after_the_issuer_rotates_and_the_holder_updates_its_trusted_kel"
         }
       ],
       "title": "use std::fs;"
@@ -141483,7 +141468,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1916828,
+      "bytes": 1919007,
       "group": "docs",
       "headings": [
         {
@@ -141915,7 +141900,7 @@
       ],
       "lines": 27731,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "61c2fcd36b96cf2fe054f72fc8538efc9d1643da3e7765b50c80bfced4152ee5",
+      "sha256": "2adfdf9717631c50c89340300918bfd1938a88f75d9131b0d5939967a2be3fa0",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -149150,7 +149135,7 @@
       "title": "Catch-up freshness without a single-peer lockout, and anonymous evidence delivery (D-0773)"
     },
     {
-      "bytes": 5852,
+      "bytes": 7009,
       "group": "docs",
       "headings": [
         {
@@ -149192,6 +149177,11 @@
           "level": 2,
           "line": 82,
           "text": "7. What D-0780 built, and where it differs from the sketch above"
+        },
+        {
+          "level": 3,
+          "line": 101,
+          "text": "Review changes (#500)"
         }
       ],
       "keywords": [
@@ -149220,9 +149210,9 @@
         "recovery",
         "d-0780"
       ],
-      "lines": 100,
+      "lines": 118,
       "path": "docs/design/cli-journey-carriers.md",
-      "sha256": "92225972e261a493b40e3abb947a288f21ba4a2689434427c7cbd96a2b5b6627",
+      "sha256": "6685358f098d4253e92506fa24c2969b6ec12816d10f9ea874ff572ef6a40f97",
       "symbols": [],
       "title": "CLI journey gaps: carrier and persistence designs, and what is not built"
     },
@@ -181277,11 +181267,6 @@
     "README.md",
     "SECURITY.md",
     "WHITEPAPER.md",
-    "app/android/.gradle/9.5.0/checksums/checksums.lock",
-    "app/android/.gradle/9.5.0/fileHashes/fileHashes.lock",
-    "app/android/.gradle/9.5.0/kotlin-dsl-plugin-entries/kotlin-dsl-plugin-entries.lock",
-    "app/android/.gradle/9.5.0/signature-verification/signature-verification.lock",
-    "app/android/.gradle/buildOutputCleanup/buildOutputCleanup.lock",
     "app/android/gradle/libs.versions.toml",
     "app/android/scripts/build-rust.sh",
     "deny.toml",

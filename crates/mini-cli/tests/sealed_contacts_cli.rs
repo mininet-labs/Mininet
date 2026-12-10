@@ -446,3 +446,214 @@ fn a_card_is_given_to_one_correspondent_and_its_prekeys_run_out() {
     .unwrap_err();
     assert!(err.contains("every prekey on this card is spent"), "{err}");
 }
+
+#[test]
+fn a_budget_of_one_survives_an_interruption_at_every_send_boundary() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    // A grant of one message has exactly one prekey. Interrupt the send at
+    // every write boundary: the journal is written before the prekey is
+    // reserved, so the capability is never lost and the message is delivered
+    // exactly once.
+    every_boundary(|fault| {
+        let w = world();
+        let id = establish(&w, 1);
+        let f = w.path("m.sealed");
+        mini_cli::identity::set_fault_after(fault);
+        let attempt = run(
+            &w.bob,
+            &[
+                "--json", "msg", "send", "--grant", &id, "--text", "only", "--out", &f,
+            ],
+        );
+        let finished = attempt.is_ok();
+        mini_cli::identity::set_fault_after(None);
+        if !finished {
+            let mid = fs::read_dir(w.bob.join("outbox"))
+                .map(|rd| {
+                    rd.filter_map(|e| e.ok())
+                        .map(|e| e.file_name().to_string_lossy().to_string())
+                        .find(|n| !n.contains('.'))
+                })
+                .unwrap_or(None);
+            match mid {
+                // The journal was committed: resume it.
+                Some(mid) => {
+                    run(&w.bob, &["msg", "send", "--retry", &mid, "--out", &f])
+                        .unwrap_or_else(|e| panic!("resume after fault {fault:?}: {e}"));
+                }
+                // Nothing was journaled, so nothing was spent: send afresh.
+                None => {
+                    run(
+                        &w.bob,
+                        &["msg", "send", "--grant", &id, "--text", "only", "--out", &f],
+                    )
+                    .unwrap_or_else(|e| panic!("fresh send after fault {fault:?}: {e}"));
+                }
+            }
+        }
+        run(&w.alice, &["msg", "receive", &f]).unwrap();
+        assert!(run(&w.alice, &["msg", "receive", &f]).is_err());
+        assert_eq!(inbox_count(&w.alice), 1);
+        // The budget really was one message.
+        let again = run(
+            &w.bob,
+            &[
+                "msg",
+                "send",
+                "--grant",
+                &id,
+                "--text",
+                "two",
+                "--out",
+                &w.path("x.sealed"),
+            ],
+        );
+        assert!(
+            again.is_err(),
+            "a second message must exceed the budget of one"
+        );
+        finished
+    });
+}
+
+#[test]
+fn revocation_cannot_be_undone_by_a_receipt_that_read_the_ledger_first() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let w = world();
+    let id = establish(&w, 3);
+    let f = send(&w, &id, "before the revoke", "m.sealed");
+    // Hold the lock that `msg receive` holds across its read-modify-write.
+    let lock = mini_durable::lock_exclusive(&w.alice.join("contacts.lock")).unwrap();
+    let alice = w.alice.clone();
+    let gid = id.clone();
+    let revoker = std::thread::spawn(move || run(&alice, &["contact", "revoke", &gid]));
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert!(
+        !revoker.is_finished(),
+        "revoke must wait for the contacts lock"
+    );
+    // The stale receipt: it read revoked=0 and now writes its update.
+    let path = w.alice.join("contacts/issued").join(&id);
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(text.contains("revoked=0") && text.contains("used=0"));
+    fs::write(&path, text.replace("used=0", "used=1")).unwrap();
+    drop(lock);
+    revoker.join().unwrap().unwrap();
+    let after = fs::read_to_string(&path).unwrap();
+    assert!(after.contains("revoked=1"), "the revocation stuck: {after}");
+    assert!(
+        after.contains("used=1"),
+        "and it did not discard the receipt: {after}"
+    );
+    let err = run(&w.alice, &["msg", "receive", &f]).unwrap_err();
+    assert!(err.contains("revoked"), "{err}");
+}
+
+fn bob_prekeys(w: &World) -> usize {
+    prekey_count(&w.bob)
+}
+
+#[test]
+fn spent_cards_and_expired_cards_are_retired_so_the_prekey_cap_never_wedges() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let w = world();
+    // One exchange: bob's card has 16 prekeys, accepting the grant spends one.
+    let id = establish(&w, 1);
+    assert_eq!(bob_prekeys(&w), 15);
+    let out = run(&w.bob, &["--json", "contact", "retire"]).unwrap();
+    assert!(out.contains("\"prekeys_erased\":15"), "{out}");
+    assert_eq!(
+        bob_prekeys(&w),
+        0,
+        "the unused secrets of the spent card are erased"
+    );
+    assert!(
+        fs::read_dir(w.bob.join("contacts/cards"))
+            .map(|r| r.count())
+            .unwrap_or(0)
+            == 0
+    );
+
+    // Alice's issuer card for the grant stays until the grant ends...
+    let alice_before = prekey_count(&w.alice);
+    run(&w.alice, &["contact", "retire"]).unwrap();
+    assert_eq!(
+        prekey_count(&w.alice),
+        alice_before,
+        "a live grant keeps its prekeys"
+    );
+    // ...and is retired once the grant is revoked.
+    run(&w.alice, &["contact", "revoke", &id]).unwrap();
+    run(&w.alice, &["contact", "retire"]).unwrap();
+    assert_eq!(prekey_count(&w.alice), 0);
+
+    // Ten complete exchanges would exceed the 128-prekey cap without
+    // retirement (8 cards of 16); the cap reclaims automatically.
+    for i in 0..10 {
+        let card = w.path(&format!("c{i}.card"));
+        run(&w.bob, &["contact", "card", "--out", &card])
+            .unwrap_or_else(|e| panic!("card {i}: {e}"));
+        let g = w.path(&format!("g{i}.sealed"));
+        run(
+            &w.alice,
+            &[
+                "contact",
+                "grant",
+                "--card",
+                &card,
+                "--budget",
+                "1",
+                "--valid-secs",
+                "3600",
+                "--out",
+                &g,
+            ],
+        )
+        .unwrap();
+        run(&w.bob, &["contact", "accept", &g]).unwrap();
+    }
+
+    // An unaccepted card expires and is then retired.
+    let w2 = world();
+    run(
+        &w2.bob,
+        &[
+            "contact",
+            "card",
+            "--valid-secs",
+            "1",
+            "--out",
+            &w2.path("short.card"),
+        ],
+    )
+    .unwrap();
+    assert_eq!(prekey_count(&w2.bob), 16);
+    run(&w2.bob, &["contact", "retire"]).unwrap();
+    assert_eq!(
+        prekey_count(&w2.bob),
+        16,
+        "an unexpired, unused card is kept"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(1300));
+    run(&w2.bob, &["contact", "retire"]).unwrap();
+    assert_eq!(prekey_count(&w2.bob), 0);
+}
+
+#[test]
+fn a_grant_keeps_working_after_the_issuer_rotates_and_the_holder_updates_its_trusted_kel() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let w = world();
+    let id = establish(&w, 2);
+    // Alice (the issuer) rotates her identity key; the card Bob holds was
+    // signed with the previous key.
+    run(&w.alice, &["identity", "rotate"]).unwrap();
+    let new_kel = run(&w.alice, &["kel", "export"])
+        .unwrap()
+        .trim()
+        .to_string();
+    run(&w.bob, &["kel", "trust", &new_kel]).unwrap();
+    let f = send(&w, &id, "after rotation", "r.sealed");
+    let out = run(&w.alice, &["msg", "receive", &f]).unwrap();
+    assert!(out.contains("after rotation"), "{out}");
+    assert_eq!(inbox_count(&w.alice), 1);
+}

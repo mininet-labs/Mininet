@@ -97,3 +97,21 @@ consenting counterpart. Items 2 and 3 can proceed in parallel after 4.
   module docs of `crates/mini-cli/src/sealed.rs` and in D-0780. The CH2 bearer
   handshake protects a link only and is not end-to-end protection.
 - **Section 3 (pseudonymous posts): not built.**
+
+### Review changes (#500)
+
+- **Journal before reserving.** A send records the message in the outbox first, then
+  reserves the prekey under the message's id; the budget is the count of outbox
+  records. No interruption can spend the only prekey of a budget-1 grant without
+  leaving a record to resume from.
+- **Revocation and receipt share one lock** (`contacts.lock`), so a stale receipt
+  cannot undo a revocation.
+- **Card lifetimes.** `mini contact retire` erases unused prekey secrets of cards
+  that are expired, spent (one-correspondent cards whose grant was accepted) or tied
+  to a grant that has ended; a full prekey cap reclaims automatically.
+- **Cards across key rotation.** A card binds the KEL sequence number of its signing
+  key state and a signed expiry. A card offered to us needs the owner's current key
+  (`CurrentKey`); a stored, already accepted card is verified against its recorded
+  historical key state (`StoredHistorical`, `Kel::verify_message_at`), accepted only
+  inside its signed validity window and only because it was authenticated while
+  current. The holder must still refresh its trusted KEL after the issuer rotates.

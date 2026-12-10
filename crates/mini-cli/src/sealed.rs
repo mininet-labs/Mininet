@@ -259,10 +259,17 @@ impl VerifiedCard {
 /// Most prekeys one card may carry.
 pub const MAX_CARD_PREKEYS: usize = 16;
 
-fn card_transcript(owner: &Did, prekeys: &[PrekeyPublic]) -> Vec<u8> {
+fn card_transcript(
+    owner: &Did,
+    prekeys: &[PrekeyPublic],
+    signing_sn: u64,
+    expires_at_ms: u64,
+) -> Vec<u8> {
     let mut t = Vec::new();
     t.extend_from_slice(CARD_DOMAIN);
     put_str(&mut t, owner.as_str());
+    t.extend_from_slice(&signing_sn.to_be_bytes());
+    t.extend_from_slice(&expires_at_ms.to_be_bytes());
     t.extend_from_slice(&(prekeys.len() as u32).to_be_bytes());
     for p in prekeys {
         t.extend_from_slice(&p.fingerprint());
@@ -270,17 +277,31 @@ fn card_transcript(owner: &Did, prekeys: &[PrekeyPublic]) -> Vec<u8> {
     t
 }
 
-/// Sign this identity's prekeys as a card.
-pub fn make_card(human: &Controller, prekeys: &[&PrekeySecret]) -> Result<Vec<u8>, CliError> {
+/// Sign this identity's prekeys as a card that is valid until `expires_at_ms`.
+/// The card binds the KEL sequence number of the key state that signed it, so
+/// it can still be checked after the identity rotates (see [`CardPolicy`]).
+pub fn make_card(
+    human: &Controller,
+    prekeys: &[&PrekeySecret],
+    expires_at_ms: u64,
+) -> Result<Vec<u8>, CliError> {
     if prekeys.is_empty() || prekeys.len() > MAX_CARD_PREKEYS {
         return Err(err("a card carries 1 to 16 prekeys"));
     }
     let owner = human.did();
     let publics: Vec<PrekeyPublic> = prekeys.iter().map(|p| p.public.clone()).collect();
-    let sigs = human.sign_message(&card_transcript(&owner, &publics));
+    let signing_sn = human.kel().events().len().saturating_sub(1) as u64;
+    let sigs = human.sign_message(&card_transcript(
+        &owner,
+        &publics,
+        signing_sn,
+        expires_at_ms,
+    ));
     let mut w = Vec::new();
     w.extend_from_slice(CARD_MAGIC);
     put_str(&mut w, owner.as_str());
+    w.extend_from_slice(&signing_sn.to_be_bytes());
+    w.extend_from_slice(&expires_at_ms.to_be_bytes());
     w.push(publics.len() as u8);
     for p in &publics {
         w.extend_from_slice(&p.id);
@@ -291,10 +312,41 @@ pub fn make_card(human: &Controller, prekeys: &[&PrekeySecret]) -> Result<Vec<u8
     Ok(w)
 }
 
+/// Which key states of the owner's trusted KEL may have signed a card.
+///
+/// - [`CardPolicy::CurrentKey`] is for a card **presented to us** (to seal a
+///   new grant to, or the issuer card inside a grant we are accepting): it must
+///   have been signed by the owner's *current* keys, so a card signed with a
+///   key the owner has since rotated away from is refused as a new offer.
+/// - [`CardPolicy::StoredHistorical`] is for a card **we already accepted and
+///   stored** (a held grant's issuer card, re-checked when we send). It may
+///   have been signed by any earlier key state that exists in the trusted,
+///   internally verified KEL (`Kel::verify_message_at`).
+///
+/// Why the second is safe: the card was authenticated under the first policy
+/// while its key was current, and it is held in our own owner-only record; the
+/// historical check only confirms the stored bytes are unchanged and were
+/// signed by a key state the identity really had, inside the card's own signed
+/// validity window (`expires_at_ms`). A key that was later compromised cannot
+/// inject a *new* card this way, because new cards are verified under
+/// `CurrentKey`; it could only be replayed if an attacker could already write
+/// to our home. Limit: this trusts the pinned KEL's view of history.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CardPolicy {
+    CurrentKey,
+    StoredHistorical,
+}
+
 /// Parse a card and verify its signature against a KEL the caller already
-/// trusts (`oracle`). A card from an identity the caller has not trusted is
-/// refused, never accepted on its own say-so.
-pub fn verify_card(bytes: &[u8], oracle: &dyn IdentityOracle) -> Result<VerifiedCard, CliError> {
+/// trusts (`oracle`) under `policy`, at local time `now_ms`. A card from an
+/// identity the caller has not trusted, a card past its signed expiry or a
+/// card whose signing key state is not allowed by the policy is refused.
+pub fn verify_card(
+    bytes: &[u8],
+    oracle: &dyn IdentityOracle,
+    policy: CardPolicy,
+    now_ms: u64,
+) -> Result<VerifiedCard, CliError> {
     if bytes.len() > MAX_SEALED_BYTES {
         return Err(err("card too large"));
     }
@@ -303,6 +355,8 @@ pub fn verify_card(bytes: &[u8], oracle: &dyn IdentityOracle) -> Result<Verified
         return Err(err("not a contact card"));
     }
     let owner = r.did()?;
+    let signing_sn = r.u64()?;
+    let expires_at_ms = r.u64()?;
     let n = r.u8()? as usize;
     if n == 0 || n > MAX_CARD_PREKEYS {
         return Err(err("malformed object"));
@@ -328,8 +382,28 @@ pub fn verify_card(bytes: &[u8], oracle: &dyn IdentityOracle) -> Result<Verified
     let kel = oracle.kel(&owner).ok_or_else(|| {
         err("the card's owner is not a trusted identity (`mini kel trust` it first)")
     })?;
-    kel.verify_message(&card_transcript(&owner, &prekeys), &sigs)
-        .map_err(|_| err("the contact card's signature does not verify"))?;
+    if expires_at_ms < now_ms {
+        return Err(err("this contact card has expired"));
+    }
+    let transcript = card_transcript(&owner, &prekeys, signing_sn, expires_at_ms);
+    let bad = || err("the contact card's signature does not verify");
+    match policy {
+        CardPolicy::CurrentKey => {
+            // The signing key state must still be the owner's current keys.
+            let then = kel.key_state_at(signing_sn).map_err(|_| bad())?;
+            let now = kel.verify().map_err(|_| bad())?;
+            if then.keys != now.keys || then.threshold != now.threshold {
+                return Err(err(
+                    "this contact card was signed with a key its owner has since rotated: ask for a fresh card",
+                ));
+            }
+            kel.verify_message(&transcript, &sigs).map_err(|_| bad())?;
+        }
+        CardPolicy::StoredHistorical => {
+            kel.verify_message_at(signing_sn, &transcript, &sigs)
+                .map_err(|_| bad())?;
+        }
+    }
     Ok(VerifiedCard {
         owner,
         prekeys,
@@ -600,6 +674,7 @@ pub fn open_contact_grant(
     inbox: &PrekeySecret,
     bytes: &[u8],
     oracle: &dyn IdentityOracle,
+    now_ms: u64,
 ) -> Result<OpenedContactGrant, CliError> {
     let (issuer, body) = open_inner(Kind::ContactGrant, inbox, bytes, oracle)?;
     let mut r = Reader::new(&body);
@@ -613,7 +688,7 @@ pub fn open_contact_grant(
         return Err(err("malformed object"));
     }
     // The embedded card must be the issuer's own.
-    let card = verify_card(&issuer_card, oracle)?;
+    let card = verify_card(&issuer_card, oracle, CardPolicy::CurrentKey, now_ms)?;
     if card.owner.as_str() != issuer.as_str() {
         return Err(err("the grant embeds someone else's card"));
     }
@@ -681,6 +756,8 @@ mod tests {
     use did_mini::Capabilities;
     use mini_forge::KelDirectory;
 
+    const FAR: u64 = u64::MAX / 2;
+
     struct Person {
         human: Controller,
         prekeys: Vec<PrekeySecret>,
@@ -722,7 +799,13 @@ mod tests {
 
     fn card(p: &Person, oracle: &KelDirectory) -> VerifiedCard {
         let refs: Vec<&PrekeySecret> = p.prekeys.iter().collect();
-        verify_card(&make_card(&p.human, &refs).unwrap(), oracle).unwrap()
+        verify_card(
+            &make_card(&p.human, &refs, FAR).unwrap(),
+            oracle,
+            CardPolicy::CurrentKey,
+            0,
+        )
+        .unwrap()
     }
 
     fn msg(text: &str) -> PrivateMessageRequest {
@@ -752,7 +835,7 @@ mod tests {
             sealed_prekey_id(&sealed).unwrap(),
             bob.prekeys[0].public().id()
         );
-        let opened = open_contact_grant(&bob.prekeys[0], &sealed, &oracle).unwrap();
+        let opened = open_contact_grant(&bob.prekeys[0], &sealed, &oracle, 0).unwrap();
         assert_eq!(opened.issuer.as_str(), alice.human.did().as_str());
         assert_eq!(
             (
@@ -826,12 +909,18 @@ mod tests {
         let e = open_private_message(&alice.prekeys[0], &sealed, &alice_view).unwrap_err();
         assert!(e.to_string().contains("not a trusted identity"), "{e}");
         let refs: Vec<&PrekeySecret> = mallory.prekeys.iter().collect();
-        assert!(verify_card(&make_card(&mallory.human, &refs).unwrap(), &alice_view).is_err());
+        assert!(verify_card(
+            &make_card(&mallory.human, &refs, FAR).unwrap(),
+            &alice_view,
+            CardPolicy::CurrentKey,
+            0
+        )
+        .is_err());
         let refs: Vec<&PrekeySecret> = alice.prekeys.iter().collect();
-        let mut tampered = make_card(&alice.human, &refs).unwrap();
+        let mut tampered = make_card(&alice.human, &refs, FAR).unwrap();
         let n = tampered.len();
         tampered[n / 2] ^= 1;
-        assert!(verify_card(&tampered, &alice_view).is_err());
+        assert!(verify_card(&tampered, &alice_view, CardPolicy::CurrentKey, 0).is_err());
     }
 
     #[test]
@@ -855,5 +944,32 @@ mod tests {
             sealed_prekey_id(&sealed).unwrap(),
             alice.prekeys[2].public().id()
         );
+    }
+
+    #[test]
+    fn a_card_survives_rotation_only_as_a_stored_card_and_expires() {
+        let alice = person(10);
+        let mut rotated = person(10);
+        rotated
+            .human
+            .rotate_with_next(vec![mini_crypto::SigningKey::from_seed(&[200; 32])])
+            .unwrap();
+        let refs: Vec<&PrekeySecret> = alice.prekeys.iter().collect();
+        let old_card = make_card(&alice.human, &refs, 1_000).unwrap();
+        // The verifier now trusts the rotated KEL of the same identity.
+        let after = dir(&[&rotated]);
+        // As a NEW offer it is refused: its key has been rotated away.
+        let e = verify_card(&old_card, &after, CardPolicy::CurrentKey, 0).unwrap_err();
+        assert!(e.to_string().contains("rotated"), "{e}");
+        // As a card we had already accepted and stored, it still verifies.
+        let c = verify_card(&old_card, &after, CardPolicy::StoredHistorical, 0).unwrap();
+        assert_eq!(c.owner.as_str(), alice.human.did().as_str());
+        // Neither policy accepts it past its signed expiry.
+        assert!(verify_card(&old_card, &after, CardPolicy::StoredHistorical, 1_001).is_err());
+        // The signing sequence number cannot be altered without breaking the signature.
+        let mut forged = old_card.clone();
+        let sn_at = CARD_MAGIC.len() + 4 + alice.human.did().as_str().len() + 7;
+        forged[sn_at] ^= 1;
+        assert!(verify_card(&forged, &after, CardPolicy::StoredHistorical, 0).is_err());
     }
 }
