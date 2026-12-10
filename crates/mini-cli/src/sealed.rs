@@ -67,6 +67,14 @@ const CARD_MAGIC: &[u8; 6] = b"MCARD1";
 const SEAL_SALT: &[u8] = b"MINI/sealed-object v1";
 const CARD_DOMAIN: &[u8] = b"mini-cli/contact-card/v1";
 const INNER_DOMAIN: &[u8] = b"mini-cli/sealed-inner/v1";
+/// The inner record of a credit object is a new format: its own domain, so a
+/// text message's signature can never be replayed as a credit object (and the
+/// outer kind byte is signed, keyed and authenticated as well).
+const INNER_DOMAIN_CREDIT: &[u8] = b"mini-cli/sealed-inner/v2-credit";
+/// Largest opaque credit payload one object carries.
+pub const MAX_CREDIT_PAYLOAD_BYTES: usize = 16 * 1024;
+/// Longest credit label, in ASCII bytes.
+pub const MAX_CREDIT_LABEL_BYTES: usize = 32;
 /// Largest text of one private message, in bytes.
 pub const MAX_MESSAGE_BYTES: usize = 4096;
 const MAX_DID_BYTES: usize = 512;
@@ -82,6 +90,31 @@ fn err(msg: &str) -> CliError {
 enum Kind {
     ContactGrant = 1,
     PrivateMessage = 2,
+    /// An opaque credit payload (a delivery envelope, never decoded here).
+    CreditObject = 3,
+}
+
+/// What a sealed object file is, read from its unauthenticated header (the
+/// kind byte is authenticated when the object is opened).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ObjectKind {
+    ContactGrant,
+    PrivateMessage,
+    CreditObject,
+}
+
+/// The kind named in a sealed object's header.
+pub fn sealed_kind(bytes: &[u8]) -> Result<ObjectKind, CliError> {
+    let mut r = Reader::new(bytes);
+    if r.take(SEAL_MAGIC.len())? != SEAL_MAGIC {
+        return Err(err("not a sealed object"));
+    }
+    match r.u8()? {
+        1 => Ok(ObjectKind::ContactGrant),
+        2 => Ok(ObjectKind::PrivateMessage),
+        3 => Ok(ObjectKind::CreditObject),
+        _ => Err(err("unknown sealed object kind")),
+    }
 }
 
 // ---- prekeys and cards ------------------------------------------------------
@@ -437,6 +470,70 @@ pub struct PrivateMessageRequest {
     pub text: String,
 }
 
+/// One opaque credit object sent under a grant. `payload` is never decoded by
+/// this crate (it is a `mini-settlement` delivery envelope to whoever opens it);
+/// the object only guarantees it arrives encrypted, signed and exactly once.
+#[derive(Clone)]
+pub struct CreditObjectRequest {
+    pub grant_id: [u8; 16],
+    pub message_id: [u8; 16],
+    pub sent_at_ms: u64,
+    pub label: String,
+    pub payload: Vec<u8>,
+}
+
+impl core::fmt::Debug for CreditObjectRequest {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("CreditObjectRequest(<private>)")
+    }
+}
+
+/// A credit object as opened by its recipient.
+#[derive(Clone)]
+pub struct OpenedCreditObject {
+    pub sender: Did,
+    /// The sender's KEL key-state sequence the object is signed under.
+    pub signing_sn: u64,
+    pub grant_id: [u8; 16],
+    pub message_id: [u8; 16],
+    pub sent_at_ms: u64,
+    pub label: String,
+    pub payload: Vec<u8>,
+}
+
+impl core::fmt::Debug for OpenedCreditObject {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("OpenedCreditObject(<private>)")
+    }
+}
+
+/// A label is short printable ASCII (letters, digits, `.`, `_`, `-`).
+pub fn validate_credit_label(label: &str) -> Result<(), CliError> {
+    if label.is_empty()
+        || label.len() > MAX_CREDIT_LABEL_BYTES
+        || !label
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+    {
+        return Err(CliError::Usage(format!(
+            "--label is 1..={MAX_CREDIT_LABEL_BYTES} ASCII characters from letters, digits, '.', '_', '-'"
+        )));
+    }
+    Ok(())
+}
+
+fn credit_body(req: &CreditObjectRequest) -> Vec<u8> {
+    let mut b = Vec::new();
+    b.extend_from_slice(&req.grant_id);
+    b.extend_from_slice(&req.message_id);
+    b.extend_from_slice(&req.sent_at_ms.to_be_bytes());
+    b.push(req.label.len() as u8);
+    b.extend_from_slice(req.label.as_bytes());
+    b.extend_from_slice(&(req.payload.len() as u32).to_be_bytes());
+    b.extend_from_slice(&req.payload);
+    b
+}
+
 /// A grant as opened by its holder.
 #[derive(Debug, Clone)]
 pub struct OpenedContactGrant {
@@ -487,7 +584,10 @@ fn inner_transcript(
     body: &[u8],
 ) -> Vec<u8> {
     let mut t = Vec::new();
-    t.extend_from_slice(INNER_DOMAIN);
+    t.extend_from_slice(match kind {
+        Kind::CreditObject => INNER_DOMAIN_CREDIT,
+        _ => INNER_DOMAIN,
+    });
     t.push(kind as u8);
     t.extend_from_slice(&recipient.fingerprint());
     put_str(&mut t, sender.as_str());
@@ -696,6 +796,7 @@ fn open_inner(
     let kind = match r.u8()? {
         1 => Kind::ContactGrant,
         2 => Kind::PrivateMessage,
+        3 => Kind::CreditObject,
         _ => return Err(err("unknown sealed object kind")),
     };
     if kind != expected {
@@ -860,6 +961,63 @@ pub fn seal_private_message(
         )));
     }
     seal_inner(Kind::PrivateMessage, sender, prekey, &message_body(request))
+}
+
+/// Seal an opaque credit object for `recipient`, signed by the sender's root.
+pub fn seal_credit_object(
+    request: &CreditObjectRequest,
+    sender: &Controller,
+    recipient: &VerifiedCard,
+    prekey_index: usize,
+) -> Result<Vec<u8>, CliError> {
+    let prekey = recipient
+        .prekeys
+        .get(prekey_index)
+        .ok_or_else(|| err("the card has no such prekey"))?;
+    validate_credit_label(&request.label)?;
+    if request.payload.is_empty() || request.payload.len() > MAX_CREDIT_PAYLOAD_BYTES {
+        return Err(CliError::Usage(format!(
+            "a credit payload is 1..={MAX_CREDIT_PAYLOAD_BYTES} bytes"
+        )));
+    }
+    seal_inner(Kind::CreditObject, sender, prekey, &credit_body(request))
+}
+
+/// Open a credit object addressed to this inbox under an explicit policy.
+pub fn open_credit_object_with(
+    inbox: &PrekeySecret,
+    bytes: &[u8],
+    oracle: &dyn IdentityOracle,
+    policy: &dyn KeyStatePolicy,
+) -> Result<OpenedCreditObject, CliError> {
+    let (sender, signing_sn, body) = open_inner(Kind::CreditObject, inbox, bytes, oracle, policy)?;
+    let mut r = Reader::new(&body);
+    let mut grant_id = [0u8; 16];
+    grant_id.copy_from_slice(r.take(16)?);
+    let mut message_id = [0u8; 16];
+    message_id.copy_from_slice(r.take(16)?);
+    let sent_at_ms = r.u64()?;
+    let label_len = r.u8()? as usize;
+    let label = String::from_utf8(r.take(label_len)?.to_vec())
+        .map_err(|_| err("credit label is not ASCII"))?;
+    validate_credit_label(&label)?;
+    let n = r.u32()? as usize;
+    if n == 0 || n > MAX_CREDIT_PAYLOAD_BYTES {
+        return Err(err("credit payload out of bounds"));
+    }
+    let payload = r.take(n)?.to_vec();
+    if !r.finished() {
+        return Err(err("malformed object"));
+    }
+    Ok(OpenedCreditObject {
+        sender,
+        signing_sn,
+        grant_id,
+        message_id,
+        sent_at_ms,
+        label,
+        payload,
+    })
 }
 
 /// Open a private message addressed to this inbox.
@@ -1248,6 +1406,89 @@ mod tests {
         // Anchored at or before the state: accepted (routine rotation).
         assert!(check_issue_anchor(&kel, state, Some(state)).is_ok());
         assert!(check_issue_anchor(&kel, state, Some(0)).is_ok());
+    }
+
+    #[test]
+    fn a_credit_object_round_trips_and_is_not_a_text_message() {
+        let alice = person(10);
+        let bob = person(40);
+        let oracle = dir(&[&alice, &bob]);
+        let alice_card = card(&alice, &oracle);
+        let req = CreditObjectRequest {
+            grant_id: [1; 16],
+            message_id: [2; 16],
+            sent_at_ms: 7,
+            label: "iou-1".into(),
+            payload: vec![0xAB; 300],
+        };
+        let sealed = seal_credit_object(&req, &bob.human, &alice_card, 0).unwrap();
+        assert_eq!(sealed_kind(&sealed).unwrap(), ObjectKind::CreditObject);
+        let got =
+            open_credit_object_with(&alice.prekeys[0], &sealed, &oracle, &NoRevocations).unwrap();
+        assert_eq!(got.payload, req.payload);
+        assert_eq!(got.label, "iou-1");
+        // The same ids as a text message: a different kind, a different
+        // transcript; neither object opens as the other.
+        let text = seal_private_message(
+            &PrivateMessageRequest {
+                grant_id: [1; 16],
+                message_id: [2; 16],
+                sent_at_ms: 7,
+                text: "x".into(),
+            },
+            &bob.human,
+            &alice_card,
+            1,
+        )
+        .unwrap();
+        assert_eq!(sealed_kind(&text).unwrap(), ObjectKind::PrivateMessage);
+        assert!(open_private_message(&alice.prekeys[0], &sealed, &oracle).is_err());
+        assert!(
+            open_credit_object_with(&alice.prekeys[1], &text, &oracle, &NoRevocations).is_err()
+        );
+        // Bounds: empty, oversize and bad labels never seal.
+        let mut bad = req.clone();
+        bad.payload = vec![];
+        assert!(seal_credit_object(&bad, &bob.human, &alice_card, 2).is_err());
+        bad.payload = vec![0; MAX_CREDIT_PAYLOAD_BYTES + 1];
+        assert!(seal_credit_object(&bad, &bob.human, &alice_card, 2).is_err());
+        bad.payload = vec![0; MAX_CREDIT_PAYLOAD_BYTES];
+        assert!(seal_credit_object(&bad, &bob.human, &alice_card, 2).is_ok());
+        bad.label = "no good".into();
+        assert!(seal_credit_object(&bad, &bob.human, &alice_card, 3).is_err());
+    }
+
+    #[test]
+    fn text_messages_keep_their_original_inner_format() {
+        // Compatibility: kinds 1 and 2 are signed over the v1 domain with the
+        // layout they always had; only the new credit kind uses the v2 domain.
+        let alice = person(10);
+        let fp = alice.prekeys[0].public.fingerprint();
+        let t = inner_transcript(
+            Kind::PrivateMessage,
+            &alice.prekeys[0].public,
+            &Controller::incept_single_from_seeds(&[40; 32], &[41; 32])
+                .unwrap()
+                .did(),
+            9,
+            b"body",
+        );
+        assert!(t.starts_with(INNER_DOMAIN));
+        assert_eq!(t[INNER_DOMAIN.len()], 2);
+        assert_eq!(
+            &t[INNER_DOMAIN.len() + 1..INNER_DOMAIN.len() + 1 + fp.len()],
+            &fp[..]
+        );
+        let c = inner_transcript(
+            Kind::CreditObject,
+            &alice.prekeys[0].public,
+            &Controller::incept_single_from_seeds(&[40; 32], &[41; 32])
+                .unwrap()
+                .did(),
+            9,
+            b"body",
+        );
+        assert!(c.starts_with(INNER_DOMAIN_CREDIT) && c[INNER_DOMAIN_CREDIT.len()] == 3);
     }
 
     #[test]

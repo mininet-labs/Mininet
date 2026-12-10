@@ -1016,17 +1016,48 @@ fn write_outbox_object(home: &Path, mid: &[u8; 16], out: &str) -> Result<()> {
         .ok_or_else(|| CliError::Identity("the recorded prekey is not on the card".into()))?
         .id();
     reserve_prekey(home, &prekey_id, mid)?;
-    let request = PrivateMessageRequest {
-        grant_id,
-        message_id: *mid,
-        sent_at_ms: ob.num("sent_at_ms")?,
-        text: String::from_utf8(identity::hex_decode(ob.get("text")?)?)
-            .map_err(|_| CliError::Io("corrupt outbox".into()))?,
+    let bytes = if ob.get("kind").map(|k| k == "credit").unwrap_or(false) {
+        let request = sealed::CreditObjectRequest {
+            grant_id,
+            message_id: *mid,
+            sent_at_ms: ob.num("sent_at_ms")?,
+            label: ob.get("label")?.to_string(),
+            payload: identity::hex_decode(ob.get("payload")?)?,
+        };
+        sealed::seal_credit_object(&request, &identity.human, &issuer_card, prekey_index)?
+    } else {
+        let request = PrivateMessageRequest {
+            grant_id,
+            message_id: *mid,
+            sent_at_ms: ob.num("sent_at_ms")?,
+            text: String::from_utf8(identity::hex_decode(ob.get("text")?)?)
+                .map_err(|_| CliError::Io("corrupt outbox".into()))?,
+        };
+        sealed::seal_private_message(&request, &identity.human, &issuer_card, prekey_index)?
     };
-    let bytes =
-        sealed::seal_private_message(&request, &identity.human, &issuer_card, prekey_index)?;
     fault_point("writing the sealed message")?;
     write_private_replace(Path::new(out), &bytes)
+}
+
+/// What `msg send` is sealing.
+enum Outgoing {
+    Text(String),
+    Credit { label: String, payload: Vec<u8> },
+}
+
+/// What `msg receive` opened.
+enum Incoming {
+    Text(String),
+    Credit { label: String, payload: Vec<u8> },
+}
+
+struct Received {
+    sender: did_mini::Did,
+    signing_sn: u64,
+    grant_id: [u8; 16],
+    message_id: [u8; 16],
+    sent_at_ms: u64,
+    content: Incoming,
 }
 
 pub(crate) fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Result<String> {
@@ -1058,11 +1089,45 @@ pub(crate) fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Re
                 )
             } else {
                 let id = unhex16(&need(&mut args, "--grant")?)?;
-                let text = need(&mut args, "--text")?;
+                let credit_file = take_flag(&mut args, "--credit-file")?;
+                let label = take_flag(&mut args, "--label")?;
+                let text_arg = take_flag(&mut args, "--text")?;
                 none_left(&args)?;
-                if text.len() > sealed::MAX_MESSAGE_BYTES {
-                    return Err(usage("a message is at most 4096 bytes"));
-                }
+                // Exactly one content kind, checked (and size-bounded) before
+                // anything is journaled or sealed.
+                let content = match (text_arg, credit_file) {
+                    (Some(text), None) => {
+                        if label.is_some() {
+                            return Err(usage("--label belongs to --credit-file"));
+                        }
+                        if text.len() > sealed::MAX_MESSAGE_BYTES {
+                            return Err(usage("a message is at most 4096 bytes"));
+                        }
+                        Outgoing::Text(text)
+                    }
+                    (None, Some(file)) => {
+                        let label = label
+                            .ok_or_else(|| usage("--credit-file needs --label NAME"))?;
+                        sealed::validate_credit_label(&label)?;
+                        let payload =
+                            read_bounded(Path::new(&file), sealed::MAX_CREDIT_PAYLOAD_BYTES as u64)
+                                .map_err(|_| {
+                                    usage(&format!(
+                                        "the credit file must be a plain file of 1..={} bytes",
+                                        sealed::MAX_CREDIT_PAYLOAD_BYTES
+                                    ))
+                                })?;
+                        if payload.is_empty() {
+                            return Err(usage("the credit file is empty"));
+                        }
+                        Outgoing::Credit { label, payload }
+                    }
+                    _ => {
+                        return Err(usage(
+                            "msg send needs exactly one of --text TEXT or --credit-file FILE --label NAME",
+                        ))
+                    }
+                };
                 let identity = identity::load(home)?;
                 let oracle = crate::store::build_oracle(home, &identity)?;
                 let held = load_record(&held_path(home, &id))
@@ -1097,7 +1162,14 @@ pub(crate) fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Re
                 let prekey_index = choose_unreserved_prekey(home, &issuer_card)?;
                 let mut ob = Record::default();
                 ob.set("grant", hex(&id));
-                ob.set("text", hex(text.as_bytes()));
+                match &content {
+                    Outgoing::Text(text) => ob.set("text", hex(text.as_bytes())),
+                    Outgoing::Credit { label, payload } => {
+                        ob.set("kind", "credit".into());
+                        ob.set("label", label.clone());
+                        ob.set("payload", hex(payload));
+                    }
+                }
                 ob.set("sent_at_ms", now.to_string());
                 ob.set("prekey_index", prekey_index.to_string());
                 ob.set("prekey_id", hex(&issuer_card.prekeys[prekey_index].id()));
@@ -1105,7 +1177,12 @@ pub(crate) fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Re
                 write_outbox_object(home, &mid, &out)?;
                 result(
                     format!(
-                        "sealed message {} written to {out} ({sent}/{} of the grant used); if it is interrupted, retry with `msg send --retry {} --out FILE`",
+                        "sealed {}message {} written to {out} ({sent}/{} of the grant used); if it is interrupted, retry with `msg send --retry {} --out FILE`",
+                        if matches!(content, Outgoing::Credit { .. }) {
+                            "credit "
+                        } else {
+                            ""
+                        },
                         hex(&mid),
                         held.num("budget")?,
                         hex(&mid)
@@ -1148,7 +1225,39 @@ pub(crate) fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Re
             let prekey_id = sealed::sealed_prekey_id(&bytes)?;
             let prekey = load_prekey(home, &prekey_id)?;
             let distrusted = load_distrusted(home)?;
-            let msg = sealed::open_private_message_with(&prekey, &bytes, &oracle, &distrusted)?;
+            let msg = match sealed::sealed_kind(&bytes)? {
+                sealed::ObjectKind::PrivateMessage => {
+                    let m =
+                        sealed::open_private_message_with(&prekey, &bytes, &oracle, &distrusted)?;
+                    Received {
+                        sender: m.sender,
+                        signing_sn: m.signing_sn,
+                        grant_id: m.grant_id,
+                        message_id: m.message_id,
+                        sent_at_ms: m.sent_at_ms,
+                        content: Incoming::Text(m.text),
+                    }
+                }
+                sealed::ObjectKind::CreditObject => {
+                    let m = sealed::open_credit_object_with(&prekey, &bytes, &oracle, &distrusted)?;
+                    Received {
+                        sender: m.sender,
+                        signing_sn: m.signing_sn,
+                        grant_id: m.grant_id,
+                        message_id: m.message_id,
+                        sent_at_ms: m.sent_at_ms,
+                        content: Incoming::Credit {
+                            label: m.label,
+                            payload: m.payload,
+                        },
+                    }
+                }
+                sealed::ObjectKind::ContactGrant => {
+                    return Err(usage(
+                        "this is a contact grant, not a message: use `contact accept`",
+                    ))
+                }
+            };
             crate::safety::refuse_if_blocked(home, &msg.sender)?;
             private_dir(home)?;
             let _lock = mini_durable::lock_exclusive(&home.join("contacts.lock"))
@@ -1187,17 +1296,49 @@ pub(crate) fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Re
             }
             // 1. store the message (idempotent: the name is the message id);
             // 2. spend the budget and remember the id; 3. erase the prekey.
-            let inbox_dir = home.join("inbox");
-            private_dir(&inbox_dir)?;
-            let stored = inbox_dir.join(format!("{}-{}.msg", hex(&msg.grant_id), mid));
-            let body = format!(
-                "from={}\nsent_at_ms={}\n\n{}\n",
-                msg.sender.as_str(),
-                msg.sent_at_ms,
-                msg.text
-            );
-            fault_point("storing the message")?;
-            write_private_replace(&stored, body.as_bytes())?;
+            let credit_summary = match &msg.content {
+                Incoming::Text(text) => {
+                    let inbox_dir = home.join("inbox");
+                    private_dir(&inbox_dir)?;
+                    let stored = inbox_dir.join(format!("{}-{}.msg", hex(&msg.grant_id), mid));
+                    let body = format!(
+                        "from={}\nsent_at_ms={}\n\n{}\n",
+                        msg.sender.as_str(),
+                        msg.sent_at_ms,
+                        text
+                    );
+                    fault_point("storing the message")?;
+                    write_private_replace(&stored, body.as_bytes())?;
+                    None
+                }
+                Incoming::Credit { label, payload } => {
+                    // The payload is stored untouched and never interpreted or
+                    // printed here; the metadata record names it by digest.
+                    let dir = home.join("credit-inbox");
+                    private_dir(&dir)?;
+                    let stem = format!("{}-{}", hex(&msg.grant_id), mid);
+                    let digest = hex(&mini_crypto::HashAlgorithm::Sha256.digest(payload));
+                    fault_point("storing the credit object")?;
+                    write_private_replace(&dir.join(format!("{stem}.credit")), payload)?;
+                    let mut meta = Record::default();
+                    meta.set("from", msg.sender.as_str().to_string());
+                    meta.set("signing_sn", msg.signing_sn.to_string());
+                    meta.set("sent_at_ms", msg.sent_at_ms.to_string());
+                    meta.set("label", label.clone());
+                    meta.set("bytes", payload.len().to_string());
+                    meta.set("sha256", digest.clone());
+                    write_private_replace(
+                        &dir.join(format!("{stem}.meta")),
+                        meta.render().as_bytes(),
+                    )?;
+                    Some((
+                        label.clone(),
+                        payload.len(),
+                        digest,
+                        dir.join(format!("{stem}.credit")),
+                    ))
+                }
+            };
             let used = rec.num("used")? + 1;
             rec.set("used", used.to_string());
             let seen = if rec.get("seen")?.is_empty() {
@@ -1208,27 +1349,51 @@ pub(crate) fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Re
             rec.set("seen", seen);
             save_record(&path, &rec)?;
             erase_prekey(home, &prekey_id)?;
-            result(
-                format!("message from {}:\n{}", msg.sender.as_str(), msg.text),
-                vec![
-                    field("from", JsonValue::str(msg.sender.as_str())),
-                    field("text", JsonValue::str(&msg.text)),
-                    field("message_id", JsonValue::str(&mid)),
-                    field("grant_used", JsonValue::num(used)),
-                ],
-            )
+            match (&msg.content, credit_summary) {
+                (Incoming::Text(text), _) => result(
+                    format!("message from {}:\n{}", msg.sender.as_str(), text),
+                    vec![
+                        field("from", JsonValue::str(msg.sender.as_str())),
+                        field("text", JsonValue::str(text)),
+                        field("message_id", JsonValue::str(&mid)),
+                        field("grant_used", JsonValue::num(used)),
+                    ],
+                ),
+                (_, Some((label, bytes, digest, path))) => result(
+                    format!(
+                        "credit object from {} stored ({bytes} bytes, label {label}, sha256 {digest}) at {}; its contents are not interpreted or shown here",
+                        msg.sender.as_str(),
+                        path.display()
+                    ),
+                    vec![
+                        field("kind", JsonValue::str("credit")),
+                        field("from", JsonValue::str(msg.sender.as_str())),
+                        field("label", JsonValue::str(&label)),
+                        field("bytes", JsonValue::num(bytes as u64)),
+                        field("sha256", JsonValue::str(&digest)),
+                        field("file", JsonValue::str(path.display().to_string())),
+                        field("message_id", JsonValue::str(&mid)),
+                        field("grant_used", JsonValue::num(used)),
+                    ],
+                ),
+                _ => unreachable!("a credit object always has a summary"),
+            }
         }
         "list" => {
             none_left(&args)?;
-            let dir = home.join("inbox");
-            let mut names: Vec<String> = fs::read_dir(&dir)
-                .map(|rd| {
-                    rd.filter_map(|e| e.ok())
-                        .filter_map(|e| e.file_name().into_string().ok())
-                        .filter(|n| n.ends_with(".msg"))
-                        .collect()
-                })
-                .unwrap_or_default();
+            let names_in = |dir: PathBuf, suffix: &str, kind: &str| -> Vec<String> {
+                fs::read_dir(&dir)
+                    .map(|rd| {
+                        rd.filter_map(|e| e.ok())
+                            .filter_map(|e| e.file_name().into_string().ok())
+                            .filter(|n| n.ends_with(suffix))
+                            .map(|n| format!("{kind} {n}"))
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            };
+            let mut names = names_in(home.join("inbox"), ".msg", "text");
+            names.extend(names_in(home.join("credit-inbox"), ".credit", "credit"));
             names.sort();
             let n = names.len();
             result(

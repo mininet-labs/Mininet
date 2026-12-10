@@ -37,6 +37,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_debug_implementations)]
 
+pub mod credit_delivery;
 pub mod credit_permit;
 mod error;
 mod finality;
