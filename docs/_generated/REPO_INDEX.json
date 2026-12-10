@@ -1,8 +1,8 @@
 {
   "counts": {
     "crates": 108,
-    "files": 1543,
-    "headings": 4764,
+    "files": 1544,
+    "headings": 4775,
     "rust_symbols": 19906
   },
   "crates": {
@@ -2227,7 +2227,7 @@
       ],
       "lines": 543,
       "path": "README.md",
-      "sha256": "76c648f5e9f9194e6b57444c587bc9f2627c90dda3728f42776c421a205040e1",
+      "sha256": "b0a06f5c98c95f5b7d2911d9bdcd341a65042ec7a546d7a8cf893832a50a13fa",
       "symbols": [],
       "title": "Mininet"
     },
@@ -140528,7 +140528,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1908623,
+      "bytes": 1911188,
       "group": "docs",
       "headings": [
         {
@@ -140947,20 +140947,20 @@
         "slice",
         "audited",
         "gate",
+        "review",
         "local",
         "claim",
-        "review",
         "one",
         "policy",
         "first",
         "signed",
         "design",
         "phase",
-        "evidence"
+        "unaudited"
       ],
-      "lines": 27712,
+      "lines": 27731,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "d759f5cfa8a044539f047c46c62106f2b3d1e3109dbbca5d4ac407750166d717",
+      "sha256": "ec86c8180f043a6dac693d81fb7a9458192aee7e3c1a1874cd929446b478cee1",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -148352,6 +148352,98 @@
       "sha256": "768d4f5ebd15dbf60f571de50eb4f511c63da6a8e35b0f1f6f36f072543f35c4",
       "symbols": [],
       "title": "Cold and owner-only storage tiers: giving `Payload::Encrypted` a real construction"
+    },
+    {
+      "bytes": 9666,
+      "group": "docs",
+      "headings": [
+        {
+          "level": 1,
+          "line": 1,
+          "text": "Layer C proof statement: hidden credit amounts under a permit cap (specification, no code)"
+        },
+        {
+          "level": 2,
+          "line": 10,
+          "text": "1. Setting and parties"
+        },
+        {
+          "level": 2,
+          "line": 22,
+          "text": "2. What is public today, and the two separable goals"
+        },
+        {
+          "level": 2,
+          "line": 39,
+          "text": "3. The C1 statement"
+        },
+        {
+          "level": 2,
+          "line": 72,
+          "text": "4. What is genuinely new, and what is not"
+        },
+        {
+          "level": 2,
+          "line": 85,
+          "text": "5. Hard cases the statement must answer"
+        },
+        {
+          "level": 2,
+          "line": 113,
+          "text": "6. Leakage model for C1"
+        },
+        {
+          "level": 2,
+          "line": 127,
+          "text": "7. Cost and denial of service (to be measured, not asserted)"
+        },
+        {
+          "level": 2,
+          "line": 134,
+          "text": "8. What would be asked of an external reviewer"
+        },
+        {
+          "level": 2,
+          "line": 146,
+          "text": "9. Where code would live, and what it must not do"
+        },
+        {
+          "level": 2,
+          "line": 154,
+          "text": "10. What this note does not claim"
+        }
+      ],
+      "keywords": [
+        "permit",
+        "what",
+        "public",
+        "a_k",
+        "key",
+        "statement",
+        "proof",
+        "c_k",
+        "new",
+        "borrower",
+        "iou",
+        "payee",
+        "commitment",
+        "range",
+        "same",
+        "s_k",
+        "k-1",
+        "hidden",
+        "amounts",
+        "code",
+        "today",
+        "review",
+        "balance",
+        "layer"
+      ],
+      "lines": 159,
+      "path": "docs/design/confidential-credit-balance-update-spec.md",
+      "sha256": "05496879737da57f8e10ed50480d5ae6aacfb7754d30cab0828270a3dc305d4e",
+      "symbols": [],
+      "title": "Layer C proof statement: hidden credit amounts under a permit cap (specification, no code)"
     },
     {
       "bytes": 5160,
