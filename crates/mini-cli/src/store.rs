@@ -37,7 +37,7 @@ struct InspectedBundle {
     id: String,
 }
 fn inspect_bundle(hex: &str) -> Result<InspectedBundle> {
-    if hex.len() > 128 * 1024 {
+    if hex.len() > crate::identity::MAX_BUNDLE_HEX_CHARS {
         return Err(CliError::Usage(
             "KEL bundle exceeds 128 KiB hex limit".into(),
         ));

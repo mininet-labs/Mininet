@@ -76,6 +76,7 @@ fn stage_and_commit(
     human_seed: &[u8],
     device_seed: &[u8],
     kel: &Kel,
+    device_kel: &Kel,
 ) -> Result<u64, CliError> {
     // The loader refuses a KEL it cannot read back (`Kel::from_bytes` bounds
     // the event count and each event's size). Prove the new generation loads
@@ -88,6 +89,17 @@ fn stage_and_commit(
         return Err(CliError::Identity(format!(
             "this change would make the identity's key event log ({} events) larger than the loader accepts, so it was NOT applied and your identity is unchanged: start a fresh identity and migrate, or recover into an empty home from the escrow",
             kel.events().len()
+        )));
+    }
+    // Peers import the exported bundle (human + device KEL, hex) under a
+    // smaller limit than the file loader's. Refuse a change whose export
+    // they could not import, again before anything is touched.
+    let exported = crate::identity::bundle_kel_pair(kel, device_kel).len() * 2;
+    if exported > crate::identity::MAX_BUNDLE_HEX_CHARS {
+        return Err(CliError::Identity(format!(
+            "this change would make the identity's exported KEL bundle ({exported} hex characters, {} events) larger than the {} peers import, so it was NOT applied and your identity is unchanged: start a fresh identity and migrate, or recover into an empty home from the escrow",
+            kel.events().len(),
+            crate::identity::MAX_BUNDLE_HEX_CHARS
         )));
     }
     collect_garbage(home, live)?;
@@ -135,7 +147,14 @@ pub(crate) fn cmd_rotate(home: &Path) -> Result<CommandResult, CliError> {
         .map_err(id_err)?;
     let human_seed = seed_pair_bytes("human", &live.human_seed, &next, &fresh)?;
     let device_seed = read_seed_bytes(&live.device_seed)?;
-    let g = stage_and_commit(home, &live, &human_seed, &device_seed, &human.kel())?;
+    let g = stage_and_commit(
+        home,
+        &live,
+        &human_seed,
+        &device_seed,
+        &human.kel(),
+        &identity.device.kel(),
+    )?;
     let events = human.kel().events().len();
     Ok(result(
         home,
@@ -169,7 +188,14 @@ pub(crate) fn cmd_replace_device(home: &Path) -> Result<CommandResult, CliError>
         .map_err(id_err)?;
     let human_seed = read_seed_bytes(&live.human_seed)?;
     let device_seed = seed_pair_bytes("device", &live.device_seed, &d_current, &d_next)?;
-    let g = stage_and_commit(home, &live, &human_seed, &device_seed, &human.kel())?;
+    let g = stage_and_commit(
+        home,
+        &live,
+        &human_seed,
+        &device_seed,
+        &human.kel(),
+        &device.kel(),
+    )?;
     Ok(result(
         home,
         format!(
@@ -353,6 +379,7 @@ pub(crate) fn cmd_recover(home: &Path, args: &mut Vec<String>) -> Result<Command
         &plain(&seed, &fresh_next),
         &plain(&d_current, &d_next),
         &human.kel(),
+        &device.kel(),
     )?;
     Ok(result(
         home,

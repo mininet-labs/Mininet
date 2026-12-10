@@ -3,7 +3,7 @@
     "crates": 108,
     "files": 1550,
     "headings": 4792,
-    "rust_symbols": 20210
+    "rust_symbols": 20213
   },
   "crates": {
     "askama_derive": {
@@ -35088,7 +35088,7 @@
       "title": "use std::collections::{BTreeMap, BTreeSet, VecDeque};"
     },
     {
-      "bytes": 35865,
+      "bytes": 37961,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
@@ -35117,9 +35117,9 @@
         "corrupt",
         "lines"
       ],
-      "lines": 944,
+      "lines": 981,
       "path": "crates/mini-cli/src/identity.rs",
-      "sha256": "03eaf0cb928eb74ce12eb8fe8627fc99de48a5ce19652ad4f9eb4966b1612917",
+      "sha256": "c6d2a9443161d3c6c10f11f26978819e370945b6a91b5904271a22c516e247df",
       "symbols": [
         {
           "kind": "const",
@@ -35213,125 +35213,130 @@
         },
         {
           "kind": "fn",
-          "line": 556,
+          "line": 559,
+          "name": "purge_obsolete_artifacts"
+        },
+        {
+          "kind": "fn",
+          "line": 576,
           "name": "convert_seeds"
         },
         {
           "kind": "fn",
-          "line": 635,
+          "line": 664,
           "name": "cmd_init"
         },
         {
           "kind": "fn",
-          "line": 650,
+          "line": 679,
           "name": "cmd_show"
         },
         {
           "kind": "const",
-          "line": 675,
+          "line": 704,
           "name": "PLAINTEXT_WARNING"
         },
         {
           "kind": "fn",
-          "line": 686,
+          "line": 715,
           "name": "identity_result"
         },
         {
           "kind": "fn",
-          "line": 717,
+          "line": 746,
           "name": "cmd_export_kel"
         },
         {
           "kind": "fn",
-          "line": 744,
+          "line": 779,
           "name": "bundle_kels"
         },
         {
           "kind": "fn",
-          "line": 781,
+          "line": 818,
           "name": "hex_encode"
         },
         {
           "kind": "mod",
-          "line": 821,
+          "line": 858,
           "name": "tests"
         },
         {
           "kind": "fn",
-          "line": 825,
+          "line": 862,
           "name": "init_then_load_reconstructs_the_identical_identity"
         },
         {
           "kind": "fn",
-          "line": 846,
+          "line": 883,
           "name": "init_twice_is_rejected"
         },
         {
           "kind": "fn",
-          "line": 853,
+          "line": 890,
           "name": "loading_before_init_fails"
         },
         {
           "kind": "fn",
-          "line": 859,
+          "line": 896,
           "name": "two_homes_get_different_identities"
         },
         {
           "kind": "fn",
-          "line": 868,
+          "line": 905,
           "name": "partial_initialization_never_overwrites_an_existing_device"
         },
         {
           "kind": "fn",
-          "line": 888,
+          "line": 925,
           "name": "secret_files_are_private_and_links_or_widened_permissions_are_refused"
         },
         {
           "kind": "fn",
-          "line": 910,
+          "line": 947,
           "name": "concurrent_initializers_publish_only_one_identity"
         },
         {
           "kind": "fn",
-          "line": 931,
+          "line": 968,
           "name": "tempdir"
         }
       ],
       "title": "use std::fs::{self, OpenOptions};"
     },
     {
-      "bytes": 16020,
+      "bytes": 16993,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
         "kel",
         "identity",
-        "human",
         "seed",
         "new",
+        "clierror",
         "home",
         "generation",
-        "clierror",
+        "human",
         "pair",
-        "result",
-        "path",
-        "jsonvalue",
-        "fields",
         "device",
+        "escrow",
         "current",
         "std",
+        "path",
         "seal",
         "live",
-        "escrow",
+        "exported",
+        "result",
         "leaves",
         "next",
         "fault_point",
         "replace_seed_file",
-        "warning"
+        "change",
+        "len"
       ],
-      "lines": 410,
+      "lines": 437,
       "path": "crates/mini-cli/src/identity_lifecycle.rs",
-      "sha256": "1e59f566cb6a4febe831c52a72f9d4489400c3957063991e171b245f5ba8c1a6",
+      "sha256": "b7fcf4c1d15272c3ce18a737971817df59a8a9e1091c6176807439efa5244010",
       "symbols": [
         {
           "kind": "fn",
@@ -35355,27 +35360,27 @@
         },
         {
           "kind": "fn",
-          "line": 107,
+          "line": 119,
           "name": "result"
         },
         {
           "kind": "fn",
-          "line": 188,
+          "line": 214,
           "name": "take_flag"
         },
         {
           "kind": "fn",
-          "line": 200,
+          "line": 226,
           "name": "hex"
         },
         {
           "kind": "const",
-          "line": 204,
+          "line": 230,
           "name": "ESCROW_HEADER"
         },
         {
           "kind": "fn",
-          "line": 372,
+          "line": 399,
           "name": "private_dir_all"
         }
       ],
@@ -39848,7 +39853,7 @@
       "title": "use mini_durable::space::{self, SpaceLevel};"
     },
     {
-      "bytes": 12050,
+      "bytes": 12077,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
@@ -39856,8 +39861,8 @@
         "clierror",
         "identity",
         "to_string",
-        "map_err",
         "path",
+        "map_err",
         "home",
         "human",
         "bundle",
@@ -39879,7 +39884,7 @@
       ],
       "lines": 279,
       "path": "crates/mini-cli/src/store.rs",
-      "sha256": "7f6cd913e08421778e76c7b4d01c1d88f527539ea98253736eebecf9651de23e",
+      "sha256": "3a579e7ed2f233805827835e70af16889a7ed0b8df305a463ece2e83e11c0688",
       "symbols": [
         {
           "kind": "fn",
@@ -43213,7 +43218,7 @@
       "title": "use std::net::TcpListener;"
     },
     {
-      "bytes": 24944,
+      "bytes": 29069,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
@@ -43242,9 +43247,9 @@
         "clone",
         "boundary"
       ],
-      "lines": 727,
+      "lines": 825,
       "path": "crates/mini-cli/tests/identity_lifecycle_cli.rs",
-      "sha256": "0c4d4be11e2c3ed93f360886a2991a3ac47c45a774b0a054353dc43a6996d808",
+      "sha256": "185425d25f6085fb3492a0625a3dc847d657ebac0163a7ce8a94736087fcb73d",
       "symbols": [
         {
           "kind": "fn",
@@ -43334,27 +43339,37 @@
         {
           "kind": "fn",
           "line": 466,
-          "name": "a_change_that_would_exceed_the_kel_loader_bounds_is_refused_and_the_identity_survives"
+          "name": "a_change_whose_exported_bundle_peers_cannot_import_is_refused_and_the_identity_survives"
+        },
+        {
+          "kind": "const",
+          "line": 471,
+          "name": "LIMIT"
         },
         {
           "kind": "fn",
-          "line": 502,
+          "line": 523,
           "name": "a_corrupt_generation_record_never_lets_init_or_load_or_init_replace_the_identity"
         },
         {
           "kind": "fn",
-          "line": 538,
+          "line": 559,
           "name": "last_word"
         },
         {
           "kind": "fn",
-          "line": 543,
+          "line": 564,
           "name": "a_recovered_identity_continues_the_author_sequence_after_a_retained_store_or_refuses"
         },
         {
           "kind": "fn",
-          "line": 657,
+          "line": 678,
           "name": "a_home_that_keeps_its_recovery_key_in_plaintext_says_so_and_sealing_removes_the_warning"
+        },
+        {
+          "kind": "fn",
+          "line": 750,
+          "name": "encrypting_after_an_interrupted_rotation_leaves_no_plaintext_seed_anywhere"
         }
       ],
       "title": "use std::fs;"
@@ -142296,7 +142311,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1944220,
+      "bytes": 1945265,
       "group": "docs",
       "headings": [
         {
@@ -142728,7 +142743,7 @@
       ],
       "lines": 27816,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "f314404d6bc25a78247d6b8786a9a265653b28b7662297d2779f8f90d6ffc53e",
+      "sha256": "061c381dcd794c10fde0b0228972963eaa9ae17f8251018515cdd44dd75c23ef",
       "symbols": [],
       "title": "Decision Log"
     },

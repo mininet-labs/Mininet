@@ -463,21 +463,42 @@ fn home_with_events(dir: &Path, events: usize) -> std::path::PathBuf {
 }
 
 #[test]
-fn a_change_that_would_exceed_the_kel_loader_bounds_is_refused_and_the_identity_survives() {
+fn a_change_whose_exported_bundle_peers_cannot_import_is_refused_and_the_identity_survives() {
     let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    // The importer (`trust-kel`, `recover --bundle`) accepts at most 128 KiB
+    // of hex; the lifecycle must never produce an identity whose own export
+    // exceeds that (a 238-event log exports 131,618 characters).
+    const LIMIT: usize = 128 * 1024;
     let tmp = tempfile::tempdir().unwrap();
+    let export_len = |events: usize, sub: &str| {
+        let dir = tmp.path().join(sub);
+        fs::create_dir_all(&dir).unwrap();
+        let home = home_with_events(&dir, events);
+        let hex = kel_hex(&home);
+        (home, hex.trim().len())
+    };
+    let (_h1, l200) = export_len(200, "a");
+    let (_h2, l201) = export_len(201, "b");
+    let per_event = l201 - l200;
+    // Largest event count whose export still fits.
+    let max = 200 + (LIMIT - l200) / per_event;
+    let (_h3, at_max) = export_len(max, "c");
+    assert!(at_max <= LIMIT, "fixture sanity: {at_max}");
+    let (_h4, over) = export_len(max + 1, "d");
+    assert!(over > LIMIT, "fixture sanity: {over}");
 
-    // One event below the loader's limit: the change fits and the result loads.
-    let ok_home = home_with_events(tmp.path(), 1023);
-    assert!(ok_home.join("human.kel").exists());
+    // Just under: a rotation adds one event and the result still exports
+    // within the importer's limit.
+    let (ok_home, _) = export_len(max - 1, "e");
     let before = dids(&ok_home);
     run(&ok_home, &["identity", "rotate"]).unwrap();
-    assert_eq!(dids(&ok_home), before, "1024 events still load");
+    assert_eq!(dids(&ok_home), before);
+    let exported = kel_hex(&ok_home);
+    assert!(exported.trim().len() <= LIMIT);
 
-    // At the limit, a further change would strand the identity: refused
-    // before anything is staged or collected.
-    let tmp2 = tempfile::tempdir().unwrap();
-    let full = home_with_events(tmp2.path(), 1024);
+    // At the limit, any further change would export a bundle peers refuse:
+    // refused before anything is staged or collected.
+    let (full, _) = export_len(max, "f");
     let before = dids(&full);
     let kel_before = fs::read(full.join("human.kel")).unwrap();
     for op in [
@@ -486,7 +507,7 @@ fn a_change_that_would_exceed_the_kel_loader_bounds_is_refused_and_the_identity_
     ] {
         let err = run(&full, op).unwrap_err();
         assert!(
-            err.contains("NOT applied") && err.contains("unchanged"),
+            err.contains("NOT applied") && err.contains("unchanged") && err.contains("bundle"),
             "{err}"
         );
         assert!(
@@ -723,4 +744,81 @@ fn a_home_that_keeps_its_recovery_key_in_plaintext_says_so_and_sealing_removes_t
         shown.contains("\"seed_storage\":\"encrypted\"") && !shown.contains("PLAINTEXT"),
         "{shown}"
     );
+}
+
+#[test]
+fn encrypting_after_an_interrupted_rotation_leaves_no_plaintext_seed_anywhere() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("h");
+    run(&home, &["identity", "init"]).unwrap();
+    let before = dids(&home);
+    let secret_files = |h: &Path| -> Vec<String> {
+        fs::read_dir(h)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .filter(|n| mini_cli::identity::is_identity_artifact(n) && n.contains("seed"))
+            .collect()
+    };
+    // Look-alike files that are the user's own must survive untouched.
+    fs::write(home.join("human.seed.escrow"), b"user escrow").unwrap();
+    fs::write(home.join("human.seed.bak"), b"user backup").unwrap();
+
+    // Die at the boundary just after the human seed is staged (boundary 2 of
+    // a rotation: collect cleanup is 0, staging the human seed is 1, the
+    // device seed is 2), leaving a plaintext staged generation.
+    mini_cli::identity::set_fault_after(Some(2));
+    let err = run(&home, &["identity", "rotate"]).unwrap_err();
+    mini_cli::identity::set_fault_after(None);
+    assert!(err.contains("injected fault"), "{err}");
+    assert!(
+        secret_files(&home).iter().any(|n| n == "human.seed.1"),
+        "fixture: a staged plaintext seed is left behind: {:?}",
+        secret_files(&home)
+    );
+
+    let staged_plain = fs::read(home.join("human.seed.1")).unwrap();
+    let live_plain = fs::read(home.join("human.seed")).unwrap();
+    assert_eq!(staged_plain.len(), 64);
+
+    let pass = tmp.path().join("pass");
+    fs::write(&pass, "a long enough passphrase\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&pass, fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    let pass_s = pass.to_str().unwrap();
+    run(&home, &["--passphrase-file", pass_s, "identity", "encrypt"]).unwrap();
+
+    // No staged leftover remains, and no file in the home still holds either
+    // plaintext seed (the staged next key or the live one).
+    assert!(!home.join("human.seed.1").exists());
+    for entry in fs::read_dir(&home).unwrap().flatten() {
+        if !entry.path().is_file() {
+            continue;
+        }
+        let raw = fs::read(entry.path()).unwrap();
+        for plain in [&staged_plain, &live_plain] {
+            assert!(
+                !raw.windows(32)
+                    .any(|w| w == &plain[..32] || w == &plain[32..]),
+                "{} still contains plaintext seed material",
+                entry.file_name().to_string_lossy()
+            );
+        }
+    }
+    assert!(secret_files(&home).iter().all(|n| n != "human.seed.1"));
+    assert_eq!(
+        fs::read(home.join("human.seed.escrow")).unwrap(),
+        b"user escrow"
+    );
+    assert_eq!(
+        fs::read(home.join("human.seed.bak")).unwrap(),
+        b"user backup"
+    );
+    // The live identity still loads with the passphrase.
+    let shown = run(&home, &["--passphrase-file", pass_s, "identity", "show"]).unwrap();
+    assert_eq!(line(&shown, "human:"), before.0);
 }

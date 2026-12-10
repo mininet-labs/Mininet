@@ -553,6 +553,26 @@ enum Convert {
     Decrypt,
 }
 
+/// Under `identity.lock`: delete every identity artifact (exact-name match,
+/// never a prefix) that is not part of the live generation, then prove none is
+/// left. Anything that cannot be removed is an error, not a silent success.
+fn purge_obsolete_artifacts(home: &Path) -> Result<(), CliError> {
+    let live = layout(home)?;
+    collect_garbage(home, &live)?;
+    let keep = [&live.human_seed, &live.device_seed, &live.human_kel];
+    let rd = fs::read_dir(home).map_err(|e| CliError::Io(e.to_string()))?;
+    for entry in rd {
+        let entry = entry.map_err(|e| CliError::Io(e.to_string()))?;
+        let name = entry.file_name().to_string_lossy().to_string();
+        if is_identity_artifact(&name) && !keep.contains(&&entry.path()) {
+            return Err(CliError::Identity(format!(
+                "`{name}` is a leftover of an interrupted identity change and could not be removed, so seed encryption was NOT applied: it may still hold plaintext seed material. Delete it yourself (it is not part of the live identity), then run `mini identity encrypt` again"
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn convert_seeds(home: &Path, direction: Convert) -> Result<usize, CliError> {
     if !human_seed_path(home)?.exists() {
         return Err(CliError::NotInitialized);
@@ -565,6 +585,15 @@ fn convert_seeds(home: &Path, direction: Convert) -> Result<usize, CliError> {
     let _lock = mini_durable::lock_exclusive(&home.join("identity.lock"))
         .map_err(|e| CliError::Io(e.to_string()))?;
     let pass = crate::seal::passphrase()?;
+    if direction == Convert::Encrypt {
+        // An interrupted rotation / device replacement / recovery can leave a
+        // staged, uncommitted generation (`human.seed.N`) holding plaintext
+        // seed material, including the next key `recover` accepts. Encrypting
+        // only the live files would report success while that copy stays
+        // readable, so remove every obsolete identity artifact first, and
+        // refuse if any cannot be proven gone.
+        purge_obsolete_artifacts(home)?;
+    }
     let mut changed = 0;
     // The device seed first; the human seed is the publication marker.
     for (path, role) in [
@@ -741,12 +770,20 @@ pub(crate) fn cmd_export_kel_result(home: &Path) -> Result<CommandResult, CliErr
     ))
 }
 
+/// The longest hex KEL bundle `store::inspect_bundle` (and so `trust-kel`,
+/// `recover --bundle`) accepts. The lifecycle commands refuse any change whose
+/// exported bundle would exceed it, so an identity never outgrows what peers
+/// can import.
+pub(crate) const MAX_BUNDLE_HEX_CHARS: usize = 128 * 1024;
+
 fn bundle_kels(identity: &Identity) -> Vec<u8> {
+    bundle_kel_pair(&identity.human.kel(), &identity.device.kel())
+}
+
+/// The exact export encoding of a human + device KEL pair.
+pub(crate) fn bundle_kel_pair(human: &Kel, device: &Kel) -> Vec<u8> {
     let mut out = Vec::new();
-    for bytes in [
-        identity.human.kel().to_bytes(),
-        identity.device.kel().to_bytes(),
-    ] {
+    for bytes in [human.to_bytes(), device.to_bytes()] {
         out.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
         out.extend_from_slice(&bytes);
     }
