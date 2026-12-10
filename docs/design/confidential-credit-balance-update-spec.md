@@ -48,7 +48,13 @@ Each IOU `k` under permit `P` carries public values and a proof:
 - `C_k = C_{k-1} + A_k`, the **balance commitment**, with `C_0 = Com(0, 0)`;
   H computes it itself from the previous accepted IOU's `C_{k-1}`, so the borrower
   cannot choose it independently;
-- `Rg_k`: a range proof that `a_k` lies in `[0, 2^64)`;
+- `Rg_k`: a range proof that `a_k` lies in `[1, 2^64)`, i.e. a proof of knowledge of an
+  opening of `A_k - 1*H1` (derived by the verifier) to a value in `[0, 2^64)`. Strictly
+  positive amounts mean a gapless chain of IOUs consumes `L`, so one permit cannot be
+  used to emit unlimited zero-value IOUs that cost H two proof verifications and storage
+  each. As a second bound, H enforces a **maximum accepted-IOU count per permit**
+  (a protocol constant fixed before Layer C implementation, with a reviewer question on
+  its value), so the count of IOUs is bounded even at the smallest amount unit;
 - `Cap_k`: a range proof that `L - S_k` lies in `[0, 2^64)`, i.e. a proof of knowledge of
   an opening of `L*H1 - C_k` to a value in range (the verifier derives that commitment
   itself from public `L` and `C_k`);
