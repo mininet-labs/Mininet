@@ -76,11 +76,9 @@ pub fn run(raw_args: &[String]) -> Result<String> {
         crate::transport::configure(Some(String::new()))?;
     }
     crate::transport::configure(anon_flag)?;
-<<<<<<< HEAD
     // `--passphrase-file PATH|-` (or MININET_PASSPHRASE_FILE): where the
     // passphrase for sealed identity seeds is read from. Reset every call.
     crate::seal::configure(extract_flag(&mut args, "--passphrase-file"));
-=======
     // `--handshake required|preferred|classical` (or MININET_HANDSHAKE): the
     // bearer handshake policy for this invocation (D-0775). The default is
     // `required`: the hybrid X25519 + ML-KEM-768 handshake, refusing a peer that
@@ -94,7 +92,6 @@ pub fn run(raw_args: &[String]) -> Result<String> {
         })?;
         mini_bearer::HandshakePolicy::set_process_default(policy);
     }
->>>>>>> origin/main
     let home = extract_flag(&mut args, "--home")
         .map(PathBuf::from)
         .unwrap_or_else(default_home);
