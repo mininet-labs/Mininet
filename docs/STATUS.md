@@ -3701,6 +3701,11 @@ every policy default, listed as D-0740 items 1-11. **Not built:** exposure on `m
 installer`, rebuttal or expiry, proof gossip carrier, persistence in `mini-witness-service`; a compromised witness or
 a leaked retired key can frame a controller; unaudited.
 
+## Moderation economics for first contact (D-0777)
+
+- `mini-inbox-policy::moderation`: reach dampening from block/report signals (per-cluster cap, decay, credibility, strictly positive floor, opt-in), capped hosting-cost surcharge, report-abuse dampening, first-contact rate and cost. Local policy over stranger traffic only; no account is excluded; reach cannot be bought.
+- Simulation (`tests/moderation_sim.rs`, a model, not field evidence): a persistent campaign becomes rate-limited and costly; a brigade of any size cannot push a legitimate account below `reach_lower_bound`; no newcomer class gets worse. **The isolated low-end newcomer is still below the 0.50 per-class floor** (0.10 persistent, 0.00 fresh-identity flood); mitigations proposed, not built.
+- **Anonymous passes (`mini-pass`, RFC 9497) are not built**: the Appendix A test vectors could not be obtained, so no cryptography ships; the `PassVerifier` seam is unchanged.
 ## Hybrid X25519 + ML-KEM-768 bearer handshake (D-0775)
 
 - `mini-crypto::kem`: typed ML-KEM-768 wrapper over `fips203` (FIPS 203), with NIST ACVP keyGen vectors reproduced.
