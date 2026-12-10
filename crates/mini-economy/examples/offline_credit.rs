@@ -5,7 +5,10 @@ use mini_economy::{
     credit::{CreditPolicy, HumanShareCredit},
     Amount,
 };
-use mini_settlement::{credit_journal::FileCreditJournal, credit_permit::*};
+use mini_settlement::{
+    credit_journal::{FileCreditJournal, JournalKey},
+    credit_permit::*,
+};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     const UNIT: u64 = 1_000_000;
@@ -37,7 +40,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let signed = sign_credit_permit(&issuer, terms.clone(), 100)?;
     let permit = verify_credit_permit(&signed, &issuer.verifying_key(), &network, 100)?;
     assert!(book.register_permit(subject, permit.clone(), 10)?);
-    let key = AeadKey::generate(AeadSuite::DEFAULT)?;
+    let key = JournalKey::from_aead_key(AeadKey::generate(AeadSuite::DEFAULT)?);
     let directory = std::env::temp_dir().join(format!(
         "mini-credit-demo-{}-{}",
         std::process::id(),
