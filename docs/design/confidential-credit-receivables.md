@@ -14,24 +14,28 @@ objects, and the module says so: "This experimental encoding is NOT confidential
 |---|---|
 | `SignedCreditPermit` | network id, policy revision, serial, **borrower key**, limit, issue and expiry height |
 | `SignedCreditIou` | the permit id, a sequence number, a **payee commitment**, the **amount** |
-| `FileCreditJournal` outbox | every IOU the device ever issued, in the clear, at rest |
+| `FileCreditJournal` outbox | nothing at rest (the file `credit.enc` is ChaCha20-Poly1305 under a caller-supplied key, D-0529); every IOU is readable by whoever holds the key, and in the clear once sent to a payee or host |
 
-The borrower key links every IOU of one permit together, the amount is public, and the
-journal is a plaintext history of the device's credit. Conflicting-use detection works
+The borrower key links every IOU of one permit together and the amount is public. (An
+earlier revision of this note called the journal file plaintext; it is not, and
+D-0782 corrects that.) Conflicting-use detection works
 precisely because a canonical host can read these fields (M3 in `docs/INVARIANTS.md`).
 Any confidentiality design must keep that detection.
 
 ## 2. Three layers, in the order they can be built
 
-**Layer A: at rest (small, buildable, not built here).** Seal the journal file with an
-AEAD key wrapped by the device's own secret, using the passphrase-or-key pattern of
-`mini-cli/src/seal.rs` (D-0778). It protects a copied or backed-up file. It changes no
-wire format, protects nothing in transit and nothing once a canonical host has read the
-IOU. It belongs in `mini-settlement`'s `FileCreditJournal`, which would then take a typed
-`JournalKey`; that is a value-side change and must not add a dependency from a
-governance crate. **Not built** because it needs a key-custody decision for the journal
-key (device key derivation versus a user passphrase) that interacts with the seed
-encryption just shipped, and an on-disk migration for existing journals.
+**Layer A: at rest (corrected, D-0782).** *Already built:* `FileCreditJournal` seals its
+file with ChaCha20-Poly1305 under a caller-supplied key, binds the permit id as
+associated data, takes an exclusive lock, replaces the file atomically and refuses a
+missing, truncated, wrong-key or wrong-permit file (tests in
+`crates/mini-settlement/tests/credit_permit.rs`). *What was missing was key custody,
+now added:* `credit_journal::derive_journal_key(device_secret, permit_id)` derives the
+journal key with HKDF-SHA256 from a 32-byte device secret, domain-separated and bound
+to one permit, so no new passphrase prompt is needed. *Still not built:* a caller that
+wires it (no shipped binary opens a credit journal today; only the example and tests
+do), and encryption of the permit and IOU wire objects themselves. It protects a
+copied or backed-up file only; the issuer, the payee and a canonical host still read
+the IOU.
 
 **Layer B: in transit (small, mostly composition, not built here).** Deliver permits and
 IOUs only inside the sealed-object relay path (section 4 of
@@ -66,9 +70,9 @@ direction. A `cargo tree` check on `mini-cli`, `mini-execution`, `mini-consensus
 
 ## 4. Decision requested
 
-1. Approve Layer A and Layer B as the next buildable step, with the journal key derived
-   from the device signing key by a domain-separated KDF (so no new passphrase prompt)
-   unless the Founder prefers a user passphrase.
+1. Layer A is done as stated above (key derived from a device secret, no passphrase
+   prompt, which the Founder can still override). Layer B (deliver permits and IOUs only
+   inside the sealed-object relay path) waits for that carrier to exist.
 2. Treat Layer C as a research item: write the balance-update statement as a spec,
    commission external review, then build. Until then offline credit remains a
    **transparent receivable**, and every surface that shows one says so.

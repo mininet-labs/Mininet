@@ -6,7 +6,7 @@
 //! Canonical reconciliation is still required. A missing/corrupt existing journal
 //! must not be replaced with a new one while the authorization remains usable.
 use crate::credit_permit::*;
-use mini_crypto::{AeadKey, AeadNonce};
+use mini_crypto::{AeadKey, AeadNonce, AeadSuite, KdfSuite};
 use std::{
     fs,
     io::Read,
@@ -14,8 +14,32 @@ use std::{
 };
 
 const DOMAIN: &[u8] = b"mininet/credit-journal/v1";
+const KEY_DOMAIN: &[u8] = b"mininet/credit-journal-key/v1";
 const MAX_COUPONS: usize = 4096;
 const MAX_BYTES: u64 = 1024 * 1024;
+
+/// Derive the journal's storage key from a device secret (D-0782).
+///
+/// `device_secret` is any 32-byte secret the device already holds and never
+/// shares (for example its wallet storage seed). The key is HKDF-SHA256 over
+/// that secret with a domain tag and the permit id as context, so a journal key
+/// is bound to one permit and cannot be reused as a key for anything else this
+/// device derives. It is only a custody convenience: no new passphrase prompt,
+/// and no new cryptography. It protects a copied or backed-up journal file; it
+/// does not hide an IOU from its issuer, its payee or a canonical host.
+pub fn derive_journal_key(
+    device_secret: &[u8; 32],
+    permit_id: &[u8; 32],
+) -> Result<AeadKey, CreditSignatureError> {
+    KdfSuite::HkdfSha256
+        .derive_aead_key(
+            Some(KEY_DOMAIN),
+            device_secret,
+            permit_id,
+            AeadSuite::DEFAULT,
+        )
+        .map_err(|_| CreditSignatureError::JournalFailure)
+}
 
 pub struct FileCreditJournal {
     directory: PathBuf,

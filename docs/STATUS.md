@@ -3730,3 +3730,7 @@ The Founder answered the open questions left by R3, R8, R9 and the pilot milesto
 - `mini-chain::checkpoint`: typed `Checkpoint`, `CheckpointSignature` (only `sign_checkpoint`), threshold verification against the pinned set (same threshold as a QC), and `evaluate_checkpoint` with a typed `Refusal` (wrong network, stale by time or height, future-dated, replay below an accepted checkpoint, node too far behind, conflict at the same height).
 - `mini-chain-node`: optional `checkpoints.txt` in the trust directory; `status` shows `checkpoint=none|accepted`. A refused or unverifiable checkpoint stops the node from starting. No checkpoint, no change in behaviour.
 - Bounds long-range attacks only as far as the window and the operator's pinned set hold; installs no state; **set transitions via QC-finalized blocks are not built**; unaudited.
+
+## Credit journal key custody and a design correction (D-0782)
+
+`FileCreditJournal` was already ChaCha20-Poly1305 sealed at rest under a caller-supplied key (D-0529); the D-0778 design note wrongly called it plaintext and is corrected. New: `credit_journal::derive_journal_key(device_secret, permit_id)` (HKDF-SHA256, domain-separated, bound to one permit) so a caller needs no passphrase prompt. **Not built:** no shipped binary opens a credit journal, so nothing calls it yet; permits and IOUs are still transparent on the wire and to their issuer, payee and canonical host; confidential amounts and payees (Layer C) need a written balance-update spec and external review first. Unaudited.
