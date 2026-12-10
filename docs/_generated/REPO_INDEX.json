@@ -3,7 +3,7 @@
     "crates": 108,
     "files": 1543,
     "headings": 4765,
-    "rust_symbols": 19926
+    "rust_symbols": 19928
   },
   "crates": {
     "askama_derive": {
@@ -108682,7 +108682,7 @@
       "title": "mini-settlement"
     },
     {
-      "bytes": 13392,
+      "bytes": 14934,
       "group": "crate:mini-settlement",
       "headings": [],
       "keywords": [
@@ -108711,9 +108711,9 @@
         "const",
         "device_secret"
       ],
-      "lines": 333,
+      "lines": 365,
       "path": "crates/mini-settlement/src/credit_journal.rs",
-      "sha256": "b3d25a29daf1fe07481e4f84ba6bec413f37608bc1e667dd7a4e937295d92cc4",
+      "sha256": "06dcb36e26ffac2ffd01df9f237304a96c3bc2d6dabcf9e5373269d79d9fa211",
       "symbols": [
         {
           "kind": "const",
@@ -108827,57 +108827,62 @@
         },
         {
           "kind": "fn",
-          "line": 200,
+          "line": 199,
+          "name": "rekey_with"
+        },
+        {
+          "kind": "fn",
+          "line": 232,
           "name": "outbox"
         },
         {
           "kind": "fn",
-          "line": 204,
+          "line": 236,
           "name": "path"
         },
         {
           "kind": "fn",
-          "line": 207,
+          "line": 239,
           "name": "lock"
         },
         {
           "kind": "fn",
-          "line": 211,
+          "line": 243,
           "name": "aad"
         },
         {
           "kind": "fn",
-          "line": 216,
+          "line": 248,
           "name": "read"
         },
         {
           "kind": "fn",
-          "line": 219,
+          "line": 251,
           "name": "read_with"
         },
         {
           "kind": "fn",
-          "line": 270,
+          "line": 302,
           "name": "seal"
         },
         {
           "kind": "fn",
-          "line": 289,
+          "line": 321,
           "name": "write"
         },
         {
           "kind": "impl",
-          "line": 295,
+          "line": 327,
           "name": "CreditUseJournal"
         },
         {
           "kind": "fn",
-          "line": 296,
+          "line": 328,
           "name": "load"
         },
         {
           "kind": "fn",
-          "line": 303,
+          "line": 335,
           "name": "compare_and_record"
         }
       ],
@@ -109599,7 +109604,7 @@
       "title": "pub const MININET_NETWORK_ID: [u8; 32] = *b\"mininet-public-settlement-v1\\0\\0\\0\\0\";"
     },
     {
-      "bytes": 16628,
+      "bytes": 18520,
       "group": "crate:mini-settlement",
       "headings": [],
       "keywords": [
@@ -109628,9 +109633,9 @@
         "sign_credit_iou",
         "encode"
       ],
-      "lines": 415,
+      "lines": 448,
       "path": "crates/mini-settlement/tests/credit_permit.rs",
-      "sha256": "4ab487777483066413282a536a85089e23ac13d11512e47cf912a1518cf4bf70",
+      "sha256": "77133d637353ed3689f8ec927e1c0e2fb180df955012d8fd2dc48b6dd9f94535",
       "symbols": [
         {
           "kind": "fn",
@@ -109720,6 +109725,11 @@
         {
           "kind": "fn",
           "line": 384,
+          "name": "an_ambiguous_replace_adopts_whichever_key_opens_the_live_file"
+        },
+        {
+          "kind": "fn",
+          "line": 417,
           "name": "a_restored_older_snapshot_decrypts_but_cannot_sign_until_reconciled"
         }
       ],
@@ -140628,7 +140638,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1913083,
+      "bytes": 1913649,
       "group": "docs",
       "headings": [
         {
@@ -141060,7 +141070,7 @@
       ],
       "lines": 27731,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "bfe87c866eed652258f87a6e9c18833b812d82956b65a17250a1ebf717491085",
+      "sha256": "363aa2445f7140ec8d2ac1f03eab22d38aa25735b4992a2256275e9678e029d8",
       "symbols": [],
       "title": "Decision Log"
     },

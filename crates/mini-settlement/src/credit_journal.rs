@@ -181,6 +181,26 @@ impl FileCreditJournal {
     /// which neither key opens the journal, and a failure never creates an
     /// empty journal.
     pub fn rekey(&mut self, new_key: JournalKey) -> Result<(), CreditSignatureError> {
+        self.rekey_with(new_key, mini_durable::atomic_replace)
+    }
+
+    /// [`Self::rekey`] with the final live-file replace injectable, so the
+    /// ambiguous "rename committed but a later step failed" outcome can be tested.
+    ///
+    /// `mini_durable::atomic_replace` documents that an error *after* the rename
+    /// may mean the replacement committed. So a failed replace is never trusted
+    /// to mean "unchanged": the live file is reloaded and whichever key opens it
+    /// becomes the active key. If the new key opens it, this journal switches to
+    /// the new key (and the call still returns an error unless durability is
+    /// then confirmed); if only the old key opens it, nothing changed. Either
+    /// way the object stays usable, and **a caller that gets an error must keep
+    /// both keys until a later `open` succeeds with one of them.**
+    #[doc(hidden)]
+    pub fn rekey_with(
+        &mut self,
+        new_key: JournalKey,
+        replace: impl Fn(&Path, &[u8]) -> std::io::Result<()>,
+    ) -> Result<(), CreditSignatureError> {
         let fail = || CreditSignatureError::JournalFailure;
         let _lock = self.lock()?;
         let (_, coupons) = self.read()?;
@@ -192,7 +212,19 @@ impl FileCreditJournal {
         if check != coupons {
             return Err(fail());
         }
-        mini_durable::atomic_replace(&self.path(), &bytes).map_err(|_| fail())?;
+        let live = self.path();
+        if replace(&live, &bytes).is_err() {
+            // Ambiguous: reload and adopt whichever key actually opens the file.
+            if let Ok((_, now)) = self.read_with(&live, &new_key.0) {
+                if now == coupons {
+                    self.key = new_key.0;
+                    // Committed, but its durability was not confirmed: say so.
+                    let _ = fs::remove_file(&staged);
+                    return Err(fail());
+                }
+            }
+            return Err(fail());
+        }
         let _ = fs::remove_file(&staged);
         self.key = new_key.0;
         Ok(())

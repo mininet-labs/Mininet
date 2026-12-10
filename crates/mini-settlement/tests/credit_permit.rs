@@ -381,6 +381,39 @@ mod journal_rotation {
     }
 
     #[test]
+    fn an_ambiguous_replace_adopts_whichever_key_opens_the_live_file() {
+        // Committed-then-failed: the rename landed, a later step errored.
+        let (d, permit, borrower, mut j, k1) = setup("ambig-commit", 2);
+        let k2 = derive_journal_key(&[2u8; 32], permit.id()).unwrap();
+        let committed_then_failed = |path: &std::path::Path, bytes: &[u8]| {
+            mini_durable::atomic_replace(path, bytes)?;
+            Err(std::io::Error::other("directory fsync failed after rename"))
+        };
+        assert!(j.rekey_with(k2.clone(), committed_then_failed).is_err());
+        // The journal object is not stranded on the retired key: it already
+        // switched, so it keeps working and can keep signing.
+        assert_eq!(j.outbox().unwrap().len(), 2);
+        sign_next_credit_iou(&borrower, &permit, 10, [9; 32], &mut j).unwrap();
+        drop(j);
+        assert!(FileCreditJournal::open(&d, permit.clone(), k2).is_ok());
+        assert!(FileCreditJournal::open(&d, permit, k1).is_err());
+        std::fs::remove_dir_all(d).unwrap();
+
+        // Failed-before-commit: nothing changed, the old key still opens it.
+        let (d, permit, _b, mut j, k1) = setup("ambig-nochange", 2);
+        let k2 = derive_journal_key(&[2u8; 32], permit.id()).unwrap();
+        let live_before = std::fs::read(d.join("credit.enc")).unwrap();
+        let never_wrote = |_: &std::path::Path, _: &[u8]| Err(std::io::Error::other("disk full"));
+        assert!(j.rekey_with(k2.clone(), never_wrote).is_err());
+        assert_eq!(std::fs::read(d.join("credit.enc")).unwrap(), live_before);
+        assert_eq!(j.outbox().unwrap().len(), 2, "still on the old key");
+        drop(j);
+        assert!(FileCreditJournal::open(&d, permit.clone(), k1).is_ok());
+        assert!(FileCreditJournal::open(&d, permit, k2).is_err());
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
     fn a_restored_older_snapshot_decrypts_but_cannot_sign_until_reconciled() {
         let (d, permit, borrower, mut j, k1) = setup("restore", 1);
         let snapshot = std::fs::read(d.join("credit.enc")).unwrap();
