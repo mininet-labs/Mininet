@@ -6,6 +6,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 report="${MININET_ACCEPTANCE_REPORT:-$(mktemp -t mini-acceptance.XXXXXX.json)}"
+# Cargo runs a test with the package directory as its working directory, so a
+# relative path would be written under crates/mini-cli but read from here.
+case "$report" in
+  /*) ;;
+  *) report="$(pwd)/$report" ;;
+esac
 export MININET_ACCEPTANCE_REPORT="$report"
 echo "== host =="
 echo "date_utc=$(date -u +%FT%TZ)"
