@@ -172,3 +172,35 @@ means "no shared bytes in these files for this run", nothing stronger.
   `docs/design/crypto-and-quantum-inventory.md` section 6.
 - There is no push-notification integration, so the push-provider row is a
   requirement, not an observation.
+
+
+## 8. The acceptance harness (D-0783)
+
+`crates/mini-cli/tests/pilot_acceptance.rs` runs the journey with **three
+separate `mini` homes** (Alice, Bob, a Newcomer) and a fourth **observer** that
+is given only what would sit on a relay (the shared store), never a seed. Each
+command is its own process, so a "restart" is a fresh process. It writes a JSON
+evidence report (`MININET_ACCEPTANCE_REPORT`, else a temp file) and prints it.
+
+Statuses: `works` (exercised and passed), `gap` (the CLI has no such command;
+the exact refusal is recorded), `available` (a gap's command now exists but the
+harness has no scenario for it: `needs_update` is set so this table cannot rot
+silently), `not_run_here` (needs hardware, a second binary or a network, and
+says which).
+
+`tools/pilot_acceptance.sh` runs it on a device and prepends host facts (kernel,
+CPUs, memory, commit, elapsed seconds). **Run it on the actual low-end device
+once the CLI slices land and attach the output.** It is the evidence harness,
+not the acceptance result: it shows nothing about phones, radios, anonymity or
+a real network.
+
+Exercised today: join without a sponsor, identity stable across processes, seed
+files sealed at rest (no passphrase and a wrong passphrase refused, the right one
+restores the same identity, no plaintext seed in any home), a published post
+(the observer can read the text and the author's identity, so it is not
+pseudonymous, and finds no seed), and a block that persists across processes and
+is consulted by `remote add --peer`. Recorded as gaps: contact grant, private
+message, device recovery, pseudonymous post. Recorded as not run here: newcomer
+first contact (the policy lives in `mini-inbox-policy`, measured by simulation),
+a disconnected recipient's pending state (needs the separate wallet binary and a
+network), and real hardware.

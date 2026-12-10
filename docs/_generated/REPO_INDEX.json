@@ -1,9 +1,9 @@
 {
   "counts": {
     "crates": 108,
-    "files": 1543,
-    "headings": 4764,
-    "rust_symbols": 19906
+    "files": 1545,
+    "headings": 4769,
+    "rust_symbols": 19920
   },
   "crates": {
     "askama_derive": {
@@ -2227,7 +2227,7 @@
       ],
       "lines": 543,
       "path": "README.md",
-      "sha256": "76c648f5e9f9194e6b57444c587bc9f2627c90dda3728f42776c421a205040e1",
+      "sha256": "dd0132d7625828c34c63a473e5692b34003429ff8448d04d213c3ade9107aa12",
       "symbols": [],
       "title": "Mininet"
     },
@@ -43053,6 +43053,113 @@
         }
       ],
       "title": "use std::process::Command;"
+    },
+    {
+      "bytes": 14512,
+      "group": "crate:mini-cli",
+      "headings": [],
+      "keywords": [
+        "out",
+        "store",
+        "path",
+        "str",
+        "home",
+        "string",
+        "command",
+        "args",
+        "some",
+        "intake",
+        "step",
+        "text",
+        "harness",
+        "real",
+        "std",
+        "unwrap",
+        "contains",
+        "report",
+        "output",
+        "name",
+        "cmd",
+        "arg",
+        "dir",
+        "vec"
+      ],
+      "lines": 423,
+      "path": "crates/mini-cli/tests/pilot_acceptance.rs",
+      "sha256": "25d763f765e4dc2afaaf525c0df4981e6225634f4556752e1b7d52f8e785141e",
+      "symbols": [
+        {
+          "kind": "const",
+          "line": 29,
+          "name": "MINI"
+        },
+        {
+          "kind": "struct",
+          "line": 31,
+          "name": "Step"
+        },
+        {
+          "kind": "fn",
+          "line": 37,
+          "name": "mini"
+        },
+        {
+          "kind": "fn",
+          "line": 46,
+          "name": "text"
+        },
+        {
+          "kind": "fn",
+          "line": 54,
+          "name": "ok"
+        },
+        {
+          "kind": "fn",
+          "line": 60,
+          "name": "did_of"
+        },
+        {
+          "kind": "fn",
+          "line": 67,
+          "name": "files"
+        },
+        {
+          "kind": "fn",
+          "line": 84,
+          "name": "contains"
+        },
+        {
+          "kind": "fn",
+          "line": 88,
+          "name": "hex"
+        },
+        {
+          "kind": "fn",
+          "line": 92,
+          "name": "json_str"
+        },
+        {
+          "kind": "fn",
+          "line": 107,
+          "name": "passfile"
+        },
+        {
+          "kind": "fn",
+          "line": 119,
+          "name": "publish_post"
+        },
+        {
+          "kind": "fn",
+          "line": 147,
+          "name": "probe"
+        },
+        {
+          "kind": "fn",
+          "line": 168,
+          "name": "three_homes_and_an_observer_produce_an_evidence_report"
+        }
+      ],
+      "title": "use std::fs;"
     },
     {
       "bytes": 11254,
@@ -140528,7 +140635,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1908623,
+      "bytes": 1910915,
       "group": "docs",
       "headings": [
         {
@@ -140955,12 +141062,12 @@
         "first",
         "signed",
         "design",
-        "phase",
-        "evidence"
+        "evidence",
+        "phase"
       ],
-      "lines": 27712,
+      "lines": 27731,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "d759f5cfa8a044539f047c46c62106f2b3d1e3109dbbca5d4ac407750166d717",
+      "sha256": "41bf6618776522fe2e55ed5a74e85c1f67c955e8677534028990f1a4bb2fdae2",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -152548,7 +152655,7 @@
       "title": "Networked BFT consensus \u2014 `mini-consensus` (D-0200 through D-0207)"
     },
     {
-      "bytes": 18588,
+      "bytes": 20424,
       "group": "docs",
       "headings": [
         {
@@ -152590,6 +152697,11 @@
           "level": 2,
           "line": 163,
           "text": "7. Corrections to the case study"
+        },
+        {
+          "level": 2,
+          "line": 177,
+          "text": "8. The acceptance harness (D-0783)"
         }
       ],
       "keywords": [
@@ -152602,6 +152714,7 @@
         "cli",
         "post",
         "pilot",
+        "acceptance",
         "founder",
         "section",
         "nothing",
@@ -152609,7 +152722,6 @@
         "three-phone",
         "observer",
         "matrix",
-        "acceptance",
         "supports",
         "convergence",
         "suite",
@@ -152618,9 +152730,9 @@
         "claim",
         "here"
       ],
-      "lines": 175,
+      "lines": 207,
       "path": "docs/design/pilot-three-phone-journey.md",
-      "sha256": "bd8092e557f63716f33965e677aad403746838357a0172f2dffb1b0bd7bf4309",
+      "sha256": "37d15f06e008b5934e6d360a983ca6c0850039b6173467542823f6aa71a235df",
       "symbols": [],
       "title": "The three-phone pilot: stage plan, journey, and observer matrix"
     },
@@ -175726,6 +175838,63 @@
       "sha256": "408e1aeabce56874612349da983ec7a60a9813de374e6aa4ea8d4db77f693b7f",
       "symbols": [],
       "title": "The no-GitHub outage demo (D-0081, self-hosted forge spine roadmap #102)."
+    },
+    {
+      "bytes": 961,
+      "group": "tools",
+      "headings": [
+        {
+          "level": 1,
+          "line": 2,
+          "text": "Run the three-home + observer acceptance harness on THIS machine and print an"
+        },
+        {
+          "level": 1,
+          "line": 3,
+          "text": "evidence report with host facts. Attach the output when reporting a device run."
+        },
+        {
+          "level": 1,
+          "line": 4,
+          "text": "Evidence only: it exercises the `mini` command line, not radios, phones, or a"
+        },
+        {
+          "level": 1,
+          "line": 5,
+          "text": "network. See docs/design/pilot-three-phone-journey.md."
+        }
+      ],
+      "keywords": [
+        "echo",
+        "report",
+        "run",
+        "evidence",
+        "print",
+        "host",
+        "date",
+        "dev",
+        "null",
+        "unknown",
+        "pilot_acceptance",
+        "three-home",
+        "observer",
+        "acceptance",
+        "harness",
+        "machine",
+        "facts",
+        "attach",
+        "output",
+        "reporting",
+        "device",
+        "exercises",
+        "command",
+        "line"
+      ],
+      "lines": 22,
+      "path": "tools/pilot_acceptance.sh",
+      "sha256": "ab55d8300715e58436fe2d55320ba115dcde2c13fcfa07b6d6bcc78d5a1a519a",
+      "symbols": [],
+      "title": "Run the three-home + observer acceptance harness on THIS machine and print an"
     },
     {
       "bytes": 19,
