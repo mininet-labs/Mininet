@@ -27690,3 +27690,22 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** Founder choice of the window and of who writes the trust directory (D-0765 questions 1 and 2); a checkpoint distribution channel and a human-confirmed anchor flow; set transitions (option 3) under the lawful amendment path; external review.
 
 **Supersedes / superseded by:** extends D-0765; supersedes nothing.
+
+
+### D-0782 — Credit journal key custody; correction to the D-0778 credit design (Layer A)  ·  *Accepted; unaudited; no caller wired*
+
+**Date:** 2026-12-10 · **Refs:** D-0529 (credit permits and journal), D-0770 item 3, D-0778 (design), P1, Directive 16
+
+**Decision:** (1) **Correction.** `docs/design/confidential-credit-receivables.md` (D-0778) said the `FileCreditJournal` outbox was a plaintext history at rest. It is not: since D-0529 the file `credit.enc` is ChaCha20-Poly1305 under a caller-supplied key, with the permit id as associated data, an exclusive lock, atomic replacement, and fail-closed recovery (missing, truncated, wrong-key or wrong-permit files refuse), all tested. The design note is corrected in place; the D-0778 entry is not edited, and this entry supersedes only that one claim. (2) **Key custody, the part that was missing.** `mini_settlement::credit_journal::derive_journal_key(device_secret, permit_id)` derives the journal key with HKDF-SHA256 from a 32-byte device secret, with a fixed domain tag as salt and the permit id as context, so the key is bound to one permit and cannot be reused for another purpose. No passphrase prompt (the Founder may still prefer one). No new cryptography. (3) **Owned choice.** Device-secret derivation over a user passphrase, because a credit journal is touched on every IOU and a prompt there would push users toward leaving it unlocked; the same trade-off is not made for identity seeds (D-0778), which are opened once per session.
+
+**Reason:** The audit-style reading of the design note was wrong in a way that could have led to rebuilding an existing feature and to understating the current protection. Correcting it keeps the remaining gap (Layers B and C) honest.
+
+**Constitutional impact:** P1 and Directive 16 (the change sits in `mini-settlement`, a value-side crate; no dependency edge to governance or review crates was added; `mini-settlement` gained no new dependency). Directive 14 (smaller construction preferred: an existing KDF and AEAD, nothing new). M1 to M3 are untouched.
+
+**Implementation status:** One function and one test (`a_derived_journal_key_is_bound_to_its_secret_and_its_permit`: same secret and permit re-derive and recover the journal; a different secret or a different permit id cannot open it). `cargo test -p mini-settlement` and clippy `-D warnings` pass. **No shipped binary opens a credit journal**: only `crates/mini-economy/examples/offline_credit.rs` and tests do, so nothing yet calls the new function.
+
+**Failure point:** The derived key is only as secret as the device secret it comes from; a copied device secret opens the journal. It does not hide an IOU from its issuer, payee or a canonical host, and it does nothing for the amount and borrower key being public on the wire. Restoring an older directory backup is still not prevented (existing module note).
+
+**Required follow-up:** Wire a caller when a credit command exists; deliver permits and IOUs only inside the sealed-object relay (Layer B) once that carrier ships; Layer C (confidential amounts and payees, with a balance-update proof) stays a written-spec-plus-external-review item before any code.
+
+**Supersedes:** none (corrects one claim in D-0778 by note; D-0778 stands for everything else).
