@@ -1,8 +1,8 @@
 {
   "counts": {
     "crates": 108,
-    "files": 1545,
-    "headings": 4769,
+    "files": 1546,
+    "headings": 4774,
     "rust_symbols": 19920
   },
   "crates": {
@@ -2227,7 +2227,7 @@
       ],
       "lines": 543,
       "path": "README.md",
-      "sha256": "dd0132d7625828c34c63a473e5692b34003429ff8448d04d213c3ade9107aa12",
+      "sha256": "3e8e44d42ba13ebfde1498986829ef5b04c0c56806b13354eefaf1e30a67ecaa",
       "symbols": [],
       "title": "Mininet"
     },
@@ -43055,38 +43055,38 @@
       "title": "use std::process::Command;"
     },
     {
-      "bytes": 14512,
+      "bytes": 14892,
       "group": "crate:mini-cli",
       "headings": [],
       "keywords": [
-        "out",
         "store",
         "path",
-        "str",
+        "out",
         "home",
+        "str",
         "string",
         "command",
         "args",
         "some",
         "intake",
-        "step",
-        "text",
         "harness",
         "real",
+        "report",
         "std",
         "unwrap",
-        "contains",
-        "report",
+        "step",
+        "text",
         "output",
         "name",
         "cmd",
         "arg",
         "dir",
-        "vec"
+        "vec",
+        "push"
       ],
-      "lines": 423,
+      "lines": 431,
       "path": "crates/mini-cli/tests/pilot_acceptance.rs",
-      "sha256": "25d763f765e4dc2afaaf525c0df4981e6225634f4556752e1b7d52f8e785141e",
+      "sha256": "70ff05ffba431087661aec815b244aa5fc801460aa9919de59dd802b2fbd2bcd",
       "symbols": [
         {
           "kind": "const",
@@ -43150,12 +43150,12 @@
         },
         {
           "kind": "fn",
-          "line": 147,
+          "line": 150,
           "name": "probe"
         },
         {
           "kind": "fn",
-          "line": 168,
+          "line": 172,
           "name": "three_homes_and_an_observer_produce_an_evidence_report"
         }
       ],
@@ -140635,7 +140635,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1910915,
+      "bytes": 1912495,
       "group": "docs",
       "headings": [
         {
@@ -141057,17 +141057,17 @@
         "local",
         "claim",
         "review",
-        "one",
         "policy",
+        "one",
+        "evidence",
         "first",
         "signed",
         "design",
-        "evidence",
         "phase"
       ],
-      "lines": 27731,
+      "lines": 27746,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "41bf6618776522fe2e55ed5a74e85c1f67c955e8677534028990f1a4bb2fdae2",
+      "sha256": "98508827dd3b6c334a951e81bdff9e17e99ca1547de01c57fbf3ca95a1e91420",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -142480,7 +142480,7 @@
       "title": "Mininet social network product contract"
     },
     {
-      "bytes": 259796,
+      "bytes": 260309,
       "group": "docs",
       "headings": [
         {
@@ -142757,6 +142757,11 @@
           "level": 2,
           "line": 3734,
           "text": "Credit journal key custody and a design correction (D-0782)"
+        },
+        {
+          "level": 2,
+          "line": 3738,
+          "text": "Three-home acceptance harness (D-0783)"
         }
       ],
       "keywords": [
@@ -142785,9 +142790,9 @@
         "writes",
         "temporaries"
       ],
-      "lines": 3737,
+      "lines": 3741,
       "path": "docs/STATUS.md",
-      "sha256": "9e25e5ef613109d5d035fcc860f4b1fe085144a2632fe7b104e2e0e343df53f0",
+      "sha256": "fb9f3c21a4d0901a9df6bf9be71815da8ee4f6eed78c972ae6efc4b827fcc1a6",
       "symbols": [],
       "title": "Implementation status"
     },
@@ -148295,6 +148300,53 @@
       "sha256": "222dca7796aee6ee44f0d69361a86456d38c792da1eef273f65eca24798271e4",
       "symbols": [],
       "title": "Catch-up freshness without a single-peer lockout, and anonymous evidence delivery (D-0773)"
+    },
+    {
+      "bytes": 4643,
+      "group": "docs",
+      "headings": [
+        {
+          "level": 1,
+          "line": 1,
+          "text": "What each kind of client accepts, refuses, or reports degraded (D-0773, D-0779)"
+        },
+        {
+          "level": 2,
+          "line": 26,
+          "text": "What this does not show"
+        }
+      ],
+      "keywords": [
+        "checkpoint",
+        "real",
+        "set",
+        "window",
+        "pinned",
+        "refused",
+        "one",
+        "head",
+        "node",
+        "accepted",
+        "height",
+        "returning",
+        "what",
+        "client",
+        "refuses",
+        "degraded",
+        "d-0779",
+        "nothing",
+        "clock",
+        "peer",
+        "fresh",
+        "state",
+        "same",
+        "d-0773"
+      ],
+      "lines": 37,
+      "path": "docs/design/checkpoint-client-evidence.md",
+      "sha256": "d76f237d081a3c77f3ad86174ae504ff9605a9bdfe760c3fa8cf06a2656a8bfa",
+      "symbols": [],
+      "title": "What each kind of client accepts, refuses, or reports degraded (D-0773, D-0779)"
     },
     {
       "bytes": 4473,
@@ -175840,7 +175892,7 @@
       "title": "The no-GitHub outage demo (D-0081, self-hosted forge spine roadmap #102)."
     },
     {
-      "bytes": 961,
+      "bytes": 1178,
       "group": "tools",
       "headings": [
         {
@@ -175862,6 +175914,16 @@
           "level": 1,
           "line": 5,
           "text": "network. See docs/design/pilot-three-phone-journey.md."
+        },
+        {
+          "level": 1,
+          "line": 9,
+          "text": "Cargo runs a test with the package directory as its working directory, so a"
+        },
+        {
+          "level": 1,
+          "line": 10,
+          "text": "relative path would be written under crates/mini-cli but read from here."
         }
       ],
       "keywords": [
@@ -175869,8 +175931,11 @@
         "report",
         "run",
         "evidence",
+        "directory",
         "print",
         "host",
+        "cargo",
+        "mini-cli",
         "date",
         "dev",
         "null",
@@ -175885,14 +175950,11 @@
         "attach",
         "output",
         "reporting",
-        "device",
-        "exercises",
-        "command",
-        "line"
+        "device"
       ],
-      "lines": 22,
+      "lines": 28,
       "path": "tools/pilot_acceptance.sh",
-      "sha256": "ab55d8300715e58436fe2d55320ba115dcde2c13fcfa07b6d6bcc78d5a1a519a",
+      "sha256": "8b10eb30f909949f0720d56dac9917f199c9e88e3bbb91c1da4265b5a6dfc8d9",
       "symbols": [],
       "title": "Run the three-home + observer acceptance harness on THIS machine and print an"
     },
