@@ -69,6 +69,34 @@ revealing `S_k`; `Rg_k` stops a negative `a_k` from *lowering* the balance (the 
 reason amounts need range proofs); binding of Pedersen commitments means the borrower
 cannot open the same `C_k` to a different sum. So `S_k <= L` for every accepted prefix.
 
+### 3.1 Predecessor delivery (so one lost IOU does not stall the rest)
+
+H's acceptance rule needs `C_{k-1}`. If it required the earlier **payee** to redeem
+first, a payee that lost its copy would block every later IOU under the permit. It
+does not, because what H needs is the **public part** of each earlier IOU, which
+holds no amount, no payee and no opening:
+
+- *Public part of IOU `j`:* `(permit id, j, C_{j-1}, A_j, C_j, Rg_j, Cap_j, T_j,
+  payee key, borrower signature)`. It is not secret from the borrower, the host or
+  any payee who has the chain.
+- **At issue time** the borrower puts into the sealed object for payee `k` the public
+  parts of **all earlier IOUs under the permit** (the chain up to `k-1`) alongside the
+  IOU itself and `(a_k, rho_k)`. Payee `k` **verifies the chain on receipt** (each
+  link's signature, proofs and `C_j = C_{j-1} + A_j`, gapless from `C_0`) and refuses
+  an IOU whose chain has a hole. A borrower cannot then hand a payee an IOU that H
+  could never accept for want of a predecessor.
+- **At redemption** payee `k` sends H its IOU plus that chain. H accepts any public
+  part it has not seen, so payee `k` can redeem without any earlier payee's help.
+- **Size:** the chain grows with `k`. To bound it, the borrower may attach only the
+  public parts since the last one H is known to hold, and H may publish a per-permit
+  "accepted up to `j`" receipt; until then the full chain is the safe default.
+- **What payees learn:** the number of IOUs before theirs and their balance
+  commitments and tags, not their amounts, payees or openings. This is a deliberate
+  addition to the section 6 leakage table.
+- **If the borrower withholds a predecessor:** payee `k` refuses at receipt (it cannot
+  verify the chain), so the hole is the borrower's own problem and costs only the
+  borrower the ability to pay.
+
 ## 4. What is genuinely new, and what is not
 
 *Not new:* Pedersen commitments, their homomorphism, Bulletproofs range proofs, stealth
@@ -92,8 +120,11 @@ analysed as a whole, which is why it needs external review before code.
    `L` only for the branch H accepts first, and a borrower who branches `m` ways can
    attach up to `m` times the cap in IOUs across payees before settlement. Today's
    transparent design has the same exposure; state it, don't hide it.
-2. **Out-of-order arrival.** IOU `k` may reach H before `k-1`. H cannot check `C_{k-1}`
-   and must hold `k` pending, bounded and expiring (a memory and DoS question, section 7).
+2. **Out-of-order arrival and missing predecessors.** IOU `k` may reach H before `k-1`,
+   and an earlier payee may never redeem at all. Section 3.1 delivers the public chain
+   with every IOU so no payee depends on another; H still holds a *reordered* IOU
+   pending, bounded and expiring, only for the short window before the chain arrives
+   (a memory and DoS question, section 7).
 3. **Replay across permits and networks.** Fixed by the domain, network id and permit id
    inside the signed transcript; to be confirmed by review.
 4. **Wraparound and range.** `L < 2^63` and 64-bit proofs: confirm `S_k + a_{k+1}` cannot
@@ -118,7 +149,7 @@ analysed as a whole, which is why it needs external review before code.
 | Later holder of an IOU copy | (with the sealed layer) nothing | amount, payee |
 | Canonical host H | permit id, borrower key `P`, number and order of IOUs, timing, that every prefix is `<= L`, balance commitments | amounts, payees, running total |
 | Issuer | its own permits and limits | anything about use beyond what H shares |
-| Payee | its own `(a_k, rho_k)` | other IOUs under the permit |
+| Payee | its own `(a_k, rho_k)`; **the count, order, balance commitments and tags of the earlier IOUs under the permit** (section 3.1) | any earlier or later amount, payee or opening |
 | Anyone, from the chain of commitments | the **count** of IOUs per permit and their ordering | the sum or any single amount |
 
 The count of IOUs and their timing are leaked to H by design; a sequence tag that
@@ -137,10 +168,11 @@ are placeholders until measured on the in-tree implementation.
    `C_{k-1}`, `T` and the domain into the signed transcript?
 2. Does composing the cap proof as a range proof over `L*H1 - C_k` leak anything beyond
    section 6, in particular across many IOUs under one permit?
-3. Are sections 5.1 and 5.5 stated honestly, and is there a cheap mitigation (for
+3. Is the predecessor delivery of section 3.1 sufficient (chain verified by each payee on receipt, redemption independent of earlier payees), and is its leakage to later payees acceptable?
+4. Are sections 5.1 and 5.5 stated honestly, and is there a cheap mitigation (for
    example a cap on branches via a required, host-issued sequence ticket)?
-4. Is the blinding-factor chain safe under crash, restart and rotation?
-5. Should C2 be specified at all, or is C1 plus the sealed carrier the right stopping
+5. Is the blinding-factor chain safe under crash, restart and rotation?
+6. Should C2 be specified at all, or is C1 plus the sealed carrier the right stopping
    point for a first release?
 
 ## 9. Where code would live, and what it must not do

@@ -2,7 +2,7 @@
   "counts": {
     "crates": 108,
     "files": 1544,
-    "headings": 4775,
+    "headings": 4776,
     "rust_symbols": 19906
   },
   "crates": {
@@ -140528,7 +140528,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1911188,
+      "bytes": 1911445,
       "group": "docs",
       "headings": [
         {
@@ -140960,7 +140960,7 @@
       ],
       "lines": 27731,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "ec86c8180f043a6dac693d81fb7a9458192aee7e3c1a1874cd929446b478cee1",
+      "sha256": "f081b366eba4be7aa7950118ff4aff92bdbc183300338b8cd8c13ededdba691f",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -148354,7 +148354,7 @@
       "title": "Cold and owner-only storage tiers: giving `Payload::Encrypted` a real construction"
     },
     {
-      "bytes": 9666,
+      "bytes": 12031,
       "group": "docs",
       "headings": [
         {
@@ -148378,70 +148378,75 @@
           "text": "3. The C1 statement"
         },
         {
-          "level": 2,
+          "level": 3,
           "line": 72,
+          "text": "3.1 Predecessor delivery (so one lost IOU does not stall the rest)"
+        },
+        {
+          "level": 2,
+          "line": 100,
           "text": "4. What is genuinely new, and what is not"
         },
         {
           "level": 2,
-          "line": 85,
+          "line": 113,
           "text": "5. Hard cases the statement must answer"
         },
         {
           "level": 2,
-          "line": 113,
+          "line": 144,
           "text": "6. Leakage model for C1"
         },
         {
           "level": 2,
-          "line": 127,
+          "line": 158,
           "text": "7. Cost and denial of service (to be measured, not asserted)"
         },
         {
           "level": 2,
-          "line": 134,
+          "line": 165,
           "text": "8. What would be asked of an external reviewer"
         },
         {
           "level": 2,
-          "line": 146,
+          "line": 178,
           "text": "9. Where code would live, and what it must not do"
         },
         {
           "level": 2,
-          "line": 154,
+          "line": 186,
           "text": "10. What this note does not claim"
         }
       ],
       "keywords": [
         "permit",
-        "what",
         "public",
-        "a_k",
-        "key",
-        "statement",
-        "proof",
-        "c_k",
-        "new",
-        "borrower",
         "iou",
         "payee",
+        "a_k",
+        "what",
+        "borrower",
+        "key",
+        "proof",
+        "statement",
         "commitment",
-        "range",
-        "same",
-        "s_k",
+        "c_k",
         "k-1",
+        "s_k",
         "hidden",
         "amounts",
-        "code",
         "today",
-        "review",
-        "balance",
-        "layer"
+        "would",
+        "ious",
+        "same",
+        "range",
+        "layer",
+        "code",
+        "two"
       ],
-      "lines": 159,
+      "lines": 191,
       "path": "docs/design/confidential-credit-balance-update-spec.md",
-      "sha256": "05496879737da57f8e10ed50480d5ae6aacfb7754d30cab0828270a3dc305d4e",
+      "sha256": "782877dc1cd07689214d281ef3cd95e47978f742aa486b7abd11533df74ec3c2",
       "symbols": [],
       "title": "Layer C proof statement: hidden credit amounts under a permit cap (specification, no code)"
     },
