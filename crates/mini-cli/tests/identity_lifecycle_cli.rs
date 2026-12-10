@@ -497,3 +497,230 @@ fn a_change_that_would_exceed_the_kel_loader_bounds_is_refused_and_the_identity_
         assert_eq!(dids(&full), before, "the identity still loads");
     }
 }
+
+#[test]
+fn a_corrupt_generation_record_never_lets_init_or_load_or_init_replace_the_identity() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("h");
+    run(&home, &["identity", "init"]).unwrap();
+    run(&home, &["identity", "rotate"]).unwrap(); // legacy files are now collected
+    let did = dids(&home).0;
+    let listing = |h: &Path| {
+        let mut v: Vec<String> = fs::read_dir(h)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        v.sort();
+        v
+    };
+    let good = fs::read(home.join("identity.gen")).unwrap();
+    for damaged in [&good[..good.len() / 2], b"" as &[u8], b"garbage\n"] {
+        fs::write(home.join("identity.gen"), damaged).unwrap();
+        let before = listing(&home);
+        assert!(
+            run(&home, &["identity", "init"]).is_err(),
+            "init must refuse"
+        );
+        assert!(
+            mini_cli::identity::load_or_init(&home).is_err(),
+            "load_or_init must refuse"
+        );
+        assert!(run(&home, &["identity", "show"]).is_err());
+        assert_eq!(listing(&home), before, "nothing may be written");
+    }
+    // Restoring the record brings the SAME identity back.
+    fs::write(home.join("identity.gen"), &good).unwrap();
+    assert_eq!(dids(&home).0, did);
+}
+
+fn last_word(s: &str) -> String {
+    s.split_whitespace().last().unwrap().to_string()
+}
+
+#[test]
+fn a_recovered_identity_continues_the_author_sequence_after_a_retained_store_or_refuses() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let tmp = tempfile::tempdir().unwrap();
+    let store = tmp.path().join("store");
+    let store = store.to_str().unwrap();
+    let a = tmp.path().join("a");
+    let src = tmp.path().join("lib.rs");
+    fs::write(&src, "pub fn f() {}").unwrap();
+    run(&a, &["identity", "init"]).unwrap();
+    run(&a, &["--store", store, "repo", "init", "demo"]).unwrap();
+    let mut commit = String::new();
+    let mut first = String::new();
+    for i in 0..8 {
+        let out = run(
+            &a,
+            &[
+                "--store",
+                store,
+                "repo",
+                "commit",
+                "demo",
+                "--branch",
+                "main",
+                "--message",
+                &format!("c{i}"),
+                src.to_str().unwrap(),
+            ],
+        )
+        .unwrap();
+        commit = last_word(&out);
+        if i == 0 {
+            first = commit.clone();
+        }
+    }
+    let project_id = fs::read_to_string(a.join("projects/demo")).unwrap();
+    let floor: u64 = fs::read_to_string(a.join("sequence"))
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    assert!(floor >= 7, "the retained store is at sequence {floor}");
+
+    let escrow = tmp.path().join("escrow");
+    run(
+        &a,
+        &["identity", "backup", "--out", escrow.to_str().unwrap()],
+    )
+    .unwrap();
+    let bundle = tmp.path().join("bundle");
+    fs::write(&bundle, run(&a, &["kel", "export"]).unwrap().trim()).unwrap();
+    let recover = |home: &Path| {
+        run(
+            home,
+            &[
+                "identity",
+                "recover",
+                "--bundle",
+                bundle.to_str().unwrap(),
+                "--escrow",
+                escrow.to_str().unwrap(),
+            ],
+        )
+        .unwrap();
+        run(
+            home,
+            &["--store", store, "repo", "track", "demo", project_id.trim()],
+        )
+        .unwrap();
+    };
+
+    // (1) With the pre-recovery key history the sequence continues above the
+    // retained store and the update is visible.
+    let b = tmp.path().join("b");
+    recover(&b);
+    assert!(b.join("identity-history").exists());
+    let out = run(
+        &b,
+        &[
+            "--store", store, "repo", "branch", "demo", "main", "--set", &first,
+        ],
+    )
+    .unwrap();
+    assert!(out.contains("set to"), "{out}");
+    let resolved = run(&b, &["--store", store, "repo", "branch", "demo", "main"]).unwrap();
+    assert!(resolved.contains(&first), "{resolved}");
+    let next: u64 = fs::read_to_string(b.join("sequence"))
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    assert!(
+        next > floor,
+        "continued at {next}, above the retained {floor}"
+    );
+
+    // (2) Without the history the home cannot verify its past: it must REFUSE
+    // (an actionable error), never report success for an ignored update.
+    let c = tmp.path().join("c");
+    recover(&c);
+    fs::remove_dir_all(c.join("identity-history")).unwrap();
+    let err = run(
+        &c,
+        &[
+            "--store", store, "repo", "branch", "demo", "main", "--set", &commit,
+        ],
+    )
+    .unwrap_err();
+    assert!(
+        err.contains("IGNORED") && err.contains("Nothing changed"),
+        "{err}"
+    );
+}
+
+#[test]
+fn a_home_that_keeps_its_recovery_key_in_plaintext_says_so_and_sealing_removes_the_warning() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("h");
+    let pass = tmp.path().join("pass");
+    fs::write(&pass, "a long enough passphrase\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&pass, fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    // The premise, reproduced: by default `human.seed` holds current || next in
+    // plaintext, and `identity backup` writes that same next seed, which is
+    // exactly what `identity recover` accepts.
+    let init = run(&home, &["identity", "init"]).unwrap();
+    assert!(init.contains("PLAINTEXT"), "{init}");
+    let seed = fs::read(home.join("human.seed")).unwrap();
+    assert_eq!(
+        seed.len(),
+        64,
+        "the default seed file is plaintext (current || next)"
+    );
+    let escrow = tmp.path().join("escrow");
+    run(
+        &home,
+        &["identity", "backup", "--out", escrow.to_str().unwrap()],
+    )
+    .unwrap();
+    let escrowed = fs::read_to_string(&escrow).unwrap();
+    let next_hex: String = seed[32..].iter().map(|b| format!("{b:02x}")).collect();
+    assert!(
+        escrowed.contains(&next_hex),
+        "the escrow IS the next seed stored on the device"
+    );
+
+    let shown = run(&home, &["--json", "identity", "show"]).unwrap();
+    assert!(
+        shown.contains("\"seed_storage\":\"plaintext\"") && shown.contains("PLAINTEXT"),
+        "{shown}"
+    );
+    let rotated = run(&home, &["identity", "rotate"]).unwrap();
+    assert!(rotated.contains("PLAINTEXT"), "{rotated}");
+
+    // Sealing removes the warning and the plaintext seed.
+    run(
+        &home,
+        &[
+            "--passphrase-file",
+            pass.to_str().unwrap(),
+            "identity",
+            "encrypt",
+        ],
+    )
+    .unwrap();
+    let shown = run(
+        &home,
+        &[
+            "--passphrase-file",
+            pass.to_str().unwrap(),
+            "--json",
+            "identity",
+            "show",
+        ],
+    )
+    .unwrap();
+    assert!(
+        shown.contains("\"seed_storage\":\"encrypted\"") && !shown.contains("PLAINTEXT"),
+        "{shown}"
+    );
+}

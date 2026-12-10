@@ -473,12 +473,19 @@ fn message_body(req: &PrivateMessageRequest) -> Vec<u8> {
     b
 }
 
-fn inner_transcript(kind: Kind, recipient: &PrekeyPublic, sender: &Did, body: &[u8]) -> Vec<u8> {
+fn inner_transcript(
+    kind: Kind,
+    recipient: &PrekeyPublic,
+    sender: &Did,
+    signing_sn: u64,
+    body: &[u8],
+) -> Vec<u8> {
     let mut t = Vec::new();
     t.extend_from_slice(INNER_DOMAIN);
     t.push(kind as u8);
     t.extend_from_slice(&recipient.fingerprint());
     put_str(&mut t, sender.as_str());
+    t.extend_from_slice(&signing_sn.to_be_bytes());
     t.extend_from_slice(&(body.len() as u32).to_be_bytes());
     t.extend_from_slice(body);
     t
@@ -527,10 +534,29 @@ fn seal_inner(
     recipient: &PrekeyPublic,
     body: &[u8],
 ) -> Result<Vec<u8>, CliError> {
+    let signing_sn = sender.kel().events().len().saturating_sub(1) as u64;
+    seal_inner_at(kind, sender, recipient, body, signing_sn)
+}
+
+/// [`seal_inner`] with an explicit bound key-state sequence (tests forge it).
+fn seal_inner_at(
+    kind: Kind,
+    sender: &Controller,
+    recipient: &PrekeyPublic,
+    body: &[u8],
+    signing_sn: u64,
+) -> Result<Vec<u8>, CliError> {
     let sender_did = sender.did();
-    let sigs = sender.sign_message(&inner_transcript(kind, recipient, &sender_did, body));
+    let sigs = sender.sign_message(&inner_transcript(
+        kind,
+        recipient,
+        &sender_did,
+        signing_sn,
+        body,
+    ));
     let mut inner = Vec::new();
     put_str(&mut inner, sender_did.as_str());
+    inner.extend_from_slice(&signing_sn.to_be_bytes());
     inner.extend_from_slice(&(body.len() as u32).to_be_bytes());
     inner.extend_from_slice(body);
     put_sigs(&mut inner, &sigs);
@@ -574,11 +600,32 @@ fn seal_inner(
 
 /// Open a sealed object, verify the sender's signature against `oracle` and
 /// return `(sender, body)`.
+/// What the recipient has decided about a sender's key states: the one place
+/// revocation enters sealed-object verification.
+pub trait KeyStatePolicy {
+    /// Whether messages bound to the sender's key state `sn` must be refused
+    /// (the recipient knows that state was compromised).
+    fn is_revoked(&self, sender: &Did, sn: u64) -> bool;
+}
+
+/// No key state is revoked.
+#[cfg(test)]
+#[derive(Debug, Clone, Copy)]
+pub struct NoRevocations;
+
+#[cfg(test)]
+impl KeyStatePolicy for NoRevocations {
+    fn is_revoked(&self, _sender: &Did, _sn: u64) -> bool {
+        false
+    }
+}
+
 fn open_inner(
     expected: Kind,
     inbox: &PrekeySecret,
     bytes: &[u8],
     oracle: &dyn IdentityOracle,
+    policy: &dyn KeyStatePolicy,
 ) -> Result<(Did, Vec<u8>), CliError> {
     if bytes.len() > MAX_SEALED_BYTES {
         return Err(err("sealed object too large"));
@@ -625,6 +672,7 @@ fn open_inner(
     );
     let mut ir = Reader::new(&inner);
     let sender = ir.did()?;
+    let signing_sn = ir.u64()?;
     let body_len = ir.u32()? as usize;
     let body = ir.take(body_len)?.to_vec();
     let sigs = ir.sigs()?;
@@ -634,8 +682,24 @@ fn open_inner(
     let kel = oracle.kel(&sender).ok_or_else(|| {
         err("the sender is not a trusted identity (`mini kel trust` their KEL first)")
     })?;
-    kel.verify_message(
-        &inner_transcript(kind, &inbox.public, &sender, &body),
+    // Verification policy. The sender binds the KEL sequence of the key state
+    // it signed under; we verify against exactly that state in the KEL we
+    // already trust (`verify_message_at`), so a message queued before the
+    // sender rotated still verifies once we have refreshed their KEL, and an
+    // unknown sequence (beyond our trusted KEL: refresh it) or one whose keys
+    // did not sign is refused. A state the recipient has marked compromised is
+    // refused whatever its signature says.
+    if policy.is_revoked(&sender, signing_sn) {
+        return Err(err(
+            "the sender's key state this message was signed under is marked compromised here",
+        ));
+    }
+    kel.key_state_at(signing_sn).map_err(|_| {
+        err("the message names a sender key state that is not in the trusted KEL (refresh it with `mini kel trust`)")
+    })?;
+    kel.verify_message_at(
+        signing_sn,
+        &inner_transcript(kind, &inbox.public, &sender, signing_sn, &body),
         &sigs,
     )
     .map_err(|_| err("the sender's signature does not verify"))?;
@@ -670,13 +734,25 @@ pub fn seal_contact_grant(
 }
 
 /// Open a contact grant addressed to this inbox.
+#[cfg(test)]
 pub fn open_contact_grant(
     inbox: &PrekeySecret,
     bytes: &[u8],
     oracle: &dyn IdentityOracle,
     now_ms: u64,
 ) -> Result<OpenedContactGrant, CliError> {
-    let (issuer, body) = open_inner(Kind::ContactGrant, inbox, bytes, oracle)?;
+    open_contact_grant_with(inbox, bytes, oracle, now_ms, &NoRevocations)
+}
+
+/// [`open_contact_grant`] under an explicit [`KeyStatePolicy`].
+pub fn open_contact_grant_with(
+    inbox: &PrekeySecret,
+    bytes: &[u8],
+    oracle: &dyn IdentityOracle,
+    now_ms: u64,
+    policy: &dyn KeyStatePolicy,
+) -> Result<OpenedContactGrant, CliError> {
+    let (issuer, body) = open_inner(Kind::ContactGrant, inbox, bytes, oracle, policy)?;
     let mut r = Reader::new(&body);
     let mut grant_id = [0u8; 16];
     grant_id.copy_from_slice(r.take(16)?);
@@ -721,12 +797,23 @@ pub fn seal_private_message(
 }
 
 /// Open a private message addressed to this inbox.
+#[cfg(test)]
 pub fn open_private_message(
     inbox: &PrekeySecret,
     bytes: &[u8],
     oracle: &dyn IdentityOracle,
 ) -> Result<OpenedPrivateMessage, CliError> {
-    let (sender, body) = open_inner(Kind::PrivateMessage, inbox, bytes, oracle)?;
+    open_private_message_with(inbox, bytes, oracle, &NoRevocations)
+}
+
+/// [`open_private_message`] under an explicit [`KeyStatePolicy`].
+pub fn open_private_message_with(
+    inbox: &PrekeySecret,
+    bytes: &[u8],
+    oracle: &dyn IdentityOracle,
+    policy: &dyn KeyStatePolicy,
+) -> Result<OpenedPrivateMessage, CliError> {
+    let (sender, body) = open_inner(Kind::PrivateMessage, inbox, bytes, oracle, policy)?;
     let mut r = Reader::new(&body);
     let mut grant_id = [0u8; 16];
     grant_id.copy_from_slice(r.take(16)?);
@@ -971,5 +1058,84 @@ mod tests {
         let sn_at = CARD_MAGIC.len() + 4 + alice.human.did().as_str().len() + 7;
         forged[sn_at] ^= 1;
         assert!(verify_card(&forged, &after, CardPolicy::StoredHistorical, 0).is_err());
+    }
+
+    struct Revoked(u64);
+    impl KeyStatePolicy for Revoked {
+        fn is_revoked(&self, _sender: &Did, sn: u64) -> bool {
+            sn >= self.0
+        }
+    }
+
+    #[test]
+    fn a_queued_message_survives_the_senders_rotation_and_a_forged_key_state_does_not() {
+        let alice = person(10);
+        let bob = person(40);
+        let before = dir(&[&alice, &bob]);
+        let alice_card = card(&alice, &before);
+        // Bob seals while his KEL is at its original state.
+        let queued = seal_private_message(&msg("queued"), &bob.human, &alice_card, 0).unwrap();
+        // Bob rotates; Alice refreshes her trusted copy of his KEL.
+        let mut rotated = person(40);
+        rotated
+            .human
+            .rotate_with_next(vec![mini_crypto::SigningKey::from_seed(&[222; 32])])
+            .unwrap();
+        let after = dir(&[&alice, &rotated]);
+        let got = open_private_message(&alice.prekeys[0], &queued, &after).unwrap();
+        assert_eq!(got.text, "queued");
+        // A message sealed AFTER the rotation also verifies.
+        let fresh = seal_private_message(&msg("fresh"), &rotated.human, &alice_card, 1).unwrap();
+        assert_eq!(
+            open_private_message(&alice.prekeys[1], &fresh, &after)
+                .unwrap()
+                .text,
+            "fresh"
+        );
+        // Alice who has NOT refreshed Bob's KEL cannot verify the post-rotation
+        // message: the state it names is unknown to her.
+        let e = open_private_message(&alice.prekeys[1], &fresh, &before).unwrap_err();
+        assert!(
+            e.to_string().contains("not in the trusted KEL")
+                || e.to_string().contains("does not verify"),
+            "{e}"
+        );
+        // Forged bound sequences: unknown (beyond the KEL) and a real earlier
+        // state whose keys did not sign.
+        let body = message_body(&msg("forged"));
+        let beyond = seal_inner_at(
+            Kind::PrivateMessage,
+            &rotated.human,
+            &alice_card.prekeys[2],
+            &body,
+            9999,
+        )
+        .unwrap();
+        assert!(open_private_message(&alice.prekeys[2], &beyond, &after).is_err());
+        let wrong_state = seal_inner_at(
+            Kind::PrivateMessage,
+            &rotated.human,
+            &alice_card.prekeys[2],
+            &body,
+            0,
+        )
+        .unwrap();
+        assert!(open_private_message(&alice.prekeys[2], &wrong_state, &after).is_err());
+    }
+
+    #[test]
+    fn a_key_state_the_recipient_marked_compromised_is_refused_even_with_a_valid_signature() {
+        let alice = person(10);
+        let bob = person(40);
+        let oracle = dir(&[&alice, &bob]);
+        let alice_card = card(&alice, &oracle);
+        let sealed = seal_private_message(&msg("m"), &bob.human, &alice_card, 0).unwrap();
+        // Bob's only key state so far is sn 1 (inception, delegation).
+        let e = open_private_message_with(&alice.prekeys[0], &sealed, &oracle, &Revoked(0))
+            .unwrap_err();
+        assert!(e.to_string().contains("marked compromised"), "{e}");
+        assert!(
+            open_private_message_with(&alice.prekeys[0], &sealed, &oracle, &Revoked(99)).is_ok()
+        );
     }
 }

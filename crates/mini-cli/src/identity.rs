@@ -111,16 +111,16 @@ pub(crate) fn layout(home: &Path) -> Result<Layout, CliError> {
     }
 }
 
-pub(crate) fn human_seed_path(home: &Path) -> PathBuf {
-    layout(home)
-        .unwrap_or_else(|_| layout_for(home, 0))
-        .human_seed
+// A corrupt generation record is an ERROR, never a reason to fall back to the
+// legacy file names: only an ABSENT `identity.gen` selects the legacy layout.
+// Falling back would make a damaged identity look like an empty home and let
+// `init` or `load_or_init` silently create a different one.
+pub(crate) fn human_seed_path(home: &Path) -> Result<PathBuf, CliError> {
+    Ok(layout(home)?.human_seed)
 }
 
-pub(crate) fn device_seed_path(home: &Path) -> PathBuf {
-    layout(home)
-        .unwrap_or_else(|_| layout_for(home, 0))
-        .device_seed
+pub(crate) fn device_seed_path(home: &Path) -> Result<PathBuf, CliError> {
+    Ok(layout(home)?.device_seed)
 }
 
 // ---- fault injection (tests) -----------------------------------------------------
@@ -350,9 +350,9 @@ pub fn init(home: &Path) -> Result<Identity, CliError> {
         .map_err(|e| CliError::Io(e.to_string()))?;
     let _identity_lock = mini_durable::lock_exclusive(&home.join("identity.lock"))
         .map_err(|e| CliError::Io(e.to_string()))?;
-    if human_seed_path(home).symlink_metadata().is_ok()
-        || device_seed_path(home).symlink_metadata().is_ok()
-        || human_kel_path(home).symlink_metadata().is_ok()
+    if human_seed_path(home)?.symlink_metadata().is_ok()
+        || device_seed_path(home)?.symlink_metadata().is_ok()
+        || human_kel_path(home)?.symlink_metadata().is_ok()
     {
         return Err(CliError::AlreadyInitialized);
     }
@@ -372,16 +372,14 @@ pub fn init(home: &Path) -> Result<Identity, CliError> {
 
     // The human seed is the final publication marker. Interrupted initialization
     // fails closed on a retained device seed; it never invents a replacement.
-    write_seed_file(&device_seed_path(home), &d_current, &d_next)?;
+    write_seed_file(&device_seed_path(home)?, &d_current, &d_next)?;
     write_human_kel(home, &human.kel())?;
-    write_seed_file(&human_seed_path(home), &h_current, &h_next)?;
+    write_seed_file(&human_seed_path(home)?, &h_current, &h_next)?;
     Ok(Identity { human, device })
 }
 
-pub(crate) fn human_kel_path(home: &Path) -> PathBuf {
-    layout(home)
-        .unwrap_or_else(|_| layout_for(home, 0))
-        .human_kel
+pub(crate) fn human_kel_path(home: &Path) -> Result<PathBuf, CliError> {
+    Ok(layout(home)?.human_kel)
 }
 
 pub(crate) const MAX_KEL_FILE_BYTES: u64 = 4 * 1024 * 1024;
@@ -404,7 +402,7 @@ pub(crate) fn read_human_kel_at(path: &Path) -> Result<Option<Kel>, CliError> {
 }
 
 pub(crate) fn write_human_kel(home: &Path, kel: &Kel) -> Result<(), CliError> {
-    replace_seed_file(&human_kel_path(home), &kel.to_bytes())
+    replace_seed_file(&human_kel_path(home)?, &kel.to_bytes())
 }
 
 /// Rebuild the human controller from its persisted KEL and seed pair. The two
@@ -501,14 +499,14 @@ pub(crate) fn human_root_seed(home: &Path) -> Result<Zeroizing<[u8; 32]>, CliErr
     }
     let _identity_lock = mini_durable::lock_exclusive(&home.join("identity.lock"))
         .map_err(|e| CliError::Io(e.to_string()))?;
-    let (current, _next) = read_seed_file(&human_seed_path(home), "human")?;
+    let (current, _next) = read_seed_file(&human_seed_path(home)?, "human")?;
     Ok(current)
 }
 
 /// Load the identity at `home` if one exists, otherwise create one —
 /// the convenience path most commands want.
 pub fn load_or_init(home: &Path) -> Result<Identity, CliError> {
-    if human_seed_path(home).exists() {
+    if human_seed_path(home)?.exists() {
         load(home)
     } else {
         init(home)
@@ -556,7 +554,7 @@ enum Convert {
 }
 
 fn convert_seeds(home: &Path, direction: Convert) -> Result<usize, CliError> {
-    if !human_seed_path(home).exists() {
+    if !human_seed_path(home)?.exists() {
         return Err(CliError::NotInitialized);
     }
     if home.is_symlink() {
@@ -570,8 +568,8 @@ fn convert_seeds(home: &Path, direction: Convert) -> Result<usize, CliError> {
     let mut changed = 0;
     // The device seed first; the human seed is the publication marker.
     for (path, role) in [
-        (device_seed_path(home), "device"),
-        (human_seed_path(home), "human"),
+        (device_seed_path(home)?, "device"),
+        (human_seed_path(home)?, "human"),
     ] {
         let raw = read_seed_bytes(&path)?;
         let sealed = crate::seal::is_sealed(&raw);
@@ -645,7 +643,7 @@ pub(crate) fn cmd_init_result(home: &Path) -> Result<CommandResult, CliError> {
         identity.human_did().as_str(),
         identity.device_did().as_str()
     );
-    Ok(identity_result(&identity, human, "created"))
+    Ok(identity_result(home, &identity, human, "created"))
 }
 
 /// `mini identity show` loads an existing profile and never initializes one.
@@ -660,12 +658,42 @@ pub(crate) fn cmd_show_result(home: &Path) -> Result<CommandResult, CliError> {
         identity.human_did().as_str(),
         identity.device_did().as_str()
     );
-    Ok(identity_result(&identity, human, "initialized"))
+    Ok(identity_result(home, &identity, human, "initialized"))
 }
-fn identity_result(identity: &Identity, human: String, state: &str) -> CommandResult {
+/// How this home stores its identity seeds, which include the pre-committed
+/// NEXT key: the credential `identity recover` accepts. `"encrypted"` when the
+/// human seed file is passphrase-sealed (D-0778), `"plaintext"` when it is the
+/// default owner-only plaintext file.
+pub(crate) fn seed_storage(home: &Path) -> &'static str {
+    match human_seed_path(home).and_then(|p| read_seed_bytes(&p)) {
+        Ok(bytes) if crate::seal::is_sealed(&bytes) => "encrypted",
+        Ok(_) => "plaintext",
+        Err(_) => "unknown",
+    }
+}
+
+const PLAINTEXT_WARNING: &str = "warning: this home keeps its identity seeds, including the recovery (next) key, in PLAINTEXT on this device: whoever copies them also holds your recovery authority, and can recover the same public KEL into a competing branch even after you have recovered and revoked this device. Run `mini identity encrypt --passphrase-file PATH`, and keep the `mini identity backup` escrow off this device.";
+
+/// `(seed_storage, warning)` for the output of identity commands.
+pub(crate) fn storage_notice(home: &Path) -> (&'static str, Option<&'static str>) {
+    let storage = seed_storage(home);
+    (
+        storage,
+        (storage == "plaintext").then_some(PLAINTEXT_WARNING),
+    )
+}
+
+fn identity_result(home: &Path, identity: &Identity, human: String, state: &str) -> CommandResult {
+    let (storage, warning) = storage_notice(home);
+    let human = match warning {
+        Some(w) => format!("{human}\n{w}"),
+        None => human,
+    };
     CommandResult::new(human).field(
         "result",
         JsonValue::Object(vec![
+            ("seed_storage".into(), JsonValue::str(storage)),
+            ("warning".into(), JsonValue::opt_str(warning)),
             (
                 "human_did".into(),
                 JsonValue::str(identity.human_did().as_str()),
@@ -840,7 +868,7 @@ mod tests {
     fn partial_initialization_never_overwrites_an_existing_device() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(
-            device_seed_path(dir.path()),
+            device_seed_path(dir.path()).unwrap(),
             b"retained partial initialization",
         )
         .unwrap();
@@ -849,10 +877,10 @@ mod tests {
             Err(CliError::AlreadyInitialized)
         ));
         assert_eq!(
-            fs::read(device_seed_path(dir.path())).unwrap(),
+            fs::read(device_seed_path(dir.path()).unwrap()).unwrap(),
             b"retained partial initialization"
         );
-        assert!(!human_seed_path(dir.path()).exists());
+        assert!(!human_seed_path(dir.path()).unwrap().exists());
     }
 
     #[cfg(unix)]
@@ -861,7 +889,7 @@ mod tests {
         use std::os::unix::fs::{symlink, PermissionsExt};
         let dir = tempfile::tempdir().unwrap();
         init(dir.path()).unwrap();
-        let path = human_seed_path(dir.path());
+        let path = human_seed_path(dir.path()).unwrap();
         assert_eq!(
             fs::metadata(&path).unwrap().permissions().mode() & 0o777,
             0o600

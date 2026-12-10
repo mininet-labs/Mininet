@@ -511,6 +511,44 @@ fn outbox_count(home: &Path, grant: &[u8; 16]) -> usize {
 
 // ---- ledgers ------------------------------------------------------------------
 
+/// Key states of a sender this home has marked compromised (`contact
+/// distrust`): messages bound to any sequence at or after `from` are refused.
+struct Distrusted {
+    from: std::collections::BTreeMap<String, u64>,
+}
+
+impl sealed::KeyStatePolicy for Distrusted {
+    fn is_revoked(&self, sender: &did_mini::Did, sn: u64) -> bool {
+        self.from
+            .get(sender.scid())
+            .map(|f| sn >= *f)
+            .unwrap_or(false)
+    }
+}
+
+fn distrust_dir(home: &Path) -> PathBuf {
+    home.join("contacts").join("distrust")
+}
+
+fn load_distrusted(home: &Path) -> Result<Distrusted> {
+    let mut from = std::collections::BTreeMap::new();
+    match fs::read_dir(distrust_dir(home)) {
+        Ok(rd) => {
+            for e in rd {
+                let e = e.map_err(|e| CliError::Io(e.to_string()))?;
+                let rec = load_record(&e.path())?;
+                from.insert(
+                    e.file_name().to_string_lossy().to_string(),
+                    rec.num("from_sn")?,
+                );
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(CliError::Io(e.to_string())),
+    }
+    Ok(Distrusted { from })
+}
+
 fn issued_path(home: &Path, id: &[u8; 16]) -> PathBuf {
     home.join("contacts").join("issued").join(hex(id))
 }
@@ -647,7 +685,9 @@ fn fresh_card(
 
 pub(crate) fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Result<String> {
     let verb = if args.is_empty() {
-        return Err(usage("contact card|grant|accept|list|revoke|retire"));
+        return Err(usage(
+            "contact card|grant|accept|list|revoke|retire|distrust",
+        ));
     } else {
         args.remove(0)
     };
@@ -783,8 +823,14 @@ pub(crate) fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -
             let bytes = read_bounded(Path::new(&file), MAX_SEALED_BYTES as u64)?;
             let prekey_id = sealed::sealed_prekey_id(&bytes)?;
             let prekey = load_prekey(home, &prekey_id)?;
-            let g =
-                sealed::open_contact_grant(&prekey, &bytes, &oracle, crate::sequence::now_ms())?;
+            let distrusted = load_distrusted(home)?;
+            let g = sealed::open_contact_grant_with(
+                &prekey,
+                &bytes,
+                &oracle,
+                crate::sequence::now_ms(),
+                &distrusted,
+            )?;
             crate::safety::refuse_if_blocked(home, &g.issuer)?;
             if g.expires_at_ms < crate::sequence::now_ms() {
                 return Err(CliError::Identity("this grant has already expired".into()));
@@ -877,6 +923,54 @@ pub(crate) fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -
                 ),
                 vec![field("revoked", JsonValue::Bool(true))],
             )
+        }
+        "distrust" => {
+            // `contact distrust DID --from SN` marks the sender's key states
+            // from KEL sequence SN on as compromised here; `--clear` undoes it.
+            let who = did_mini::Did::parse(
+                &args
+                    .first()
+                    .cloned()
+                    .ok_or_else(|| usage("contact distrust DID --from SN | --clear"))?,
+            )
+            .map_err(|e| CliError::Identity(e.to_string()))?;
+            args.remove(0);
+            let clear = if let Some(i) = args.iter().position(|a| a == "--clear") {
+                args.remove(i);
+                true
+            } else {
+                false
+            };
+            let from: Option<u64> = take_flag(&mut args, "--from")?
+                .map(|v| v.parse().map_err(|_| usage("--from is a number")))
+                .transpose()?;
+            none_left(&args)?;
+            private_dir(home)?;
+            let _lock = mini_durable::lock_exclusive(&home.join("contacts.lock"))
+                .map_err(|e| CliError::Io(e.to_string()))?;
+            let path = distrust_dir(home).join(who.scid());
+            if clear {
+                let _ = fs::remove_file(&path);
+                result(
+                    format!("cleared distrust of {}", who.as_str()),
+                    vec![field("distrusted", JsonValue::Bool(false))],
+                )
+            } else {
+                let from = from.ok_or_else(|| usage("contact distrust DID --from SN | --clear"))?;
+                let mut rec = Record::default();
+                rec.set("from_sn", from.to_string());
+                save_record(&path, &rec)?;
+                result(
+                    format!(
+                        "messages bound to {} key states from sequence {from} on are now refused",
+                        who.as_str()
+                    ),
+                    vec![
+                        field("distrusted", JsonValue::Bool(true)),
+                        field("from_sn", JsonValue::num(from)),
+                    ],
+                )
+            }
         }
         "retire" => {
             none_left(&args)?;
@@ -1050,7 +1144,8 @@ pub(crate) fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Re
             let bytes = read_bounded(Path::new(&file), MAX_SEALED_BYTES as u64)?;
             let prekey_id = sealed::sealed_prekey_id(&bytes)?;
             let prekey = load_prekey(home, &prekey_id)?;
-            let msg = sealed::open_private_message(&prekey, &bytes, &oracle)?;
+            let distrusted = load_distrusted(home)?;
+            let msg = sealed::open_private_message_with(&prekey, &bytes, &oracle, &distrusted)?;
             crate::safety::refuse_if_blocked(home, &msg.sender)?;
             private_dir(home)?;
             let _lock = mini_durable::lock_exclusive(&home.join("contacts.lock"))

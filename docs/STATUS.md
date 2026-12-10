@@ -3750,3 +3750,5 @@ The Founder answered the open questions left by R3, R8, R9 and the pilot milesto
 ## Three-home acceptance harness (D-0783)
 
 `crates/mini-cli/tests/pilot_acceptance.rs` and `tools/pilot_acceptance.sh`: three separate `mini` homes plus an observer that sees only the shared store, producing a structured evidence report (`works` / `gap` / `available` / `not_run_here`). It shows the CLI half of the journey only; it says nothing about phones, radios, anonymity or a real network. **Not run:** any real low-end device; newcomer first contact; a disconnected recipient's pending state. Unaudited.
+- **Not protected (D-0780):** with the default plaintext `human.seed` the device holds the recovery (next) key; a stolen unprotected device is stolen recovery authority and can start a competing branch of the same public KEL after the owner recovers. `mini identity encrypt` (D-0778) and an off-device escrow mitigate it; an off-device recovery credential is not built. The CLI now says so when the home is plaintext.
+

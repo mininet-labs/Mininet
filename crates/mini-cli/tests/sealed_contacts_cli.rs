@@ -982,3 +982,32 @@ fn a_malformed_card_record_stops_retirement_and_erases_nothing() {
     assert!(out.contains("\"prekeys_erased\":16"), "{out}");
     assert_eq!(prekey_count(&w.bob), 16);
 }
+
+#[test]
+fn a_message_queued_before_the_senders_rotation_still_delivers_and_a_distrusted_state_does_not() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let w = world();
+    let id = establish(&w, 3);
+    // Bob seals two messages, then rotates his identity key; Alice refreshes
+    // her trusted copy of Bob's KEL before reading them.
+    let queued = send(&w, &id, "queued before the rotation", "q1.sealed");
+    let queued2 = send(&w, &id, "second queued", "q2.sealed");
+    run(&w.bob, &["identity", "rotate"]).unwrap();
+    let new_kel = run(&w.bob, &["kel", "export"]).unwrap().trim().to_string();
+    run(&w.alice, &["kel", "trust", &new_kel]).unwrap();
+    let out = run(&w.alice, &["msg", "receive", &queued]).unwrap();
+    assert!(out.contains("queued before the rotation"), "{out}");
+    // Alice marks Bob's key states from sequence 0 on as compromised: the
+    // other queued message, though validly signed, is refused.
+    let bob_did = run(&w.bob, &["identity", "show"])
+        .unwrap()
+        .lines()
+        .find_map(|l| l.strip_prefix("human:").map(|d| d.trim().to_string()))
+        .unwrap();
+    run(&w.alice, &["contact", "distrust", &bob_did, "--from", "0"]).unwrap();
+    let err = run(&w.alice, &["msg", "receive", &queued2]).unwrap_err();
+    assert!(err.contains("compromised"), "{err}");
+    run(&w.alice, &["contact", "distrust", &bob_did, "--clear"]).unwrap();
+    run(&w.alice, &["msg", "receive", &queued2]).unwrap();
+    assert_eq!(inbox_count(&w.alice), 2);
+}

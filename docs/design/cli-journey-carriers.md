@@ -125,3 +125,16 @@ consenting counterpart. Items 2 and 3 can proceed in parallel after 4.
   nothing unless the whole card inventory parsed; a lifecycle change that would push
   the KEL past the loader's bounds is refused before it touches the current
   generation.
+- **Fourth review round.** A damaged generation record is an error, never a fall back
+  to the legacy layout. A sealed message binds its sender's signing key-state
+  sequence and is verified at that state (queued messages survive a sender
+  rotation after a KEL refresh); `contact distrust` is the explicit input that marks
+  compromised states. `identity recover` keeps the pre-recovery key history so the
+  author sequence continues above the retained store, and `repo branch --set` refuses
+  to report an ignored update as success.
+- **Recovery credential on the device.** The default plaintext `human.seed` holds the
+  next key that `identity recover` accepts, so a stolen unprotected device is stolen
+  recovery authority (a competing branch is the standing witness problem). The CLI
+  now reports `seed_storage` and warns on plaintext homes; sealing (`identity
+  encrypt`) and an off-device escrow mitigate it. An off-device recovery credential
+  is not built and needs a Founder-level design.

@@ -104,11 +104,21 @@ fn stage_and_commit(
     Ok(generation)
 }
 
-fn result(human: String, fields: Vec<(&str, JsonValue)>) -> CommandResult {
-    CommandResult::new(human).field(
-        "result",
-        JsonValue::Object(fields.into_iter().map(|(k, v)| (k.into(), v)).collect()),
-    )
+fn result(home: &Path, human: String, fields: Vec<(&str, JsonValue)>) -> CommandResult {
+    // Every lifecycle command says plainly when the home keeps its recovery
+    // key in plaintext (see `identity::storage_notice`).
+    let (storage, warning) = crate::identity::storage_notice(home);
+    let human = match warning {
+        Some(w) => format!("{human}\n{w}"),
+        None => human,
+    };
+    let mut fields: Vec<(String, JsonValue)> = fields
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v))
+        .collect();
+    fields.push(("seed_storage".into(), JsonValue::str(storage)));
+    fields.push(("warning".into(), JsonValue::opt_str(warning)));
+    CommandResult::new(human).field("result", JsonValue::Object(fields))
 }
 
 /// `mini identity rotate`: reveal the pre-committed next key as the new
@@ -128,6 +138,7 @@ pub(crate) fn cmd_rotate(home: &Path) -> Result<CommandResult, CliError> {
     let g = stage_and_commit(home, &live, &human_seed, &device_seed, &human.kel())?;
     let events = human.kel().events().len();
     Ok(result(
+        home,
         format!(
             "identity rotated (generation {g}); the KEL now has {events} events\n  human: {}",
             human.did().as_str()
@@ -160,6 +171,7 @@ pub(crate) fn cmd_replace_device(home: &Path) -> Result<CommandResult, CliError>
     let device_seed = seed_pair_bytes("device", &live.device_seed, &d_current, &d_next)?;
     let g = stage_and_commit(home, &live, &human_seed, &device_seed, &human.kel())?;
     Ok(result(
+        home,
         format!(
             "device replaced (generation {g})\n  revoked: {}\n  new:     {}",
             old.as_str(),
@@ -224,6 +236,7 @@ pub(crate) fn cmd_backup(home: &Path, args: &mut Vec<String>) -> Result<CommandR
         .and_then(|_| file.sync_all())
         .map_err(|e| CliError::Io(e.to_string()))?;
     Ok(result(
+        home,
         format!("escrow written to {out}\n  SECRET: whoever holds this file and your public KEL can take over this identity; keep it off this device"),
         vec![
             ("escrow_file", JsonValue::str(&out)),
@@ -272,8 +285,8 @@ pub(crate) fn cmd_recover(home: &Path, args: &mut Vec<String>) -> Result<Command
         return Err(CliError::AlreadyInitialized);
     }
     let hex_text = fs::read_to_string(&bundle).map_err(|e| CliError::Io(e.to_string()))?;
-    let (human_kel_bytes, _device_kel) =
-        unbundle_kels(&crate::identity::hex_decode(hex_text.trim())?)?;
+    let bundle_bytes = crate::identity::hex_decode(hex_text.trim())?;
+    let (human_kel_bytes, _device_kel_bytes) = unbundle_kels(&bundle_bytes)?;
     let kel = Kel::from_bytes(&human_kel_bytes).map_err(id_err)?;
     let escrow_text =
         Zeroizing::new(fs::read_to_string(&escrow).map_err(|e| CliError::Io(e.to_string()))?);
@@ -321,6 +334,19 @@ pub(crate) fn cmd_recover(home: &Path, args: &mut Vec<String>) -> Result<Command
         v.extend_from_slice(b);
         Zeroizing::new(v)
     };
+    // Keep the KELs as they stood before the recovery (the lost device was
+    // still delegated then): `sequence::next` needs them to verify objects the
+    // lost device signed, so the author sequence continues after them instead
+    // of restarting below them.
+    let history = home.join("identity-history");
+    private_dir_all(&history)?;
+    replace_seed_file(
+        &history.join(format!(
+            "pre-recovery-{}.bundle",
+            &human.scid()[..16.min(human.scid().len())]
+        )),
+        &bundle_bytes,
+    )?;
     stage_and_commit(
         home,
         &live,
@@ -329,6 +355,7 @@ pub(crate) fn cmd_recover(home: &Path, args: &mut Vec<String>) -> Result<Command
         &human.kel(),
     )?;
     Ok(result(
+        home,
         format!(
             "identity recovered\n  human:  {}\n  device: {} (new; every earlier device was revoked)",
             human.did().as_str(),
@@ -340,4 +367,43 @@ pub(crate) fn cmd_recover(home: &Path, args: &mut Vec<String>) -> Result<Command
             ("recovered", JsonValue::Bool(true)),
         ],
     ))
+}
+
+fn private_dir_all(path: &Path) -> Result<(), CliError> {
+    let mut b = fs::DirBuilder::new();
+    b.recursive(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        b.mode(0o700);
+    }
+    b.create(path).map_err(|e| CliError::Io(e.to_string()))
+}
+
+/// The human and device KELs recorded by `identity recover` (see
+/// `cmd_recover`), each pair as `(human, device)`. Unreadable or unparsable
+/// history is an error, never silently dropped: a missing floor must not look
+/// like "no history".
+pub(crate) fn load_history(home: &Path) -> Result<Vec<(Kel, Kel)>, CliError> {
+    let dir = home.join("identity-history");
+    let rd = match fs::read_dir(&dir) {
+        Ok(r) => r,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(CliError::Io(e.to_string())),
+    };
+    let mut out = Vec::new();
+    for entry in rd {
+        let entry = entry.map_err(|e| CliError::Io(e.to_string()))?;
+        let name = entry.file_name().to_string_lossy().to_string();
+        if !name.starts_with("pre-recovery-") || !name.ends_with(".bundle") {
+            continue;
+        }
+        let bytes = fs::read(entry.path()).map_err(|e| CliError::Io(e.to_string()))?;
+        let (h, d) = unbundle_kels(&bytes)?;
+        out.push((
+            Kel::from_bytes(&h).map_err(id_err)?,
+            Kel::from_bytes(&d).map_err(id_err)?,
+        ));
+    }
+    Ok(out)
 }
