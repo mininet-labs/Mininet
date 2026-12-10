@@ -1,9 +1,9 @@
 {
   "counts": {
     "crates": 108,
-    "files": 1547,
-    "headings": 4787,
-    "rust_symbols": 19942
+    "files": 1550,
+    "headings": 4789,
+    "rust_symbols": 20000
   },
   "crates": {
     "askama_derive": {
@@ -76158,17 +76158,331 @@
       "title": "[package]"
     },
     {
-      "bytes": 29278,
+      "bytes": 9739,
+      "group": "crate:mini-inbox-policy",
+      "headings": [],
+      "keywords": [
+        "desk",
+        "self",
+        "spec",
+        "senderid",
+        "queue",
+        "budget",
+        "deskspec",
+        "recipient",
+        "requests",
+        "one",
+        "window",
+        "tick",
+        "derive",
+        "debug",
+        "screening",
+        "clone",
+        "partialeq",
+        "u64",
+        "deskgrant",
+        "deskstats",
+        "welcomedesk",
+        "stats",
+        "staff",
+        "what"
+      ],
+      "lines": 286,
+      "path": "crates/mini-inbox-policy/src/desk.rs",
+      "sha256": "28aac35b6d46174807aeb173e1fc85bae747255d8236df65e3fd8190dd69b9f0",
+      "symbols": [
+        {
+          "kind": "struct",
+          "line": 39,
+          "name": "DeskSpec"
+        },
+        {
+          "kind": "impl",
+          "line": 52,
+          "name": "DeskSpec"
+        },
+        {
+          "kind": "fn",
+          "line": 53,
+          "name": "is_valid"
+        },
+        {
+          "kind": "struct",
+          "line": 65,
+          "name": "DeskGrant"
+        },
+        {
+          "kind": "enum",
+          "line": 74,
+          "name": "Screening"
+        },
+        {
+          "kind": "enum",
+          "line": 81,
+          "name": "Submitted"
+        },
+        {
+          "kind": "enum",
+          "line": 89,
+          "name": "Screened"
+        },
+        {
+          "kind": "struct",
+          "line": 98,
+          "name": "DeskStats"
+        },
+        {
+          "kind": "struct",
+          "line": 109,
+          "name": "WelcomeDesk"
+        },
+        {
+          "kind": "impl",
+          "line": 118,
+          "name": "WelcomeDesk"
+        },
+        {
+          "kind": "fn",
+          "line": 119,
+          "name": "new"
+        },
+        {
+          "kind": "fn",
+          "line": 130,
+          "name": "id"
+        },
+        {
+          "kind": "fn",
+          "line": 134,
+          "name": "spec"
+        },
+        {
+          "kind": "fn",
+          "line": 138,
+          "name": "stats"
+        },
+        {
+          "kind": "fn",
+          "line": 142,
+          "name": "queued"
+        },
+        {
+          "kind": "fn",
+          "line": 149,
+          "name": "is_saturated"
+        },
+        {
+          "kind": "fn",
+          "line": 154,
+          "name": "submit"
+        },
+        {
+          "kind": "fn",
+          "line": 165,
+          "name": "roll_window"
+        },
+        {
+          "kind": "fn",
+          "line": 174,
+          "name": "work"
+        },
+        {
+          "kind": "mod",
+          "line": 211,
+          "name": "tests"
+        },
+        {
+          "kind": "fn",
+          "line": 214,
+          "name": "s"
+        },
+        {
+          "kind": "fn",
+          "line": 217,
+          "name": "spec"
+        },
+        {
+          "kind": "fn",
+          "line": 228,
+          "name": "an_invalid_spec_is_refused"
+        },
+        {
+          "kind": "fn",
+          "line": 235,
+          "name": "the_queue_is_bounded_and_a_full_queue_refuses_without_dropping_the_queued"
+        },
+        {
+          "kind": "fn",
+          "line": 248,
+          "name": "staff_capacity_and_the_window_budget_bound_issuance_however_generous_the_staff"
+        },
+        {
+          "kind": "fn",
+          "line": 270,
+          "name": "a_decline_excludes_nobody_and_a_grant_has_no_status_field"
+        }
+      ],
+      "title": "use crate::{SenderId, Tick};"
+    },
+    {
+      "bytes": 24155,
+      "group": "crate:mini-inbox-policy",
+      "headings": [],
+      "keywords": [
+        "self",
+        "f64",
+        "usize",
+        "class",
+        "derive",
+        "debug",
+        "clone",
+        "u64",
+        "classstats",
+        "desk",
+        "desks",
+        "attacker",
+        "same",
+        "recipient",
+        "classes",
+        "partialeq",
+        "struct",
+        "option",
+        "deskkind",
+        "armreport",
+        "default",
+        "spam",
+        "capacity",
+        "read"
+      ],
+      "lines": 629,
+      "path": "crates/mini-inbox-policy/src/first_contact.rs",
+      "sha256": "5b044116ed0f5deb22159f1cec619976cd7f7be0166754ae5c743ff05e30068e",
+      "symbols": [
+        {
+          "kind": "enum",
+          "line": 32,
+          "name": "DeskKind"
+        },
+        {
+          "kind": "enum",
+          "line": 42,
+          "name": "Attacker"
+        },
+        {
+          "kind": "struct",
+          "line": 50,
+          "name": "DeskArm"
+        },
+        {
+          "kind": "struct",
+          "line": 63,
+          "name": "Mitigation"
+        },
+        {
+          "kind": "struct",
+          "line": 76,
+          "name": "ClassStats"
+        },
+        {
+          "kind": "impl",
+          "line": 86,
+          "name": "ClassStats"
+        },
+        {
+          "kind": "fn",
+          "line": 87,
+          "name": "rate"
+        },
+        {
+          "kind": "struct",
+          "line": 97,
+          "name": "DeskReport"
+        },
+        {
+          "kind": "struct",
+          "line": 111,
+          "name": "ArmReport"
+        },
+        {
+          "kind": "impl",
+          "line": 121,
+          "name": "ArmReport"
+        },
+        {
+          "kind": "fn",
+          "line": 122,
+          "name": "unwanted_rate"
+        },
+        {
+          "kind": "fn",
+          "line": 129,
+          "name": "class"
+        },
+        {
+          "kind": "fn",
+          "line": 133,
+          "name": "short_classes"
+        },
+        {
+          "kind": "fn",
+          "line": 140,
+          "name": "within_unwanted_limit"
+        },
+        {
+          "kind": "struct",
+          "line": 145,
+          "name": "Newcomer"
+        },
+        {
+          "kind": "fn",
+          "line": 159,
+          "name": "desk_id"
+        },
+        {
+          "kind": "struct",
+          "line": 165,
+          "name": "Attack"
+        },
+        {
+          "kind": "impl",
+          "line": 173,
+          "name": "Default"
+        },
+        {
+          "kind": "fn",
+          "line": 174,
+          "name": "default"
+        },
+        {
+          "kind": "fn",
+          "line": 182,
+          "name": "run_arm"
+        },
+        {
+          "kind": "fn",
+          "line": 187,
+          "name": "run_arm_against"
+        },
+        {
+          "kind": "fn",
+          "line": 609,
+          "name": "flag"
+        }
+      ],
+      "title": "use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};"
+    },
+    {
+      "bytes": 29315,
       "group": "crate:mini-inbox-policy",
       "headings": [],
       "keywords": [
         "lane",
         "credential",
         "never",
-        "pass",
         "policy",
         "recipient",
         "moderation",
+        "pass",
         "passverifier",
         "grant",
         "introducer",
@@ -76182,333 +76496,343 @@
         "partialord",
         "ord",
         "hash",
-        "struct",
         "sim",
         "tick",
-        "testpassverifier"
+        "testpassverifier",
+        "outcome"
       ],
-      "lines": 855,
+      "lines": 857,
       "path": "crates/mini-inbox-policy/src/lib.rs",
-      "sha256": "5bc43708de9fe7594334103e1a21f1b189a713098cf33f24a57a2beb75da6488",
+      "sha256": "7fc1bb2bd2c18e87c628ca05fdcb4c921cc13c069c1e468205d91444b1f45ed4",
       "symbols": [
         {
           "kind": "mod",
           "line": 78,
-          "name": "moderation"
+          "name": "desk"
         },
         {
           "kind": "mod",
           "line": 79,
+          "name": "first_contact"
+        },
+        {
+          "kind": "mod",
+          "line": 80,
+          "name": "moderation"
+        },
+        {
+          "kind": "mod",
+          "line": 81,
           "name": "sim"
         },
         {
           "kind": "type",
-          "line": 82,
+          "line": 84,
           "name": "Tick"
         },
         {
           "kind": "struct",
-          "line": 86,
+          "line": 88,
           "name": "SenderId"
         },
         {
           "kind": "struct",
-          "line": 91,
+          "line": 93,
           "name": "GrantId"
         },
         {
           "kind": "struct",
-          "line": 95,
+          "line": 97,
           "name": "InvitationToken"
         },
         {
           "kind": "struct",
-          "line": 99,
+          "line": 101,
           "name": "Pass"
         },
         {
           "kind": "enum",
-          "line": 103,
+          "line": 105,
           "name": "PassVerdict"
         },
         {
           "kind": "trait",
-          "line": 114,
+          "line": 116,
           "name": "PassVerifier"
         },
         {
           "kind": "fn",
-          "line": 115,
+          "line": 117,
           "name": "verify_and_spend"
         },
         {
           "kind": "struct",
-          "line": 121,
+          "line": 123,
           "name": "TestPassVerifier"
         },
         {
           "kind": "impl",
-          "line": 127,
+          "line": 129,
           "name": "TestPassVerifier"
         },
         {
           "kind": "fn",
-          "line": 128,
+          "line": 130,
           "name": "new"
         },
         {
           "kind": "fn",
-          "line": 134,
+          "line": 136,
           "name": "issue"
         },
         {
           "kind": "impl",
-          "line": 142,
+          "line": 144,
           "name": "PassVerifier"
         },
         {
           "kind": "fn",
-          "line": 143,
+          "line": 145,
           "name": "verify_and_spend"
         },
         {
           "kind": "enum",
-          "line": 156,
+          "line": 158,
           "name": "Lane"
         },
         {
           "kind": "enum",
-          "line": 164,
+          "line": 166,
           "name": "Credential"
         },
         {
           "kind": "struct",
-          "line": 174,
+          "line": 176,
           "name": "Incoming"
         },
         {
           "kind": "enum",
-          "line": 185,
+          "line": 187,
           "name": "Reject"
         },
         {
           "kind": "enum",
-          "line": 205,
+          "line": 207,
           "name": "Degraded"
         },
         {
           "kind": "enum",
-          "line": 213,
+          "line": 215,
           "name": "Outcome"
         },
         {
           "kind": "struct",
-          "line": 223,
+          "line": 225,
           "name": "Delivered"
         },
         {
           "kind": "struct",
-          "line": 233,
+          "line": 235,
           "name": "InboxConfig"
         },
         {
           "kind": "impl",
-          "line": 250,
+          "line": 252,
           "name": "Default"
         },
         {
           "kind": "fn",
-          "line": 251,
+          "line": 253,
           "name": "default"
         },
         {
           "kind": "struct",
-          "line": 267,
+          "line": 269,
           "name": "GrantTerms"
         },
         {
           "kind": "struct",
-          "line": 277,
+          "line": 279,
           "name": "Grant"
         },
         {
           "kind": "struct",
-          "line": 285,
+          "line": 287,
           "name": "Introducer"
         },
         {
           "kind": "struct",
-          "line": 293,
+          "line": 295,
           "name": "Queued"
         },
         {
           "kind": "struct",
-          "line": 300,
+          "line": 302,
           "name": "Inbox"
         },
         {
           "kind": "struct",
-          "line": 317,
+          "line": 319,
           "name": "ConfigError"
         },
         {
           "kind": "impl",
-          "line": 319,
+          "line": 321,
           "name": "Inbox<V>"
         },
         {
           "kind": "fn",
-          "line": 322,
+          "line": 324,
           "name": "new"
         },
         {
           "kind": "fn",
-          "line": 348,
+          "line": 350,
           "name": "verifier_mut"
         },
         {
           "kind": "fn",
-          "line": 356,
+          "line": 358,
           "name": "add_contact"
         },
         {
           "kind": "fn",
-          "line": 360,
+          "line": 362,
           "name": "block"
         },
         {
           "kind": "fn",
-          "line": 368,
+          "line": 370,
           "name": "unblock"
         },
         {
           "kind": "fn",
-          "line": 373,
+          "line": 375,
           "name": "issue_grant"
         },
         {
           "kind": "fn",
-          "line": 390,
+          "line": 392,
           "name": "revoke_grant"
         },
         {
           "kind": "fn",
-          "line": 401,
+          "line": 403,
           "name": "issue_invitation"
         },
         {
           "kind": "fn",
-          "line": 407,
+          "line": 409,
           "name": "register_introducer"
         },
         {
           "kind": "fn",
-          "line": 419,
+          "line": 421,
           "name": "remove_introducer"
         },
         {
           "kind": "fn",
-          "line": 425,
+          "line": 427,
           "name": "lane"
         },
         {
           "kind": "fn",
-          "line": 433,
+          "line": 435,
           "name": "capacity"
         },
         {
           "kind": "fn",
-          "line": 441,
+          "line": 443,
           "name": "push"
         },
         {
           "kind": "fn",
-          "line": 450,
+          "line": 452,
           "name": "receive"
         },
         {
           "kind": "fn",
-          "line": 550,
+          "line": 552,
           "name": "drain"
         },
         {
           "kind": "fn",
-          "line": 584,
+          "line": 586,
           "name": "degraded_lanes"
         },
         {
           "kind": "fn",
-          "line": 591,
+          "line": 593,
           "name": "queued"
         },
         {
           "kind": "fn",
-          "line": 595,
+          "line": 597,
           "name": "direct_delivered"
         },
         {
           "kind": "mod",
-          "line": 601,
+          "line": 603,
           "name": "tests"
         },
         {
           "kind": "fn",
-          "line": 604,
+          "line": 606,
           "name": "s"
         },
         {
           "kind": "fn",
-          "line": 608,
+          "line": 610,
           "name": "inbox"
         },
         {
           "kind": "fn",
-          "line": 612,
+          "line": 614,
           "name": "msg"
         },
         {
           "kind": "fn",
-          "line": 623,
+          "line": 625,
           "name": "a_zero_sized_lane_is_refused_so_the_open_path_cannot_be_configured_away"
         },
         {
           "kind": "fn",
-          "line": 638,
+          "line": 640,
           "name": "replies_from_an_established_contact_never_use_the_public_queue"
         },
         {
           "kind": "fn",
-          "line": 660,
+          "line": 662,
           "name": "a_full_lane_is_an_explicit_signal_and_never_spends_the_credential"
         },
         {
           "kind": "fn",
-          "line": 697,
+          "line": 699,
           "name": "grants_are_budgeted_expiring_revocable_holder_and_device_scoped"
         },
         {
           "kind": "fn",
-          "line": 759,
+          "line": 761,
           "name": "introducers_have_a_windowed_budget_that_refreshes"
         },
         {
           "kind": "fn",
-          "line": 782,
+          "line": 784,
           "name": "passes_are_single_use_and_a_blocked_sender_is_refused_first"
         },
         {
           "kind": "fn",
-          "line": 817,
+          "line": 819,
           "name": "the_open_lane_is_read_only_on_its_drain_ticks_but_credentialed_lanes_are_not_starved"
         },
         {
           "kind": "fn",
-          "line": 835,
+          "line": 837,
           "name": "one_sender_cannot_fill_a_lane_alone"
         },
         {
           "kind": "fn",
-          "line": 848,
+          "line": 850,
           "name": "an_oversize_message_is_refused"
         }
       ],
@@ -76802,7 +77126,7 @@
       "title": "use crate::{SenderId, Tick};"
     },
     {
-      "bytes": 22960,
+      "bytes": 23048,
       "group": "crate:mini-inbox-policy",
       "headings": [],
       "keywords": [
@@ -76827,13 +77151,13 @@
         "usize",
         "flood",
         "report",
-        "introducer",
         "model",
-        "recipient"
+        "recipient",
+        "legitimate"
       ],
       "lines": 636,
       "path": "crates/mini-inbox-policy/src/sim.rs",
-      "sha256": "7bda9200526d42045269f98e273d76bd47cbf3791e0a61203c2961c8f4776570",
+      "sha256": "d76a0c26e32408cb71b59ea6df1c0200fe0b75235496c121901a553ce6417705",
       "symbols": [
         {
           "kind": "const",
@@ -76941,49 +77265,14 @@
           "name": "check"
         },
         {
-          "kind": "struct",
-          "line": 232,
-          "name": "Rng"
-        },
-        {
           "kind": "impl",
           "line": 233,
           "name": "Rng"
         },
         {
-          "kind": "fn",
-          "line": 234,
-          "name": "next"
-        },
-        {
-          "kind": "fn",
-          "line": 241,
-          "name": "unit"
-        },
-        {
-          "kind": "fn",
-          "line": 246,
-          "name": "sender"
-        },
-        {
-          "kind": "const",
-          "line": 253,
-          "name": "SPAM_TAG"
-        },
-        {
-          "kind": "const",
-          "line": 254,
-          "name": "INTRODUCER"
-        },
-        {
           "kind": "struct",
           "line": 256,
           "name": "Newcomer"
-        },
-        {
-          "kind": "fn",
-          "line": 267,
-          "name": "config_for"
         },
         {
           "kind": "fn",
@@ -77032,6 +77321,118 @@
         }
       ],
       "title": "use crate::moderation::{"
+    },
+    {
+      "bytes": 14343,
+      "group": "crate:mini-inbox-policy",
+      "headings": [],
+      "keywords": [
+        "attacker",
+        "mitigation",
+        "desks",
+        "spec",
+        "healthy",
+        "deskkind",
+        "some",
+        "scenario",
+        "over-issuing",
+        "default",
+        "spread",
+        "down",
+        "mixed_desks",
+        "low-end",
+        "moderation",
+        "one",
+        "vec",
+        "well_staffed_mixed",
+        "desk",
+        "format",
+        "healthy_desks",
+        "spam",
+        "mini_inbox_policy",
+        "deskspec"
+      ],
+      "lines": 381,
+      "path": "crates/mini-inbox-policy/tests/low_end_first_contact.rs",
+      "sha256": "42b02183f5dda769ae7b742ce5161e825b222532e012c4ccd48167d3abf6e6c6",
+      "symbols": [
+        {
+          "kind": "fn",
+          "line": 12,
+          "name": "persistent"
+        },
+        {
+          "kind": "fn",
+          "line": 20,
+          "name": "fresh"
+        },
+        {
+          "kind": "fn",
+          "line": 27,
+          "name": "spec"
+        },
+        {
+          "kind": "fn",
+          "line": 38,
+          "name": "mixed_desks"
+        },
+        {
+          "kind": "fn",
+          "line": 55,
+          "name": "healthy_desks"
+        },
+        {
+          "kind": "fn",
+          "line": 74,
+          "name": "well_staffed_mixed"
+        },
+        {
+          "kind": "fn",
+          "line": 91,
+          "name": "arms"
+        },
+        {
+          "kind": "fn",
+          "line": 106,
+          "name": "row"
+        },
+        {
+          "kind": "fn",
+          "line": 133,
+          "name": "print_the_comparison"
+        },
+        {
+          "kind": "fn",
+          "line": 194,
+          "name": "every_arm_sees_the_same_newcomers_and_capacity"
+        },
+        {
+          "kind": "fn",
+          "line": 220,
+          "name": "models"
+        },
+        {
+          "kind": "fn",
+          "line": 238,
+          "name": "clears_everywhere"
+        },
+        {
+          "kind": "fn",
+          "line": 268,
+          "name": "the_selection_outcome_is_stated_by_the_rule_not_by_hand"
+        },
+        {
+          "kind": "fn",
+          "line": 326,
+          "name": "desks_stay_budgeted_bounded_and_without_authority_even_when_one_over_issues"
+        },
+        {
+          "kind": "fn",
+          "line": 358,
+          "name": "a_fresh_identity_flood_consumes_the_reserved_share_and_an_adaptive_one_defeats_it"
+        }
+      ],
+      "title": "use mini_inbox_policy::desk::DeskSpec;"
     },
     {
       "bytes": 9305,
@@ -140745,7 +141146,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1920559,
+      "bytes": 1928774,
       "group": "docs",
       "headings": [
         {
@@ -141168,16 +141569,16 @@
         "local",
         "claim",
         "policy",
-        "unaudited",
-        "one",
         "evidence",
+        "unaudited",
         "first",
+        "one",
         "signed",
         "design"
       ],
-      "lines": 27778,
+      "lines": 27797,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "a28a032e80d35f644e4481c4acc16dee7dcbf3012bc2d47751e26cb51d5b6983",
+      "sha256": "bb5d951e92ad180d782b32a2390abd19f81b5615bc41ea6029ec9194385db54f",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -142590,7 +142991,7 @@
       "title": "Mininet social network product contract"
     },
     {
-      "bytes": 260984,
+      "bytes": 262018,
       "group": "docs",
       "headings": [
         {
@@ -142871,11 +143272,16 @@
         {
           "level": 2,
           "line": 3738,
+          "text": "First contact for isolated low-end senders: a fair comparison and welcome desks (D-0781)"
+        },
+        {
+          "level": 2,
+          "line": 3742,
           "text": "Credit journal rotation and restore gate (D-0784)"
         },
         {
           "level": 2,
-          "line": 3741,
+          "line": 3745,
           "text": "Three-home acceptance harness (D-0783)"
         }
       ],
@@ -142889,6 +143295,7 @@
         "files",
         "code",
         "real",
+        "first",
         "built",
         "path",
         "credit",
@@ -142897,7 +143304,6 @@
         "node",
         "beta",
         "mini-anon",
-        "first",
         "file",
         "binary",
         "peer",
@@ -142905,9 +143311,9 @@
         "implementation",
         "writes"
       ],
-      "lines": 3744,
+      "lines": 3748,
       "path": "docs/STATUS.md",
-      "sha256": "5ebc2c6ad1d68ae09318f1b217e47c0e6b0c40546f459423cfae8cdac9299330",
+      "sha256": "bedd00756faf69ff41ba91b10e0c27fa648a29da6fdd4d870460e7ba0c164b3e",
       "symbols": [],
       "title": "Implementation status"
     },
@@ -152919,7 +153325,7 @@
       "title": "Networked BFT consensus \u2014 `mini-consensus` (D-0200 through D-0207)"
     },
     {
-      "bytes": 20424,
+      "bytes": 21085,
       "group": "docs",
       "headings": [
         {
@@ -152966,6 +153372,11 @@
           "level": 2,
           "line": 177,
           "text": "8. The acceptance harness (D-0783)"
+        },
+        {
+          "level": 2,
+          "line": 208,
+          "text": "Addendum: the isolated low-end newcomer (D-0781)"
         }
       ],
       "keywords": [
@@ -152994,9 +153405,9 @@
         "claim",
         "here"
       ],
-      "lines": 207,
+      "lines": 218,
       "path": "docs/design/pilot-three-phone-journey.md",
-      "sha256": "37d15f06e008b5934e6d360a983ca6c0850039b6173467542823f6aa71a235df",
+      "sha256": "9f22fb4b29089627c6313371c8709dae0624a4ce5b0381528053286966de07a5",
       "symbols": [],
       "title": "The three-phone pilot: stage plan, journey, and observer matrix"
     },

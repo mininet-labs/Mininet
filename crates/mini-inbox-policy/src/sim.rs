@@ -229,29 +229,29 @@ impl Report {
     }
 }
 
-struct Rng(u64);
+pub(crate) struct Rng(pub(crate) u64);
 impl Rng {
-    fn next(&mut self) -> u64 {
+    pub(crate) fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
         z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
         z ^ (z >> 31)
     }
-    fn unit(&mut self) -> f64 {
+    pub(crate) fn unit(&mut self) -> f64 {
         (self.next() >> 11) as f64 / (1u64 << 53) as f64
     }
 }
 
-fn sender(prefix: u8, n: u64) -> SenderId {
+pub(crate) fn sender(prefix: u8, n: u64) -> SenderId {
     let mut b = [0u8; 32];
     b[0] = prefix;
     b[1..9].copy_from_slice(&n.to_be_bytes());
     SenderId(b)
 }
 
-const SPAM_TAG: u64 = 1 << 62;
-const INTRODUCER: SenderId = SenderId([0xAB; 32]);
+pub(crate) const SPAM_TAG: u64 = 1 << 62;
+pub(crate) const INTRODUCER: SenderId = SenderId([0xAB; 32]);
 
 struct Newcomer {
     class: NewcomerClass,
@@ -264,7 +264,7 @@ struct Newcomer {
     attempted: bool,
 }
 
-fn config_for(policy: Policy) -> InboxConfig {
+pub(crate) fn config_for(policy: Policy) -> InboxConfig {
     match policy {
         Policy::BoundedPublicInbox => InboxConfig {
             accept_passes: false,
