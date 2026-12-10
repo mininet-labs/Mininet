@@ -100,8 +100,12 @@ holds no amount, no payee and no opening:
 - **At redemption** payee `k` sends H its IOU plus that chain. H accepts any public
   part it has not seen, so payee `k` can redeem without any earlier payee's help.
 - **Size:** the chain grows with `k`. To bound it, the borrower may attach only the
-  public parts since the last one H is known to hold, and H may publish a per-permit
-  "accepted up to `j`" receipt; until then the full chain is the safe default.
+  public parts since a checkpoint, but only against a **host-signed receipt** `(permit
+  id, j, C_j, H's signature)` that the payee verifies against H's key. The payee then
+  verifies the suffix gaplessly from the authenticated `C_j` instead of from `C_0`, and
+  the receipt is part of what H already saw, so the independent-redemption guarantee is
+  unchanged. Without a verifiable receipt the full chain from `C_0` is required; an
+  unauthenticated "accepted up to `j`" claim is never enough.
 - **What payees learn:** the number of IOUs before theirs and their balance
   commitments and tags, not their amounts, payees or openings. This is a deliberate
   addition to the section 6 leakage table.
@@ -162,7 +166,7 @@ analysed as a whole, which is why it needs external review before code.
 | Canonical host H **as reconciler only** (checks and stores IOUs, pays nothing) | permit id, borrower key `P`, number and order of IOUs, timing, that every prefix is `<= L`, balance commitments, transcript digests | amounts, payees, running total |
 | **Any party that pays out an IOU** (H when it pays, or the issuer's settlement party) | for **each IOU it redeems**, the opening `(a_k, rho_k)` and so the amount (section 5.7); it can **sum** them, and if every IOU under a permit is redeemed through it, it learns the **entire running total and every amount** | amounts of IOUs it was never shown, until they are redeemed through it |
 | Issuer | its own permits and limits, plus what it learns as a payout party | use of a permit beyond what H shares or what it redeems |
-| Payee | its own `(a_k, rho_k)`; **the count, order, balance commitments and tags of the earlier IOUs under the permit** (section 3.1) | any earlier or later amount, payee or opening |
+| Payee | its own `(a_k, rho_k)`; **the permit id and borrower key `P`** (needed to verify signatures), **every earlier one-time payee key, and the count, order, balance commitments and tags of the earlier IOUs under the permit** (section 3.1). Payees of different IOUs under one permit can therefore **correlate them to the same borrower `P`**, and a payee holding the chain can link the earlier IOUs to each other | any earlier or later amount, payee or opening |
 | Anyone, from the chain of commitments | the **count** of IOUs per permit and their ordering | the sum or any single amount |
 
 Confidentiality here is against relays, observers and later holders. It is **not** against
