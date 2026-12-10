@@ -396,13 +396,37 @@ pub struct CheckpointPolicy {
     pub now_ms: Option<u64>,
 }
 
-fn read_checkpoint_record(state_dir: &Path) -> Option<u64> {
-    let text = fs::read_to_string(state_dir.join(CHECKPOINT_RECORD_FILE)).ok()?;
+/// The durably recorded accepted-checkpoint height. A missing file is `None`;
+/// an existing record that cannot be read or decoded is an error, so a
+/// truncated or corrupted record can never silently reset replay protection.
+fn read_checkpoint_record(state_dir: &Path) -> Result<Option<u64>, NodeError> {
+    let path = state_dir.join(CHECKPOINT_RECORD_FILE);
+    let text = match fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => {
+            return Err(NodeError::Checkpoint(format!(
+                "{} exists but cannot be read: {e}",
+                path.display()
+            )))
+        }
+    };
+    let bad = || {
+        NodeError::Checkpoint(format!(
+            "{} is malformed; refusing to start without its replay protection",
+            path.display()
+        ))
+    };
     let mut lines = text.lines();
-    if lines.next()? != CHECKPOINT_RECORD_DOMAIN {
-        return None;
+    if lines.next() != Some(CHECKPOINT_RECORD_DOMAIN) {
+        return Err(bad());
     }
-    lines.next()?.strip_prefix("height=")?.parse().ok()
+    let height = lines
+        .next()
+        .and_then(|l| l.strip_prefix("height="))
+        .and_then(|h| h.parse().ok())
+        .ok_or_else(bad)?;
+    Ok(Some(height))
 }
 
 fn read_bounded(path: &Path, max: u64) -> Result<Vec<u8>, NodeError> {
@@ -651,6 +675,14 @@ pub struct Follower {
     validators: usize,
     catch_up: CatchUp,
     checkpoint: CheckpointStatus,
+    /// The verified checkpoint still ahead of the head: `(height, state
+    /// commitment)`. Sync may not skip past it, and must land on it exactly.
+    anchor: Option<(u64, [u8; 32])>,
+    /// Set once a sync contradicted the pinned checkpoint. The response was
+    /// already installed by the consensus node, so this follower can no longer
+    /// be trusted: every later sync fails and a reopen refuses (it re-checks
+    /// the pinned checkpoint against the archive).
+    quarantined: Option<String>,
 }
 
 impl fmt::Debug for Follower {
@@ -758,6 +790,7 @@ impl Follower {
                 });
             }
         }
+        let mut sync_anchor: Option<(u64, [u8; 32])> = None;
         let checkpoint = match pinned {
             None => CheckpointStatus::None,
             Some((checkpoints, set, oracle)) => {
@@ -768,11 +801,26 @@ impl Follower {
                 for (i, signed) in checkpoints.iter().enumerate() {
                     let verified = verify_checkpoint(signed, &set, &oracle)
                         .map_err(|e| NodeError::Checkpoint(format!("checkpoint {}: {e}", i + 1)))?;
-                    if best
-                        .as_ref()
-                        .is_none_or(|b| verified.checkpoint().height > b.checkpoint().height)
-                    {
-                        best = Some(verified);
+                    match best.as_ref() {
+                        None => best = Some(verified),
+                        Some(b) => {
+                            let (n, o) = (verified.checkpoint(), b.checkpoint());
+                            if n.height > o.height {
+                                best = Some(verified);
+                            } else if n.height == o.height {
+                                if n.state_commitment != o.state_commitment {
+                                    return Err(NodeError::Checkpoint(format!(
+                                        "pinned checkpoints disagree about the state at height {}",
+                                        n.height
+                                    )));
+                                }
+                                // A renewal of the same state: the newest
+                                // issuance wins, whatever the file order.
+                                if n.issued_at_ms > o.issued_at_ms {
+                                    best = Some(verified);
+                                }
+                            }
+                        }
                     }
                 }
                 let verified = best.expect("pinned checkpoints are non-empty");
@@ -785,7 +833,7 @@ impl Follower {
                     network_id: node.state().network_id(),
                     finalized_height: node.finalized_height(),
                     state_commitment: node.commitment(),
-                    last_accepted_height: read_checkpoint_record(state_dir),
+                    last_accepted_height: read_checkpoint_record(state_dir)?,
                     now_ms,
                 };
                 let accepted = evaluate_checkpoint(&verified, &policy.window, &anchor)
@@ -795,6 +843,9 @@ impl Follower {
                     format!("{CHECKPOINT_RECORD_DOMAIN}\nheight={}\n", accepted.height).as_bytes(),
                 )
                 .map_err(|e| NodeError::Storage(e.to_string()))?;
+                let ahead_anchor = (accepted.height > node.finalized_height())
+                    .then(|| (accepted.height, verified.checkpoint().state_commitment));
+                sync_anchor = ahead_anchor;
                 CheckpointStatus::Accepted {
                     height: accepted.height,
                     relation: match accepted.relation {
@@ -812,6 +863,8 @@ impl Follower {
             validators,
             catch_up: CatchUp::read(state_dir),
             checkpoint,
+            anchor: sync_anchor,
+            quarantined: None,
         };
         follower.persist_head()?;
         Ok(follower)
@@ -877,13 +930,42 @@ impl Follower {
         result
     }
 
+    /// Whether a sync contradicted the pinned checkpoint, leaving this
+    /// follower unusable until it is reopened (which refuses).
+    pub fn is_quarantined(&self) -> bool {
+        self.quarantined.is_some()
+    }
+
     fn sync_from_inner(&mut self, peer: SocketAddr) -> Result<SyncOutcome, NodeError> {
+        if let Some(why) = &self.quarantined {
+            return Err(NodeError::Checkpoint(format!(
+                "follower quarantined after a sync contradicted the pinned checkpoint: {why}"
+            )));
+        }
         let before = self.node.finalized_height();
         let mut rounds = 0;
         while rounds < MAX_SYNC_ROUNDS {
             let tip = self.node.finalized_height();
-            let response = fetch_state_sync_over_tcp(self.node.state().network_id(), tip, peer)
+            let mut response = fetch_state_sync_over_tcp(self.node.state().network_id(), tip, peer)
                 .map_err(classify)?;
+            // A verified checkpoint still ahead of the head is an anchor the
+            // sync must land on exactly: a snapshot could skip past it, and a
+            // block run is cut at its height so the state there can be compared.
+            if let Some((anchor_height, _)) = self.anchor {
+                if tip < anchor_height {
+                    match &mut response.payload {
+                        StateSyncPayload::Snapshot { .. } => {
+                            return Err(NodeError::Rejected(format!(
+                                "snapshot-refused-before-checkpoint: a snapshot could skip the pinned checkpoint at height {anchor_height}; only block runs are accepted until it is reached"
+                            )));
+                        }
+                        StateSyncPayload::Blocks(blocks) => {
+                            blocks.truncate((anchor_height - tip) as usize);
+                        }
+                        _ => {}
+                    }
+                }
+            }
             // Continuity policy. A snapshot replaces state wholesale and carries
             // no proof that it descends from this follower's verified head, so
             // for an established head (height > 0) it is refused outright: a
@@ -898,6 +980,22 @@ impl Follower {
                 )));
             }
             self.node.apply_state_sync(response).map_err(classify)?;
+            if let Some((anchor_height, anchor_commitment)) = self.anchor {
+                if self.node.finalized_height() >= anchor_height {
+                    if self.node.finalized_height() == anchor_height
+                        && self.node.commitment() != anchor_commitment
+                    {
+                        // The head is not persisted: reopening re-checks the
+                        // pinned checkpoint against the archive and refuses.
+                        let why = format!(
+                            "synced state at height {anchor_height} contradicts the pinned checkpoint"
+                        );
+                        self.quarantined = Some(why.clone());
+                        return Err(NodeError::Checkpoint(why));
+                    }
+                    self.anchor = None;
+                }
+            }
             rounds += 1;
             self.persist_head()?;
             if self.node.finalized_height() == tip {
