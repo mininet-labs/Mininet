@@ -865,3 +865,120 @@ fn retire_cannot_erase_a_card_or_a_grant_that_is_mid_creation() {
     assert_eq!(prekey_count(&w.alice), 2);
     run(&w.bob, &["contact", "accept", &w.path("g.sealed")]).unwrap();
 }
+
+fn bob_cards(w: &World) -> usize {
+    fs::read_dir(w.bob.join("contacts/cards"))
+        .map(|r| r.count())
+        .unwrap_or(0)
+}
+
+#[test]
+fn a_card_or_grant_that_cannot_be_written_leaves_no_stranded_allocation() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let w = world();
+    let existing = w.path("exists.card");
+    fs::write(&existing, b"already here").unwrap();
+    let no_parent = w.path("missing-dir/out.card");
+    // Eight failed attempts (an existing file, then a missing parent) leave
+    // nothing behind.
+    for i in 0..8 {
+        let out = if i % 2 == 0 { &existing } else { &no_parent };
+        assert!(run(&w.bob, &["contact", "card", "--out", out]).is_err());
+        assert_eq!(prekey_count(&w.bob), 0, "attempt {i} stranded prekeys");
+        assert_eq!(bob_cards(&w), 0, "attempt {i} left a card record");
+    }
+    // A later valid card still works.
+    let card = w.path("bob.card");
+    run(&w.bob, &["contact", "card", "--out", &card]).unwrap();
+    assert_eq!(prekey_count(&w.bob), 16);
+
+    // A grant whose output cannot be written is rolled back completely: no
+    // issued ledger, no issuer-card prekeys, and the holder's prekey is not
+    // spent, so the same card still serves a real grant.
+    for _ in 0..4 {
+        let bad = w.path("missing-dir/g.sealed");
+        assert!(run(
+            &w.alice,
+            &[
+                "contact",
+                "grant",
+                "--card",
+                &card,
+                "--budget",
+                "3",
+                "--valid-secs",
+                "60",
+                "--out",
+                &bad
+            ]
+        )
+        .is_err());
+        assert_eq!(prekey_count(&w.alice), 0);
+        assert!(
+            fs::read_dir(w.alice.join("contacts/issued"))
+                .map(|r| r.count())
+                .unwrap_or(0)
+                == 0
+        );
+        assert!(
+            fs::read_dir(w.alice.join("contacts/used"))
+                .map(|r| r.count())
+                .unwrap_or(0)
+                == 0
+        );
+    }
+    let g = w.path("g.sealed");
+    run(
+        &w.alice,
+        &[
+            "contact",
+            "grant",
+            "--card",
+            &card,
+            "--budget",
+            "3",
+            "--valid-secs",
+            "60",
+            "--out",
+            &g,
+        ],
+    )
+    .unwrap();
+    run(&w.bob, &["contact", "accept", &g]).unwrap();
+}
+
+#[test]
+fn a_malformed_card_record_stops_retirement_and_erases_nothing() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let w = world();
+    run(&w.bob, &["contact", "card", "--out", &w.path("a.card")]).unwrap();
+    run(&w.bob, &["contact", "card", "--out", &w.path("b.card")]).unwrap();
+    assert_eq!(prekey_count(&w.bob), 32);
+    // Corrupt one live card record: its 16 prekeys must not become "orphans".
+    let mut records: Vec<_> = fs::read_dir(w.bob.join("contacts/cards"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    records.sort();
+    fs::write(&records[0], b"this is not a record\n").unwrap();
+    let err = run(&w.bob, &["contact", "retire"]).unwrap_err();
+    assert!(err.contains("nothing was retired"), "{err}");
+    assert_eq!(
+        prekey_count(&w.bob),
+        32,
+        "no secret may be erased on a bad inventory"
+    );
+    // An incomplete record (parses, but has no prekey list) is refused too.
+    fs::write(&records[0], b"kind=contact\n").unwrap();
+    assert!(run(&w.bob, &["contact", "retire"]).is_err());
+    assert_eq!(prekey_count(&w.bob), 32);
+    // A directory entry that is not a card id is ignored (an interrupted
+    // temporary), and a repaired inventory retires normally.
+    fs::write(w.bob.join("contacts/cards/leftover.tmp"), b"junk").unwrap();
+    fs::remove_file(&records[0]).unwrap();
+    let out = run(&w.bob, &["--json", "contact", "retire"]).unwrap();
+    // Card A's record is gone, so its 16 prekeys are now genuine orphans.
+    assert!(out.contains("\"prekeys_erased\":16"), "{out}");
+    assert_eq!(prekey_count(&w.bob), 16);
+}

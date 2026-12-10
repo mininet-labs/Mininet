@@ -417,3 +417,83 @@ fn user_files_that_merely_look_like_identity_files_are_never_deleted() {
         assert!(!mini_cli::identity::is_identity_artifact(no), "{no}");
     }
 }
+
+/// A legacy-layout home whose human KEL has exactly `events` events.
+fn home_with_events(dir: &Path, events: usize) -> std::path::PathBuf {
+    use did_mini::{Capabilities, Controller};
+    use mini_crypto::SigningKey;
+    let home = dir.join("big");
+    fs::create_dir_all(&home).unwrap();
+    let mut current = [1u8; 32];
+    let mut next = [2u8; 32];
+    let mut human = Controller::incept_single_from_seeds(&current, &next).unwrap();
+    let device =
+        Controller::incept_device_single_from_seeds(&human.did(), &[3u8; 32], &[4u8; 32]).unwrap();
+    human
+        .delegate_device(&device.did(), Capabilities::primary())
+        .unwrap();
+    let mut n = 0u8;
+    while human.kel().events().len() < events {
+        n = n.wrapping_add(1);
+        let fresh = [100u8.wrapping_add(n); 32];
+        human
+            .rotate_with_next(vec![SigningKey::from_seed(&fresh)])
+            .unwrap();
+        current = next;
+        next = fresh;
+    }
+    assert_eq!(human.kel().events().len(), events);
+    let write = |name: &str, bytes: &[u8]| {
+        let path = home.join(name);
+        fs::write(&path, bytes).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        }
+    };
+    let mut seeds = current.to_vec();
+    seeds.extend_from_slice(&next);
+    write("human.seed", &seeds);
+    let mut dev = vec![3u8; 32];
+    dev.extend_from_slice(&[4u8; 32]);
+    write("device.seed", &dev);
+    write("human.kel", &human.kel().to_bytes());
+    home
+}
+
+#[test]
+fn a_change_that_would_exceed_the_kel_loader_bounds_is_refused_and_the_identity_survives() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let tmp = tempfile::tempdir().unwrap();
+
+    // One event below the loader's limit: the change fits and the result loads.
+    let ok_home = home_with_events(tmp.path(), 1023);
+    assert!(ok_home.join("human.kel").exists());
+    let before = dids(&ok_home);
+    run(&ok_home, &["identity", "rotate"]).unwrap();
+    assert_eq!(dids(&ok_home), before, "1024 events still load");
+
+    // At the limit, a further change would strand the identity: refused
+    // before anything is staged or collected.
+    let tmp2 = tempfile::tempdir().unwrap();
+    let full = home_with_events(tmp2.path(), 1024);
+    let before = dids(&full);
+    let kel_before = fs::read(full.join("human.kel")).unwrap();
+    for op in [
+        &["identity", "rotate"][..],
+        &["identity", "replace-device"][..],
+    ] {
+        let err = run(&full, op).unwrap_err();
+        assert!(
+            err.contains("NOT applied") && err.contains("unchanged"),
+            "{err}"
+        );
+        assert!(
+            !full.join("identity.gen").exists(),
+            "no generation was committed"
+        );
+        assert_eq!(fs::read(full.join("human.kel")).unwrap(), kel_before);
+        assert_eq!(dids(&full), before, "the identity still loads");
+    }
+}

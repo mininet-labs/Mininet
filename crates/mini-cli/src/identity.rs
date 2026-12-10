@@ -384,7 +384,7 @@ pub(crate) fn human_kel_path(home: &Path) -> PathBuf {
         .human_kel
 }
 
-const MAX_KEL_FILE_BYTES: u64 = 4 * 1024 * 1024;
+pub(crate) const MAX_KEL_FILE_BYTES: u64 = 4 * 1024 * 1024;
 
 /// The persisted full human KEL (public data, owner-only anyway), if any.
 /// An identity created before D-0780 has none and is rebuilt by replay.

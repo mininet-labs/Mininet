@@ -84,7 +84,20 @@ fn none_left(args: &[String]) -> Result<()> {
     }
 }
 
+/// Create `path` (and missing ancestors) owner-only, and make the new
+/// directory entries durable: each created directory and its parent are
+/// flushed, so a published card cannot outlive the directory that holds its
+/// secrets.
 fn private_dir(path: &Path) -> Result<()> {
+    let mut missing: Vec<PathBuf> = Vec::new();
+    let mut cur = Some(path);
+    while let Some(p) = cur {
+        if p.as_os_str().is_empty() || p.symlink_metadata().is_ok() {
+            break;
+        }
+        missing.push(p.to_path_buf());
+        cur = p.parent();
+    }
     let mut b = fs::DirBuilder::new();
     b.recursive(true);
     #[cfg(unix)]
@@ -92,7 +105,12 @@ fn private_dir(path: &Path) -> Result<()> {
         use std::os::unix::fs::DirBuilderExt;
         b.mode(0o700);
     }
-    b.create(path).map_err(|e| CliError::Io(e.to_string()))
+    b.create(path).map_err(|e| CliError::Io(e.to_string()))?;
+    for dir in missing.iter().rev() {
+        mini_durable::sync_directory(dir).map_err(|e| CliError::Io(e.to_string()))?;
+        mini_durable::sync_parent(dir).map_err(|e| CliError::Io(e.to_string()))?;
+    }
+    Ok(())
 }
 
 fn write_new_private(path: &Path, bytes: &[u8]) -> Result<()> {
@@ -106,7 +124,11 @@ fn write_new_private(path: &Path, bytes: &[u8]) -> Result<()> {
     let mut f = o.open(path).map_err(|e| CliError::Io(e.to_string()))?;
     f.write_all(bytes)
         .and_then(|_| f.sync_all())
-        .map_err(|e| CliError::Io(e.to_string()))
+        .map_err(|e| CliError::Io(e.to_string()))?;
+    // The file's own flush is not enough: flush the directory entry too, or a
+    // power cut can lose the name (and with it the secret) after a card that
+    // depends on it was published.
+    mini_durable::sync_parent(path).map_err(|e| CliError::Io(e.to_string()))
 }
 
 /// Create or replace an owner-only output file atomically.
@@ -157,6 +179,8 @@ fn new_prekeys(home: &Path, n: usize) -> Result<Vec<PrekeySecret>> {
         write_new_private(&prekey_dir(home).join(hex(&id)), bytes.as_ref())?;
         out.push(PrekeySecret::from_bytes(id, &bytes));
     }
+    fault_point("flushing the prekey directory")?;
+    mini_durable::sync_directory(&prekey_dir(home)).map_err(|e| CliError::Io(e.to_string()))?;
     Ok(out)
 }
 
@@ -239,58 +263,113 @@ pub(crate) fn retire_prekeys(home: &Path, now_ms: u64) -> Result<(usize, usize)>
 /// [`retire_prekeys`] for a caller that already holds `contacts.lock` (the
 /// lock is not re-entrant).
 fn retire_prekeys_locked(home: &Path, now_ms: u64) -> Result<(usize, usize)> {
+    // PASS 1: a complete, successfully parsed inventory of every card record.
+    // Any read or parse problem, including an entry the directory iterator
+    // could not return, stops here with nothing erased: an unreadable record
+    // must never turn its prekeys into "orphans".
+    let mut cards: Vec<(PathBuf, Record)> = Vec::new();
+    match fs::read_dir(cards_dir(home)) {
+        Ok(rd) => {
+            for entry in rd {
+                let e = entry.map_err(|e| {
+                    CliError::Io(format!(
+                        "the card inventory could not be read ({e}); nothing was retired"
+                    ))
+                })?;
+                let name = e.file_name().to_string_lossy().to_string();
+                // Card ids are 32 hex characters; anything else (such as a
+                // temporary left by an interrupted write) is not a card.
+                if name.len() != 32 || !name.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    continue;
+                }
+                let rec = load_record(&e.path()).map_err(|_| {
+                    CliError::Io(format!(
+                        "card record {name} is unreadable or malformed; nothing was retired (repair or remove it by hand)"
+                    ))
+                })?;
+                if rec.get("prekeys").is_err() || rec.num("expires_ms").is_err() {
+                    return Err(CliError::Io(format!(
+                        "card record {name} is incomplete; nothing was retired (repair or remove it by hand)"
+                    )));
+                }
+                cards.push((e.path(), rec));
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => {
+            return Err(CliError::Io(format!(
+                "the card inventory could not be read ({e}); nothing was retired"
+            )))
+        }
+    }
+    let mut on_disk: Vec<String> = Vec::new();
+    match fs::read_dir(prekey_dir(home)) {
+        Ok(rd) => {
+            for entry in rd {
+                let e = entry.map_err(|e| {
+                    CliError::Io(format!(
+                        "the prekey directory could not be read ({e}); nothing was retired"
+                    ))
+                })?;
+                on_disk.push(e.file_name().to_string_lossy().to_string());
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => {
+            return Err(CliError::Io(format!(
+                "the prekey directory could not be read ({e}); nothing was retired"
+            )))
+        }
+    }
+
+    // PASS 2: act on the verified inventory.
     let mut erased = 0usize;
     let mut retired = 0usize;
     let mut referenced: std::collections::BTreeSet<String> = Default::default();
-    if let Ok(rd) = fs::read_dir(cards_dir(home)) {
-        for e in rd.flatten() {
-            let Ok(rec) = load_record(&e.path()) else {
-                continue;
-            };
-            let ids: Vec<String> = rec
-                .get("prekeys")
-                .unwrap_or("")
-                .split(';')
-                .filter(|x| !x.is_empty())
-                .map(str::to_string)
-                .collect();
-            let expired = rec.num("expires_ms").map(|t| t < now_ms).unwrap_or(true);
-            let done = match rec.get("kind").unwrap_or("contact") {
-                "grant" => unhex16(rec.get("grant").unwrap_or(""))
-                    .ok()
-                    .and_then(|g| load_record(&issued_path(home, &g)).ok())
-                    .map(|g| {
-                        g.get("revoked").unwrap_or("0") == "1"
-                            || g.num("expires_ms").map(|t| t < now_ms).unwrap_or(true)
-                            || g.num("used").unwrap_or(0) >= g.num("budget").unwrap_or(0)
-                    })
-                    // No issued ledger (yet): the grant is not finished.
-                    .unwrap_or(false),
-                _ => rec.get("consumed").unwrap_or("0") == "1",
-            };
-            if expired || done {
-                for id in &ids {
-                    if let Ok(raw) = unhex16(id) {
-                        if prekey_dir(home).join(id).symlink_metadata().is_ok() {
-                            erase_prekey(home, &raw)?;
-                            erased += 1;
-                        }
+    for (path, rec) in &cards {
+        let ids: Vec<String> = rec
+            .get("prekeys")
+            .unwrap_or("")
+            .split(';')
+            .filter(|x| !x.is_empty())
+            .map(str::to_string)
+            .collect();
+        let expired = rec.num("expires_ms").map(|t| t < now_ms).unwrap_or(false);
+        let done = match rec.get("kind").unwrap_or("contact") {
+            "grant" => unhex16(rec.get("grant").unwrap_or(""))
+                .ok()
+                .and_then(|g| load_record(&issued_path(home, &g)).ok())
+                .map(|g| {
+                    g.get("revoked").unwrap_or("0") == "1"
+                        || g.num("expires_ms").map(|t| t < now_ms).unwrap_or(true)
+                        || g.num("used").unwrap_or(0) >= g.num("budget").unwrap_or(0)
+                })
+                // No issued ledger (yet): the grant is not finished.
+                .unwrap_or(false),
+            _ => rec.get("consumed").unwrap_or("0") == "1",
+        };
+        if expired || done {
+            for id in &ids {
+                if let Ok(raw) = unhex16(id) {
+                    if prekey_dir(home).join(id).symlink_metadata().is_ok() {
+                        erase_prekey(home, &raw)?;
+                        erased += 1;
                     }
                 }
-                fault_point("forgetting a retired card")?;
-                let _ = fs::remove_file(e.path());
-                retired += 1;
-            } else {
-                referenced.extend(ids);
             }
+            fault_point("forgetting a retired card")?;
+            let _ = fs::remove_file(path);
+            retired += 1;
+        } else {
+            referenced.extend(ids);
         }
     }
-    // Orphans: prekey files that no live card record accounts for.
-    if let Ok(rd) = fs::read_dir(prekey_dir(home)) {
-        for e in rd.flatten() {
-            let name = e.file_name().to_string_lossy().to_string();
-            if !referenced.contains(&name) {
-                if let Ok(raw) = unhex16(&name) {
+    // Orphans: prekey files that no live card record accounts for. Safe to
+    // sweep because the inventory above was complete.
+    for name in on_disk {
+        if !referenced.contains(&name) && !cards_cover(&cards, &name) {
+            if let Ok(raw) = unhex16(&name) {
+                if prekey_dir(home).join(&name).symlink_metadata().is_ok() {
                     erase_prekey(home, &raw)?;
                     erased += 1;
                 }
@@ -298,6 +377,16 @@ fn retire_prekeys_locked(home: &Path, now_ms: u64) -> Result<(usize, usize)> {
         }
     }
     Ok((erased, retired))
+}
+
+/// Whether any parsed card record (live or just retired) names `prekey`; a
+/// retired card's prekeys are already erased above.
+fn cards_cover(cards: &[(PathBuf, Record)], prekey: &str) -> bool {
+    cards.iter().any(|(_, r)| {
+        r.get("prekeys")
+            .map(|p| p.split(';').any(|x| x == prekey))
+            .unwrap_or(false)
+    })
 }
 
 fn used_dir(home: &Path) -> PathBuf {
@@ -505,6 +594,21 @@ fn card_from_file(
     )
 }
 
+/// Undo an allocation that was never published: erase the prekeys of the card
+/// whose first prekey is `card_id`, then forget the record. The caller holds
+/// `contacts.lock`.
+fn rollback_card(home: &Path, card_id: &str) {
+    let path = cards_dir(home).join(card_id);
+    if let Ok(rec) = load_record(&path) {
+        for id in rec.get("prekeys").unwrap_or("").split(';') {
+            if let Ok(raw) = unhex16(id) {
+                let _ = erase_prekey(home, &raw);
+            }
+        }
+    }
+    let _ = fs::remove_file(&path);
+}
+
 /// Issue a card of `n` fresh prekeys valid until `expires_at_ms`, and record
 /// its lifetime so its unused prekeys can be retired. `grant` is set for the
 /// issuer card of a grant, which stays needed until that grant ends.
@@ -514,7 +618,7 @@ fn fresh_card(
     n: usize,
     expires_at_ms: u64,
     grant: Option<&[u8; 16]>,
-) -> Result<Vec<u8>> {
+) -> Result<(Vec<u8>, String)> {
     private_dir(home)?;
     let secrets = new_prekeys(home, n)?;
     let refs: Vec<&PrekeySecret> = secrets.iter().collect();
@@ -536,8 +640,9 @@ fn fresh_card(
             .join(";"),
     );
     private_dir(&cards_dir(home))?;
-    save_record(&cards_dir(home).join(hex(&secrets[0].public().id())), &rec)?;
-    Ok(bytes)
+    let card_id = hex(&secrets[0].public().id());
+    save_record(&cards_dir(home).join(&card_id), &rec)?;
+    Ok((bytes, card_id))
 }
 
 pub(crate) fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Result<String> {
@@ -564,8 +669,16 @@ pub(crate) fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -
             // record, so `contact retire` can never see (and erase) half a card.
             let _lock = mini_durable::lock_exclusive(&home.join("contacts.lock"))
                 .map_err(|e| CliError::Io(e.to_string()))?;
-            let bytes = fresh_card(home, &identity.human, MAX_CARD_PREKEYS, expires, None)?;
-            write_new_private(Path::new(&out), &bytes)?;
+            if Path::new(&out).symlink_metadata().is_ok() {
+                return Err(usage("--out already exists; choose a new file"));
+            }
+            let (bytes, card_id) =
+                fresh_card(home, &identity.human, MAX_CARD_PREKEYS, expires, None)?;
+            if let Err(e) = write_new_private(Path::new(&out), &bytes) {
+                // Never published: give the allocation back.
+                rollback_card(home, &card_id);
+                return Err(e);
+            }
             result(
                 format!(
                     "contact card written to {out}\n  owner: {}\n  give it to ONE correspondent (its prekeys are one-time); they must `mini kel trust` your KEL first",
@@ -604,33 +717,50 @@ pub(crate) fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -
             let _lock = mini_durable::lock_exclusive(&home.join("contacts.lock"))
                 .map_err(|e| CliError::Io(e.to_string()))?;
             let idx = take_card_prekey(home, &holder)?;
+            let holder_marker = used_dir(home).join(hex(&holder.prekeys[idx].id()));
             let id = mini_crypto::random_32().map_err(|e| CliError::Identity(e.to_string()))?;
             let mut grant_id = [0u8; 16];
             grant_id.copy_from_slice(&id[..16]);
             let expires = crate::sequence::now_ms().saturating_add(valid.saturating_mul(1000));
-            let request = ContactGrantRequest {
-                grant_id,
-                budget_messages: budget,
-                expires_at_ms: expires,
-                issuer_card: fresh_card(
+            let mut issuer_card_id: Option<String> = None;
+            let mut publish = || -> Result<()> {
+                let (issuer_card, cid) = fresh_card(
                     home,
                     &identity.human,
                     budget as usize,
                     expires,
                     Some(&grant_id),
-                )?,
+                )?;
+                issuer_card_id = Some(cid);
+                let request = ContactGrantRequest {
+                    grant_id,
+                    budget_messages: budget,
+                    expires_at_ms: expires,
+                    issuer_card,
+                };
+                let bytes = sealed::seal_contact_grant(&request, &identity.human, &holder, idx)?;
+                let mut rec = Record::default();
+                rec.set("holder", holder.owner.as_str().to_string());
+                rec.set("budget", budget.to_string());
+                rec.set("used", "0".into());
+                rec.set("expires_ms", expires.to_string());
+                rec.set("revoked", "0".into());
+                rec.set("seen", String::new());
+                save_record(&issued_path(home, &grant_id), &rec)?;
+                fault_point("writing the sealed grant")?;
+                write_private_replace(Path::new(&out), &bytes)
             };
-            let bytes = sealed::seal_contact_grant(&request, &identity.human, &holder, idx)?;
-            let mut rec = Record::default();
-            rec.set("holder", holder.owner.as_str().to_string());
-            rec.set("budget", budget.to_string());
-            rec.set("used", "0".into());
-            rec.set("expires_ms", expires.to_string());
-            rec.set("revoked", "0".into());
-            rec.set("seen", String::new());
-            save_record(&issued_path(home, &grant_id), &rec)?;
-            fault_point("writing the sealed grant")?;
-            write_private_replace(Path::new(&out), &bytes)?;
+            if let Err(e) = publish() {
+                // Nothing was published: undo the whole allocation (our card's
+                // prekeys and record, the issued ledger and the marker that
+                // spent the holder's prekey) so nothing is stranded.
+                if let Some(cid) = &issuer_card_id {
+                    rollback_card(home, cid);
+                }
+                let _ = fs::remove_file(issued_path(home, &grant_id));
+                let _ = fs::remove_file(&holder_marker);
+                return Err(e);
+            }
             result(
                 format!(
                     "contact grant {} for {} written to {out} (budget {budget}, valid {valid}s)",

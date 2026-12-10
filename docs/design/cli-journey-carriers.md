@@ -120,3 +120,8 @@ consenting counterpart. Items 2 and 3 can proceed in parallel after 4.
   are single transactions under that lock (a grant with no ledger yet counts as
   live); generation cleanup matches only the exact file names the code writes, so
   an escrow such as `<home>/human.seed.escrow` is never touched.
+- **Third review round.** Directory entries of prekeys are flushed before a card is
+  published; an unpublished card or grant is rolled back; `contact retire` erases
+  nothing unless the whole card inventory parsed; a lifecycle change that would push
+  the KEL past the loader's bounds is refused before it touches the current
+  generation.

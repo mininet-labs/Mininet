@@ -77,6 +77,19 @@ fn stage_and_commit(
     device_seed: &[u8],
     kel: &Kel,
 ) -> Result<u64, CliError> {
+    // The loader refuses a KEL it cannot read back (`Kel::from_bytes` bounds
+    // the event count and each event's size). Prove the new generation loads
+    // BEFORE anything is staged or collected, so a change that would strand
+    // the identity leaves the current generation untouched.
+    let kel_bytes = kel.to_bytes();
+    if Kel::from_bytes(&kel_bytes).is_err()
+        || kel_bytes.len() > crate::identity::MAX_KEL_FILE_BYTES as usize
+    {
+        return Err(CliError::Identity(format!(
+            "this change would make the identity's key event log ({} events) larger than the loader accepts, so it was NOT applied and your identity is unchanged: start a fresh identity and migrate, or recover into an empty home from the escrow",
+            kel.events().len()
+        )));
+    }
     collect_garbage(home, live)?;
     let generation = live.generation + 1;
     let new = layout_for(home, generation);
