@@ -172,3 +172,14 @@ means "no shared bytes in these files for this run", nothing stronger.
   `docs/design/crypto-and-quantum-inventory.md` section 6.
 - There is no push-notification integration, so the push-provider row is a
   requirement, not an observation.
+
+## Addendum: the isolated low-end newcomer (D-0781)
+
+D-0777 left the isolated low-end class at 0.00-0.10 against the 0.50 floor. D-0781
+compared welcome desks, a reserved first-time share, a longer retry horizon and
+(as a model) assisted passes under identical traffic: only well-staffed desks plus
+a longer low-end retry horizon clear the floor in a persistent campaign, a
+fresh-identity flood and an adaptive one, and only under a staffing precondition
+(a desk screens more requests per tick than the abuse it faces and catches nearly
+all of it) that was set after the modest specification failed. Without it the
+class stays short. See D-0781 for the table.
