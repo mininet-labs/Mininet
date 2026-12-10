@@ -9,6 +9,10 @@
 //! traffic reached the recipient, and how many legitimate newcomers of each
 //! class managed a first contact, split by class.
 
+use crate::moderation::{
+    ClusterId, FirstContactLimiter, Gate, HostingCostModel, ModerationConfig, ModerationState,
+    Signal, SignalKind,
+};
 use crate::{
     Credential, Degraded, Inbox, InboxConfig, Incoming, InvitationToken, Outcome, Pass, SenderId,
     TestPassVerifier, Tick,
@@ -81,6 +85,41 @@ pub struct Scenario {
     pub retry_interval: Tick,
     pub max_attempts: u32,
     pub seed: u64,
+    /// `None`: every spam message is a fresh free identity (Sybil). `Some(n)`:
+    /// spam comes from a persistent pool of `n` identities, which is what
+    /// block/report history can attach to.
+    pub spam_identity_pool: Option<usize>,
+    /// `None`: no moderation layer (the original model).
+    pub moderation: Option<Moderation>,
+}
+
+/// The moderation layer under test (D-0777). All of it is a model with
+/// stated assumptions, not field evidence.
+#[derive(Debug, Clone)]
+pub struct Moderation {
+    pub config: ModerationConfig,
+    pub cost: HostingCostModel,
+    /// Community readers who may flag a delivered spam message.
+    pub community_readers: u64,
+    /// Independence clusters the readers fall into.
+    pub clusters: u64,
+    /// Probability that a delivered spam message is flagged by one reader.
+    pub flag_prob: f64,
+    /// First-contact limiter: (free allowance, bucket capacity, refill every).
+    pub first_contact: (u32, u32, Tick),
+}
+
+impl Moderation {
+    pub fn standard() -> Self {
+        Moderation {
+            config: ModerationConfig::default(),
+            cost: HostingCostModel::default(),
+            community_readers: 400,
+            clusters: 20,
+            flag_prob: 0.5,
+            first_contact: (12, 2, 50),
+        }
+    }
 }
 
 impl Scenario {
@@ -97,6 +136,8 @@ impl Scenario {
             retry_interval: 20,
             max_attempts: 12,
             seed: 0x5EED,
+            spam_identity_pool: None,
+            moderation: None,
         }
     }
 
@@ -131,6 +172,15 @@ pub struct Report {
     pub policy: Policy,
     pub spam_sent: usize,
     pub spam_delivered: usize,
+    /// Spam messages the stranger gate dampened (not rejected: the same
+    /// identity can still reach contacts and anyone who opted it in).
+    pub spam_dampened: usize,
+    /// Spam messages refused by the first-contact limiter.
+    pub spam_rate_limited: usize,
+    /// Total hosting cost units the spammers owed.
+    pub spam_cost_units: u64,
+    /// Total hosting cost units the legitimate newcomers owed.
+    pub newcomer_cost_units: u64,
     pub per_class: Vec<ClassResult>,
 }
 
@@ -277,6 +327,20 @@ pub fn run(policy: Policy, sc: &Scenario) -> Report {
     let mut spam_sent = 0usize;
     let mut spam_delivered = 0usize;
     let mut spam_counter = 0u64;
+    let mut modstate = sc
+        .moderation
+        .as_ref()
+        .map(|m| ModerationState::new(m.config.clone()).expect("valid moderation config"));
+    let mut limiter = sc
+        .moderation
+        .as_ref()
+        .map(|m| FirstContactLimiter::new(m.first_contact.0, m.first_contact.1, m.first_contact.2));
+    let mut spam_dampened = 0usize;
+    let mut spam_rate_limited = 0usize;
+    let mut spam_cost_units = 0u64;
+    let mut newcomer_cost_units = 0u64;
+    let mut contacts_reached: std::collections::BTreeMap<SenderId, u64> =
+        std::collections::BTreeMap::new();
     let mut delivered_newcomers = std::collections::BTreeSet::new();
 
     for now in 0..sc.ticks {
@@ -289,9 +353,34 @@ pub fn run(policy: Policy, sc: &Scenario) -> Report {
             } else {
                 Credential::None
             };
+            let spam_id = match sc.spam_identity_pool {
+                Some(p) => sender(0x20, rng.next() % p.max(1) as u64),
+                None => sender(0x20, spam_counter),
+            };
+            if let (Some(m), Some(ms), Some(lim)) =
+                (sc.moderation.as_ref(), modstate.as_ref(), limiter.as_mut())
+            {
+                if matches!(credential, Credential::None) {
+                    let reached = contacts_reached.entry(spam_id).or_insert(0);
+                    *reached += 1;
+                    let eff = ms.effective_weight(&spam_id, now);
+                    let mult = m.cost.multiplier(eff, *reached);
+                    match lim.charge(spam_id, now, &m.cost, mult) {
+                        Err(_) => {
+                            spam_rate_limited += 1;
+                            continue;
+                        }
+                        Ok(cost) => spam_cost_units += cost,
+                    }
+                    if ms.gate_stranger(&spam_id, now, rng.unit()) == Gate::Dampened {
+                        spam_dampened += 1;
+                        continue;
+                    }
+                }
+            }
             let _ = inbox.receive(
                 Incoming {
-                    sender: sender(0x20, spam_counter),
+                    sender: spam_id,
                     device: 0,
                     bytes: 200,
                     credential,
@@ -322,6 +411,28 @@ pub fn run(policy: Policy, sc: &Scenario) -> Report {
                     None => Credential::None,
                 },
             };
+            if let (Some(m), Some(ms), Some(lim)) =
+                (sc.moderation.as_ref(), modstate.as_ref(), limiter.as_mut())
+            {
+                if matches!(credential, Credential::None) {
+                    let reached = contacts_reached.entry(n.id).or_insert(0);
+                    *reached += 1;
+                    let mult = m.cost.multiplier(ms.effective_weight(&n.id, now), *reached);
+                    match lim.charge(n.id, now, &m.cost, mult) {
+                        Err(_) => {
+                            n.attempts_left -= 1;
+                            n.next_attempt = now + sc.retry_interval;
+                            continue;
+                        }
+                        Ok(cost) => newcomer_cost_units += cost,
+                    }
+                    if ms.gate_stranger(&n.id, now, rng.unit()) == Gate::Dampened {
+                        n.attempts_left -= 1;
+                        n.next_attempt = now + sc.retry_interval;
+                        continue;
+                    }
+                }
+            }
             let outcome = inbox.receive(
                 Incoming {
                     sender: n.id,
@@ -349,6 +460,18 @@ pub fn run(policy: Policy, sc: &Scenario) -> Report {
         for d in inbox.drain(now, sc.drain_per_tick) {
             if d.tag & SPAM_TAG != 0 {
                 spam_delivered += 1;
+                if let (Some(m), Some(ms)) = (sc.moderation.as_ref(), modstate.as_mut()) {
+                    if rng.unit() < m.flag_prob {
+                        let reader = rng.next() % m.community_readers.max(1);
+                        ms.record(Signal {
+                            reporter: sender(0x30, reader),
+                            cluster: ClusterId(reader % m.clusters.max(1)),
+                            target: d.sender,
+                            kind: SignalKind::Report,
+                            at: now,
+                        });
+                    }
+                }
             } else {
                 delivered_newcomers.insert(d.tag as usize);
             }
@@ -382,6 +505,10 @@ pub fn run(policy: Policy, sc: &Scenario) -> Report {
         policy,
         spam_sent,
         spam_delivered,
+        spam_dampened,
+        spam_rate_limited,
+        spam_cost_units,
+        newcomer_cost_units,
         per_class,
     }
 }
