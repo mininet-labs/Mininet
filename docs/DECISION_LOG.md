@@ -27730,6 +27730,21 @@ retirement; fuzz targets; a multiprocess partition test.
 **Supersedes:** none (corrects one claim in D-0778 by note; D-0778 stands for everything else).
 
 
+### D-0786 — Layer C proof statement for hidden credit amounts, written for external review (specification only)  ·  *Accepted; specification only; no implementation; unaudited*
+
+**Date:** 2026-12-10 · **Refs:** D-0529, D-0770 item 3, D-0778, D-0782, D-0784, Founder direction of 2026-12-10 (write the Layer C statement before implementing)
+
+**Decision:** Record `docs/design/confidential-credit-balance-update-spec.md`. It splits Layer C into **C1** (amounts and payees hidden; permit, sequence and borrower key still visible to the canonical host) and **C2** (borrower hidden from the host; anonymous-credential style, a separate and larger composition, explicitly not specified or requested for review). It states the C1 statement (running balance as a chain of Pedersen commitments, a 64-bit range proof on each amount, a cap proof as a range proof over `L*H1 - C_k`, a sequence tag, all bound into the permit key's signed transcript), predecessor delivery (the public part of every earlier IOU travels in each payee's sealed object and is verified on receipt, so no payee depends on an earlier payee redeeming; later payees learn the count and commitments of earlier IOUs, not their amounts), the hard cases (concurrent offline branches, out-of-order arrival, replay, wraparound, failure to settle, blinding discipline, redemption), a leakage table that separates a reconciling host from a paying party (redemption discloses each redeemed amount to whoever pays, so a paying host can learn the whole total) and a transcript digest stored with each accepted IOU so a replay is told apart from a conflicting use, cost placeholders, and six questions for an external reviewer. **Owned choice:** recommend stopping at C1 plus the sealed carrier for a first release and treating C2 as research.
+
+**Reason:** The Founder asked for the statement to be written, with its leakage model, before any code, because the aggregate cap under hidden amounts is the one part that is a new composition rather than a reused primitive.
+
+**Constitutional impact:** P1 and Directive 16 (any implementation is value-side only and never in `mini-cli` or reachable from governance or review crates). The no-invented-cryptography rule: no new primitive or assumption is proposed; the composition is flagged as needing external review before code. Honesty: nothing is claimed secure.
+
+**Implementation status:** None. A document and this entry. No code, no tests, no dependency change.
+
+**Failure point:** The statement may be unsound or leak more than section 6 says; that is what review is for. Even if sound it does not bound the damage of a branch before detection (same as today) and does not hide amounts from the payee, the issuer's settlement party or the host at redemption.
+
+**Required follow-up:** Commission external review of C1 (questions in section 8); measure proof sizes and verification cost on the in-tree Bulletproofs; decide with the reviewer whether C2 is worth specifying; only then write code, with the section 5 tests failing first.
 ### D-0781 — First contact for isolated low-end senders: a like-for-like comparison of welcome desks, a reserved share, a longer horizon and assisted passes; welcome desks implemented, conditionally selected  ·  *Accepted for implementation; a model, not field evidence; the isolated class still fails without the desk staffing precondition*
 
 **Date:** 2026-12-10 · **Refs:** D-0777 (found the isolated low-end class at 0.00 to 0.10 against the 0.50 per-class floor), D-0761 (floor, Founder-confirmed), D-0770.
