@@ -204,3 +204,14 @@ message, device recovery, pseudonymous post. Recorded as not run here: newcomer
 first contact (the policy lives in `mini-inbox-policy`, measured by simulation),
 a disconnected recipient's pending state (needs the separate wallet binary and a
 network), and real hardware.
+
+## Addendum: the isolated low-end newcomer (D-0781)
+
+D-0777 left the isolated low-end class at 0.00-0.10 against the 0.50 floor. D-0781
+compared welcome desks, a reserved first-time share, a longer retry horizon and
+(as a model) assisted passes under identical traffic: only well-staffed desks plus
+a longer low-end retry horizon clear the floor in a persistent campaign, a
+fresh-identity flood and an adaptive one, and only under a staffing precondition
+(a desk screens more requests per tick than the abuse it faces and catches nearly
+all of it) that was set after the modest specification failed. Without it the
+class stays short. See D-0781 for the table.

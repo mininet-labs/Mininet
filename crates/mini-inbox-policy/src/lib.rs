@@ -75,6 +75,8 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+pub mod desk;
+pub mod first_contact;
 pub mod moderation;
 pub mod sim;
 
