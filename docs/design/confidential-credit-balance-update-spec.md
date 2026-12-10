@@ -60,7 +60,13 @@ Each IOU `k` under permit `P` carries public values and a proof:
 **H accepts IOU `k` iff:** the signature verifies under `P`; the permit is valid and
 `C_{k-1}` equals the balance commitment of the already accepted IOU `k-1` (or `k = 1`);
 both range proofs verify; and no different IOU with the same `(permit, k)` exists. It
-stores `(permit, k, C_k, T)`. The payee `R` receives `(a_k, rho_k)` **inside the sealed
+stores `(permit, k, C_k, T, D)` where `D` is a digest of the **whole signed transcript and
+signature** (domain-separated hash). Two IOUs can share `(permit, k, C_k, T)` and still
+differ, for example in the one-time payee key, so the tuple alone cannot tell a replay from
+a conflicting use: an arrival with the same `D` is a replay and is accepted idempotently;
+one with a different `D` under the same `(permit, k)` is conflicting use and is refused and
+recorded (the same comparison the transparent `HumanShareCredit::accept_iou` makes with its
+IOU digest). The payee `R` receives `(a_k, rho_k)` **inside the sealed
 object** (Layer B) so it can open `A_k`; H never learns them.
 
 **Why this should be sound (claim to be reviewed, not proved here):** by the homomorphism,
@@ -147,10 +153,17 @@ analysed as a whole, which is why it needs external review before code.
 |---|---|---|
 | Relay / network observer | sealed object size and timing | amounts, payee, permit |
 | Later holder of an IOU copy | (with the sealed layer) nothing | amount, payee |
-| Canonical host H | permit id, borrower key `P`, number and order of IOUs, timing, that every prefix is `<= L`, balance commitments | amounts, payees, running total |
-| Issuer | its own permits and limits | anything about use beyond what H shares |
+| Canonical host H **as reconciler only** (checks and stores IOUs, pays nothing) | permit id, borrower key `P`, number and order of IOUs, timing, that every prefix is `<= L`, balance commitments, transcript digests | amounts, payees, running total |
+| **Any party that pays out an IOU** (H when it pays, or the issuer's settlement party) | for **each IOU it redeems**, the opening `(a_k, rho_k)` and so the amount (section 5.7); it can **sum** them, and if every IOU under a permit is redeemed through it, it learns the **entire running total and every amount** | amounts of IOUs it was never shown, until they are redeemed through it |
+| Issuer | its own permits and limits, plus what it learns as a payout party | use of a permit beyond what H shares or what it redeems |
 | Payee | its own `(a_k, rho_k)`; **the count, order, balance commitments and tags of the earlier IOUs under the permit** (section 3.1) | any earlier or later amount, payee or opening |
 | Anyone, from the chain of commitments | the **count** of IOUs per permit and their ordering | the sum or any single amount |
+
+Confidentiality here is against relays, observers and later holders. It is **not** against
+the party that pays: redemption discloses the amount to it by construction, so a host that
+both reconciles and pays out holds, over time, the same information as today's transparent
+ledger for every IOU it pays. A design that wants a reconciler that never learns amounts
+must keep payout elsewhere, and that choice is a question for the reviewer.
 
 The count of IOUs and their timing are leaked to H by design; a sequence tag that
 collides is the whole point of the conflicting-use rule.
