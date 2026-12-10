@@ -2,8 +2,8 @@
   "counts": {
     "crates": 108,
     "files": 1546,
-    "headings": 4774,
-    "rust_symbols": 19920
+    "headings": 4775,
+    "rust_symbols": 19942
   },
   "crates": {
     "askama_derive": {
@@ -64094,7 +64094,7 @@
       "title": "mini-economy"
     },
     {
-      "bytes": 4130,
+      "bytes": 4182,
       "group": "crate:mini-economy",
       "headings": [],
       "keywords": [
@@ -64123,18 +64123,18 @@
         "signed",
         "key"
       ],
-      "lines": 100,
+      "lines": 103,
       "path": "crates/mini-economy/examples/offline_credit.rs",
-      "sha256": "3a016e10bc73ca440b00caacfd615196396ebb0cb29482fc04e39ea3fdd08674",
+      "sha256": "ef22426f597e99e5e912f6a6e07651e62ce219ac21001fb76815a2b6d6480ffe",
       "symbols": [
         {
           "kind": "fn",
-          "line": 10,
+          "line": 13,
           "name": "main"
         },
         {
           "kind": "const",
-          "line": 11,
+          "line": 14,
           "name": "UNIT"
         }
       ],
@@ -108789,38 +108789,38 @@
       "title": "mini-settlement"
     },
     {
-      "bytes": 8549,
+      "bytes": 14934,
       "group": "crate:mini-settlement",
       "headings": [],
       "keywords": [
-        "self",
-        "journal",
-        "creditsignatureerror",
-        "directory",
-        "permit",
-        "lock",
         "key",
-        "path",
-        "map_err",
-        "journalfailure",
-        "result",
-        "bytes",
-        "filecreditjournal",
+        "journalkey",
         "fmt",
-        "read",
-        "new",
-        "aeadkey",
-        "file",
-        "domain",
-        "max_bytes",
+        "permit",
+        "journal",
+        "directory",
+        "creditsignatureerror",
+        "self",
         "core",
-        "open",
+        "derive",
+        "filecreditjournal",
+        "path",
         "one",
-        "never"
+        "device",
+        "result",
+        "journalfailure",
+        "debug",
+        "never",
+        "permit_id",
+        "map_err",
+        "lock",
+        "aeadkey",
+        "const",
+        "device_secret"
       ],
-      "lines": 220,
+      "lines": 365,
       "path": "crates/mini-settlement/src/credit_journal.rs",
-      "sha256": "f6bb0d7db68fafc3a11e143c460007d3be8262d19f8bf5636201e6d4ad8ff9d1",
+      "sha256": "06dcb36e26ffac2ffd01df9f237304a96c3bc2d6dabcf9e5373269d79d9fa211",
       "symbols": [
         {
           "kind": "const",
@@ -108843,83 +108843,153 @@
           "name": "MAX_BYTES"
         },
         {
-          "kind": "fn",
-          "line": 30,
-          "name": "derive_journal_key"
-        },
-        {
           "kind": "struct",
-          "line": 44,
-          "name": "FileCreditJournal"
+          "line": 28,
+          "name": "JournalKey"
         },
         {
           "kind": "impl",
-          "line": 49,
+          "line": 30,
           "name": "core::fmt::Debug"
         },
         {
           "kind": "fn",
-          "line": 50,
+          "line": 31,
           "name": "fmt"
         },
         {
           "kind": "impl",
-          "line": 54,
+          "line": 36,
+          "name": "JournalKey"
+        },
+        {
+          "kind": "fn",
+          "line": 44,
+          "name": "derive"
+        },
+        {
+          "kind": "fn",
+          "line": 60,
+          "name": "from_aead_key"
+        },
+        {
+          "kind": "fn",
+          "line": 67,
+          "name": "derive_journal_key"
+        },
+        {
+          "kind": "struct",
+          "line": 74,
+          "name": "FileCreditJournal"
+        },
+        {
+          "kind": "impl",
+          "line": 83,
+          "name": "core::fmt::Debug"
+        },
+        {
+          "kind": "fn",
+          "line": 84,
+          "name": "fmt"
+        },
+        {
+          "kind": "impl",
+          "line": 88,
           "name": "FileCreditJournal"
         },
         {
           "kind": "fn",
-          "line": 56,
+          "line": 90,
           "name": "create"
         },
         {
           "kind": "fn",
-          "line": 89,
+          "line": 124,
           "name": "open"
         },
         {
           "kind": "fn",
-          "line": 103,
+          "line": 149,
+          "name": "open_restored"
+        },
+        {
+          "kind": "fn",
+          "line": 160,
+          "name": "mark_reconciled"
+        },
+        {
+          "kind": "fn",
+          "line": 164,
+          "name": "needs_reconciliation"
+        },
+        {
+          "kind": "fn",
+          "line": 168,
+          "name": "next_sequence"
+        },
+        {
+          "kind": "fn",
+          "line": 183,
+          "name": "rekey"
+        },
+        {
+          "kind": "fn",
+          "line": 199,
+          "name": "rekey_with"
+        },
+        {
+          "kind": "fn",
+          "line": 232,
           "name": "outbox"
         },
         {
           "kind": "fn",
-          "line": 107,
+          "line": 236,
           "name": "path"
         },
         {
           "kind": "fn",
-          "line": 110,
+          "line": 239,
           "name": "lock"
         },
         {
           "kind": "fn",
-          "line": 114,
+          "line": 243,
           "name": "aad"
         },
         {
           "kind": "fn",
-          "line": 119,
+          "line": 248,
           "name": "read"
         },
         {
           "kind": "fn",
-          "line": 167,
+          "line": 251,
+          "name": "read_with"
+        },
+        {
+          "kind": "fn",
+          "line": 302,
+          "name": "seal"
+        },
+        {
+          "kind": "fn",
+          "line": 321,
           "name": "write"
         },
         {
           "kind": "impl",
-          "line": 185,
+          "line": 327,
           "name": "CreditUseJournal"
         },
         {
           "kind": "fn",
-          "line": 186,
+          "line": 328,
           "name": "load"
         },
         {
           "kind": "fn",
-          "line": 193,
+          "line": 335,
           "name": "compare_and_record"
         }
       ],
@@ -109641,7 +109711,7 @@
       "title": "pub const MININET_NETWORK_ID: [u8; 32] = *b\"mininet-public-settlement-v1\\0\\0\\0\\0\";"
     },
     {
-      "bytes": 10445,
+      "bytes": 18520,
       "group": "crate:mini-settlement",
       "headings": [],
       "keywords": [
@@ -109670,9 +109740,9 @@
         "sign_credit_iou",
         "encode"
       ],
-      "lines": 279,
+      "lines": 448,
       "path": "crates/mini-settlement/tests/credit_permit.rs",
-      "sha256": "bf662954c9f2f672f4388c70c385a108f945e2a46d6cd5af247d659cfd4744c3",
+      "sha256": "77133d637353ed3689f8ec927e1c0e2fb180df955012d8fd2dc48b6dd9f94535",
       "symbols": [
         {
           "kind": "fn",
@@ -109728,6 +109798,46 @@
           "kind": "fn",
           "line": 254,
           "name": "a_derived_journal_key_is_bound_to_its_secret_and_its_permit"
+        },
+        {
+          "kind": "mod",
+          "line": 282,
+          "name": "journal_rotation"
+        },
+        {
+          "kind": "fn",
+          "line": 286,
+          "name": "dir"
+        },
+        {
+          "kind": "fn",
+          "line": 297,
+          "name": "setup"
+        },
+        {
+          "kind": "fn",
+          "line": 319,
+          "name": "rekey_moves_the_journal_to_the_new_key_and_signing_continues"
+        },
+        {
+          "kind": "fn",
+          "line": 339,
+          "name": "a_crash_between_staging_and_replacing_leaves_the_old_key_working"
+        },
+        {
+          "kind": "fn",
+          "line": 363,
+          "name": "a_failed_rekey_changes_nothing_and_never_creates_an_empty_journal"
+        },
+        {
+          "kind": "fn",
+          "line": 384,
+          "name": "an_ambiguous_replace_adopts_whichever_key_opens_the_live_file"
+        },
+        {
+          "kind": "fn",
+          "line": 417,
+          "name": "a_restored_older_snapshot_decrypts_but_cannot_sign_until_reconciled"
         }
       ],
       "title": "use mini_crypto::SigningKey;"
@@ -140635,7 +140745,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1912495,
+      "bytes": 1917519,
       "group": "docs",
       "headings": [
         {
@@ -141052,22 +141162,22 @@
         "android",
         "direction",
         "slice",
-        "audited",
         "gate",
+        "audited",
         "local",
         "claim",
         "review",
         "policy",
         "one",
         "evidence",
+        "unaudited",
         "first",
         "signed",
-        "design",
-        "phase"
+        "design"
       ],
-      "lines": 27746,
+      "lines": 27763,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "98508827dd3b6c334a951e81bdff9e17e99ca1547de01c57fbf3ca95a1e91420",
+      "sha256": "45b3d4d96ffea6211081ad5b3518390ec880dc9eb0fa2026e0c3a94c4f77920d",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -142480,7 +142590,7 @@
       "title": "Mininet social network product contract"
     },
     {
-      "bytes": 260309,
+      "bytes": 260984,
       "group": "docs",
       "headings": [
         {
@@ -142761,6 +142871,11 @@
         {
           "level": 2,
           "line": 3738,
+          "text": "Credit journal rotation and restore gate (D-0784)"
+        },
+        {
+          "level": 2,
+          "line": 3741,
           "text": "Three-home acceptance harness (D-0783)"
         }
       ],
@@ -142776,6 +142891,7 @@
         "real",
         "built",
         "path",
+        "credit",
         "founder",
         "key",
         "node",
@@ -142787,12 +142903,11 @@
         "peer",
         "head",
         "implementation",
-        "writes",
-        "temporaries"
+        "writes"
       ],
-      "lines": 3741,
+      "lines": 3744,
       "path": "docs/STATUS.md",
-      "sha256": "fb9f3c21a4d0901a9df6bf9be71815da8ee4f6eed78c972ae6efc4b827fcc1a6",
+      "sha256": "5ebc2c6ad1d68ae09318f1b217e47c0e6b0c40546f459423cfae8cdac9299330",
       "symbols": [],
       "title": "Implementation status"
     },
@@ -148513,7 +148628,7 @@
       "title": "Cold and owner-only storage tiers: giving `Payload::Encrypted` a real construction"
     },
     {
-      "bytes": 5160,
+      "bytes": 5523,
       "group": "docs",
       "headings": [
         {
@@ -148533,17 +148648,17 @@
         },
         {
           "level": 2,
-          "line": 64,
+          "line": 68,
           "text": "3. Voice/value wall"
         },
         {
           "level": 2,
-          "line": 71,
+          "line": 75,
           "text": "4. Decision requested"
         },
         {
           "level": 2,
-          "line": 80,
+          "line": 84,
           "text": "5. What this does not claim"
         }
       ],
@@ -148551,31 +148666,31 @@
         "key",
         "built",
         "permit",
-        "layer",
-        "what",
         "host",
         "design",
-        "credit",
-        "payee",
+        "what",
         "file",
+        "layer",
+        "payee",
         "iou",
-        "today",
         "confidential",
-        "does",
+        "credit",
+        "today",
         "borrower",
         "amount",
-        "every",
-        "one",
+        "canonical",
         "already",
         "still",
         "proof",
         "receivables",
         "three",
-        "layers"
+        "layers",
+        "value",
+        "nothing"
       ],
-      "lines": 86,
+      "lines": 90,
       "path": "docs/design/confidential-credit-receivables.md",
-      "sha256": "329af4e3da3bf1835fdfd93d3cf97ce227d12477d8d69830f5e0df343abae6df",
+      "sha256": "92e06c2367f0c054f169cb8ecfa6e82e3a35509f09ad399846efdf62d2452fb0",
       "symbols": [],
       "title": "Confidential credit receivables: design, and what is not built"
     },
