@@ -27726,5 +27726,20 @@ retirement; fuzz targets; a multiprocess partition test.
 **Failure point:** The statement may be unsound or leak more than section 6 says; that is what review is for. Even if sound it does not bound the damage of a branch before detection (same as today) and does not hide amounts from the payee, the issuer's settlement party or the host at redemption.
 
 **Required follow-up:** Commission external review of C1 (questions in section 8); measure proof sizes and verification cost on the in-tree Bulletproofs; decide with the reviewer whether C2 is worth specifying; only then write code, with the section 5 tests failing first.
+### D-0785 — Evidence note: what each client class accepts, refuses or reports degraded (checkpoints and catch-up)  ·  *Accepted; documentation only; no policy decided*
+
+**Date:** 2026-12-10 · **Refs:** D-0765, D-0773, D-0779, Founder direction of 2026-12-10 (checkpoint and catch-up integration evidence)
+
+**Decision:** Record `docs/design/checkpoint-client-evidence.md`: for a fresh client, a returning client inside the weak-subjectivity window and one outside it, the outcome of each situation (accepted, refused with the exact reason, or degraded) and the test that produces it. It changes no code and sets no window.
+
+**Reason:** Reviewers need to see what each client class does, in one place, before the checkpoint and catch-up work is relied on by a carrier or a pilot.
+
+**Constitutional impact:** P1 and Directive 16 (no code or dependency change). Honesty: the note states what the tests do not show.
+
+**Implementation status:** One table mapping eleven situations to existing tests in `crates/mini-chain-node/tests/checkpoint_processes.rs`, `follower_processes.rs` and `crates/mini-consensus/tests/dynamic_mesh.rs`. **Not observed:** any real network, clock drift or adversary; the clock is a flag in the tests.
+
+**Failure point:** A table of passing tests is not evidence of safety under attack. The window defaults are placeholders, and the quarantine after a contradicting sync is guarded, not atomic (D-0779).
+
+**Required follow-up:** Founder confirmation of the window defaults; a checkpoint distribution channel; set transitions through QC-finalized blocks.
 
 **Supersedes:** none.
