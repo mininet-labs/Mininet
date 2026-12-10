@@ -1,9 +1,9 @@
 {
   "counts": {
     "crates": 108,
-    "files": 1541,
-    "headings": 4761,
-    "rust_symbols": 19814
+    "files": 1543,
+    "headings": 4763,
+    "rust_symbols": 19903
   },
   "crates": {
     "askama_derive": {
@@ -2227,7 +2227,7 @@
       ],
       "lines": 543,
       "path": "README.md",
-      "sha256": "d2b4a037f921e4873a3de7e372745136237cb09ce8d7169b843cdde776499074",
+      "sha256": "7fcfbbba9a8e293e2eb7cf664d2799009f0097402bbff04790808c0ef38e765a",
       "symbols": [],
       "title": "Mininet"
     },
@@ -28369,38 +28369,38 @@
       "title": "Dev-only fixture producer: deterministic, PUBLIC seeds, in-process multi-validator"
     },
     {
-      "bytes": 11751,
+      "bytes": 14718,
       "group": "crate:mini-chain-node",
       "headings": [],
       "keywords": [
         "args",
-        "flag",
-        "std",
         "fixture",
+        "string",
+        "flag",
         "plan",
-        "heights",
-        "dir",
-        "seed",
-        "state",
-        "trust-out",
-        "validator",
+        "std",
+        "height",
+        "name",
         "validators",
+        "seed",
+        "validator",
+        "dir",
         "number",
         "seed-base",
-        "body-salt",
         "controller",
-        "map",
-        "string",
         "same",
-        "path",
+        "directory",
+        "txt",
+        "trust",
         "root",
-        "salt",
-        "u64",
-        "parse"
+        "format",
+        "parse",
+        "map_err",
+        "mini-chain-devnet"
       ],
-      "lines": 278,
+      "lines": 344,
       "path": "crates/mini-chain-node/src/devnet_main.rs",
-      "sha256": "e56af9be9c2faad090611bf677aafc973e200b16914eaba07a0e508236d42863",
+      "sha256": "3a48b2be5c230d46cb6d8b541a4fd69932257570697e9ade054a6fd254e6a6c4",
       "symbols": [
         {
           "kind": "fn",
@@ -28419,361 +28419,431 @@
         },
         {
           "kind": "fn",
-          "line": 80,
+          "line": 85,
+          "name": "checkpoint_command"
+        },
+        {
+          "kind": "fn",
+          "line": 142,
           "name": "run"
         },
         {
           "kind": "fn",
-          "line": 269,
+          "line": 335,
           "name": "main"
         }
       ],
       "title": "use std::collections::BTreeSet;"
     },
     {
-      "bytes": 30215,
+      "bytes": 42934,
       "group": "crate:mini-chain-node",
       "headings": [],
       "keywords": [
         "const",
-        "trust",
-        "follower",
         "str",
+        "follower",
         "std",
-        "head",
+        "trust",
         "validator",
+        "one",
         "kel",
         "mini_consensus",
-        "archive",
-        "one",
+        "head",
         "fmt",
         "peer",
         "directory",
-        "identity",
-        "u64",
-        "height",
-        "read",
         "record",
-        "recorded",
+        "identity",
+        "read",
+        "u64",
         "process_verifier",
+        "render",
         "catchup",
         "status",
-        "net"
+        "net",
+        "every",
+        "quorum"
       ],
-      "lines": 751,
+      "lines": 1027,
       "path": "crates/mini-chain-node/src/lib.rs",
-      "sha256": "1e76f2e3406e0866015e32246a8ad37561a1108d4234d47fa1d3bbe690537523",
+      "sha256": "9ee9117d1bdd7c030b2db5cbb9fadaa1758cebf9873b3b7511dd4b8c34a2e7a8",
       "symbols": [
         {
           "kind": "mod",
-          "line": 64,
+          "line": 67,
           "name": "process_verifier"
         },
         {
           "kind": "const",
-          "line": 68,
+          "line": 71,
           "name": "VALIDATORS_FILE"
         },
         {
           "kind": "const",
-          "line": 70,
+          "line": 73,
           "name": "KELS_DIR"
         },
         {
           "kind": "const",
-          "line": 73,
+          "line": 76,
           "name": "GENESIS_FILE"
         },
         {
           "kind": "const",
-          "line": 74,
+          "line": 77,
           "name": "MAX_GENESIS_FILE_BYTES"
         },
         {
           "kind": "const",
-          "line": 75,
+          "line": 78,
           "name": "MAX_KEL_FILES"
         },
         {
           "kind": "const",
-          "line": 76,
+          "line": 79,
           "name": "MAX_KEL_FILE_BYTES"
         },
         {
           "kind": "const",
-          "line": 77,
+          "line": 80,
           "name": "MAX_VALIDATORS_FILE_BYTES"
         },
         {
           "kind": "const",
-          "line": 78,
+          "line": 81,
           "name": "HEAD_FILE"
         },
         {
           "kind": "const",
-          "line": 79,
+          "line": 82,
           "name": "ARCHIVE_DIR"
         },
         {
           "kind": "const",
-          "line": 80,
+          "line": 83,
           "name": "HEAD_DOMAIN"
         },
         {
           "kind": "const",
-          "line": 81,
+          "line": 87,
+          "name": "CHECKPOINTS_FILE"
+        },
+        {
+          "kind": "const",
+          "line": 88,
+          "name": "MAX_CHECKPOINTS_FILE_BYTES"
+        },
+        {
+          "kind": "const",
+          "line": 89,
+          "name": "MAX_CHECKPOINTS"
+        },
+        {
+          "kind": "const",
+          "line": 90,
+          "name": "CHECKPOINT_RECORD_FILE"
+        },
+        {
+          "kind": "const",
+          "line": 91,
+          "name": "CHECKPOINT_RECORD_DOMAIN"
+        },
+        {
+          "kind": "const",
+          "line": 92,
           "name": "CATCHUP_FILE"
         },
         {
           "kind": "const",
-          "line": 82,
+          "line": 93,
           "name": "CATCHUP_DOMAIN"
         },
         {
           "kind": "const",
-          "line": 84,
+          "line": 95,
           "name": "MAX_SYNC_ROUNDS"
         },
         {
           "kind": "enum",
-          "line": 88,
+          "line": 99,
           "name": "NodeError"
         },
         {
           "kind": "impl",
-          "line": 118,
+          "line": 133,
           "name": "fmt::Display"
         },
         {
           "kind": "fn",
-          "line": 119,
+          "line": 134,
           "name": "fmt"
         },
         {
           "kind": "impl",
-          "line": 138,
+          "line": 154,
           "name": "std::error::Error"
         },
         {
           "kind": "fn",
-          "line": 140,
+          "line": 156,
           "name": "classify"
         },
         {
           "kind": "fn",
-          "line": 149,
+          "line": 165,
           "name": "hex"
         },
         {
           "kind": "const",
-          "line": 150,
+          "line": 166,
           "name": "DIGITS"
         },
         {
           "kind": "fn",
-          "line": 160,
+          "line": 176,
           "name": "unhex"
         },
         {
           "kind": "struct",
-          "line": 178,
+          "line": 194,
           "name": "KelDirectory"
         },
         {
           "kind": "impl",
-          "line": 180,
+          "line": 196,
           "name": "KelDirectory"
         },
         {
           "kind": "fn",
-          "line": 182,
+          "line": 198,
           "name": "insert"
         },
         {
           "kind": "impl",
-          "line": 187,
+          "line": 203,
           "name": "ValidatorOracle"
         },
         {
           "kind": "fn",
-          "line": 188,
+          "line": 204,
           "name": "kel"
         },
         {
           "kind": "struct",
-          "line": 196,
+          "line": 212,
           "name": "Trust"
         },
         {
           "kind": "impl",
-          "line": 211,
+          "line": 231,
           "name": "Trust"
         },
         {
           "kind": "fn",
-          "line": 213,
+          "line": 233,
           "name": "load"
         },
         {
           "kind": "fn",
-          "line": 286,
+          "line": 308,
           "name": "write"
-        },
-        {
-          "kind": "fn",
-          "line": 302,
-          "name": "read_bounded"
-        },
-        {
-          "kind": "struct",
-          "line": 316,
-          "name": "HeadRecord"
-        },
-        {
-          "kind": "impl",
-          "line": 323,
-          "name": "HeadRecord"
         },
         {
           "kind": "fn",
           "line": 324,
+          "name": "load_checkpoints"
+        },
+        {
+          "kind": "enum",
+          "line": 357,
+          "name": "CheckpointStatus"
+        },
+        {
+          "kind": "impl",
+          "line": 372,
+          "name": "CheckpointStatus"
+        },
+        {
+          "kind": "fn",
+          "line": 373,
+          "name": "render"
+        },
+        {
+          "kind": "struct",
+          "line": 391,
+          "name": "CheckpointPolicy"
+        },
+        {
+          "kind": "fn",
+          "line": 402,
+          "name": "read_checkpoint_record"
+        },
+        {
+          "kind": "fn",
+          "line": 432,
+          "name": "read_bounded"
+        },
+        {
+          "kind": "struct",
+          "line": 446,
+          "name": "HeadRecord"
+        },
+        {
+          "kind": "impl",
+          "line": 453,
+          "name": "HeadRecord"
+        },
+        {
+          "kind": "fn",
+          "line": 454,
           "name": "encode"
         },
         {
           "kind": "fn",
-          "line": 332,
+          "line": 462,
           "name": "decode"
         },
         {
           "kind": "fn",
-          "line": 349,
+          "line": 479,
           "name": "read"
         },
         {
           "kind": "fn",
-          "line": 364,
+          "line": 494,
           "name": "write"
         },
         {
           "kind": "enum",
-          "line": 391,
+          "line": 521,
           "name": "CatchUp"
         },
         {
           "kind": "impl",
-          "line": 408,
+          "line": 538,
           "name": "CatchUp"
         },
         {
           "kind": "fn",
-          "line": 409,
+          "line": 539,
           "name": "sanitize"
         },
         {
           "kind": "fn",
-          "line": 423,
+          "line": 553,
           "name": "encode"
         },
         {
           "kind": "fn",
-          "line": 436,
+          "line": 566,
           "name": "decode"
         },
         {
           "kind": "fn",
-          "line": 453,
+          "line": 583,
           "name": "read"
         },
         {
           "kind": "fn",
-          "line": 469,
+          "line": 599,
           "name": "render"
         },
         {
           "kind": "struct",
-          "line": 487,
+          "line": 617,
           "name": "Status"
         },
         {
           "kind": "impl",
-          "line": 509,
+          "line": 641,
           "name": "Status"
-        },
-        {
-          "kind": "fn",
-          "line": 511,
-          "name": "render"
-        },
-        {
-          "kind": "struct",
-          "line": 529,
-          "name": "SyncOutcome"
-        },
-        {
-          "kind": "struct",
-          "line": 539,
-          "name": "Follower"
-        },
-        {
-          "kind": "impl",
-          "line": 546,
-          "name": "fmt::Debug"
-        },
-        {
-          "kind": "fn",
-          "line": 547,
-          "name": "fmt"
-        },
-        {
-          "kind": "impl",
-          "line": 555,
-          "name": "Follower"
-        },
-        {
-          "kind": "fn",
-          "line": 564,
-          "name": "open"
         },
         {
           "kind": "fn",
           "line": 643,
+          "name": "render"
+        },
+        {
+          "kind": "struct",
+          "line": 662,
+          "name": "SyncOutcome"
+        },
+        {
+          "kind": "struct",
+          "line": 672,
+          "name": "Follower"
+        },
+        {
+          "kind": "impl",
+          "line": 688,
+          "name": "fmt::Debug"
+        },
+        {
+          "kind": "fn",
+          "line": 689,
+          "name": "fmt"
+        },
+        {
+          "kind": "impl",
+          "line": 697,
+          "name": "Follower"
+        },
+        {
+          "kind": "fn",
+          "line": 706,
+          "name": "open"
+        },
+        {
+          "kind": "fn",
+          "line": 716,
+          "name": "open_with"
+        },
+        {
+          "kind": "fn",
+          "line": 873,
           "name": "persist_head"
         },
         {
           "kind": "fn",
-          "line": 652,
+          "line": 882,
           "name": "status"
         },
         {
           "kind": "fn",
-          "line": 670,
+          "line": 901,
           "name": "claim_for_key_image"
         },
         {
           "kind": "fn",
-          "line": 677,
+          "line": 908,
           "name": "sync_from"
         },
         {
           "kind": "fn",
-          "line": 702,
+          "line": 935,
+          "name": "is_quarantined"
+        },
+        {
+          "kind": "fn",
+          "line": 939,
           "name": "sync_from_inner"
         },
         {
           "kind": "fn",
-          "line": 739,
+          "line": 1015,
           "name": "open_archive"
         },
         {
           "kind": "fn",
-          "line": 748,
+          "line": 1024,
           "name": "archive_path"
         }
       ],
       "title": "use std::collections::BTreeMap;"
     },
     {
-      "bytes": 9267,
+      "bytes": 10429,
       "group": "crate:mini-chain-node",
       "headings": [],
       "keywords": [
@@ -28784,27 +28854,27 @@
         "args",
         "dir",
         "result",
-        "take",
         "usage",
         "format",
         "active",
         "mini-chain-node",
-        "path",
+        "number",
         "duration",
-        "some",
-        "claim-evidence",
-        "claim-verify-bin",
+        "take",
+        "trust",
         "connections",
         "ordering",
         "str",
-        "option",
+        "some",
         "addr",
-        "new",
-        "stream"
+        "stream",
+        "max_concurrent",
+        "io_timeout",
+        "connection_deadline"
       ],
-      "lines": 238,
+      "lines": 261,
       "path": "crates/mini-chain-node/src/main.rs",
-      "sha256": "19754fc00822fc5de72c4ed0730ae00e2de92df4fca5a356d1d237a54ac46585",
+      "sha256": "78f7f403bece821ae12a9b5576f4449df61c622a8a3208efbeb6b94461cef146",
       "symbols": [
         {
           "kind": "struct",
@@ -28863,17 +28933,22 @@
         },
         {
           "kind": "fn",
-          "line": 125,
+          "line": 127,
+          "name": "checkpoint_policy"
+        },
+        {
+          "kind": "fn",
+          "line": 140,
           "name": "verifier"
         },
         {
           "kind": "fn",
-          "line": 142,
+          "line": 157,
           "name": "run"
         },
         {
           "kind": "fn",
-          "line": 229,
+          "line": 252,
           "name": "main"
         }
       ],
@@ -28975,6 +29050,183 @@
         }
       ],
       "title": "use std::io::{Read, Write};"
+    },
+    {
+      "bytes": 16678,
+      "group": "crate:mini-chain-node",
+      "headings": [],
+      "keywords": [
+        "string",
+        "arg",
+        "out",
+        "trust",
+        "path",
+        "new",
+        "str",
+        "unwrap",
+        "state",
+        "args",
+        "node",
+        "status",
+        "command",
+        "to_string",
+        "world",
+        "follower",
+        "std",
+        "stderr",
+        "output",
+        "devnet",
+        "dir",
+        "tmp",
+        "server",
+        "field"
+      ],
+      "lines": 489,
+      "path": "crates/mini-chain-node/tests/checkpoint_processes.rs",
+      "sha256": "eb5861ceb9838b323a49c8784ad6cf28f6f6f24fe61dba42e13d8d0b8ffcf165",
+      "symbols": [
+        {
+          "kind": "mod",
+          "line": 18,
+          "name": "common"
+        },
+        {
+          "kind": "const",
+          "line": 21,
+          "name": "NODE"
+        },
+        {
+          "kind": "const",
+          "line": 22,
+          "name": "DEVNET"
+        },
+        {
+          "kind": "fn",
+          "line": 24,
+          "name": "fx"
+        },
+        {
+          "kind": "fn",
+          "line": 35,
+          "name": "verifier_args"
+        },
+        {
+          "kind": "fn",
+          "line": 43,
+          "name": "produce"
+        },
+        {
+          "kind": "struct",
+          "line": 66,
+          "name": "Server"
+        },
+        {
+          "kind": "impl",
+          "line": 67,
+          "name": "Drop"
+        },
+        {
+          "kind": "fn",
+          "line": 68,
+          "name": "drop"
+        },
+        {
+          "kind": "fn",
+          "line": 74,
+          "name": "serve"
+        },
+        {
+          "kind": "fn",
+          "line": 97,
+          "name": "node"
+        },
+        {
+          "kind": "fn",
+          "line": 107,
+          "name": "field"
+        },
+        {
+          "kind": "fn",
+          "line": 114,
+          "name": "stderr"
+        },
+        {
+          "kind": "fn",
+          "line": 118,
+          "name": "now_ms"
+        },
+        {
+          "kind": "struct",
+          "line": 125,
+          "name": "World"
+        },
+        {
+          "kind": "fn",
+          "line": 134,
+          "name": "world"
+        },
+        {
+          "kind": "fn",
+          "line": 154,
+          "name": "make_checkpoint"
+        },
+        {
+          "kind": "fn",
+          "line": 174,
+          "name": "pin"
+        },
+        {
+          "kind": "fn",
+          "line": 182,
+          "name": "refused"
+        },
+        {
+          "kind": "fn",
+          "line": 195,
+          "name": "a_node_with_no_checkpoint_behaves_as_before"
+        },
+        {
+          "kind": "fn",
+          "line": 204,
+          "name": "a_quorum_signed_fresh_checkpoint_is_accepted_and_does_not_move_the_head"
+        },
+        {
+          "kind": "fn",
+          "line": 229,
+          "name": "forged_sub_threshold_wrong_set_and_wrong_network_checkpoints_are_refused"
+        },
+        {
+          "kind": "fn",
+          "line": 282,
+          "name": "a_stale_future_dated_and_conflicting_checkpoint_is_refused"
+        },
+        {
+          "kind": "fn",
+          "line": 322,
+          "name": "replaying_an_old_valid_checkpoint_after_a_newer_one_is_refused"
+        },
+        {
+          "kind": "fn",
+          "line": 344,
+          "name": "a_corrupted_checkpoint_record_refuses_start_instead_of_resetting_replay_protection"
+        },
+        {
+          "kind": "fn",
+          "line": 358,
+          "name": "a_renewed_checkpoint_for_the_same_state_wins_whatever_the_file_order"
+        },
+        {
+          "kind": "fn",
+          "line": 386,
+          "name": "sync_must_land_on_a_pinned_checkpoint_and_cannot_skip_or_contradict_it"
+        },
+        {
+          "kind": "fn",
+          "line": 448,
+          "name": "a_watching_follower_stops_after_a_contradicting_sync_and_never_blesses_the_history"
+        }
+      ],
+      "title": "use std::fs;"
     },
     {
       "bytes": 1896,
@@ -30391,6 +30643,313 @@
       "title": "use did_mini::Did;"
     },
     {
+      "bytes": 29100,
+      "group": "crate:mini-chain",
+      "headings": [],
+      "keywords": [
+        "checkpoint",
+        "set",
+        "validator",
+        "extend_from_slice",
+        "height",
+        "node",
+        "validator_set_commitment",
+        "signed",
+        "self",
+        "mini-chain",
+        "state",
+        "root",
+        "signature",
+        "const",
+        "checkpoint_sign_domain",
+        "transcript",
+        "fmt",
+        "error",
+        "commitment",
+        "device",
+        "own",
+        "window",
+        "did",
+        "one"
+      ],
+      "lines": 788,
+      "path": "crates/mini-chain/src/checkpoint.rs",
+      "sha256": "309695f64d2f921c09e42d354e5c8909d2c84aacd2307655511defc7a37a3e06",
+      "symbols": [
+        {
+          "kind": "const",
+          "line": 45,
+          "name": "CHECKPOINT_SIGN_DOMAIN"
+        },
+        {
+          "kind": "const",
+          "line": 46,
+          "name": "CHECKPOINT_WIRE_DOMAIN"
+        },
+        {
+          "kind": "const",
+          "line": 47,
+          "name": "SET_COMMITMENT_DOMAIN"
+        },
+        {
+          "kind": "const",
+          "line": 49,
+          "name": "MAX_CHECKPOINT_SIGNATURES"
+        },
+        {
+          "kind": "const",
+          "line": 50,
+          "name": "MAX_SIGS_PER_DEVICE"
+        },
+        {
+          "kind": "fn",
+          "line": 54,
+          "name": "validator_set_commitment"
+        },
+        {
+          "kind": "struct",
+          "line": 66,
+          "name": "Checkpoint"
+        },
+        {
+          "kind": "impl",
+          "line": 80,
+          "name": "Checkpoint"
+        },
+        {
+          "kind": "fn",
+          "line": 81,
+          "name": "transcript"
+        },
+        {
+          "kind": "struct",
+          "line": 96,
+          "name": "CheckpointSignature"
+        },
+        {
+          "kind": "fn",
+          "line": 106,
+          "name": "sign_checkpoint"
+        },
+        {
+          "kind": "struct",
+          "line": 121,
+          "name": "SignedCheckpoint"
+        },
+        {
+          "kind": "struct",
+          "line": 128,
+          "name": "VerifiedCheckpoint"
+        },
+        {
+          "kind": "impl",
+          "line": 133,
+          "name": "VerifiedCheckpoint"
+        },
+        {
+          "kind": "fn",
+          "line": 134,
+          "name": "checkpoint"
+        },
+        {
+          "kind": "fn",
+          "line": 138,
+          "name": "signers"
+        },
+        {
+          "kind": "enum",
+          "line": 145,
+          "name": "CheckpointError"
+        },
+        {
+          "kind": "impl",
+          "line": 156,
+          "name": "core::fmt::Display"
+        },
+        {
+          "kind": "fn",
+          "line": 157,
+          "name": "fmt"
+        },
+        {
+          "kind": "impl",
+          "line": 173,
+          "name": "std::error::Error"
+        },
+        {
+          "kind": "fn",
+          "line": 180,
+          "name": "verify_checkpoint"
+        },
+        {
+          "kind": "impl",
+          "line": 239,
+          "name": "SignedCheckpoint"
+        },
+        {
+          "kind": "fn",
+          "line": 242,
+          "name": "to_wire_bytes"
+        },
+        {
+          "kind": "fn",
+          "line": 266,
+          "name": "from_wire_bytes"
+        },
+        {
+          "kind": "struct",
+          "line": 332,
+          "name": "WeakSubjectivity"
+        },
+        {
+          "kind": "impl",
+          "line": 342,
+          "name": "Default"
+        },
+        {
+          "kind": "fn",
+          "line": 343,
+          "name": "default"
+        },
+        {
+          "kind": "struct",
+          "line": 354,
+          "name": "LocalAnchor"
+        },
+        {
+          "kind": "enum",
+          "line": 368,
+          "name": "Refusal"
+        },
+        {
+          "kind": "impl",
+          "line": 405,
+          "name": "core::fmt::Display"
+        },
+        {
+          "kind": "fn",
+          "line": 406,
+          "name": "fmt"
+        },
+        {
+          "kind": "impl",
+          "line": 433,
+          "name": "std::error::Error"
+        },
+        {
+          "kind": "enum",
+          "line": 437,
+          "name": "Relation"
+        },
+        {
+          "kind": "struct",
+          "line": 448,
+          "name": "Accepted"
+        },
+        {
+          "kind": "fn",
+          "line": 456,
+          "name": "evaluate_checkpoint"
+        },
+        {
+          "kind": "mod",
+          "line": 525,
+          "name": "tests"
+        },
+        {
+          "kind": "struct",
+          "line": 531,
+          "name": "Dir"
+        },
+        {
+          "kind": "impl",
+          "line": 532,
+          "name": "ValidatorOracle"
+        },
+        {
+          "kind": "fn",
+          "line": 533,
+          "name": "kel"
+        },
+        {
+          "kind": "struct",
+          "line": 538,
+          "name": "Net"
+        },
+        {
+          "kind": "fn",
+          "line": 545,
+          "name": "net"
+        },
+        {
+          "kind": "fn",
+          "line": 574,
+          "name": "cp"
+        },
+        {
+          "kind": "fn",
+          "line": 584,
+          "name": "sign_with"
+        },
+        {
+          "kind": "fn",
+          "line": 595,
+          "name": "a_quorum_verifies_and_round_trips_on_the_wire"
+        },
+        {
+          "kind": "fn",
+          "line": 607,
+          "name": "sub_threshold_signatures_are_refused"
+        },
+        {
+          "kind": "fn",
+          "line": 622,
+          "name": "a_forged_or_altered_signature_does_not_count"
+        },
+        {
+          "kind": "fn",
+          "line": 642,
+          "name": "a_vote_signature_cannot_stand_in_for_a_checkpoint_signature"
+        },
+        {
+          "kind": "fn",
+          "line": 667,
+          "name": "a_set_commitment_mismatch_is_refused_before_signatures_are_counted"
+        },
+        {
+          "kind": "fn",
+          "line": 679,
+          "name": "malformed_wire_bytes_are_refused"
+        },
+        {
+          "kind": "fn",
+          "line": 691,
+          "name": "verified"
+        },
+        {
+          "kind": "fn",
+          "line": 696,
+          "name": "anchor"
+        },
+        {
+          "kind": "const",
+          "line": 706,
+          "name": "POLICY"
+        },
+        {
+          "kind": "fn",
+          "line": 713,
+          "name": "the_window_accepts_a_fresh_checkpoint_and_refuses_each_violation"
+        },
+        {
+          "kind": "fn",
+          "line": 776,
+          "name": "a_checkpoint_behind_the_head_but_within_the_window_is_accepted_as_behind"
+        }
+      ],
+      "title": "use std::collections::HashSet;"
+    },
+    {
       "bytes": 11065,
       "group": "crate:mini-chain",
       "headings": [],
@@ -30677,13 +31236,14 @@
       "title": "use std::collections::HashSet;"
     },
     {
-      "bytes": 2119,
+      "bytes": 2458,
       "group": "crate:mini-chain",
       "headings": [],
       "keywords": [
         "vote",
         "validator",
         "block",
+        "checkpoint",
         "finality",
         "chain",
         "equivocation",
@@ -30703,12 +31263,11 @@
         "mini-forge",
         "lib",
         "finality-verification",
-        "core",
-        "custom"
+        "core"
       ],
-      "lines": 48,
+      "lines": 55,
       "path": "crates/mini-chain/src/lib.rs",
-      "sha256": "ef803153fc80c8aa7386cc589f4fbe09070245538ce9689b1b0397981aeb4078",
+      "sha256": "b873d3b10c9446b908b2e6a61306ef51a254be19cffbecedf40c2e95ba2e4f7c",
       "symbols": [
         {
           "kind": "mod",
@@ -30718,26 +31277,31 @@
         {
           "kind": "mod",
           "line": 34,
-          "name": "equivocation"
+          "name": "checkpoint"
         },
         {
           "kind": "mod",
           "line": 35,
-          "name": "error"
+          "name": "equivocation"
         },
         {
           "kind": "mod",
           "line": 36,
-          "name": "finality"
+          "name": "error"
         },
         {
           "kind": "mod",
           "line": 37,
-          "name": "validator"
+          "name": "finality"
         },
         {
           "kind": "mod",
           "line": 38,
+          "name": "validator"
+        },
+        {
+          "kind": "mod",
+          "line": 39,
           "name": "vote"
         }
       ],
@@ -30826,7 +31390,7 @@
       "title": "use std::collections::HashSet;"
     },
     {
-      "bytes": 17960,
+      "bytes": 18059,
       "group": "crate:mini-chain",
       "headings": [],
       "keywords": [
@@ -30857,7 +31421,7 @@
       ],
       "lines": 447,
       "path": "crates/mini-chain/src/vote.rs",
-      "sha256": "f4d802cc13e1387882263e7243710870c37d3a93d9f815f93ef87f3629bb5c85",
+      "sha256": "5668e183e96d02458ced225289b0378481b67352bf2e03c9695f240593fecbfd",
       "symbols": [
         {
           "kind": "const",
@@ -30915,54 +31479,9 @@
           "name": "from_wire_bytes"
         },
         {
-          "kind": "fn",
-          "line": 195,
-          "name": "put_str"
-        },
-        {
-          "kind": "fn",
-          "line": 201,
-          "name": "take_did"
-        },
-        {
-          "kind": "struct",
-          "line": 213,
-          "name": "SliceReader"
-        },
-        {
           "kind": "impl",
           "line": 218,
           "name": "SliceReader<'a>"
-        },
-        {
-          "kind": "fn",
-          "line": 219,
-          "name": "new"
-        },
-        {
-          "kind": "fn",
-          "line": 223,
-          "name": "take"
-        },
-        {
-          "kind": "fn",
-          "line": 230,
-          "name": "u8"
-        },
-        {
-          "kind": "fn",
-          "line": 234,
-          "name": "u32"
-        },
-        {
-          "kind": "fn",
-          "line": 240,
-          "name": "u64"
-        },
-        {
-          "kind": "fn",
-          "line": 246,
-          "name": "finished"
         },
         {
           "kind": "fn",
@@ -139994,7 +140513,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1898814,
+      "bytes": 1905347,
       "group": "docs",
       "headings": [
         {
@@ -140419,14 +140938,14 @@
         "one",
         "policy",
         "first",
-        "phase",
         "signed",
+        "phase",
         "design",
         "evidence"
       ],
-      "lines": 27672,
+      "lines": 27693,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "f5743eff6b427a0d660c3ffd697d397e51748759cceb8df82fda8169372c79bb",
+      "sha256": "334082b2509fa78c410f17f5496565ecc2447129198dab62a38554123f1c60a8",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -141839,7 +142358,7 @@
       "title": "Mininet social network product contract"
     },
     {
-      "bytes": 258279,
+      "bytes": 259103,
       "group": "docs",
       "headings": [
         {
@@ -142106,6 +142625,11 @@
           "level": 2,
           "line": 3721,
           "text": "Seed encryption, catch-up outcome, blocklist wiring, credit and journey designs (D-0778)"
+        },
+        {
+          "level": 2,
+          "line": 3728,
+          "text": "Signed checkpoints and a weak-subjectivity window (D-0779)"
         }
       ],
       "keywords": [
@@ -142134,9 +142658,9 @@
         "temporaries",
         "proposed"
       ],
-      "lines": 3727,
+      "lines": 3733,
       "path": "docs/STATUS.md",
-      "sha256": "cde54af78b7ffbe76cf98ed78ba55bed3b010ee6b54e31ddc71134be03576ea3",
+      "sha256": "3ee336ff0f8ffb8da57a4b9cdef6bda0d8c3ef9b61fe5418cf60c45920a49d9b",
       "symbols": [],
       "title": "Implementation status"
     },
@@ -153429,7 +153953,7 @@
       "title": "V3 shielded path: the three decisions code cannot make (proposal, D-0553)"
     },
     {
-      "bytes": 11621,
+      "bytes": 12203,
       "group": "docs",
       "headings": [
         {
@@ -153471,6 +153995,11 @@
           "level": 2,
           "line": 170,
           "text": "7. What is not proven"
+        },
+        {
+          "level": 2,
+          "line": 177,
+          "text": "8. Status update (D-0779)"
         }
       ],
       "keywords": [
@@ -153499,9 +154028,9 @@
         "today",
         "why"
       ],
-      "lines": 176,
+      "lines": 186,
       "path": "docs/design/validator-admission-and-checkpoint-trust.md",
-      "sha256": "5cc7b3aaa3877e434b03fc6849e04f2e9a4974c53483d3e5133afe83dbc37472",
+      "sha256": "82efb3eb1dcd1dfa906aca061717c56df2e0f10cc4ba21ac399d9a9b234d04e2",
       "symbols": [],
       "title": "Validator admission and checkpoint trust: what a client believes, and what is missing"
     },

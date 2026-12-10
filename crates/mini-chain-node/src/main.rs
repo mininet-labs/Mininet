@@ -121,6 +121,21 @@ fn serve_loop(
     Ok(())
 }
 
+/// The weak-subjectivity window for pinned checkpoints (only consulted when the
+/// trust directory has a `checkpoints.txt`): `--ws-height-window N`,
+/// `--ws-age-secs N`, and `--now-ms N` to pin the local clock (tests).
+fn checkpoint_policy(args: &mut Args) -> Result<mini_chain_node::CheckpointPolicy, NodeError> {
+    let mut policy = mini_chain_node::CheckpointPolicy::default();
+    if let Some(n) = args.number("--ws-height-window")? {
+        policy.window.max_height_lag = n;
+    }
+    if let Some(n) = args.number("--ws-age-secs")? {
+        policy.window.max_age_ms = n.saturating_mul(1000);
+    }
+    policy.now_ms = args.number("--now-ms")?;
+    Ok(policy)
+}
+
 /// A process verifier from `--claim-evidence`/`--claim-verify-bin`, if asked.
 fn verifier(args: &mut Args) -> Result<Option<Arc<dyn mini_execution::ClaimVerifier>>, NodeError> {
     let evidence = args.take("--claim-evidence")?;
@@ -153,8 +168,9 @@ fn run(argv: Vec<String>) -> Result<(), NodeError> {
             let interval = args.number("--interval-secs")?.unwrap_or(0);
             let iterations = args.number("--iterations")?;
             let verifier = verifier(&mut args)?;
+            let policy = checkpoint_policy(&mut args)?;
             args.finish()?;
-            let mut follower = Follower::open(&state, Trust::load(&trust)?, verifier)?;
+            let mut follower = Follower::open_with(&state, Trust::load(&trust)?, verifier, policy)?;
             let mut done = 0u64;
             loop {
                 done += 1;
@@ -170,6 +186,12 @@ fn run(argv: Vec<String>) -> Result<(), NodeError> {
                     }
                     // A bad peer must not kill a watching follower, and must
                     // never move its head; one-shot runs report and fail.
+                    // A follower that synced a state contradicting its pinned
+                    // checkpoint is not retried: it stops, and a restart refuses.
+                    Err(e) if follower.is_quarantined() => {
+                        print!("{}", follower.status().render());
+                        return Err(e);
+                    }
                     Err(e) if !one_shot => {
                         eprintln!("error: {e}");
                         println!("sync=failed");
@@ -192,8 +214,9 @@ fn run(argv: Vec<String>) -> Result<(), NodeError> {
             let trust = PathBuf::from(args.require("--trust")?);
             let key_image = args.take("--key-image")?;
             let verifier = verifier(&mut args)?;
+            let policy = checkpoint_policy(&mut args)?;
             args.finish()?;
-            let follower = Follower::open(&state, Trust::load(&trust)?, verifier)?;
+            let follower = Follower::open_with(&state, Trust::load(&trust)?, verifier, policy)?;
             print!("{}", follower.status().render());
             if let Some(key_image) = key_image {
                 let key_image = unhex(&key_image)
