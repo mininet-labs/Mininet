@@ -1,8 +1,8 @@
 {
   "counts": {
     "crates": 108,
-    "files": 1543,
-    "headings": 4767,
+    "files": 1544,
+    "headings": 4769,
     "rust_symbols": 20074
   },
   "crates": {
@@ -2227,7 +2227,7 @@
       ],
       "lines": 543,
       "path": "README.md",
-      "sha256": "76c648f5e9f9194e6b57444c587bc9f2627c90dda3728f42776c421a205040e1",
+      "sha256": "3e8e44d42ba13ebfde1498986829ef5b04c0c56806b13354eefaf1e30a67ecaa",
       "symbols": [],
       "title": "Mininet"
     },
@@ -141468,7 +141468,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1919007,
+      "bytes": 1920612,
       "group": "docs",
       "headings": [
         {
@@ -141890,17 +141890,17 @@
         "claim",
         "local",
         "review",
-        "one",
         "policy",
+        "one",
         "first",
         "signed",
         "design",
-        "phase",
-        "unaudited"
+        "evidence",
+        "phase"
       ],
-      "lines": 27731,
+      "lines": 27750,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "2adfdf9717631c50c89340300918bfd1938a88f75d9131b0d5939967a2be3fa0",
+      "sha256": "706ba79579f71ec7c42752a8b3b9265b457aca5a97e2e4c9b930d8fb1c6ac7f1",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -149133,6 +149133,53 @@
       "sha256": "222dca7796aee6ee44f0d69361a86456d38c792da1eef273f65eca24798271e4",
       "symbols": [],
       "title": "Catch-up freshness without a single-peer lockout, and anonymous evidence delivery (D-0773)"
+    },
+    {
+      "bytes": 4643,
+      "group": "docs",
+      "headings": [
+        {
+          "level": 1,
+          "line": 1,
+          "text": "What each kind of client accepts, refuses, or reports degraded (D-0773, D-0779)"
+        },
+        {
+          "level": 2,
+          "line": 26,
+          "text": "What this does not show"
+        }
+      ],
+      "keywords": [
+        "checkpoint",
+        "real",
+        "set",
+        "window",
+        "pinned",
+        "refused",
+        "one",
+        "head",
+        "node",
+        "accepted",
+        "height",
+        "returning",
+        "what",
+        "client",
+        "refuses",
+        "degraded",
+        "d-0779",
+        "nothing",
+        "clock",
+        "peer",
+        "fresh",
+        "state",
+        "same",
+        "d-0773"
+      ],
+      "lines": 37,
+      "path": "docs/design/checkpoint-client-evidence.md",
+      "sha256": "d76f237d081a3c77f3ad86174ae504ff9605a9bdfe760c3fa8cf06a2656a8bfa",
+      "symbols": [],
+      "title": "What each kind of client accepts, refuses, or reports degraded (D-0773, D-0779)"
     },
     {
       "bytes": 7009,
