@@ -216,6 +216,10 @@ pub fn is_identity_artifact(name: &str) -> bool {
         let digits = |p: &str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit());
         let ok = match parts.as_slice() {
             [n] => digits(n),
+            // Staging temporaries: `NAME.<pid>.tmp` (old), `NAME.<pid>.<random>.tmp`
+            // (current), and the same two for a numbered generation
+            // `NAME.<N>.<pid>[.<random>].tmp`. All fields are decimal digits.
+            [n, pid, rnd, "tmp"] => digits(n) && digits(pid) && digits(rnd),
             [n, pid, "tmp"] => digits(n) && digits(pid),
             [pid, "tmp"] => digits(pid),
             _ => false,
