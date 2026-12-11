@@ -683,6 +683,91 @@ fn fresh_card(
     Ok((bytes, card_id))
 }
 
+/// One line per grant this home issued or holds, with its budget use and
+/// revocation (what `contact list` prints). Read-only.
+pub fn grant_lines(home: &Path) -> Result<Vec<String>> {
+    let mut lines = Vec::new();
+    for (kind, dir) in [
+        ("issued", home.join("contacts/issued")),
+        ("held", home.join("contacts/held")),
+    ] {
+        let Ok(rd) = fs::read_dir(&dir) else { continue };
+        let mut names: Vec<_> = rd.filter_map(|e| e.ok()).map(|e| e.path()).collect();
+        names.sort();
+        for p in names.into_iter().take(1000) {
+            let rec = load_record(&p)?;
+            let id = p
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("?")
+                .to_string();
+            let who = rec
+                .get("holder")
+                .or_else(|_| rec.get("issuer"))?
+                .to_string();
+            let used = rec.num("used").unwrap_or_else(|_| {
+                unhex16(&id)
+                    .map(|g| outbox_count(home, &g) as u64)
+                    .unwrap_or(0)
+            });
+            let revoked = rec.get("revoked").unwrap_or("0");
+            lines.push(format!(
+                "{kind} {id} peer={who} used={used}/{} revoked={revoked}",
+                rec.num("budget")?
+            ));
+        }
+    }
+    Ok(lines)
+}
+
+/// A received text message as stored in the inbox.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InboxMessage {
+    /// The stored file name (`<grant>-<message id>.msg`).
+    pub name: String,
+    pub from: String,
+    pub sent_at_ms: u64,
+    pub text: String,
+}
+
+/// The received text messages, oldest names first, read from the inbox
+/// directory. Read-only; unreadable or malformed entries are skipped.
+pub fn inbox_messages(home: &Path) -> Vec<InboxMessage> {
+    let Ok(rd) = fs::read_dir(home.join("inbox")) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = rd
+        .filter_map(|e| e.ok())
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|n| n.ends_with(".msg"))
+        .collect();
+    names.sort();
+    names
+        .into_iter()
+        .take(1000)
+        .filter_map(|name| {
+            let bytes = read_bounded(&home.join("inbox").join(&name), MAX_LEDGER_BYTES).ok()?;
+            let text = String::from_utf8(bytes).ok()?;
+            let (head, body) = text.split_once("\n\n")?;
+            let mut from = None;
+            let mut sent = None;
+            for line in head.lines() {
+                if let Some(v) = line.strip_prefix("from=") {
+                    from = Some(v.to_string());
+                } else if let Some(v) = line.strip_prefix("sent_at_ms=") {
+                    sent = v.parse().ok();
+                }
+            }
+            Some(InboxMessage {
+                name,
+                from: from?,
+                sent_at_ms: sent?,
+                text: body.strip_suffix('\n').unwrap_or(body).to_string(),
+            })
+        })
+        .collect()
+}
+
 pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Result<String> {
     let verb = if args.is_empty() {
         return Err(usage(
@@ -866,37 +951,7 @@ pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Resul
         }
         "list" => {
             none_left(&args)?;
-            let mut lines = Vec::new();
-            for (kind, dir) in [
-                ("issued", home.join("contacts/issued")),
-                ("held", home.join("contacts/held")),
-            ] {
-                let Ok(rd) = fs::read_dir(&dir) else { continue };
-                let mut names: Vec<_> = rd.filter_map(|e| e.ok()).map(|e| e.path()).collect();
-                names.sort();
-                for p in names.into_iter().take(1000) {
-                    let rec = load_record(&p)?;
-                    let id = p
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or("?")
-                        .to_string();
-                    let who = rec
-                        .get("holder")
-                        .or_else(|_| rec.get("issuer"))?
-                        .to_string();
-                    let used = rec.num("used").unwrap_or_else(|_| {
-                        unhex16(&id)
-                            .map(|g| outbox_count(home, &g) as u64)
-                            .unwrap_or(0)
-                    });
-                    let revoked = rec.get("revoked").unwrap_or("0");
-                    lines.push(format!(
-                        "{kind} {id} peer={who} used={used}/{} revoked={revoked}",
-                        rec.num("budget")?
-                    ));
-                }
-            }
+            let lines = grant_lines(home)?;
             let n = lines.len();
             result(
                 if lines.is_empty() {
