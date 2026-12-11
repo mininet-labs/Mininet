@@ -106,3 +106,4 @@ mini-anon	none	core-service	Connections	W5	Anonymous public-node foundation is u
 mini-claim-transport	none	node-service	Node and Wallet	W6	Carries V3 claim evidence between peers over an authenticated connection; needs a live peer and is not wired to consensus
 mini-v3-wallet	none	wallet-service	Wallet	W5	BETA/testnet-style, unaudited V3 test wallet over a simulated local ledger; a value-side leaf binary the `mini` CLI only spawns, never links; no real value until the audit gates (D-0037/D-0047) clear
 mini-diag	none	diagnostics-tool	Diagnostics	W5	Beta-only, opt-in, local diagnostics with a closed event vocabulary; production builds compile no writer (D-0579); a desktop client may use it only behind the beta feature and an explicit tester opt-in
+mini-journey	none	tooling	Developer tools	W7	Identity, contact and message journey shared by the developer CLI; any Windows product surface for it needs its own decision (D-0788/D-0789)
