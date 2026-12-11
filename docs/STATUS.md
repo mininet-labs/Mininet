@@ -3764,3 +3764,6 @@ The Founder answered the open questions left by R3, R8, R9 and the pilot milesto
 **Built:** the identity, identity-lifecycle (generations), contact, sealed-object and message code, with the support it needs (`seal`, `sequence`, `store`, `safety`, `error`, `json`), now lives in the library crate `mini-journey`; `mini-cli` dispatches over it and re-exports `identity` and `store`. No behaviour change: the full `mini-cli` suite has the same pass counts before and after.
 
 **Not built:** no typed operation API and no local journey service yet (stage B); the moved items are `pub` as they were. Unaudited; the journey profile uses the identity root and is not anonymous.
+## Beta UI boundary and capability matrix (D-0788)
+
+Design only: the Linux ZIP's journeys (identity, contacts, messages, test credit) will run in a separate local journey service, never in the anonymous node, over a library extracted from `mini-cli`; credit objects are inspected across a process boundary. Every beta feature, with its status and owner, is in [`design/beta-ui-capability-matrix.md`](design/beta-ui-capability-matrix.md). Nothing in the UI for these journeys is built yet; the first slice needs a real Tails and Linux run.

@@ -27849,5 +27849,20 @@ retirement; fuzz targets; a multiprocess partition test.
 **Failure point:** `mini-journey` exposes the moved dispatch entry points and data types as `pub` exactly as they were, which is wider than a designed API and is not stable; a caller that treats it as one will break when the typed operation API replaces it. The journey profile uses the identity root and is not anonymous, and nothing here is audited.
 
 **Required follow-up:** Stage B: a typed operation API over these functions and the local journey service (separate decision), at which point the `pub` surface should shrink to it.
+### D-0788 — Beta UI boundary: two local services in one ZIP, journeys behind a shared library, credit across a process boundary  ·  *Accepted for implementation; design only; nothing built here*
+
+**Date:** 2026-12-11 · **Refs:** D-0780, D-0787, D-0781, D-0579, `docs/design/beta-ui-capability-matrix.md`, D-0037/D-0047.
+
+**Decision:** (1) The Linux ZIP keeps the anonymous node unchanged (persona publisher key only, no identity root) and gains a separate local **journey service** for identity, contacts, messages and test credit, launched by the same `mininet` launcher in a `journeys` mode, with its own state directory and loopback port; the page always shows which profile is active and labels the journey profile **identity root, not anonymous**. (2) The identity, generation, contact, sealed and message modules in `mini-cli` are extracted into a library crate with no behaviour change; `mini-cli` becomes a dispatcher over it and the journey service calls the same functions, so the UI and the CLI cannot disagree. The existing CLI tests gate the extraction. (3) The hardened adapter properties (Host, Origin, CSRF, session, CSP, fixed route table, no generic command route) are reused for a separate typed operation set. (4) The journey service carries credit objects as opaque bytes, as `mini-cli` does, and never links `mini-settlement`; inspecting or reconciling one is done by a separate value-side tool across a process boundary. (5) Transfers are Import and Export first; a relay mailbox is a later transport behind the same two actions. (6) One capability matrix in `docs/design/beta-ui-capability-matrix.md` records, per feature, the UI entry point, modes, prerequisites, expected outcome, acceptance test, status and owner, and the UI shows the applicable status where a feature depends on Tor, a peer, a ledger or unlanded work.
+
+**Reason:** The journeys sign with the identity root and the anonymous node's guarantee is that it never holds one, so they cannot share a process; and the journey code is private to a binary crate, so "reuse" requires a library rather than a copy.
+
+**Constitutional impact:** P1 and Directive 16 (the voice/value wall): the journey service and the extracted library link no value crate, and credit inspection is a separate process, so no dependency edge joins value and governance crates; the honesty rules (the journey profile is labelled not anonymous, and every unbuilt row is an explicit gap with an owner); typed domains (a fixed typed operation set, no generic run-command route); D-0037/D-0047 (no real value).
+
+**Implementation status:** Design and inventory only. No code moves in this decision.
+
+**Failure point:** A shortcut that adds journeys to the anonymous node, or that links a value crate into the journey service to save a process, silently breaks the anonymity or the wall; the extraction could change behaviour if the CLI tests are weakened to fit.
+
+**Required follow-up:** Slice 1 of the milestone (shell proven on Tails and Linux from one archive, which needs real hosts); slice 2 (extraction, journey service, the two-party contact and message journey with restart); slice 3 (credit inspection tool, first-contact policy wiring, third tester); opt-in sanitized evidence report.
 
 **Supersedes:** None.
