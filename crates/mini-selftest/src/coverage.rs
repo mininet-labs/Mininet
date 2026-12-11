@@ -645,6 +645,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         },
     ),
     (
+        "mini-journey",
+        Coverage::Gap {
+            reason: "identity, contact and sealed-message journeys shared by the developer CLI; no diagnostic area runs it, and its evidence is the mini-cli integration suites (sealed contacts, identity lifecycle, credit delivery, three-home acceptance); it is identity-root code and not anonymous",
+        },
+    ),
+    (
         "mini-safety",
         Coverage::Gap {
             reason: "viewer-local block/mute state; block/unblock/mute/filter/import round-trip and persistence are already covered by its own in-crate tests",
