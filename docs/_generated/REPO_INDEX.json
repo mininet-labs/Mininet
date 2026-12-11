@@ -1,8 +1,8 @@
 {
   "counts": {
     "crates": 108,
-    "files": 1553,
-    "headings": 4793,
+    "files": 1559,
+    "headings": 4800,
     "rust_symbols": 20308
   },
   "crates": {
@@ -2227,7 +2227,7 @@
       ],
       "lines": 543,
       "path": "README.md",
-      "sha256": "3e28c2da7feaa1d04f614dd2cc9c15e2eaedac60b868f58eaf7d2da56a78ce1f",
+      "sha256": "8f59194eb025eeb07f0a16dbec81001273218ac5222b3244869e85356c065226",
       "symbols": [],
       "title": "Mininet"
     },
@@ -2399,6 +2399,91 @@
       "sha256": "dd8523a50991b1587b5b20b06d6588568638212298b8663dc21aa43e814ffd2c",
       "symbols": [],
       "title": "The Mininet Whitepaper"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "checksums",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/9.5.0/checksums/checksums.lock",
+      "sha256": "eebd5db0a8d207dc5f66f503d3d72855f3bb5b4879a2c65fa4e183a8f12ddbca",
+      "symbols": [],
+      "title": "checksums.lock"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "filehashes",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/9.5.0/fileHashes/fileHashes.lock",
+      "sha256": "21ffdd520cf72af87a036a252b2cb605bd1c89e20d61a9d281b635ad1981802d",
+      "symbols": [],
+      "title": "fileHashes.lock"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "kotlin-dsl-plugin-entries",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/9.5.0/kotlin-dsl-plugin-entries/kotlin-dsl-plugin-entries.lock",
+      "sha256": "cc0baf0e8bc298edb744b955a4408c8d6318b4c00b70e2b83843bb83fe182814",
+      "symbols": [],
+      "title": "kotlin-dsl-plugin-entries.lock"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "signature-verification",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/9.5.0/signature-verification/signature-verification.lock",
+      "sha256": "d993ef7299d9b05b48e13f1931879b9a908aca5e6c4969e064ff20895557c93e",
+      "symbols": [],
+      "title": "signature-verification.lock"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "buildoutputcleanup",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/buildOutputCleanup/buildOutputCleanup.lock",
+      "sha256": "2c50c5a83ffb6e365031f317d89fad7b395b3e5e13a5c34ea3ec9e69216c2379",
+      "symbols": [],
+      "title": "buildOutputCleanup.lock"
     },
     {
       "bytes": 1162,
@@ -142897,7 +142982,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1952741,
+      "bytes": 1956021,
       "group": "docs",
       "headings": [
         {
@@ -143316,20 +143401,20 @@
         "slice",
         "gate",
         "audited",
+        "local",
         "claim",
         "review",
-        "local",
         "unaudited",
+        "one",
         "policy",
         "evidence",
         "first",
-        "one",
-        "signed",
-        "design"
+        "design",
+        "signed"
       ],
-      "lines": 27836,
+      "lines": 27854,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "054e9e1d403f26e58003af60a9e24e1f2a132bd3d8fafc514f227989a56a8ee6",
+      "sha256": "5fa6212b3e7fdb5ce1297bc2d31714c742ddb36f167cb8087249b6299b6df720",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -144742,7 +144827,7 @@
       "title": "Mininet social network product contract"
     },
     {
-      "bytes": 264153,
+      "bytes": 264693,
       "group": "docs",
       "headings": [
         {
@@ -145044,6 +145129,11 @@
           "level": 2,
           "line": 3756,
           "text": "Credit delivery over the sealed carrier (Layer B, D-0787)"
+        },
+        {
+          "level": 2,
+          "line": 3762,
+          "text": "Beta UI boundary and capability matrix (D-0788)"
         }
       ],
       "keywords": [
@@ -145056,6 +145146,7 @@
         "files",
         "credit",
         "code",
+        "beta",
         "real",
         "first",
         "built",
@@ -145063,7 +145154,6 @@
         "founder",
         "key",
         "node",
-        "beta",
         "mini-anon",
         "file",
         "binary",
@@ -145072,9 +145162,9 @@
         "implementation",
         "writes"
       ],
-      "lines": 3761,
+      "lines": 3765,
       "path": "docs/STATUS.md",
-      "sha256": "b02556bb495d946d418083a7b2b9705bdbc636ad5efd4fa612e298a663eaad88",
+      "sha256": "92ea022ce025342b26044e3a47a5f4ebea17cbf97d083772897a994d0fbf0b72",
       "symbols": [],
       "title": "Implementation status"
     },
@@ -150237,6 +150327,73 @@
       "sha256": "cd67de3e2d3fc9601ad4301f7f1bda59720bbf15b96ecd872526a3c1edef2cd2",
       "symbols": [],
       "title": "Open Beta and Forge Transition Milestone"
+    },
+    {
+      "bytes": 9790,
+      "group": "docs",
+      "headings": [
+        {
+          "level": 1,
+          "line": 1,
+          "text": "Beta UI: capability matrix and app boundary"
+        },
+        {
+          "level": 2,
+          "line": 12,
+          "text": "1. What exists today"
+        },
+        {
+          "level": 2,
+          "line": 33,
+          "text": "2. Boundary decision (D-0788)"
+        },
+        {
+          "level": 2,
+          "line": 60,
+          "text": "3. Capability matrix"
+        },
+        {
+          "level": 2,
+          "line": 86,
+          "text": "4. Slices and gates"
+        },
+        {
+          "level": 2,
+          "line": 102,
+          "text": "5. What this does not claim"
+        }
+      ],
+      "keywords": [
+        "identity",
+        "boundary",
+        "service",
+        "one",
+        "launcher",
+        "journey",
+        "anonymous",
+        "zip",
+        "linux",
+        "mode",
+        "mini-cli",
+        "credit",
+        "beta",
+        "capability",
+        "matrix",
+        "what",
+        "exists",
+        "node",
+        "persona",
+        "route",
+        "two",
+        "never",
+        "root",
+        "existing"
+      ],
+      "lines": 108,
+      "path": "docs/design/beta-ui-capability-matrix.md",
+      "sha256": "2ef0d7ec04f0ff5158bb39b453102baedb25b832db0bf568ea97276dd7b9866e",
+      "symbols": [],
+      "title": "Beta UI: capability matrix and app boundary"
     },
     {
       "bytes": 8118,
@@ -182937,6 +183094,11 @@
     "README.md",
     "SECURITY.md",
     "WHITEPAPER.md",
+    "app/android/.gradle/9.5.0/checksums/checksums.lock",
+    "app/android/.gradle/9.5.0/fileHashes/fileHashes.lock",
+    "app/android/.gradle/9.5.0/kotlin-dsl-plugin-entries/kotlin-dsl-plugin-entries.lock",
+    "app/android/.gradle/9.5.0/signature-verification/signature-verification.lock",
+    "app/android/.gradle/buildOutputCleanup/buildOutputCleanup.lock",
     "app/android/gradle/libs.versions.toml",
     "app/android/scripts/build-rust.sh",
     "deny.toml",
