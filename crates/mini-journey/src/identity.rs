@@ -57,7 +57,7 @@ const GENERATION_HEADER: &str = "mini-identity-generation/v1";
 
 /// Which files are live.
 #[derive(Debug, Clone)]
-pub(crate) struct Layout {
+pub struct Layout {
     /// 0 for the legacy layout, otherwise the committed generation number.
     pub generation: u64,
     pub human_seed: PathBuf,
@@ -65,7 +65,7 @@ pub(crate) struct Layout {
     pub human_kel: PathBuf,
 }
 
-pub(crate) fn layout_for(home: &Path, generation: u64) -> Layout {
+pub fn layout_for(home: &Path, generation: u64) -> Layout {
     if generation == 0 {
         Layout {
             generation,
@@ -86,7 +86,7 @@ pub(crate) fn layout_for(home: &Path, generation: u64) -> Layout {
 /// The live layout: the committed generation if `identity.gen` exists (a
 /// corrupt record is an error, never a silent fall back to older files), else
 /// the legacy layout.
-pub(crate) fn layout(home: &Path) -> Result<Layout, CliError> {
+pub fn layout(home: &Path) -> Result<Layout, CliError> {
     let path = home.join(GENERATION_FILE);
     match fs::read_to_string(&path) {
         Ok(text) if text.len() <= 256 => {
@@ -115,11 +115,11 @@ pub(crate) fn layout(home: &Path) -> Result<Layout, CliError> {
 // legacy file names: only an ABSENT `identity.gen` selects the legacy layout.
 // Falling back would make a damaged identity look like an empty home and let
 // `init` or `load_or_init` silently create a different one.
-pub(crate) fn human_seed_path(home: &Path) -> Result<PathBuf, CliError> {
+pub fn human_seed_path(home: &Path) -> Result<PathBuf, CliError> {
     Ok(layout(home)?.human_seed)
 }
 
-pub(crate) fn device_seed_path(home: &Path) -> Result<PathBuf, CliError> {
+pub fn device_seed_path(home: &Path) -> Result<PathBuf, CliError> {
     Ok(layout(home)?.device_seed)
 }
 
@@ -155,7 +155,7 @@ pub fn set_pause_at(label: &str, skip: u32, barrier: std::sync::Arc<std::sync::B
 }
 
 /// A write boundary: before the step it names, a test may stop the world.
-pub(crate) fn fault_point(label: &str) -> Result<(), CliError> {
+pub fn fault_point(label: &str) -> Result<(), CliError> {
     use std::sync::atomic::Ordering::SeqCst;
     let paused = {
         let mut slot = PAUSE.lock().unwrap_or_else(|e| e.into_inner());
@@ -187,7 +187,7 @@ pub(crate) fn fault_point(label: &str) -> Result<(), CliError> {
 /// Atomically switch the live generation to `generation`: the single commit
 /// point of every lifecycle change. All files of the new generation must
 /// already be fully written and flushed.
-pub(crate) fn commit_generation(home: &Path, generation: u64) -> Result<(), CliError> {
+pub fn commit_generation(home: &Path, generation: u64) -> Result<(), CliError> {
     fault_point("generation commit")?;
     replace_seed_file(
         &home.join(GENERATION_FILE),
@@ -230,7 +230,7 @@ pub fn is_identity_artifact(name: &str) -> bool {
 /// Remove every identity file that is not part of `live` (older generations,
 /// the legacy files, stale staging files). Idempotent; a failure here never
 /// affects which identity loads.
-pub(crate) fn collect_garbage(home: &Path, live: &Layout) -> Result<(), CliError> {
+pub fn collect_garbage(home: &Path, live: &Layout) -> Result<(), CliError> {
     let keep: Vec<&PathBuf> = vec![&live.human_seed, &live.device_seed, &live.human_kel];
     let rd = match fs::read_dir(home) {
         Ok(r) => r,
@@ -268,9 +268,9 @@ fn write_seed_file(path: &Path, current: &[u8; 32], next: &[u8; 32]) -> Result<(
     mini_durable::sync_parent(path).map_err(|e| CliError::Io(e.to_string()))
 }
 
-pub(crate) type SeedPair = (Zeroizing<[u8; 32]>, Zeroizing<[u8; 32]>);
+pub type SeedPair = (Zeroizing<[u8; 32]>, Zeroizing<[u8; 32]>);
 
-pub(crate) fn read_seed_file(path: &Path, role: &str) -> Result<SeedPair, CliError> {
+pub fn read_seed_file(path: &Path, role: &str) -> Result<SeedPair, CliError> {
     let bytes = read_seed_bytes(path)?;
     let pair = if crate::seal::is_sealed(&bytes) {
         let pass = crate::seal::passphrase()?;
@@ -291,7 +291,7 @@ pub(crate) fn read_seed_file(path: &Path, role: &str) -> Result<SeedPair, CliErr
 
 /// The raw bytes of a seed file (plaintext or sealed) after the owner-only,
 /// no-symlink, single-link checks.
-pub(crate) fn read_seed_bytes(path: &Path) -> Result<Zeroizing<Vec<u8>>, CliError> {
+pub fn read_seed_bytes(path: &Path) -> Result<Zeroizing<Vec<u8>>, CliError> {
     let metadata = fs::symlink_metadata(path).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
             CliError::NotInitialized
@@ -378,15 +378,15 @@ pub fn init(home: &Path) -> Result<Identity, CliError> {
     Ok(Identity { human, device })
 }
 
-pub(crate) fn human_kel_path(home: &Path) -> Result<PathBuf, CliError> {
+pub fn human_kel_path(home: &Path) -> Result<PathBuf, CliError> {
     Ok(layout(home)?.human_kel)
 }
 
-pub(crate) const MAX_KEL_FILE_BYTES: u64 = 4 * 1024 * 1024;
+pub const MAX_KEL_FILE_BYTES: u64 = 4 * 1024 * 1024;
 
 /// The persisted full human KEL (public data, owner-only anyway), if any.
 /// An identity created before D-0780 has none and is rebuilt by replay.
-pub(crate) fn read_human_kel_at(path: &Path) -> Result<Option<Kel>, CliError> {
+pub fn read_human_kel_at(path: &Path) -> Result<Option<Kel>, CliError> {
     let meta = match fs::symlink_metadata(path) {
         Ok(m) => m,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -401,7 +401,7 @@ pub(crate) fn read_human_kel_at(path: &Path) -> Result<Option<Kel>, CliError> {
         .map_err(|e| CliError::Identity(format!("human.kel does not parse: {e}")))
 }
 
-pub(crate) fn write_human_kel(home: &Path, kel: &Kel) -> Result<(), CliError> {
+pub fn write_human_kel(home: &Path, kel: &Kel) -> Result<(), CliError> {
     replace_seed_file(&human_kel_path(home)?, &kel.to_bytes())
 }
 
@@ -440,7 +440,7 @@ pub fn load(home: &Path) -> Result<Identity, CliError> {
 
 /// [`load`] for a caller that already holds `identity.lock` (the lock is not
 /// re-entrant: taking it twice in one process would deadlock).
-pub(crate) fn load_locked(home: &Path) -> Result<Identity, CliError> {
+pub fn load_locked(home: &Path) -> Result<Identity, CliError> {
     let live = layout(home)?;
     if live.generation > 0 {
         for f in [&live.human_seed, &live.device_seed, &live.human_kel] {
@@ -488,7 +488,7 @@ pub(crate) fn load_locked(home: &Path) -> Result<Identity, CliError> {
 /// The human root's current signing seed, for deriving unlinkable
 /// purpose-specific identities (BETA accounts). The caller must not retain it
 /// beyond one derivation and never print it.
-pub(crate) fn human_root_seed(home: &Path) -> Result<Zeroizing<[u8; 32]>, CliError> {
+pub fn human_root_seed(home: &Path) -> Result<Zeroizing<[u8; 32]>, CliError> {
     if !home.exists() {
         return Err(CliError::NotInitialized);
     }
@@ -516,7 +516,7 @@ pub fn load_or_init(home: &Path) -> Result<Identity, CliError> {
 /// Replace a seed file atomically, keeping owner-only permissions from the
 /// first byte: a private temporary file in the same directory, flushed, then
 /// renamed over the target.
-pub(crate) fn replace_seed_file(path: &Path, bytes: &[u8]) -> Result<(), CliError> {
+pub fn replace_seed_file(path: &Path, bytes: &[u8]) -> Result<(), CliError> {
     let mut temp_name = path.file_name().unwrap_or_default().to_os_string();
     temp_name.push(format!(".{}.tmp", std::process::id()));
     let temp = path.with_file_name(temp_name);
@@ -631,7 +631,7 @@ fn convert_seeds(home: &Path, direction: Convert) -> Result<usize, CliError> {
 
 /// `mini identity encrypt`: seal both seed files under the configured
 /// passphrase. Idempotent: an already sealed file is left alone.
-pub(crate) fn cmd_encrypt_result(home: &Path) -> Result<CommandResult, CliError> {
+pub fn cmd_encrypt_result(home: &Path) -> Result<CommandResult, CliError> {
     let changed = convert_seeds(home, Convert::Encrypt)?;
     Ok(CommandResult::new(format!(
         "identity seeds encrypted at rest ({changed} file(s) changed)"
@@ -646,7 +646,7 @@ pub(crate) fn cmd_encrypt_result(home: &Path) -> Result<CommandResult, CliError>
 }
 
 /// `mini identity decrypt`: write the seed files back as owner-only plaintext.
-pub(crate) fn cmd_decrypt_result(home: &Path) -> Result<CommandResult, CliError> {
+pub fn cmd_decrypt_result(home: &Path) -> Result<CommandResult, CliError> {
     let changed = convert_seeds(home, Convert::Decrypt)?;
     Ok(CommandResult::new(format!(
         "identity seeds decrypted to plaintext at rest ({changed} file(s) changed)"
@@ -665,7 +665,7 @@ pub fn cmd_init(home: &Path) -> Result<String, CliError> {
     cmd_init_result(home).map(|result| result.human)
 }
 
-pub(crate) fn cmd_init_result(home: &Path) -> Result<CommandResult, CliError> {
+pub fn cmd_init_result(home: &Path) -> Result<CommandResult, CliError> {
     let identity = init(home)?;
     let human = format!(
         "identity created\n  human:  {}\n  device: {}",
@@ -680,7 +680,7 @@ pub fn cmd_show(home: &Path) -> Result<String, CliError> {
     cmd_show_result(home).map(|result| result.human)
 }
 
-pub(crate) fn cmd_show_result(home: &Path) -> Result<CommandResult, CliError> {
+pub fn cmd_show_result(home: &Path) -> Result<CommandResult, CliError> {
     let identity = load(home)?;
     let human = format!(
         "human:  {}\ndevice: {}",
@@ -693,7 +693,7 @@ pub(crate) fn cmd_show_result(home: &Path) -> Result<CommandResult, CliError> {
 /// NEXT key: the credential `identity recover` accepts. `"encrypted"` when the
 /// human seed file is passphrase-sealed (D-0778), `"plaintext"` when it is the
 /// default owner-only plaintext file.
-pub(crate) fn seed_storage(home: &Path) -> &'static str {
+pub fn seed_storage(home: &Path) -> &'static str {
     match human_seed_path(home).and_then(|p| read_seed_bytes(&p)) {
         Ok(bytes) if crate::seal::is_sealed(&bytes) => "encrypted",
         Ok(_) => "plaintext",
@@ -704,7 +704,7 @@ pub(crate) fn seed_storage(home: &Path) -> &'static str {
 const PLAINTEXT_WARNING: &str = "warning: this home keeps its identity seeds, including the recovery (next) key, in PLAINTEXT on this device: whoever copies them also holds your recovery authority, and can recover the same public KEL into a competing branch even after you have recovered and revoked this device. Run `mini identity encrypt --passphrase-file PATH`, and keep the `mini identity backup` escrow off this device.";
 
 /// `(seed_storage, warning)` for the output of identity commands.
-pub(crate) fn storage_notice(home: &Path) -> (&'static str, Option<&'static str>) {
+pub fn storage_notice(home: &Path) -> (&'static str, Option<&'static str>) {
     let storage = seed_storage(home);
     (
         storage,
@@ -746,7 +746,7 @@ fn identity_result(home: &Path, identity: &Identity, human: String, state: &str)
 pub fn cmd_export_kel(home: &Path) -> Result<String, CliError> {
     cmd_export_kel_result(home).map(|result| result.human)
 }
-pub(crate) fn cmd_export_kel_result(home: &Path) -> Result<CommandResult, CliError> {
+pub fn cmd_export_kel_result(home: &Path) -> Result<CommandResult, CliError> {
     let identity = load(home)?;
     let bytes = bundle_kels(&identity);
     let hex = hex_encode(&bytes);
@@ -774,14 +774,14 @@ pub(crate) fn cmd_export_kel_result(home: &Path) -> Result<CommandResult, CliErr
 /// `recover --bundle`) accepts. The lifecycle commands refuse any change whose
 /// exported bundle would exceed it, so an identity never outgrows what peers
 /// can import.
-pub(crate) const MAX_BUNDLE_HEX_CHARS: usize = 128 * 1024;
+pub const MAX_BUNDLE_HEX_CHARS: usize = 128 * 1024;
 
 fn bundle_kels(identity: &Identity) -> Vec<u8> {
     bundle_kel_pair(&identity.human.kel(), &identity.device.kel())
 }
 
 /// The exact export encoding of a human + device KEL pair.
-pub(crate) fn bundle_kel_pair(human: &Kel, device: &Kel) -> Vec<u8> {
+pub fn bundle_kel_pair(human: &Kel, device: &Kel) -> Vec<u8> {
     let mut out = Vec::new();
     for bytes in [human.to_bytes(), device.to_bytes()] {
         out.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
@@ -792,7 +792,7 @@ pub(crate) fn bundle_kel_pair(human: &Kel, device: &Kel) -> Vec<u8> {
 
 /// Split a [`cmd_export_kel`] bundle back into its two KEL byte strings
 /// (human, device).
-pub(crate) fn unbundle_kels(bytes: &[u8]) -> Result<(Vec<u8>, Vec<u8>), CliError> {
+pub fn unbundle_kels(bytes: &[u8]) -> Result<(Vec<u8>, Vec<u8>), CliError> {
     let mut off = 0usize;
     let mut take = |b: &[u8]| -> Result<Vec<u8>, CliError> {
         if off + 4 > b.len() {
@@ -825,7 +825,7 @@ fn hex_encode(bytes: &[u8]) -> String {
         })
 }
 
-pub(crate) fn hex_decode(s: &str) -> Result<Vec<u8>, CliError> {
+pub fn hex_decode(s: &str) -> Result<Vec<u8>, CliError> {
     if !s.len().is_multiple_of(2) {
         return Err(CliError::Usage("hex input has odd length".into()));
     }
@@ -845,7 +845,7 @@ pub(crate) fn hex_decode(s: &str) -> Result<Vec<u8>, CliError> {
         .collect()
 }
 
-pub(crate) fn fresh_seed_pair() -> Result<SeedPair, CliError> {
+pub fn fresh_seed_pair() -> Result<SeedPair, CliError> {
     let current = SigningKey::generate().map_err(|e| CliError::Identity(e.to_string()))?;
     let next = SigningKey::generate().map_err(|e| CliError::Identity(e.to_string()))?;
     Ok((

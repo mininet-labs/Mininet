@@ -51,16 +51,11 @@ mod beta_identity;
 mod beta_wallet;
 mod build;
 mod cli;
-mod contact;
 mod coordination;
 mod corroboration;
-mod error;
 mod git;
-pub mod identity;
-mod identity_lifecycle;
 mod installer;
 mod intake;
-mod json;
 mod keystone;
 mod maintenance;
 mod pr;
@@ -70,17 +65,12 @@ mod release;
 mod remote;
 mod repo;
 mod resident;
-mod safety;
-mod seal;
-mod sealed;
 mod search;
 mod seed;
 mod selftest;
-mod sequence;
 mod service;
 mod standing;
 mod storage;
-pub mod store;
 mod swarm;
 mod sync;
 mod transport;
@@ -113,7 +103,12 @@ pub fn install_beta_diagnostics() {
 /// Production build: diagnostics are not compiled in and nothing is read.
 #[cfg(not(feature = "beta-diagnostics"))]
 pub fn install_beta_diagnostics() {}
-pub use error::{CliError, Result};
+// The identity/contact journey lives in `mini-journey` (D-0789); the CLI
+// dispatches over it. `identity` and `store` stay public here because tests and
+// embedders reach them as `mini_cli::identity` / `mini_cli::store`.
+use mini_journey::{contact, error, identity_lifecycle, json, safety, seal, sequence};
+pub use mini_journey::{identity, store};
+pub use mini_journey::{CliError, Result};
 
 /// Render a failed command as the same single-line JSON envelope shape
 /// [`json::CommandResult::render`] uses on success

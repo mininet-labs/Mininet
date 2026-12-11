@@ -102,6 +102,10 @@ so, everywhere, on purpose.
 - `mini`, a real command-line developer tool (`mini-cli`): three
   independent identities on a shared store path can propose, review, and
   governed-merge a commit with no GitHub involved (D-0067)
+- `mini-journey` (D-0789): the identity, identity-generation, sealed contact
+  and private-message code that `mini` dispatches over, as a library a future
+  local journey service can call too; moved out of `mini-cli` with no behaviour
+  change; unaudited, not anonymous, no value-crate dependency
 - Forge-native contributor coordination (`mini team` / `mini task`, D-0407
   proposal): signed working-group charter proposals, task briefs, explicit
   expiring work claims, deterministic local suggestions, and exact-state
@@ -477,7 +481,7 @@ to people who will never meet them:
 2. [`docs/INVARIANTS.md`](docs/INVARIANTS.md) — *what can never be broken*,
    each row traced Directive → Invariant → Source → enforcing code + test.
 3. [`docs/DECISION_LOG.md`](docs/DECISION_LOG.md) — *why each choice was made,
-   and when it was superseded* (append-only; main sequence `D-0001`–`D-0787`
+   and when it was superseded* (append-only; main sequence `D-0001`–`D-0789`
    (`D-0513`–`D-0516`: adopting external Gate #28 DTN/satellite and Gate #98
    Wi-Fi bearer design-report architectures on engineering merit (new
    `mini-dtn` crate scaffold, `mini-settlement::PaymentClaimV2`

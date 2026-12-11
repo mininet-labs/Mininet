@@ -44,7 +44,7 @@ fn save(home: &Path, profile: &SafetyProfile) -> Result<()> {
 /// list is viewer-local (principle 10): this decides only what THIS device
 /// will connect to or serve, never anyone's network access, and nothing is
 /// sent to the blocked party.
-pub(crate) fn refuse_if_blocked(home: &Path, identity: &Did) -> Result<()> {
+pub fn refuse_if_blocked(home: &Path, identity: &Did) -> Result<()> {
     if load(home)?.is_blocked(identity) {
         return Err(CliError::Usage(format!(
             "{} is on this device's blocklist (`mini safety list`); `mini safety unblock` it first",

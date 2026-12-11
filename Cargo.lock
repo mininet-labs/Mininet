@@ -2922,6 +2922,7 @@ dependencies = [
  "mini-intake",
  "mini-intake-social",
  "mini-intake-types",
+ "mini-journey",
  "mini-keystone",
  "mini-lexical-index",
  "mini-media",
@@ -3242,6 +3243,24 @@ name = "mini-intake-types"
 version = "0.0.1"
 dependencies = [
  "mini-crypto",
+]
+
+[[package]]
+name = "mini-journey"
+version = "0.0.1"
+dependencies = [
+ "argon2",
+ "blake3",
+ "did-mini",
+ "mini-crypto",
+ "mini-durable",
+ "mini-forge",
+ "mini-objects",
+ "mini-safety",
+ "mini-store",
+ "mini-sync",
+ "tempfile",
+ "zeroize",
 ]
 
 [[package]]

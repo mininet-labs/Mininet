@@ -3758,3 +3758,9 @@ The Founder answered the open questions left by R3, R8, R9 and the pilot milesto
 **Built:** `mini msg send --credit-file F --label L` seals an opaque payload (1 byte to 16 KiB) as a `CreditObject` under a contact grant, with the same budget, exactly-once retry, replay refusal, revocation, expiry and key-state policy as text messages; `mini msg receive` stores it untouched under `credit-inbox/` with a metadata record (sender, signing sequence, time, label, SHA-256) and never prints it; `msg list` shows each entry's kind. `mini-settlement::credit_delivery` adds the typed, digest-bound envelope and `open_delivery`, with golden vectors that `mini-cli` carries as plain bytes (no dependency edge between them).
 
 **Not built:** no confidentiality from the payee, issuer or a canonical host; no anonymity; no relay mailbox (files only); amounts transparent; no caller opens a credit journal or registers a permit from a received object; Layer C is specification only and unreviewed (D-0786). Real value stays gated by D-0037/D-0047.
+
+## `mini-journey` library extracted from `mini-cli` (D-0789)
+
+**Built:** the identity, identity-lifecycle (generations), contact, sealed-object and message code, with the support it needs (`seal`, `sequence`, `store`, `safety`, `error`, `json`), now lives in the library crate `mini-journey`; `mini-cli` dispatches over it and re-exports `identity` and `store`. No behaviour change: the full `mini-cli` suite has the same pass counts before and after.
+
+**Not built:** no typed operation API and no local journey service yet (stage B); the moved items are `pub` as they were. Unaudited; the journey profile uses the identity root and is not anonymous.

@@ -135,7 +135,7 @@ fn result(home: &Path, human: String, fields: Vec<(&str, JsonValue)>) -> Command
 
 /// `mini identity rotate`: reveal the pre-committed next key as the new
 /// current key and commit a fresh next key, as one new generation.
-pub(crate) fn cmd_rotate(home: &Path) -> Result<CommandResult, CliError> {
+pub fn cmd_rotate(home: &Path) -> Result<CommandResult, CliError> {
     let _guard = lock(home)?;
     let identity = load_locked(home)?;
     let live = layout(home)?;
@@ -173,7 +173,7 @@ pub(crate) fn cmd_rotate(home: &Path) -> Result<CommandResult, CliError> {
 
 /// `mini identity replace-device`: revoke this device and delegate a fresh
 /// one, as one new generation.
-pub(crate) fn cmd_replace_device(home: &Path) -> Result<CommandResult, CliError> {
+pub fn cmd_replace_device(home: &Path) -> Result<CommandResult, CliError> {
     let _guard = lock(home)?;
     let identity = load_locked(home)?;
     let live = layout(home)?;
@@ -232,7 +232,7 @@ const ESCROW_HEADER: &str = "mini-identity-escrow/v1";
 /// `mini identity backup --out FILE`: write the next-key seed, the one secret
 /// that can recover this identity if the device is lost, to a new owner-only
 /// file. Store it somewhere that is not this device.
-pub(crate) fn cmd_backup(home: &Path, args: &mut Vec<String>) -> Result<CommandResult, CliError> {
+pub fn cmd_backup(home: &Path, args: &mut Vec<String>) -> Result<CommandResult, CliError> {
     let out = take_flag(args, "--out")?
         .ok_or_else(|| CliError::Usage("identity backup needs --out FILE".into()))?;
     if !args.is_empty() {
@@ -276,7 +276,7 @@ pub(crate) fn cmd_backup(home: &Path, args: &mut Vec<String>) -> Result<CommandR
 /// hex bundle, from any peer) and an escrow file. The recovery rotation
 /// retires the lost device's keys, all old devices are revoked and a fresh
 /// device is delegated.
-pub(crate) fn cmd_recover(home: &Path, args: &mut Vec<String>) -> Result<CommandResult, CliError> {
+pub fn cmd_recover(home: &Path, args: &mut Vec<String>) -> Result<CommandResult, CliError> {
     let bundle = take_flag(args, "--bundle")?
         .ok_or_else(|| CliError::Usage("identity recover needs --bundle FILE".into()))?;
     let escrow = take_flag(args, "--escrow")?
@@ -411,7 +411,7 @@ fn private_dir_all(path: &Path) -> Result<(), CliError> {
 /// `cmd_recover`), each pair as `(human, device)`. Unreadable or unparsable
 /// history is an error, never silently dropped: a missing floor must not look
 /// like "no history".
-pub(crate) fn load_history(home: &Path) -> Result<Vec<(Kel, Kel)>, CliError> {
+pub fn load_history(home: &Path) -> Result<Vec<(Kel, Kel)>, CliError> {
     let dir = home.join("identity-history");
     let rd = match fs::read_dir(&dir) {
         Ok(r) => r,
