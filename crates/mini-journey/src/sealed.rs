@@ -153,6 +153,12 @@ pub struct PrekeySecret {
 
 pub const PREKEY_SECRET_LEN: usize = 96;
 
+impl core::fmt::Debug for PrekeySecret {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("PrekeySecret(<private>)")
+    }
+}
+
 impl PrekeySecret {
     /// Build from the stored bytes and the prekey id.
     pub fn from_bytes(id: [u8; 16], bytes: &[u8; PREKEY_SECRET_LEN]) -> Self {

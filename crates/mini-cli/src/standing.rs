@@ -37,12 +37,12 @@ const NOT_PERSONHOOD: &str = "identity-root standing from a device-local web of 
 /// Largest input file the CLI reads (hex text of a maximum-size artifact, plus slack).
 const MAX_INPUT_BYTES: u64 = (mini_standing::MAX_ARTIFACT_BYTES as u64) * 2 + 64;
 
-impl From<StandingError> for CliError {
-    fn from(error: StandingError) -> Self {
-        CliError::Standing {
-            code: error.code(),
-            message: error.to_string(),
-        }
+/// `CliError` now lives in `mini-journey`, so this conversion can no longer be
+/// a `From` impl here (orphan rule); `.map_err(standing_err)` does the same.
+fn standing_err(error: StandingError) -> CliError {
+    CliError::Standing {
+        code: error.code(),
+        message: error.to_string(),
     }
 }
 
@@ -66,7 +66,7 @@ fn read_artifact(path: &str) -> Result<Vec<u8>> {
         ));
     }
     let text = std::fs::read_to_string(path).map_err(|e| CliError::Io(e.to_string()))?;
-    Ok(unarmor(&text)?)
+    unarmor(&text).map_err(standing_err)
 }
 
 /// Refuse an unusable `--out` before any state is mutated: an existing path or
@@ -188,8 +188,10 @@ fn offer(home: &Path, ctx: &Ctx, mut args: Vec<String>) -> Result<CommandResult>
     reject_remaining(args, CTX)?;
     check_out(&out)?;
     let who = identity::load(home)?;
-    let offer = VouchOffer::create(&who.human, &who.device)?;
-    ctx.store.record_offer(&offer, sequence::now_ms())?;
+    let offer = VouchOffer::create(&who.human, &who.device).map_err(standing_err)?;
+    ctx.store
+        .record_offer(&offer, sequence::now_ms())
+        .map_err(standing_err)?;
     let (armored, written) = emit(&offer.encode(), out)?;
     Ok(artifact_result(
         format!(
@@ -211,12 +213,14 @@ fn accept(home: &Path, mut args: Vec<String>) -> Result<CommandResult> {
     let at_ms = now_or(&mut args)?;
     reject_remaining(args, CTX)?;
     check_out(&out)?;
-    let offer = VouchOffer::decode(&read_artifact(&offer_path)?)?;
+    let offer = VouchOffer::decode(&read_artifact(&offer_path)?).map_err(standing_err)?;
     if offer.root_did() != peer {
-        return Err(StandingError::PeerMismatch.into());
+        return Err(standing_err(StandingError::PeerMismatch));
     }
     let who = identity::load(home)?;
-    let partial = offer.accept(&who.human, &who.device, at_ms)?;
+    let partial = offer
+        .accept(&who.human, &who.device, at_ms)
+        .map_err(standing_err)?;
     let (armored, written) = emit(&partial.encode(), out)?;
     Ok(artifact_result(
         format!(
@@ -235,21 +239,26 @@ fn finish(home: &Path, ctx: &Ctx, mut args: Vec<String>) -> Result<CommandResult
     let peer = parse_did(&required_flag(&mut args, "--peer", CTX)?, "--peer")?;
     let out = extract_flag(&mut args, "--out");
     reject_remaining(args, CTX)?;
-    let partial = VouchPartial::decode(&read_artifact(&partial_path)?)?;
+    let partial = VouchPartial::decode(&read_artifact(&partial_path)?).map_err(standing_err)?;
     if partial.peer_root_did() != peer {
-        return Err(StandingError::PeerMismatch.into());
+        return Err(standing_err(StandingError::PeerMismatch));
     }
     check_out(&out)?;
     // Sign only an offer this home issued and has not already answered.
     if !ctx.store.offer_is_pending(&partial.offer_nonce()) {
-        return Err(StandingError::UnknownOffer.into());
+        return Err(standing_err(StandingError::UnknownOffer));
     }
     let who = identity::load(home)?;
-    let bundle = partial.countersign(&who.human, &who.device)?;
+    let bundle = partial
+        .countersign(&who.human, &who.device)
+        .map_err(standing_err)?;
     let imported = ctx
         .store
-        .import_vouch(&bundle.encode(), sequence::now_ms())?;
-    ctx.store.consume_offer(&partial.offer_nonce())?;
+        .import_vouch(&bundle.encode(), sequence::now_ms())
+        .map_err(standing_err)?;
+    ctx.store
+        .consume_offer(&partial.offer_nonce())
+        .map_err(standing_err)?;
     let (armored, written) = emit(&bundle.encode(), out)?;
     Ok(artifact_result(
         format!(
@@ -279,7 +288,10 @@ fn import(ctx: &Ctx, mut args: Vec<String>) -> Result<CommandResult> {
     let path = required_flag(&mut args, "--bundle", CTX)?;
     reject_remaining(args, CTX)?;
     let bytes = read_artifact(&path)?;
-    let imported = ctx.store.import_vouch(&bytes, sequence::now_ms())?;
+    let imported = ctx
+        .store
+        .import_vouch(&bytes, sequence::now_ms())
+        .map_err(standing_err)?;
     let v = &imported.verdict;
     Ok(verdict_fields(
         CommandResult::new(format!(
@@ -299,8 +311,8 @@ fn verify(mut args: Vec<String>) -> Result<CommandResult> {
     const CTX: &str = "vouch verify";
     let path = required_flag(&mut args, "--bundle", CTX)?;
     reject_remaining(args, CTX)?;
-    let bundle = VouchBundle::decode(&read_artifact(&path)?)?;
-    let verdict = bundle.verify_standalone()?;
+    let bundle = VouchBundle::decode(&read_artifact(&path)?).map_err(standing_err)?;
+    let verdict = bundle.verify_standalone().map_err(standing_err)?;
     Ok(verdict_fields(
         CommandResult::new(format!(
             "valid vouch {} between {} and {} (signatures and delegations verified as supplied; not stored, not checked for freshness or replay)",
@@ -317,7 +329,7 @@ fn verify(mut args: Vec<String>) -> Result<CommandResult> {
 
 fn list(ctx: &Ctx, args: Vec<String>) -> Result<CommandResult> {
     reject_remaining(args, "vouch list")?;
-    let loaded = ctx.store.load()?;
+    let loaded = ctx.store.load().map_err(standing_err)?;
     let mut human = format!(
         "{} stored vouch(es), {} unreadable file(s) ignored\n",
         loaded.vouches.len(),
@@ -358,14 +370,16 @@ fn list(ctx: &Ctx, args: Vec<String>) -> Result<CommandResult> {
 
 fn revoke(home: &Path, ctx: &Ctx, mut args: Vec<String>) -> Result<CommandResult> {
     const CTX: &str = "vouch revoke";
-    let id = VouchId::from_hex(&next(&mut args, CTX)?)?;
+    let id = VouchId::from_hex(&next(&mut args, CTX)?).map_err(standing_err)?;
     let out = extract_flag(&mut args, "--out");
     let at_ms = now_or(&mut args)?;
     reject_remaining(args, CTX)?;
     check_out(&out)?;
     let who = identity::load(home)?;
     let revocation = VouchRevocation::create(id, &who.device, at_ms);
-    ctx.store.import_revocation(&revocation.encode())?;
+    ctx.store
+        .import_revocation(&revocation.encode())
+        .map_err(standing_err)?;
     let (armored, written) = emit(&revocation.encode(), out)?;
     Ok(artifact_result(
         format!(
@@ -381,7 +395,7 @@ fn revoke(home: &Path, ctx: &Ctx, mut args: Vec<String>) -> Result<CommandResult
 
 fn cancel_offers(ctx: &Ctx, args: Vec<String>) -> Result<CommandResult> {
     reject_remaining(args, "vouch cancel-offers")?;
-    let removed = ctx.store.cancel_offers()?;
+    let removed = ctx.store.cancel_offers().map_err(standing_err)?;
     Ok(CommandResult::new(format!(
         "cancelled {removed} pending offer(s); a partial answering one can no longer be finished"
     ))
@@ -392,14 +406,17 @@ fn cancel_offers(ctx: &Ctx, args: Vec<String>) -> Result<CommandResult> {
 /// failed `--out`), without mutating any state.
 fn export(ctx: &Ctx, mut args: Vec<String>, revocation: bool) -> Result<CommandResult> {
     const CTX: &str = "vouch export";
-    let id = VouchId::from_hex(&next(&mut args, CTX)?)?;
+    let id = VouchId::from_hex(&next(&mut args, CTX)?).map_err(standing_err)?;
     let out = extract_flag(&mut args, "--out");
     reject_remaining(args, CTX)?;
     check_out(&out)?;
     let (bytes, kind) = if revocation {
-        (ctx.store.revocation_bytes(&id)?, "revocation")
+        (
+            ctx.store.revocation_bytes(&id).map_err(standing_err)?,
+            "revocation",
+        )
     } else {
-        (ctx.store.vouch_bytes(&id)?, "bundle")
+        (ctx.store.vouch_bytes(&id).map_err(standing_err)?, "bundle")
     };
     let (armored, written) = emit(&bytes, out)?;
     Ok(artifact_result(
@@ -415,7 +432,10 @@ fn import_revocation(ctx: &Ctx, mut args: Vec<String>) -> Result<CommandResult> 
     const CTX: &str = "vouch import-revocation";
     let path = required_flag(&mut args, "--revocation", CTX)?;
     reject_remaining(args, CTX)?;
-    let id = ctx.store.import_revocation(&read_artifact(&path)?)?;
+    let id = ctx
+        .store
+        .import_revocation(&read_artifact(&path)?)
+        .map_err(standing_err)?;
     Ok(
         CommandResult::new(format!("vouch {} is withdrawn", id.to_hex()))
             .field("vouch_id", JsonValue::str(id.to_hex())),
@@ -430,9 +450,9 @@ fn seed(ctx: &Ctx, mut args: Vec<String>) -> Result<CommandResult> {
             let root = parse_did(&next(&mut args, CTX)?, "root")?;
             reject_remaining(args, CTX)?;
             let changed = if action == "add" {
-                ctx.store.seed_add(&root)?
+                ctx.store.seed_add(&root).map_err(standing_err)?
             } else {
-                ctx.store.seed_remove(&root)?
+                ctx.store.seed_remove(&root).map_err(standing_err)?
             };
             Ok(CommandResult::new(format!(
                 "{action} {root}: {}\nSeeds are this device's own trust anchors; they count as full standing here and nowhere else.",
@@ -443,7 +463,7 @@ fn seed(ctx: &Ctx, mut args: Vec<String>) -> Result<CommandResult> {
         }
         "list" => {
             reject_remaining(args, CTX)?;
-            let seeds = ctx.store.seeds()?;
+            let seeds = ctx.store.seeds().map_err(standing_err)?;
             let mut human = format!("{} seed(s)\n", seeds.len());
             for s in &seeds {
                 human.push_str(&format!("{s}\n"));
@@ -471,7 +491,7 @@ fn show(home: &Path, ctx: &Ctx, mut args: Vec<String>) -> Result<CommandResult> 
     reject_remaining(args, CTX)?;
 
     let policy = BetaStandingPolicy::beta();
-    let book = ctx.store.book(&policy, at_ms)?;
+    let book = ctx.store.book(&policy, at_ms).map_err(standing_err)?;
     let rows: Vec<(Did, mini_standing::StandingReport)> = match &target {
         Some(root) => vec![(root.clone(), book.report_of(root))],
         None => book

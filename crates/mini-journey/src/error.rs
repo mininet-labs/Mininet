@@ -177,7 +177,7 @@ pub type Result<T> = core::result::Result<T, CliError>;
 /// Plain-language guidance appended when an error text says the disk is full
 /// (Unix `os error 28`, Windows `os error 112`/"not enough space"). Nothing is
 /// lost: Mininet writes atomically and resumes where it left off.
-pub(crate) fn disk_full_hint(text: &str) -> &'static str {
+pub fn disk_full_hint(text: &str) -> &'static str {
     let t = text.to_ascii_lowercase();
     if t.contains("no space left")
         || t.contains("not enough space")

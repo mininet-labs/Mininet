@@ -27834,6 +27834,21 @@ retirement; fuzz targets; a multiprocess partition test.
 
 **Supersedes:** None. Completes Layer B of `docs/design/confidential-credit-receivables.md`.
 
+### D-0789 — Extract the identity, contact and private-message journey from `mini-cli` into the library crate `mini-journey` (no behaviour change)  ·  *Accepted; built; unaudited*
+
+**Date:** 2026-12-11 · **Refs:** D-0780, D-0787, D-0778, D-0788 (the Linux beta UI capability matrix, on PR #503 when this was branched; numbered D-0789 so the two do not collide)
+
+**Decision:** Move the modules `identity`, `identity_lifecycle`, `contact`, `sealed`, `seal`, `sequence`, `store`, `safety`, `error` and `json` out of the `mini-cli` binary crate into a new library crate `mini-journey`, so the CLI and a future local journey service call the same functions. `mini-cli` keeps its dispatcher and re-exports `identity`, `store`, `CliError` and `Result`, so `mini_cli::identity::...` and `mini_cli::store::...` keep resolving. The move is mechanical: `pub(crate)` became `pub`, one manual `Debug` was added (`PrekeySecret`, printing `<private>`), and the single orphan-rule casualty (`impl From<StandingError> for CliError`, which cannot live in `mini-cli` once `CliError` does not) became a local `standing_err` helper applied with `.map_err` at its call sites. No test was changed, weakened, deleted or skipped.
+
+**Reason:** A local journey service for the Linux beta UI must call the identity and message code directly instead of spawning the CLI or re-implementing it; a binary crate cannot be depended on.
+
+**Constitutional impact:** P1 and Directive 16 (the voice/value wall): `mini-journey` depends on `did-mini`, `mini-crypto`, `mini-durable`, `mini-forge`, `mini-objects`, `mini-safety`, `mini-store`, `mini-sync`, `argon2`, `blake3` and `zeroize` only, never on a value crate, and nothing value-side depends on it or on `mini-cli`; the wall check prints 0 for both crates. Typed domains are unchanged (the sealed-object kinds, inner domains and typed requests moved as they were; no generic sign-bytes or seal-bytes function was added).
+
+**Implementation status:** Built. Test counts before and after on the same suite: 361 passed, 1 failed (the sandbox-only IPv6 `native_service` test), 1 ignored, before and after; the 112 `mini-cli` unit tests became 70 in `mini-cli` and 42 in `mini-journey`.
+
+**Failure point:** `mini-journey` exposes the moved dispatch entry points and data types as `pub` exactly as they were, which is wider than a designed API and is not stable; a caller that treats it as one will break when the typed operation API replaces it. The journey profile uses the identity root and is not anonymous, and nothing here is audited.
+
+**Required follow-up:** Stage B: a typed operation API over these functions and the local journey service (separate decision), at which point the `pub` surface should shrink to it.
 ### D-0788 — Beta UI boundary: two local services in one ZIP, journeys behind a shared library, credit across a process boundary  ·  *Accepted for implementation; design only; nothing built here*
 
 **Date:** 2026-12-11 · **Refs:** D-0780, D-0787, D-0781, D-0579, `docs/design/beta-ui-capability-matrix.md`, D-0037/D-0047.

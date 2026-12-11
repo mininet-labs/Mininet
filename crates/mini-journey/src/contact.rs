@@ -253,7 +253,7 @@ fn mark_card_consumed(home: &Path, prekey: &[u8; 16]) {
 /// grant that is revoked, expired or fully used. Prekeys that belong to no card
 /// record at all (a card creation that was interrupted) are erased too.
 /// Returns `(prekeys_erased, cards_retired)`.
-pub(crate) fn retire_prekeys(home: &Path, now_ms: u64) -> Result<(usize, usize)> {
+pub fn retire_prekeys(home: &Path, now_ms: u64) -> Result<(usize, usize)> {
     private_dir(home)?;
     let _lock = mini_durable::lock_exclusive(&home.join("contacts.lock"))
         .map_err(|e| CliError::Io(e.to_string()))?;
@@ -683,7 +683,7 @@ fn fresh_card(
     Ok((bytes, card_id))
 }
 
-pub(crate) fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Result<String> {
+pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Result<String> {
     let verb = if args.is_empty() {
         return Err(usage(
             "contact card|grant|accept|list|revoke|retire|distrust",
@@ -1060,7 +1060,7 @@ struct Received {
     content: Incoming,
 }
 
-pub(crate) fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Result<String> {
+pub fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Result<String> {
     let verb = if args.is_empty() {
         return Err(usage("msg send|receive|list|outbox"));
     } else {
