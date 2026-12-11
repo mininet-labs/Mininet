@@ -1,9 +1,9 @@
 {
   "counts": {
     "crates": 110,
-    "files": 1567,
+    "files": 1569,
     "headings": 4814,
-    "rust_symbols": 20555
+    "rust_symbols": 20583
   },
   "crates": {
     "askama_derive": {
@@ -80249,7 +80249,7 @@
       "title": "use std::io::Write;"
     },
     {
-      "bytes": 16506,
+      "bytes": 17536,
       "group": "crate:mini-journey-service",
       "headings": [],
       "keywords": [
@@ -80278,9 +80278,9 @@
         "some",
         "parse"
       ],
-      "lines": 439,
+      "lines": 462,
       "path": "crates/mini-journey-service/src/service.rs",
-      "sha256": "e3a5e3de7c62fee279c6e47f7d69219d8b3c3c5213a4476dcb1055d9b5328043",
+      "sha256": "6cb1fe371dc610bfbbbde2a5a92f2ee9d863aa2b76efd6a1f2ca267e09791d40",
       "symbols": [
         {
           "kind": "const",
@@ -80349,117 +80349,117 @@
         },
         {
           "kind": "fn",
-          "line": 184,
+          "line": 203,
           "name": "result_json"
         },
         {
           "kind": "fn",
-          "line": 199,
+          "line": 222,
           "name": "refusal"
         },
         {
           "kind": "struct",
-          "line": 206,
+          "line": 229,
           "name": "JourneyService"
         },
         {
           "kind": "impl",
-          "line": 213,
+          "line": 236,
           "name": "JourneyService"
         },
         {
           "kind": "fn",
-          "line": 216,
+          "line": 239,
           "name": "open"
         },
         {
           "kind": "fn",
-          "line": 241,
+          "line": 264,
           "name": "home"
         },
         {
           "kind": "fn",
-          "line": 245,
+          "line": 268,
           "name": "stop_requested"
         },
         {
           "kind": "fn",
-          "line": 249,
+          "line": 272,
           "name": "request_stop"
         },
         {
           "kind": "fn",
-          "line": 254,
+          "line": 277,
           "name": "execute"
         },
         {
           "kind": "impl",
-          "line": 296,
+          "line": 319,
           "name": "ApiHandler"
         },
         {
           "kind": "fn",
-          "line": 297,
+          "line": 320,
           "name": "op"
         },
         {
           "kind": "fn",
-          "line": 305,
+          "line": 328,
           "name": "now_ms"
         },
         {
           "kind": "struct",
-          "line": 314,
+          "line": 337,
           "name": "Running"
         },
         {
           "kind": "impl",
-          "line": 319,
+          "line": 342,
           "name": "Running"
         },
         {
           "kind": "fn",
-          "line": 321,
+          "line": 344,
           "name": "start"
         },
         {
           "kind": "fn",
-          "line": 351,
+          "line": 374,
           "name": "port"
         },
         {
           "kind": "fn",
-          "line": 356,
+          "line": 379,
           "name": "launch_url"
         },
         {
           "kind": "fn",
-          "line": 361,
+          "line": 384,
           "name": "stop"
         },
         {
           "kind": "fn",
-          "line": 369,
+          "line": 392,
           "name": "wait"
         },
         {
           "kind": "mod",
-          "line": 377,
+          "line": 400,
           "name": "tests"
         },
         {
           "kind": "fn",
-          "line": 380,
+          "line": 403,
           "name": "exchange_flag"
         },
         {
           "kind": "fn",
-          "line": 388,
+          "line": 411,
           "name": "exchange_ops_list_matches_the_typed_operations"
         },
         {
           "kind": "fn",
-          "line": 422,
+          "line": 445,
           "name": "the_operation_set_is_closed"
         }
       ],
@@ -80508,7 +80508,7 @@
       "title": "use std::io::{BufRead, BufReader, Read, Write};"
     },
     {
-      "bytes": 8697,
+      "bytes": 9076,
       "group": "crate:mini-journey-service",
       "headings": [],
       "keywords": [
@@ -80537,9 +80537,9 @@
         "result",
         "run"
       ],
-      "lines": 255,
+      "lines": 271,
       "path": "crates/mini-journey-service/tests/cli_parity.rs",
-      "sha256": "66666564c7e21759cd7a20d530a355cc433ac8d940c2298d4b8a007806ce65be",
+      "sha256": "064dcf9ac2e861c14fd93f23f9e9304272bc0acd54f5f2b35737db9eab86c770",
       "symbols": [
         {
           "kind": "fn",
@@ -80568,14 +80568,14 @@
         },
         {
           "kind": "fn",
-          "line": 218,
+          "line": 231,
           "name": "running_an_operation_is_running_the_cli_with_its_argv"
         }
       ],
       "title": "use mini_journey::operation::{"
     },
     {
-      "bytes": 33085,
+      "bytes": 36981,
       "group": "crate:mini-journey-service",
       "headings": [],
       "keywords": [
@@ -80604,9 +80604,9 @@
         "cap",
         "assert_eq"
       ],
-      "lines": 899,
+      "lines": 996,
       "path": "crates/mini-journey-service/tests/journey_http.rs",
-      "sha256": "b3b31fbe40bfca446bb528f01705140a82307e9ef70f96852b076ff8829f5eeb",
+      "sha256": "edc41164988b6dd6794cf2784064d79fc35496c51f108d0565f541ad7f389831",
       "symbols": [
         {
           "kind": "struct",
@@ -80775,8 +80775,13 @@
         },
         {
           "kind": "fn",
-          "line": 846,
+          "line": 848,
           "name": "a_full_exchange_directory_refuses_a_send_before_it_spends_any_budget"
+        },
+        {
+          "kind": "fn",
+          "line": 903,
+          "name": "a_thousand_and_one_received_messages_are_all_reachable_through_the_page_api"
         }
       ],
       "title": "use std::io::{Read, Write};"
@@ -80824,7 +80829,7 @@
       "title": "Exactly the crates these modules used inside mini-cli; no value crate."
     },
     {
-      "bytes": 67054,
+      "bytes": 73038,
       "group": "crate:mini-journey",
       "headings": [],
       "keywords": [
@@ -80853,9 +80858,9 @@
         "out",
         "prekeys"
       ],
-      "lines": 1678,
+      "lines": 1840,
       "path": "crates/mini-journey/src/contact.rs",
-      "sha256": "002e539c8c2b0efa0a23435ee4bae88b48a43859013b0e2b5720f03293f1ba75",
+      "sha256": "d0a6bc1c2f7fd932c1e35411dd4314191fb123f456460e2bb43020a597bbb9ce",
       "symbols": [
         {
           "kind": "const",
@@ -81009,232 +81014,277 @@
         },
         {
           "kind": "fn",
-          "line": 475,
+          "line": 474,
           "name": "is_whole_marker"
         },
         {
           "kind": "fn",
-          "line": 485,
+          "line": 484,
           "name": "reserve_prekey"
         },
         {
           "kind": "fn",
-          "line": 518,
+          "line": 517,
           "name": "choose_unreserved_prekey"
         },
         {
           "kind": "fn",
-          "line": 544,
+          "line": 543,
           "name": "outbox_count"
         },
         {
           "kind": "struct",
-          "line": 561,
+          "line": 560,
           "name": "Distrusted"
         },
         {
           "kind": "impl",
-          "line": 565,
+          "line": 564,
           "name": "sealed::KeyStatePolicy"
         },
         {
           "kind": "fn",
-          "line": 566,
+          "line": 565,
           "name": "is_revoked"
         },
         {
           "kind": "fn",
-          "line": 574,
+          "line": 573,
           "name": "distrust_dir"
         },
         {
           "kind": "fn",
-          "line": 578,
+          "line": 577,
           "name": "load_distrusted"
         },
         {
           "kind": "fn",
-          "line": 597,
+          "line": 596,
           "name": "issued_path"
         },
         {
           "kind": "fn",
-          "line": 600,
+          "line": 599,
           "name": "held_path"
         },
         {
           "kind": "fn",
-          "line": 603,
+          "line": 602,
           "name": "outbox_path"
         },
         {
           "kind": "struct",
-          "line": 609,
+          "line": 608,
           "name": "Record"
         },
         {
           "kind": "impl",
-          "line": 611,
+          "line": 610,
           "name": "Record"
         },
         {
           "kind": "fn",
-          "line": 612,
+          "line": 611,
           "name": "parse"
         },
         {
           "kind": "fn",
-          "line": 624,
+          "line": 623,
           "name": "get"
         },
         {
           "kind": "fn",
-          "line": 631,
+          "line": 630,
           "name": "num"
         },
         {
           "kind": "fn",
-          "line": 636,
+          "line": 635,
           "name": "set"
         },
         {
           "kind": "fn",
-          "line": 643,
+          "line": 642,
           "name": "render"
         },
         {
           "kind": "fn",
-          "line": 648,
+          "line": 647,
           "name": "save_record"
         },
         {
           "kind": "fn",
-          "line": 656,
+          "line": 655,
           "name": "load_record"
         },
         {
           "kind": "fn",
-          "line": 660,
+          "line": 659,
           "name": "field"
         },
         {
           "kind": "fn",
-          "line": 664,
+          "line": 663,
           "name": "result"
         },
         {
           "kind": "fn",
-          "line": 668,
+          "line": 667,
           "name": "card_from_file"
         },
         {
           "kind": "fn",
-          "line": 683,
+          "line": 682,
           "name": "rollback_card"
         },
         {
           "kind": "fn",
-          "line": 698,
+          "line": 697,
           "name": "fresh_card"
         },
         {
           "kind": "fn",
-          "line": 733,
+          "line": 732,
           "name": "grant_lines"
         },
         {
           "kind": "struct",
-          "line": 770,
+          "line": 769,
           "name": "InboxMessage"
         },
         {
+          "kind": "const",
+          "line": 782,
+          "name": "MAX_INBOX_PAGE"
+        },
+        {
+          "kind": "const",
+          "line": 785,
+          "name": "MAX_INBOX_SCAN"
+        },
+        {
+          "kind": "struct",
+          "line": 790,
+          "name": "InboxPage"
+        },
+        {
           "kind": "fn",
-          "line": 780,
-          "name": "inbox_messages"
+          "line": 799,
+          "name": "split_inbox_name"
+        },
+        {
+          "kind": "fn",
+          "line": 806,
+          "name": "parse_inbox_file"
+        },
+        {
+          "kind": "fn",
+          "line": 830,
+          "name": "inbox_index"
+        },
+        {
+          "kind": "fn",
+          "line": 869,
+          "name": "valid_inbox_cursor"
+        },
+        {
+          "kind": "fn",
+          "line": 881,
+          "name": "inbox_page"
+        },
+        {
+          "kind": "fn",
+          "line": 923,
+          "name": "inbox_read"
+        },
+        {
+          "kind": "fn",
+          "line": 938,
+          "name": "inbox_names"
         },
         {
           "kind": "enum",
-          "line": 820,
+          "line": 953,
           "name": "ContactCmd"
         },
         {
           "kind": "impl",
-          "line": 846,
+          "line": 979,
           "name": "ContactCmd"
         },
         {
           "kind": "fn",
-          "line": 847,
+          "line": 980,
           "name": "verb"
         },
         {
           "kind": "fn",
-          "line": 861,
+          "line": 994,
           "name": "parse_contact"
         },
         {
           "kind": "fn",
-          "line": 936,
+          "line": 1069,
           "name": "dispatch_contact"
         },
         {
           "kind": "fn",
-          "line": 941,
+          "line": 1074,
           "name": "execute_contact"
         },
         {
           "kind": "fn",
-          "line": 1178,
+          "line": 1311,
           "name": "write_outbox_object"
         },
         {
           "kind": "enum",
-          "line": 1226,
+          "line": 1359,
           "name": "Outgoing"
         },
         {
           "kind": "enum",
-          "line": 1232,
+          "line": 1365,
           "name": "Incoming"
         },
         {
           "kind": "struct",
-          "line": 1237,
+          "line": 1370,
           "name": "Received"
         },
         {
           "kind": "enum",
-          "line": 1248,
+          "line": 1381,
           "name": "SendContent"
         },
         {
           "kind": "enum",
-          "line": 1255,
+          "line": 1388,
           "name": "MsgCmd"
         },
         {
           "kind": "impl",
-          "line": 1272,
+          "line": 1410,
           "name": "MsgCmd"
         },
         {
           "kind": "fn",
-          "line": 1273,
+          "line": 1411,
           "name": "verb"
         },
         {
           "kind": "fn",
-          "line": 1284,
+          "line": 1423,
           "name": "parse_msg"
         },
         {
           "kind": "fn",
-          "line": 1345,
+          "line": 1494,
           "name": "dispatch_msg"
         },
         {
           "kind": "fn",
-          "line": 1350,
+          "line": 1499,
           "name": "execute_msg"
         }
       ],
@@ -81328,7 +81378,7 @@
       "title": "use core::fmt;"
     },
     {
-      "bytes": 37751,
+      "bytes": 38711,
       "group": "crate:mini-journey",
       "headings": [],
       "keywords": [
@@ -81357,9 +81407,9 @@
         "human_seed",
         "device_seed"
       ],
-      "lines": 981,
+      "lines": 1001,
       "path": "crates/mini-journey/src/identity.rs",
-      "sha256": "e24e0a718adf6311f4aa9cfb6acd58d9a29dc968b2054030359d01e5d5079c3c",
+      "sha256": "31027be874843331b98e2df2a274ae64dc1e575f8a51c062aaa10f9ae8824b58",
       "symbols": [
         {
           "kind": "const",
@@ -81533,162 +81583,162 @@
         },
         {
           "kind": "fn",
-          "line": 519,
+          "line": 533,
           "name": "replace_seed_file"
         },
         {
           "kind": "enum",
-          "line": 551,
+          "line": 571,
           "name": "Convert"
         },
         {
           "kind": "fn",
-          "line": 559,
+          "line": 579,
           "name": "purge_obsolete_artifacts"
         },
         {
           "kind": "fn",
-          "line": 576,
+          "line": 596,
           "name": "convert_seeds"
         },
         {
           "kind": "fn",
-          "line": 634,
+          "line": 654,
           "name": "cmd_encrypt_result"
         },
         {
           "kind": "fn",
-          "line": 649,
+          "line": 669,
           "name": "cmd_decrypt_result"
         },
         {
           "kind": "fn",
-          "line": 664,
+          "line": 684,
           "name": "cmd_init"
         },
         {
           "kind": "fn",
-          "line": 668,
+          "line": 688,
           "name": "cmd_init_result"
         },
         {
           "kind": "fn",
-          "line": 679,
+          "line": 699,
           "name": "cmd_show"
         },
         {
           "kind": "fn",
-          "line": 683,
+          "line": 703,
           "name": "cmd_show_result"
         },
         {
           "kind": "fn",
-          "line": 696,
+          "line": 716,
           "name": "seed_storage"
         },
         {
           "kind": "const",
-          "line": 704,
+          "line": 724,
           "name": "PLAINTEXT_WARNING"
         },
         {
           "kind": "fn",
-          "line": 707,
+          "line": 727,
           "name": "storage_notice"
         },
         {
           "kind": "fn",
-          "line": 715,
+          "line": 735,
           "name": "identity_result"
         },
         {
           "kind": "fn",
-          "line": 746,
+          "line": 766,
           "name": "cmd_export_kel"
         },
         {
           "kind": "fn",
-          "line": 749,
+          "line": 769,
           "name": "cmd_export_kel_result"
         },
         {
           "kind": "const",
-          "line": 777,
+          "line": 797,
           "name": "MAX_BUNDLE_HEX_CHARS"
         },
         {
           "kind": "fn",
-          "line": 779,
+          "line": 799,
           "name": "bundle_kels"
         },
         {
           "kind": "fn",
-          "line": 784,
+          "line": 804,
           "name": "bundle_kel_pair"
         },
         {
           "kind": "fn",
-          "line": 795,
+          "line": 815,
           "name": "unbundle_kels"
         },
         {
           "kind": "fn",
-          "line": 818,
+          "line": 838,
           "name": "hex_encode"
         },
         {
           "kind": "fn",
-          "line": 828,
+          "line": 848,
           "name": "hex_decode"
         },
         {
           "kind": "fn",
-          "line": 848,
+          "line": 868,
           "name": "fresh_seed_pair"
         },
         {
           "kind": "mod",
-          "line": 858,
+          "line": 878,
           "name": "tests"
         },
         {
           "kind": "fn",
-          "line": 862,
+          "line": 882,
           "name": "init_then_load_reconstructs_the_identical_identity"
         },
         {
           "kind": "fn",
-          "line": 883,
+          "line": 903,
           "name": "init_twice_is_rejected"
         },
         {
           "kind": "fn",
-          "line": 890,
+          "line": 910,
           "name": "loading_before_init_fails"
         },
         {
           "kind": "fn",
-          "line": 896,
+          "line": 916,
           "name": "two_homes_get_different_identities"
         },
         {
           "kind": "fn",
-          "line": 905,
+          "line": 925,
           "name": "partial_initialization_never_overwrites_an_existing_device"
         },
         {
           "kind": "fn",
-          "line": 925,
+          "line": 945,
           "name": "secret_files_are_private_and_links_or_widened_permissions_are_refused"
         },
         {
           "kind": "fn",
-          "line": 947,
+          "line": 967,
           "name": "concurrent_initializers_publish_only_one_identity"
         },
         {
           "kind": "fn",
-          "line": 968,
+          "line": 988,
           "name": "tempdir"
         }
       ],
@@ -82046,38 +82096,38 @@
       "title": "pub mod contact;"
     },
     {
-      "bytes": 26090,
+      "bytes": 29304,
       "group": "crate:mini-journey",
       "headings": [],
       "keywords": [
         "self",
         "operation",
-        "exchangename",
-        "file",
         "parse",
-        "exchange",
         "str",
         "name",
         "as_str",
-        "text",
         "usage",
+        "text",
         "message",
+        "file",
+        "exchange",
+        "result",
+        "string",
+        "derive",
+        "debug",
+        "clone",
+        "partialeq",
         "did",
         "max_text_bytes",
+        "exchangename",
         "journey",
         "variant",
         "directory",
-        "kel",
-        "result",
-        "const",
-        "bytes",
-        "string",
-        "derive",
-        "debug"
+        "const"
       ],
-      "lines": 722,
+      "lines": 815,
       "path": "crates/mini-journey/src/operation.rs",
-      "sha256": "a0a2f8d12d446a35d7a54d4238510ee2cdf071b60228a01b8d9848a9db840401",
+      "sha256": "b21a443ad4b2ab31763968392655e2662ca544a934db4e9e9276efa68ecbc7f9",
       "symbols": [
         {
           "kind": "const",
@@ -82126,202 +82176,232 @@
         },
         {
           "kind": "fn",
-          "line": 63,
+          "line": 66,
           "name": "as_str"
         },
         {
           "kind": "struct",
-          "line": 70,
-          "name": "HexId"
-        },
-        {
-          "kind": "impl",
-          "line": 72,
-          "name": "HexId"
-        },
-        {
-          "kind": "fn",
           "line": 73,
+          "name": "MsgCursor"
+        },
+        {
+          "kind": "impl",
+          "line": 75,
+          "name": "MsgCursor"
+        },
+        {
+          "kind": "fn",
+          "line": 76,
           "name": "parse"
         },
         {
           "kind": "fn",
-          "line": 80,
+          "line": 83,
           "name": "as_str"
         },
         {
           "kind": "struct",
-          "line": 87,
-          "name": "DidText"
-        },
-        {
-          "kind": "impl",
-          "line": 89,
-          "name": "DidText"
-        },
-        {
-          "kind": "fn",
           "line": 90,
+          "name": "HexId"
+        },
+        {
+          "kind": "impl",
+          "line": 92,
+          "name": "HexId"
+        },
+        {
+          "kind": "fn",
+          "line": 93,
           "name": "parse"
         },
         {
           "kind": "fn",
-          "line": 95,
+          "line": 100,
           "name": "as_str"
         },
         {
           "kind": "struct",
-          "line": 102,
-          "name": "MessageText"
+          "line": 107,
+          "name": "DidText"
         },
         {
           "kind": "impl",
-          "line": 104,
-          "name": "MessageText"
+          "line": 109,
+          "name": "DidText"
         },
         {
           "kind": "fn",
-          "line": 105,
+          "line": 110,
           "name": "parse"
         },
         {
           "kind": "fn",
-          "line": 114,
+          "line": 115,
+          "name": "as_str"
+        },
+        {
+          "kind": "struct",
+          "line": 122,
+          "name": "MessageText"
+        },
+        {
+          "kind": "impl",
+          "line": 124,
+          "name": "MessageText"
+        },
+        {
+          "kind": "fn",
+          "line": 125,
+          "name": "parse"
+        },
+        {
+          "kind": "fn",
+          "line": 134,
           "name": "as_str"
         },
         {
           "kind": "enum",
-          "line": 122,
+          "line": 142,
           "name": "Operation"
         },
         {
           "kind": "struct",
-          "line": 184,
+          "line": 213,
           "name": "OperationResult"
         },
         {
           "kind": "fn",
-          "line": 196,
+          "line": 230,
           "name": "exchange_dir"
         },
         {
           "kind": "fn",
-          "line": 201,
+          "line": 235,
           "name": "ensure_exchange_dir"
         },
         {
           "kind": "fn",
-          "line": 223,
+          "line": 257,
           "name": "exchange_list"
         },
         {
           "kind": "fn",
-          "line": 252,
+          "line": 286,
           "name": "exchange_import"
         },
         {
           "kind": "fn",
-          "line": 273,
+          "line": 307,
           "name": "exchange_read"
         },
         {
           "kind": "fn",
-          "line": 290,
+          "line": 324,
           "name": "path_arg"
         },
         {
           "kind": "impl",
-          "line": 294,
+          "line": 328,
           "name": "Operation"
         },
         {
           "kind": "fn",
-          "line": 296,
+          "line": 330,
           "name": "kind"
         },
         {
           "kind": "fn",
-          "line": 321,
+          "line": 356,
           "name": "uses_exchange_files"
         },
         {
           "kind": "fn",
-          "line": 341,
+          "line": 376,
           "name": "argv"
         },
         {
           "kind": "fn",
-          "line": 455,
+          "line": 497,
           "name": "read_in"
         },
         {
           "kind": "fn",
-          "line": 474,
+          "line": 516,
           "name": "run"
         },
         {
-          "kind": "type",
-          "line": 498,
+          "kind": "struct",
+          "line": 546,
           "name": "Outcome"
         },
         {
           "kind": "impl",
-          "line": 500,
+          "line": 554,
+          "name": "Outcome"
+        },
+        {
+          "kind": "fn",
+          "line": 555,
+          "name": "envelope"
+        },
+        {
+          "kind": "impl",
+          "line": 563,
           "name": "Operation"
         },
         {
           "kind": "fn",
-          "line": 503,
+          "line": 566,
           "name": "output_file"
         },
         {
           "kind": "fn",
-          "line": 519,
+          "line": 582,
           "name": "refuse_existing_output"
         },
         {
           "kind": "impl",
-          "line": 539,
+          "line": 602,
           "name": "Operation"
         },
         {
           "kind": "fn",
-          "line": 543,
+          "line": 606,
           "name": "contact_cmd"
         },
         {
           "kind": "fn",
-          "line": 580,
+          "line": 643,
           "name": "msg_cmd"
         },
         {
           "kind": "fn",
-          "line": 602,
+          "line": 669,
           "name": "id16"
         },
         {
           "kind": "fn",
-          "line": 610,
+          "line": 677,
           "name": "run_inner"
         },
         {
           "kind": "fn",
-          "line": 665,
+          "line": 758,
           "name": "outbox_ids"
         },
         {
           "kind": "mod",
-          "line": 679,
+          "line": 772,
           "name": "tests"
         },
         {
           "kind": "fn",
-          "line": 683,
+          "line": 776,
           "name": "names_are_never_paths"
         },
         {
           "kind": "fn",
-          "line": 706,
+          "line": 799,
           "name": "ids_dids_and_texts_are_validated"
         }
       ],
@@ -83468,7 +83548,7 @@
       "title": "use std::fs;"
     },
     {
-      "bytes": 2294,
+      "bytes": 2354,
       "group": "crate:mini-journey",
       "headings": [],
       "keywords": [
@@ -83497,9 +83577,9 @@
         "mini-journey",
         "exchange_outputs"
       ],
-      "lines": 75,
+      "lines": 78,
       "path": "crates/mini-journey/tests/exchange_outputs.rs",
-      "sha256": "674220823047347e8de4d67dd3d43f6789f0d3eb7eeb591a6f631117a9628b28",
+      "sha256": "ee266f1d34793ffa419ce5b8b564a06ae809ad338cb736977454207cf95bf988",
       "symbols": [
         {
           "kind": "fn",
@@ -83510,6 +83590,140 @@
           "kind": "fn",
           "line": 11,
           "name": "every_exporting_operation_leaves_an_existing_file_byte_identical"
+        }
+      ],
+      "title": "use mini_journey::operation::{"
+    },
+    {
+      "bytes": 3285,
+      "group": "crate:mini-journey",
+      "headings": [],
+      "keywords": [
+        "home",
+        "unwrap",
+        "format",
+        "name",
+        "assert_eq",
+        "page",
+        "inbox_page",
+        "none",
+        "some",
+        "assert",
+        "grant",
+        "newest",
+        "first",
+        "u32",
+        "fill",
+        "inbox_read",
+        "path",
+        "dir",
+        "cursor",
+        "messages",
+        "is_err",
+        "message",
+        "total",
+        "std"
+      ],
+      "lines": 91,
+      "path": "crates/mini-journey/tests/inbox_paging.rs",
+      "sha256": "fdf1d9ec99e6416acd05f175dda8002e274f56c91ff10c08a56fe36f4dffb6b2",
+      "symbols": [
+        {
+          "kind": "const",
+          "line": 8,
+          "name": "GRANT"
+        },
+        {
+          "kind": "fn",
+          "line": 10,
+          "name": "name"
+        },
+        {
+          "kind": "fn",
+          "line": 14,
+          "name": "fill"
+        },
+        {
+          "kind": "fn",
+          "line": 30,
+          "name": "more_than_a_thousand_messages_are_all_reachable_by_paging"
+        },
+        {
+          "kind": "fn",
+          "line": 71,
+          "name": "one_message_is_read_by_its_ids_and_bad_input_is_refused"
+        }
+      ],
+      "title": "use mini_journey::contact::{inbox_page, inbox_read, MAX_INBOX_PAGE};"
+    },
+    {
+      "bytes": 5245,
+      "group": "crate:mini-journey",
+      "headings": [],
+      "keywords": [
+        "unwrap",
+        "path",
+        "file",
+        "operation",
+        "name",
+        "run",
+        "assert",
+        "plant",
+        "intact",
+        "export",
+        "tmp",
+        "distinctive",
+        "transfer",
+        "card",
+        "sealed",
+        "mini_journey",
+        "join",
+        "kel-a",
+        "target",
+        "std",
+        "str",
+        "exchange",
+        "message",
+        "kel-b"
+      ],
+      "lines": 151,
+      "path": "crates/mini-journey/tests/temp_collision.rs",
+      "sha256": "f715af4870354cae6cda12114dbfa8353cd365b5e20738bb08a36f2031c72acf",
+      "symbols": [
+        {
+          "kind": "const",
+          "line": 10,
+          "name": "DISTINCTIVE"
+        },
+        {
+          "kind": "fn",
+          "line": 12,
+          "name": "n"
+        },
+        {
+          "kind": "fn",
+          "line": 17,
+          "name": "plant"
+        },
+        {
+          "kind": "fn",
+          "line": 25,
+          "name": "intact"
+        },
+        {
+          "kind": "fn",
+          "line": 29,
+          "name": "transfer"
+        },
+        {
+          "kind": "fn",
+          "line": 35,
+          "name": "staging_never_removes_a_lookalike_temporary"
+        },
+        {
+          "kind": "fn",
+          "line": 134,
+          "name": "the_shared_helper_makes_fresh_names_and_exports_never_end_in_tmp"
         }
       ],
       "title": "use mini_journey::operation::{"
@@ -144636,7 +144850,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1966497,
+      "bytes": 1967593,
       "group": "docs",
       "headings": [
         {
@@ -145068,7 +145282,7 @@
       ],
       "lines": 27887,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "36a266e16f5ca88b6f4e0db22fbaa77e824afdf435e4da0c844f0e97d29fed9f",
+      "sha256": "aa16b1cede908c7c13ea398662d5805e706109c71890a23a8ce09374e2b8344c",
       "symbols": [],
       "title": "Decision Log"
     },

@@ -49,15 +49,35 @@ impl ExchangeName {
             && name.len() <= 64
             && !name.starts_with('.')
             && !name.contains("..")
+            // `.tmp` is the helper's temporary-file suffix: such a name could
+            // be mistaken for (or collide with) a staging file.
+            && !name.ends_with(".tmp")
             && name
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'));
         if !ok {
             return Err(usage(
-                "a file name is 1 to 64 characters from letters, digits, '.', '_' and '-', not starting with '.'",
+                "a file name is 1 to 64 characters from letters, digits, '.', '_' and '-', not starting with '.' and not ending in '.tmp'",
             ));
         }
         Ok(Self(name.to_string()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// A message-page cursor, as a previous page returned it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MsgCursor(String);
+
+impl MsgCursor {
+    pub fn parse(cursor: &str) -> Result<Self> {
+        if !contact::valid_inbox_cursor(cursor) {
+            return Err(usage("not a message page cursor"));
+        }
+        Ok(Self(cursor.to_string()))
     }
 
     pub fn as_str(&self) -> &str {
@@ -174,7 +194,16 @@ pub enum Operation {
     MsgReceive {
         file: ExchangeName,
     },
-    MsgList,
+    /// One page of received messages, newest first.
+    MsgList {
+        after: Option<MsgCursor>,
+        limit: u32,
+    },
+    /// One received message by its grant id and message id.
+    MsgRead {
+        grant: HexId,
+        message: HexId,
+    },
     MsgOutbox,
 }
 
@@ -189,8 +218,13 @@ pub struct OperationResult {
     pub envelope: String,
     /// Listing lines (`contact list`, `msg outbox`), when the operation has them.
     pub lines: Vec<String>,
-    /// Received text messages (`msg list`, `msg receive`), when applicable.
+    /// Received text messages (`msg list` page, `msg read`, `msg receive`).
     pub messages: Vec<InboxMessage>,
+    /// For `msg list`: every received text message, so a page can say
+    /// "showing N of M".
+    pub total: Option<u64>,
+    /// For `msg list`: the cursor of the next (older) page, if any.
+    pub next: Option<String>,
 }
 
 pub fn exchange_dir(home: &Path) -> PathBuf {
@@ -311,7 +345,8 @@ impl Operation {
             }
             Operation::MsgSend { .. } | Operation::MsgSendRetry { .. } => "msg.send",
             Operation::MsgReceive { .. } => "msg.receive",
-            Operation::MsgList => "msg.list",
+            Operation::MsgList { .. } => "msg.list",
+            Operation::MsgRead { .. } => "msg.read",
             Operation::MsgOutbox => "msg.outbox",
         }
     }
@@ -446,7 +481,14 @@ impl Operation {
             Operation::MsgReceive { file } => {
                 vec![s("msg"), s("receive"), path_arg(exchange, file)]
             }
-            Operation::MsgList => vec![s("msg"), s("list")],
+            // The CLI lists every name; the page and cursor are the service's.
+            Operation::MsgList { .. } => vec![s("msg"), s("list")],
+            Operation::MsgRead { grant, message } => vec![
+                s("msg"),
+                s("read"),
+                grant.as_str().to_string(),
+                message.as_str().to_string(),
+            ],
             Operation::MsgOutbox => vec![s("msg"), s("outbox")],
         })
     }
@@ -474,14 +516,16 @@ fn read_in(exchange: &Path, name: &ExchangeName) -> Result<Vec<u8>> {
 pub fn run(home: &Path, op: &Operation) -> OperationResult {
     let kind = op.kind().to_string();
     match run_inner(home, op) {
-        Ok((envelope, lines, messages)) => OperationResult {
+        Ok(out) => OperationResult {
             ok: true,
             kind,
             error_code: None,
             message: None,
-            envelope,
-            lines,
-            messages,
+            envelope: out.envelope,
+            lines: out.lines,
+            messages: out.messages,
+            total: out.total,
+            next: out.next,
         },
         Err(e) => OperationResult {
             ok: false,
@@ -491,11 +535,30 @@ pub fn run(home: &Path, op: &Operation) -> OperationResult {
             message: Some(e.to_string()),
             lines: Vec::new(),
             messages: Vec::new(),
+            total: None,
+            next: None,
         },
     }
 }
 
-type Outcome = (String, Vec<String>, Vec<InboxMessage>);
+/// What `run_inner` hands back.
+#[derive(Default)]
+struct Outcome {
+    envelope: String,
+    lines: Vec<String>,
+    messages: Vec<InboxMessage>,
+    total: Option<u64>,
+    next: Option<String>,
+}
+
+impl Outcome {
+    fn envelope(envelope: String) -> Self {
+        Self {
+            envelope,
+            ..Self::default()
+        }
+    }
+}
 
 impl Operation {
     /// The exchange file this operation CREATES, if any. Every such operation
@@ -591,7 +654,11 @@ impl Operation {
             Operation::MsgReceive { file } => contact::MsgCmd::Receive {
                 file: path_arg(exchange, file),
             },
-            Operation::MsgList => contact::MsgCmd::List,
+            Operation::MsgList { .. } => contact::MsgCmd::List,
+            Operation::MsgRead { grant, message } => contact::MsgCmd::Read {
+                grant: grant.as_str().to_string(),
+                message: message.as_str().to_string(),
+            },
             Operation::MsgOutbox => contact::MsgCmd::Outbox,
             _ => return None,
         })
@@ -618,19 +685,45 @@ fn run_inner(home: &Path, op: &Operation) -> Result<Outcome> {
             Operation::ContactList => contact::grant_lines(home)?,
             _ => Vec::new(),
         };
-        return Ok((envelope, lines, Vec::new()));
+        return Ok(Outcome {
+            envelope,
+            lines,
+            ..Outcome::default()
+        });
     }
     if let Some(cmd) = op.msg_cmd(&exchange) {
+        // Which received messages exist before a receive, so the one it adds
+        // can be named in the result whatever page it would fall on.
+        let before = matches!(op, Operation::MsgReceive { .. }).then(|| contact::inbox_names(home));
         let envelope = contact::execute_msg(home, cmd, true)?;
-        let lines = match op {
-            Operation::MsgOutbox => outbox_ids(home),
-            _ => Vec::new(),
-        };
-        let messages = match op {
-            Operation::MsgList | Operation::MsgReceive { .. } => contact::inbox_messages(home),
-            _ => Vec::new(),
-        };
-        return Ok((envelope, lines, messages));
+        let mut out = Outcome::envelope(envelope);
+        match op {
+            Operation::MsgOutbox => out.lines = outbox_ids(home),
+            Operation::MsgList { after, limit } => {
+                let page = contact::inbox_page(
+                    home,
+                    after.as_ref().map(MsgCursor::as_str),
+                    *limit as usize,
+                )?;
+                out.messages = page.messages;
+                out.total = Some(page.total);
+                out.next = page.next;
+            }
+            Operation::MsgRead { grant, message } => {
+                out.messages = vec![contact::inbox_read(home, grant.as_str(), message.as_str())?];
+            }
+            Operation::MsgReceive { .. } => {
+                let before = before.unwrap_or_default();
+                for name in contact::inbox_names(home).difference(&before) {
+                    if let Some((g, m)) = name.strip_suffix(".msg").and_then(|s| s.split_once('-'))
+                    {
+                        out.messages.push(contact::inbox_read(home, g, m)?);
+                    }
+                }
+            }
+            _ => {}
+        }
+        return Ok(out);
     }
     let rendered = match op {
         Operation::IdentityShow => identity::cmd_show_result(home)?.render(true, "identity.show"),
@@ -658,7 +751,7 @@ fn run_inner(home: &Path, op: &Operation) -> Result<Outcome> {
         }
         _ => return Err(usage("unsupported operation")),
     };
-    Ok((rendered, Vec::new(), Vec::new()))
+    Ok(Outcome::envelope(rendered))
 }
 
 /// Recorded outbound message ids, as `msg outbox` lists them.

@@ -461,10 +461,9 @@ fn take_card_prekey(home: &Path, card: &sealed::VerifiedCard) -> Result<usize> {
 /// temporary in the same directory, hard-linked into place (which fails if the
 /// name exists), then the temporary is removed.
 fn commit_new_file(path: &Path, bytes: &[u8]) -> Result<()> {
-    let mut tmp_name = path.file_name().unwrap_or_default().to_os_string();
-    tmp_name.push(format!(".{}.tmp", std::process::id()));
-    let tmp = path.with_file_name(tmp_name);
-    let _ = fs::remove_file(&tmp);
+    // A fresh, unpredictable temporary created exclusively: an existing file
+    // is never removed, and only the file made here is cleaned up.
+    let tmp = identity::fresh_temp_path(path)?;
     write_new_private(&tmp, bytes)?;
     let linked = fs::hard_link(&tmp, path).map_err(|e| CliError::Io(e.to_string()));
     let _ = fs::remove_file(&tmp);
@@ -739,7 +738,7 @@ pub fn grant_lines(home: &Path) -> Result<Vec<String>> {
         let Ok(rd) = fs::read_dir(&dir) else { continue };
         let mut names: Vec<_> = rd.filter_map(|e| e.ok()).map(|e| e.path()).collect();
         names.sort();
-        for p in names.into_iter().take(1000) {
+        for p in names {
             let rec = load_record(&p)?;
             let id = p
                 .file_name()
@@ -770,47 +769,181 @@ pub fn grant_lines(home: &Path) -> Result<Vec<String>> {
 pub struct InboxMessage {
     /// The stored file name (`<grant>-<message id>.msg`).
     pub name: String,
+    /// The grant id (32 hex characters) it arrived under.
+    pub grant_id: String,
+    /// The message id (32 hex characters).
+    pub message_id: String,
     pub from: String,
     pub sent_at_ms: u64,
     pub text: String,
 }
 
-/// The received text messages, oldest names first, read from the inbox
-/// directory. Read-only; unreadable or malformed entries are skipped.
-pub fn inbox_messages(home: &Path) -> Vec<InboxMessage> {
+/// Most received messages one page may hold.
+pub const MAX_INBOX_PAGE: usize = 200;
+/// Most received messages the inbox index will scan; beyond it a listing is an
+/// error, never a silent cut.
+pub const MAX_INBOX_SCAN: usize = 100_000;
+
+/// One page of received messages, newest first, with the total so the caller
+/// can always say "showing N of M" and reach the rest through `next`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InboxPage {
+    pub messages: Vec<InboxMessage>,
+    /// Every received text message.
+    pub total: u64,
+    /// The cursor of the next (older) page, if there is one.
+    pub next: Option<String>,
+}
+
+/// `<grant>-<message>.msg` -> (grant, message) when both are 32 lowercase hex.
+fn split_inbox_name(name: &str) -> Option<(&str, &str)> {
+    let stem = name.strip_suffix(".msg")?;
+    let (grant, message) = stem.split_once('-')?;
+    let ok = |h: &str| h.len() == 32 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+    (ok(grant) && ok(message)).then_some((grant, message))
+}
+
+fn parse_inbox_file(name: &str, text: &str) -> Option<InboxMessage> {
+    let (grant, message) = split_inbox_name(name)?;
+    let (head, body) = text.split_once("\n\n")?;
+    let mut from = None;
+    let mut sent = None;
+    for line in head.lines() {
+        if let Some(v) = line.strip_prefix("from=") {
+            from = Some(v.to_string());
+        } else if let Some(v) = line.strip_prefix("sent_at_ms=") {
+            sent = v.parse().ok();
+        }
+    }
+    Some(InboxMessage {
+        name: name.to_string(),
+        grant_id: grant.to_string(),
+        message_id: message.to_string(),
+        from: from?,
+        sent_at_ms: sent?,
+        text: body.strip_suffix('\n').unwrap_or(body).to_string(),
+    })
+}
+
+/// `(sent_at_ms, grant-message stem)` of every received message, newest first.
+/// Only each file's header is read.
+fn inbox_index(home: &Path) -> Result<Vec<(u64, String)>> {
+    use std::io::Read;
     let Ok(rd) = fs::read_dir(home.join("inbox")) else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
-    let mut names: Vec<String> = rd
-        .filter_map(|e| e.ok())
-        .filter_map(|e| e.file_name().into_string().ok())
-        .filter(|n| n.ends_with(".msg"))
-        .collect();
-    names.sort();
-    names
-        .into_iter()
-        .take(1000)
-        .filter_map(|name| {
-            let bytes = read_bounded(&home.join("inbox").join(&name), MAX_LEDGER_BYTES).ok()?;
-            let text = String::from_utf8(bytes).ok()?;
-            let (head, body) = text.split_once("\n\n")?;
-            let mut from = None;
-            let mut sent = None;
-            for line in head.lines() {
-                if let Some(v) = line.strip_prefix("from=") {
-                    from = Some(v.to_string());
-                } else if let Some(v) = line.strip_prefix("sent_at_ms=") {
-                    sent = v.parse().ok();
-                }
+    let mut keys = Vec::new();
+    for entry in rd.flatten() {
+        let Ok(name) = entry.file_name().into_string() else {
+            continue;
+        };
+        if split_inbox_name(&name).is_none() {
+            continue;
+        }
+        if keys.len() >= MAX_INBOX_SCAN {
+            return Err(CliError::Io(format!(
+                "the inbox holds more than {MAX_INBOX_SCAN} messages; archive some before listing"
+            )));
+        }
+        let Ok(file) = fs::File::open(entry.path()) else {
+            continue;
+        };
+        let mut head = Vec::new();
+        if file.take(2048).read_to_end(&mut head).is_err() {
+            continue;
+        }
+        let head = String::from_utf8_lossy(&head);
+        let Some(sent) = head.lines().find_map(|l| {
+            l.strip_prefix("sent_at_ms=")
+                .and_then(|v| v.parse::<u64>().ok())
+        }) else {
+            continue;
+        };
+        keys.push((sent, name.trim_end_matches(".msg").to_string()));
+    }
+    keys.sort_by(|a, b| b.cmp(a));
+    Ok(keys)
+}
+
+/// Whether `cursor` is `<sent_at_ms>:<grant>-<message>`.
+pub fn valid_inbox_cursor(cursor: &str) -> bool {
+    let Some((ms, stem)) = cursor.split_once(':') else {
+        return false;
+    };
+    !ms.is_empty()
+        && ms.len() <= 20
+        && ms.bytes().all(|b| b.is_ascii_digit())
+        && split_inbox_name(&format!("{stem}.msg")).is_some()
+}
+
+/// One page of received messages, newest first. `after` is the `next` cursor of
+/// the previous page; `limit` is clamped to `1..=`[`MAX_INBOX_PAGE`]. Read-only.
+pub fn inbox_page(home: &Path, after: Option<&str>, limit: usize) -> Result<InboxPage> {
+    let limit = limit.clamp(1, MAX_INBOX_PAGE);
+    let index = inbox_index(home)?;
+    let total = index.len() as u64;
+    let start = match after {
+        None => 0,
+        Some(c) => {
+            if !valid_inbox_cursor(c) {
+                return Err(usage("not a message page cursor"));
             }
-            Some(InboxMessage {
-                name,
-                from: from?,
-                sent_at_ms: sent?,
-                text: body.strip_suffix('\n').unwrap_or(body).to_string(),
-            })
+            let (ms, stem) = c.split_once(':').expect("checked");
+            let key = (
+                ms.parse::<u64>()
+                    .map_err(|_| usage("not a message page cursor"))?,
+                stem.to_string(),
+            );
+            // The index is newest first: skip everything at or newer than the cursor.
+            index.partition_point(|k| k >= &key)
+        }
+    };
+    let page: Vec<&(u64, String)> = index[start..].iter().take(limit).collect();
+    let next = if start + page.len() < index.len() {
+        page.last().map(|(ms, stem)| format!("{ms}:{stem}"))
+    } else {
+        None
+    };
+    let messages = page
+        .into_iter()
+        .filter_map(|(_, stem)| {
+            let name = format!("{stem}.msg");
+            let bytes = read_bounded(&home.join("inbox").join(&name), MAX_LEDGER_BYTES).ok()?;
+            parse_inbox_file(&name, &String::from_utf8(bytes).ok()?)
         })
-        .collect()
+        .collect();
+    Ok(InboxPage {
+        messages,
+        total,
+        next,
+    })
+}
+
+/// One received message by its grant id and message id.
+pub fn inbox_read(home: &Path, grant: &str, message: &str) -> Result<InboxMessage> {
+    let name = format!("{grant}-{message}.msg");
+    if split_inbox_name(&name).is_none() {
+        return Err(usage("an id is 32 lowercase hex characters"));
+    }
+    let bytes = read_bounded(&home.join("inbox").join(&name), MAX_LEDGER_BYTES)
+        .map_err(|_| usage("no such received message"))?;
+    String::from_utf8(bytes)
+        .ok()
+        .and_then(|t| parse_inbox_file(&name, &t))
+        .ok_or_else(|| CliError::Io("that stored message is damaged".into()))
+}
+
+/// The names of the received text messages (unsorted), for noticing which
+/// message a receive just added.
+pub fn inbox_names(home: &Path) -> std::collections::BTreeSet<String> {
+    fs::read_dir(home.join("inbox"))
+        .map(|rd| {
+            rd.filter_map(|e| e.ok())
+                .filter_map(|e| e.file_name().into_string().ok())
+                .filter(|n| split_inbox_name(n).is_some())
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// A parsed `contact` command: every value already separated from every option
@@ -1267,6 +1400,11 @@ pub enum MsgCmd {
     },
     List,
     Outbox,
+    /// Show one received text message by its grant id and message id.
+    Read {
+        grant: String,
+        message: String,
+    },
 }
 
 impl MsgCmd {
@@ -1276,6 +1414,7 @@ impl MsgCmd {
             MsgCmd::Receive { .. } => "receive",
             MsgCmd::List => "list",
             MsgCmd::Outbox => "outbox",
+            MsgCmd::Read { .. } => "read",
         }
     }
 }
@@ -1336,6 +1475,16 @@ pub fn parse_msg(mut args: Vec<String>) -> Result<MsgCmd> {
         "list" => {
             none_left(&args)?;
             MsgCmd::List
+        }
+        "read" => {
+            let message = args
+                .pop()
+                .ok_or_else(|| usage("msg read GRANT_ID MESSAGE_ID"))?;
+            let grant = args
+                .pop()
+                .ok_or_else(|| usage("msg read GRANT_ID MESSAGE_ID"))?;
+            none_left(&args)?;
+            MsgCmd::Read { grant, message }
         }
         other => return Err(usage(&format!("unknown `msg` subcommand: {other:?}"))),
     };
@@ -1465,6 +1614,19 @@ pub fn execute_msg(home: &Path, cmd: MsgCmd, json: bool) -> Result<String> {
                     ],
                 )
             }
+        }
+        MsgCmd::Read { grant, message } => {
+            let m = inbox_read(home, &grant, &message)?;
+            result(
+                format!("message from {} at {}:\n{}", m.from, m.sent_at_ms, m.text),
+                vec![
+                    field("from", JsonValue::str(&m.from)),
+                    field("text", JsonValue::str(&m.text)),
+                    field("grant_id", JsonValue::str(&m.grant_id)),
+                    field("message_id", JsonValue::str(&m.message_id)),
+                    field("sent_at_ms", JsonValue::num(m.sent_at_ms)),
+                ],
+            )
         }
         MsgCmd::Outbox => {
             let mut names: Vec<String> = fs::read_dir(home.join("outbox"))

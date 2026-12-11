@@ -8,7 +8,7 @@
 <p>Operations marked <span class="tag io">Import/Export</span> read or write files in your exchange folder. Unaudited beta software. Nothing here is a payment or a credit.</p>
 </header>
 <main>
-<section><h2>Result</h2><pre id="out">Ready.</pre></section>
+<section><h2>Result</h2><pre id="out">Ready.</pre><p id="pager" class="note"></p></section>
 <section id="s-identity"><h2>Identity</h2>
 <p class="note">By default the seed file is plaintext on this device; the result says so. The backup file is a SECRET: whoever holds it and your public KEL can take over this identity. Keep it off this device.</p>
 <form data-op="identity_show"><button>Show identity</button></form>
@@ -83,7 +83,12 @@
 <form data-op="msg_receive">
 <label>Imported sealed file<select name="file" class="file" required></select></label>
 <button>Receive a message (import)</button></form>
-<form data-op="msg_list"><button>Show received messages</button></form>
+<form data-op="msg_list"><label>Per page (1-200)<input name="limit" data-num="1" data-optional="1" inputmode="numeric" placeholder="50"></label><button>Show received messages (newest first)</button></form>
+<h3>Read one message</h3>
+<form data-op="msg_read">
+<label>Grant id<input name="grant" required maxlength="4096"></label>
+<label>Message id<input name="message" required maxlength="4096"></label>
+<button>Read one message</button></form>
 <form data-op="msg_outbox"><button>Show outbox</button></form></section>
 <section><h2>Service</h2><form data-op="stop"><button>Stop the service</button></form></section>
 </main><script src="/app.js"></script></body></html>

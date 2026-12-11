@@ -2,6 +2,7 @@
   'use strict';
   var cap = (location.hash || '').slice(1);
   var csrf = '';
+  var lastLimit = 50;
   var out = document.getElementById('out');
   function show(text, cls) { out.className = cls || ''; out.textContent = text; }
   function api(body) {
@@ -40,6 +41,19 @@
       t.push('[' + m.name + '] from ' + m.from + ' at ' + m.sent_at_ms + ': ' + m.text);
     });
     if (r.files) { r.files.forEach(function (f) { t.push(f.name + ' (' + f.bytes + ' bytes)'); }); }
+    var pager = document.getElementById('pager');
+    pager.textContent = '';
+    if (r.total !== undefined && r.total !== null) {
+      pager.appendChild(document.createTextNode('Showing ' + r.shown + ' of ' + r.total + ' received messages. '));
+      if (r.next) {
+        var more = document.createElement('button');
+        more.textContent = 'Older messages';
+        more.addEventListener('click', function () {
+          api({ op: 'msg_list', after: r.next, limit: lastLimit }).then(function (x) { render(x); });
+        });
+        pager.appendChild(more);
+      }
+    }
     ['profile', 'mode', 'relay'].forEach(function (k) { if (r[k]) { t.push(r[k]); } });
     show(t.join('\n'), r.ok === false ? 'err' : 'ok');
   }
@@ -88,7 +102,9 @@
       var body = { op: form.dataset.op };
       Array.prototype.forEach.call(form.querySelectorAll('input,select'), function (el) {
         if (!el.name) { return; }
+        if (el.dataset.optional && el.value === '') { return; }
         body[el.name] = el.dataset.num ? Number(el.value) : el.value;
+        if (body.op === 'msg_list' && el.name === 'limit') { lastLimit = body[el.name]; }
       });
       api(body).then(function (r) {
         render(r);

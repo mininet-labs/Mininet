@@ -62,7 +62,10 @@ fn every_exporting_operation_leaves_an_existing_file_byte_identical() {
     for op in [
         Operation::IdentityShow,
         Operation::ContactList,
-        Operation::MsgList,
+        Operation::MsgList {
+            after: None,
+            limit: 50,
+        },
         Operation::MsgOutbox,
         Operation::MsgReceive {
             file: existing.clone(),

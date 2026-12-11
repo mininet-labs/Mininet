@@ -176,7 +176,20 @@ fn every_operation_builds_the_argv_of_its_cli_command() {
             },
             vec!["msg".into(), "receive".into(), p("m.sealed")],
         ),
-        (Operation::MsgList, s(&["msg", "list"])),
+        (
+            Operation::MsgList {
+                after: None,
+                limit: 50,
+            },
+            s(&["msg", "list"]),
+        ),
+        (
+            Operation::MsgRead {
+                grant: HexId::parse(id).unwrap(),
+                message: HexId::parse(id).unwrap(),
+            },
+            s(&["msg", "read", id, id]),
+        ),
         (Operation::MsgOutbox, s(&["msg", "outbox"])),
     ];
     for (op, expected) in &table {
@@ -227,7 +240,10 @@ fn running_an_operation_is_running_the_cli_with_its_argv() {
         Operation::IdentityBackupExport { file: n("me.esc") },
         Operation::ContactCardCreate { file: n("me.card") },
         Operation::ContactList,
-        Operation::MsgList,
+        Operation::MsgList {
+            after: None,
+            limit: 50,
+        },
         Operation::MsgOutbox,
     ];
     for op in &ops {

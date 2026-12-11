@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use mini_journey::operation::{
-    self, DidText, ExchangeName, HexId, MessageText, Operation, OperationResult,
+    self, DidText, ExchangeName, HexId, MessageText, MsgCursor, Operation, OperationResult,
     MAX_EXCHANGE_FILE_BYTES,
 };
 use serde_json::{json, Map, Value};
@@ -160,7 +160,26 @@ pub fn parse_op(body: &[u8]) -> Result<ServiceOp, String> {
         "msg_receive" => ServiceOp::Journey(Operation::MsgReceive {
             file: name(&mut map, "file")?,
         }),
-        "msg_list" => ServiceOp::Journey(Operation::MsgList),
+        "msg_list" => {
+            let after = match map.remove("after") {
+                None | Some(Value::Null) => None,
+                Some(Value::String(c)) => Some(MsgCursor::parse(&c).map_err(|e| e.to_string())?),
+                Some(_) => return Err("`after` must be a string".into()),
+            };
+            let limit = match map.remove("limit") {
+                None | Some(Value::Null) => 50,
+                Some(Value::Number(n)) => n
+                    .as_u64()
+                    .filter(|n| (1..=200).contains(n))
+                    .ok_or("`limit` is 1 to 200")? as u32,
+                Some(_) => return Err("`limit` must be a number".into()),
+            };
+            ServiceOp::Journey(Operation::MsgList { after, limit })
+        }
+        "msg_read" => ServiceOp::Journey(Operation::MsgRead {
+            grant: id(&mut map, "grant")?,
+            message: id(&mut map, "message")?,
+        }),
         "msg_outbox" => ServiceOp::Journey(Operation::MsgOutbox),
         "exchange_list" => ServiceOp::ExchangeList,
         "exchange_import" => {
@@ -191,8 +210,12 @@ fn result_json(r: &OperationResult) -> Value {
         "result": envelope,
         "lines": r.lines,
         "messages": r.messages.iter().map(|m| json!({
-            "name": m.name, "from": m.from, "sent_at_ms": m.sent_at_ms, "text": m.text,
+            "name": m.name, "grant_id": m.grant_id, "message_id": m.message_id,
+            "from": m.from, "sent_at_ms": m.sent_at_ms, "text": m.text,
         })).collect::<Vec<_>>(),
+        "total": r.total,
+        "shown": r.messages.len(),
+        "next": r.next,
     })
 }
 

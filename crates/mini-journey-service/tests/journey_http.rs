@@ -836,7 +836,9 @@ fn message_texts_that_spell_options_are_stored_as_literal_text_and_change_nothin
             .filter(|m| m["text"] == text.as_str())
             .count();
         assert_eq!(hits, 1, "{text:?} arrives once, as literal text");
-        assert_eq!(got["messages"].as_array().unwrap().len(), i + 1);
+        let listed = alice.ok(json!({"op": "msg_list", "limit": 200}));
+        assert_eq!(listed["total"], i + 1);
+        assert_eq!(listed["shown"], i + 1);
     }
     sa.stop();
     sb.stop();
@@ -893,6 +895,101 @@ fn a_full_exchange_directory_refuses_a_send_before_it_spends_any_budget() {
         before,
         "every file is still listed"
     );
+    sa.stop();
+    sb.stop();
+}
+
+#[test]
+fn a_thousand_and_one_received_messages_are_all_reachable_through_the_page_api() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let pair = Pair {
+        dir: tempfile::tempdir().unwrap(),
+    };
+    let (ha, hb) = (pair.home("alice"), pair.home("bob"));
+    let (sa, sb) = (
+        Running::start(&ha, 0).unwrap(),
+        Running::start(&hb, 0).unwrap(),
+    );
+    let (alice, bob) = (Client::open(&sa), Client::open(&sb));
+    bootstrap_identities(&alice, &bob);
+    let grant = establish(&alice, &bob, 2, "many");
+    // 1,100 older and NEWER-than-now messages already in Alice's inbox, so the
+    // one received for real falls beyond the first pages.
+    std::fs::create_dir_all(ha.join("inbox")).unwrap();
+    for i in 0..1_100u32 {
+        std::fs::write(
+            ha.join("inbox").join(format!("{:032x}-{:032x}.msg", 7, i)),
+            format!(
+                "from=did:mini:x\nsent_at_ms={}\n\nfiller {i}\n",
+                9_000_000_000_000u64 + i as u64
+            ),
+        )
+        .unwrap();
+    }
+    bob.ok(
+        json!({"op": "msg_send", "grant": grant, "text": "the real one", "file": "real.sealed"}),
+    );
+    bob.send_file("real.sealed", &alice, "real.sealed");
+    let got = alice.ok(json!({"op": "msg_receive", "file": "real.sealed"}));
+    // The receive names exactly the message it added, and says it was stored.
+    assert_eq!(got["messages"].as_array().unwrap().len(), 1);
+    let real = got["messages"][0].clone();
+    assert_eq!(real["text"], "the real one");
+    let (g, m) = (
+        real["grant_id"].as_str().unwrap(),
+        real["message_id"].as_str().unwrap(),
+    );
+    assert_eq!(got["result"]["result"]["message_id"], m);
+    // MsgRead returns exactly that body, beyond any first page.
+    let read = alice.ok(json!({"op": "msg_read", "grant": g, "message": m}));
+    assert_eq!(read["messages"][0]["text"], "the real one");
+    let filler = alice.ok(json!({"op": "msg_read", "grant": format!("{:032x}", 7), "message": format!("{:032x}", 1_099)}));
+    assert_eq!(filler["messages"][0]["text"], "filler 1099");
+    // Paging reaches every message and reports totals on every page.
+    let mut after: Option<String> = None;
+    let mut seen = 0usize;
+    let mut found = false;
+    let mut pages = 0;
+    loop {
+        let body = match &after {
+            Some(c) => json!({"op": "msg_list", "after": c, "limit": 200}),
+            None => json!({"op": "msg_list", "limit": 200}),
+        };
+        let page = alice.ok(body);
+        assert_eq!(page["total"], 1_101);
+        assert_eq!(
+            page["shown"].as_u64().unwrap() as usize,
+            page["messages"].as_array().unwrap().len()
+        );
+        seen += page["shown"].as_u64().unwrap() as usize;
+        found |= page["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|x| x["text"] == "the real one");
+        pages += 1;
+        match page["next"].as_str() {
+            Some(c) => after = Some(c.to_string()),
+            None => break,
+        }
+    }
+    assert_eq!((seen, found, pages), (1_101, true, 6));
+    // A bad cursor or limit is refused, not ignored.
+    for body in [
+        json!({"op": "msg_list", "after": "junk"}),
+        json!({"op": "msg_list", "limit": 0}),
+        json!({"op": "msg_list", "limit": 201}),
+        json!({"op": "msg_read", "grant": "zz", "message": m}),
+    ] {
+        assert_eq!(
+            alice.post_raw(&body.to_string(), |h| h.to_string()).status,
+            400,
+            "{body}"
+        );
+    }
+    // The page is the browser's too: it says "showing N of M" and offers more.
+    let page = get(alice.port, "/app.js", "");
+    assert!(page.body.contains("Showing ") && page.body.contains("Older messages"));
     sa.stop();
     sb.stop();
 }
