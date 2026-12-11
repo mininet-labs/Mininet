@@ -1,0 +1,30 @@
+[package]
+name = "mini-journey-service"
+version = "0.0.1"
+description = "A local, loopback-only browser service for the identity, contact and sealed-message journey with file Import/Export (D-0790). It calls the same mini-journey code as the mini CLI through a closed typed Operation set. Unaudited; the journey profile uses the identity root and is NOT anonymous; offline only (no relay, no Tor)."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+name = "mini_journey_service"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mininet-journey"
+path = "src/main.rs"
+
+[dependencies]
+mini-crypto = { path = "../mini-crypto" }
+mini-durable = { path = "../mini-durable" }
+mini-journey = { path = "../mini-journey" }
+serde_json = "1"
+
+[dev-dependencies]
+# The golden test runs the real CLI beside the service. Dev-only: not in the
+# normal dependency graph the wall check inspects.
+mini-cli = { path = "../mini-cli" }
+tempfile = "3"

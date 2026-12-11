@@ -34,6 +34,7 @@ pub mod error;
 pub mod identity;
 pub mod identity_lifecycle;
 pub mod json;
+pub mod operation;
 pub mod safety;
 pub mod seal;
 pub mod sealed;

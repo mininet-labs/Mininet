@@ -265,8 +265,12 @@ pub fn exchange_import(home: &Path, name: &ExchangeName, bytes: &[u8]) -> Result
 /// Read one exchange file (bounded, a plain file only).
 pub fn exchange_read(home: &Path, name: &ExchangeName) -> Result<Vec<u8>> {
     let path = exchange_dir(home).join(name.as_str());
-    let meta = fs::symlink_metadata(&path)
-        .map_err(|_| usage(format!("{} is not in the exchange directory", name.as_str())))?;
+    let meta = fs::symlink_metadata(&path).map_err(|_| {
+        usage(format!(
+            "{} is not in the exchange directory",
+            name.as_str()
+        ))
+    })?;
     if !meta.is_file() || meta.len() > MAX_EXCHANGE_FILE_BYTES as u64 {
         return Err(usage(format!(
             "{} is not a plain file within bounds",
@@ -351,12 +355,17 @@ impl Operation {
             Operation::KelExport { .. } => vec![s("kel"), s("export")],
             Operation::KelTrust { file } => {
                 let bytes = read_in(exchange, file)?;
-                let text = String::from_utf8(bytes)
-                    .map_err(|_| usage("a KEL bundle file is hex text"))?;
+                let text =
+                    String::from_utf8(bytes).map_err(|_| usage("a KEL bundle file is hex text"))?;
                 vec![s("kel"), s("trust"), text.trim().to_string()]
             }
             Operation::ContactCardCreate { file } => {
-                vec![s("contact"), s("card"), s("--out"), path_arg(exchange, file)]
+                vec![
+                    s("contact"),
+                    s("card"),
+                    s("--out"),
+                    path_arg(exchange, file),
+                ]
             }
             Operation::GrantCreate {
                 card,
@@ -431,8 +440,12 @@ impl Operation {
 
 fn read_in(exchange: &Path, name: &ExchangeName) -> Result<Vec<u8>> {
     let path = exchange.join(name.as_str());
-    let meta = fs::symlink_metadata(&path)
-        .map_err(|_| usage(format!("{} is not in the exchange directory", name.as_str())))?;
+    let meta = fs::symlink_metadata(&path).map_err(|_| {
+        usage(format!(
+            "{} is not in the exchange directory",
+            name.as_str()
+        ))
+    })?;
     if !meta.is_file() || meta.len() > MAX_EXCHANGE_FILE_BYTES as u64 {
         return Err(usage(format!(
             "{} is not a plain file within bounds",
@@ -567,7 +580,12 @@ mod tests {
     #[test]
     fn ids_dids_and_texts_are_validated() {
         assert!(HexId::parse(&"a".repeat(32)).is_ok());
-        for bad in ["", "A".repeat(32).as_str(), "a".repeat(31).as_str(), "g".repeat(32).as_str()] {
+        for bad in [
+            "",
+            "A".repeat(32).as_str(),
+            "a".repeat(31).as_str(),
+            "g".repeat(32).as_str(),
+        ] {
             assert!(HexId::parse(bad).is_err());
         }
         assert!(DidText::parse("not a did").is_err());
