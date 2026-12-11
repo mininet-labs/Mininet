@@ -60,8 +60,42 @@ fn unhex16(s: &str) -> Result<[u8; 16]> {
         .map_err(|_| usage("an id is 32 hex characters"))
 }
 
+/// Every option that takes a value in `contact` and `msg`. The scanner below
+/// skips the value of any of these, so a VALUE (a message text, a path) that
+/// happens to spell an option name is never read as that option.
+const VALUE_FLAGS: &[&str] = &[
+    "--out",
+    "--retry",
+    "--grant",
+    "--credit-file",
+    "--label",
+    "--text",
+    "--card",
+    "--budget",
+    "--valid-secs",
+    "--from",
+];
+
+/// Where the option `name` starts in `args`, walking option by option so that
+/// option values are never mistaken for options.
+fn flag_position(args: &[String], name: &str) -> Option<usize> {
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == name {
+            return Some(i);
+        }
+        i += if VALUE_FLAGS.contains(&args[i].as_str()) {
+            2
+        } else {
+            1
+        };
+    }
+    None
+}
+
+/// Remove the option `name` together with its value (and only that pair).
 fn take_flag(args: &mut Vec<String>, name: &str) -> Result<Option<String>> {
-    match args.iter().position(|a| a == name) {
+    match flag_position(args, name) {
         None => Ok(None),
         Some(i) if i + 1 < args.len() => {
             let v = args.remove(i + 1);
@@ -69,6 +103,17 @@ fn take_flag(args: &mut Vec<String>, name: &str) -> Result<Option<String>> {
             Ok(Some(v))
         }
         Some(_) => Err(usage(&format!("{name} needs a value"))),
+    }
+}
+
+/// Remove a valueless switch such as `--clear`.
+fn take_switch(args: &mut Vec<String>, name: &str) -> bool {
+    match flag_position(args, name) {
+        Some(i) => {
+            args.remove(i);
+            true
+        }
+        None => false,
     }
 }
 
@@ -768,7 +813,52 @@ pub fn inbox_messages(home: &Path) -> Vec<InboxMessage> {
         .collect()
 }
 
-pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Result<String> {
+/// A parsed `contact` command: every value already separated from every option
+/// name. The CLI parses argv into this; the journey service builds it directly,
+/// so no free-form value ever travels through an argument parser.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ContactCmd {
+    Card {
+        out: String,
+        valid_secs: Option<u64>,
+    },
+    Grant {
+        card_file: String,
+        budget: u32,
+        valid: u64,
+        out: String,
+    },
+    Accept {
+        file: String,
+    },
+    List,
+    Revoke {
+        id: [u8; 16],
+    },
+    Distrust {
+        who: did_mini::Did,
+        from: Option<u64>,
+        clear: bool,
+    },
+    Retire,
+}
+
+impl ContactCmd {
+    fn verb(&self) -> &'static str {
+        match self {
+            ContactCmd::Card { .. } => "card",
+            ContactCmd::Grant { .. } => "grant",
+            ContactCmd::Accept { .. } => "accept",
+            ContactCmd::List => "list",
+            ContactCmd::Revoke { .. } => "revoke",
+            ContactCmd::Distrust { .. } => "distrust",
+            ContactCmd::Retire => "retire",
+        }
+    }
+}
+
+/// Parse `contact` arguments (the part after `contact`) into a typed command.
+pub fn parse_contact(mut args: Vec<String>) -> Result<ContactCmd> {
     let verb = if args.is_empty() {
         return Err(usage(
             "contact card|grant|accept|list|revoke|retire|distrust",
@@ -776,14 +866,83 @@ pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Resul
     } else {
         args.remove(0)
     };
-    let r = match verb.as_str() {
+    let cmd = match verb.as_str() {
         "card" => {
             let out = need(&mut args, "--out")?;
-            let valid_secs: u64 = take_flag(&mut args, "--valid-secs")?
+            let valid_secs: Option<u64> = take_flag(&mut args, "--valid-secs")?
                 .map(|v| v.parse().map_err(|_| usage("--valid-secs is a number")))
-                .transpose()?
-                .unwrap_or(CARD_TTL_MS / 1000);
+                .transpose()?;
             none_left(&args)?;
+            ContactCmd::Card { out, valid_secs }
+        }
+        "grant" => {
+            let card_file = need(&mut args, "--card")?;
+            let budget: u32 = need(&mut args, "--budget")?
+                .parse()
+                .map_err(|_| usage("--budget is a number"))?;
+            let valid: u64 = need(&mut args, "--valid-secs")?
+                .parse()
+                .map_err(|_| usage("--valid-secs is a number"))?;
+            let out = need(&mut args, "--out")?;
+            none_left(&args)?;
+            ContactCmd::Grant {
+                card_file,
+                budget,
+                valid,
+                out,
+            }
+        }
+        "accept" => {
+            let file = args.pop().ok_or_else(|| usage("contact accept FILE"))?;
+            none_left(&args)?;
+            ContactCmd::Accept { file }
+        }
+        "list" => {
+            none_left(&args)?;
+            ContactCmd::List
+        }
+        "revoke" => {
+            let id = unhex16(&args.pop().ok_or_else(|| usage("contact revoke ID"))?)?;
+            none_left(&args)?;
+            ContactCmd::Revoke { id }
+        }
+        "distrust" => {
+            // `contact distrust DID --from SN` marks the sender's key states
+            // from KEL sequence SN on as compromised here; `--clear` undoes it.
+            let who = did_mini::Did::parse(
+                &args
+                    .first()
+                    .cloned()
+                    .ok_or_else(|| usage("contact distrust DID --from SN | --clear"))?,
+            )
+            .map_err(|e| CliError::Identity(e.to_string()))?;
+            args.remove(0);
+            let clear = take_switch(&mut args, "--clear");
+            let from: Option<u64> = take_flag(&mut args, "--from")?
+                .map(|v| v.parse().map_err(|_| usage("--from is a number")))
+                .transpose()?;
+            none_left(&args)?;
+            ContactCmd::Distrust { who, from, clear }
+        }
+        "retire" => {
+            none_left(&args)?;
+            ContactCmd::Retire
+        }
+        other => return Err(usage(&format!("unknown `contact` subcommand: {other:?}"))),
+    };
+    Ok(cmd)
+}
+
+pub fn dispatch_contact(home: &Path, args: Vec<String>, json: bool) -> Result<String> {
+    execute_contact(home, parse_contact(args)?, json)
+}
+
+/// Run a typed `contact` command.
+pub fn execute_contact(home: &Path, cmd: ContactCmd, json: bool) -> Result<String> {
+    let verb = cmd.verb();
+    let r = match cmd {
+        ContactCmd::Card { out, valid_secs } => {
+            let valid_secs = valid_secs.unwrap_or(CARD_TTL_MS / 1000);
             if valid_secs == 0 {
                 return Err(usage("--valid-secs must be positive"));
             }
@@ -816,16 +975,12 @@ pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Resul
                 ],
             )
         }
-        "grant" => {
-            let card_file = need(&mut args, "--card")?;
-            let budget: u32 = need(&mut args, "--budget")?
-                .parse()
-                .map_err(|_| usage("--budget is a number"))?;
-            let valid: u64 = need(&mut args, "--valid-secs")?
-                .parse()
-                .map_err(|_| usage("--valid-secs is a number"))?;
-            let out = need(&mut args, "--out")?;
-            none_left(&args)?;
+        ContactCmd::Grant {
+            card_file,
+            budget,
+            valid,
+            out,
+        } => {
             if budget == 0 || budget > MAX_BUDGET || valid == 0 {
                 return Err(usage(
                     "--budget must be 1..=16 (one prekey per message) and --valid-secs positive",
@@ -903,9 +1058,7 @@ pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Resul
                 ],
             )
         }
-        "accept" => {
-            let file = args.pop().ok_or_else(|| usage("contact accept FILE"))?;
-            none_left(&args)?;
+        ContactCmd::Accept { file } => {
             let identity = identity::load(home)?;
             let oracle = crate::store::build_oracle(home, &identity)?;
             let bytes = read_bounded(Path::new(&file), MAX_SEALED_BYTES as u64)?;
@@ -949,8 +1102,7 @@ pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Resul
                 ],
             )
         }
-        "list" => {
-            none_left(&args)?;
+        ContactCmd::List => {
             let lines = grant_lines(home)?;
             let n = lines.len();
             result(
@@ -962,9 +1114,7 @@ pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Resul
                 vec![field("count", JsonValue::num(n as u64))],
             )
         }
-        "revoke" => {
-            let id = unhex16(&args.pop().ok_or_else(|| usage("contact revoke ID"))?)?;
-            none_left(&args)?;
+        ContactCmd::Revoke { id } => {
             // The same lock `msg receive` holds across its read-modify-write, so a
             // revocation can never be overwritten by a stale receipt.
             private_dir(home)?;
@@ -982,27 +1132,7 @@ pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Resul
                 vec![field("revoked", JsonValue::Bool(true))],
             )
         }
-        "distrust" => {
-            // `contact distrust DID --from SN` marks the sender's key states
-            // from KEL sequence SN on as compromised here; `--clear` undoes it.
-            let who = did_mini::Did::parse(
-                &args
-                    .first()
-                    .cloned()
-                    .ok_or_else(|| usage("contact distrust DID --from SN | --clear"))?,
-            )
-            .map_err(|e| CliError::Identity(e.to_string()))?;
-            args.remove(0);
-            let clear = if let Some(i) = args.iter().position(|a| a == "--clear") {
-                args.remove(i);
-                true
-            } else {
-                false
-            };
-            let from: Option<u64> = take_flag(&mut args, "--from")?
-                .map(|v| v.parse().map_err(|_| usage("--from is a number")))
-                .transpose()?;
-            none_left(&args)?;
+        ContactCmd::Distrust { who, from, clear } => {
             private_dir(home)?;
             let _lock = mini_durable::lock_exclusive(&home.join("contacts.lock"))
                 .map_err(|e| CliError::Io(e.to_string()))?;
@@ -1030,8 +1160,7 @@ pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Resul
                 )
             }
         }
-        "retire" => {
-            none_left(&args)?;
+        ContactCmd::Retire => {
             let (erased, retired) = retire_prekeys(home, crate::sequence::now_ms())?;
             result(
                 format!("retired {retired} card(s); erased {erased} unspent prekey secret(s)"),
@@ -1041,7 +1170,6 @@ pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Resul
                 ],
             )
         }
-        other => return Err(usage(&format!("unknown `contact` subcommand: {other:?}"))),
     };
     Ok(r.render(json, &format!("contact.{verb}")))
 }
@@ -1115,54 +1243,147 @@ struct Received {
     content: Incoming,
 }
 
-pub fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Result<String> {
+/// What `msg send` seals, before any file is read or any bound is checked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SendContent {
+    Text(String),
+    CreditFile { label: String, file: String },
+}
+
+/// A parsed `msg` command (see [`ContactCmd`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MsgCmd {
+    Send {
+        id: [u8; 16],
+        content: SendContent,
+        out: String,
+    },
+    Retry {
+        mid: [u8; 16],
+        out: String,
+    },
+    Receive {
+        file: String,
+    },
+    List,
+    Outbox,
+}
+
+impl MsgCmd {
+    fn verb(&self) -> &'static str {
+        match self {
+            MsgCmd::Send { .. } | MsgCmd::Retry { .. } => "send",
+            MsgCmd::Receive { .. } => "receive",
+            MsgCmd::List => "list",
+            MsgCmd::Outbox => "outbox",
+        }
+    }
+}
+
+/// Parse `msg` arguments (the part after `msg`) into a typed command.
+pub fn parse_msg(mut args: Vec<String>) -> Result<MsgCmd> {
     let verb = if args.is_empty() {
         return Err(usage("msg send|receive|list|outbox"));
     } else {
         args.remove(0)
     };
-    let r = match verb.as_str() {
+    let cmd = match verb.as_str() {
         "send" => {
             let out = need(&mut args, "--out")?;
-            let retry = take_flag(&mut args, "--retry")?;
-            if let Some(mid) = retry {
-                // Re-seal an already recorded message: same id, same prekey.
+            if let Some(mid) = take_flag(&mut args, "--retry")? {
                 none_left(&args)?;
-                let mid = unhex16(&mid)?;
-                if load_record(&outbox_path(home, &mid)).is_err() {
-                    return Err(usage("no such message in the outbox"));
+                MsgCmd::Retry {
+                    mid: unhex16(&mid)?,
+                    out,
                 }
-                // Under the contacts lock: repairing a partial reservation
-                // must not race a concurrent send.
-                private_dir(home)?;
-                let _lock = mini_durable::lock_exclusive(&home.join("contacts.lock"))
-                    .map_err(|e| CliError::Io(e.to_string()))?;
-                write_outbox_object(home, &mid, &out)?;
-                result(
-                    format!("message {} re-sealed to {out} (same message id: it cannot be delivered twice)", hex(&mid)),
-                    vec![field("message_id", JsonValue::str(hex(&mid))), field("retry", JsonValue::Bool(true))],
-                )
             } else {
                 let id = unhex16(&need(&mut args, "--grant")?)?;
                 let credit_file = take_flag(&mut args, "--credit-file")?;
                 let label = take_flag(&mut args, "--label")?;
                 let text_arg = take_flag(&mut args, "--text")?;
                 none_left(&args)?;
-                // Exactly one content kind, checked (and size-bounded) before
-                // anything is journaled or sealed.
+                // Exactly one content kind.
                 let content = match (text_arg, credit_file) {
                     (Some(text), None) => {
                         if label.is_some() {
                             return Err(usage("--label belongs to --credit-file"));
                         }
+                        SendContent::Text(text)
+                    }
+                    (None, Some(file)) => {
+                        let label =
+                            label.ok_or_else(|| usage("--credit-file needs --label NAME"))?;
+                        SendContent::CreditFile { label, file }
+                    }
+                    _ => {
+                        return Err(usage(
+                            "msg send needs exactly one of --text TEXT or --credit-file FILE --label NAME",
+                        ))
+                    }
+                };
+                MsgCmd::Send { id, content, out }
+            }
+        }
+        "outbox" => {
+            none_left(&args)?;
+            MsgCmd::Outbox
+        }
+        "receive" => {
+            let file = args.pop().ok_or_else(|| usage("msg receive FILE"))?;
+            none_left(&args)?;
+            MsgCmd::Receive { file }
+        }
+        "list" => {
+            none_left(&args)?;
+            MsgCmd::List
+        }
+        other => return Err(usage(&format!("unknown `msg` subcommand: {other:?}"))),
+    };
+    Ok(cmd)
+}
+
+pub fn dispatch_msg(home: &Path, args: Vec<String>, json: bool) -> Result<String> {
+    execute_msg(home, parse_msg(args)?, json)
+}
+
+/// Run a typed `msg` command.
+pub fn execute_msg(home: &Path, cmd: MsgCmd, json: bool) -> Result<String> {
+    let verb = cmd.verb();
+    let r = match cmd {
+        MsgCmd::Retry { mid, out } => {
+            // Re-seal an already recorded message: same id, same prekey.
+            if load_record(&outbox_path(home, &mid)).is_err() {
+                return Err(usage("no such message in the outbox"));
+            }
+            // Under the contacts lock: repairing a partial reservation
+            // must not race a concurrent send.
+            private_dir(home)?;
+            let _lock = mini_durable::lock_exclusive(&home.join("contacts.lock"))
+                .map_err(|e| CliError::Io(e.to_string()))?;
+            write_outbox_object(home, &mid, &out)?;
+            result(
+                format!(
+                    "message {} re-sealed to {out} (same message id: it cannot be delivered twice)",
+                    hex(&mid)
+                ),
+                vec![
+                    field("message_id", JsonValue::str(hex(&mid))),
+                    field("retry", JsonValue::Bool(true)),
+                ],
+            )
+        }
+        MsgCmd::Send { id, content, out } => {
+            {
+                // The content is bound-checked (and a credit file read) before
+                // anything is journaled or sealed.
+                let content = match content {
+                    SendContent::Text(text) => {
                         if text.len() > sealed::MAX_MESSAGE_BYTES {
                             return Err(usage("a message is at most 4096 bytes"));
                         }
                         Outgoing::Text(text)
                     }
-                    (None, Some(file)) => {
-                        let label = label
-                            .ok_or_else(|| usage("--credit-file needs --label NAME"))?;
+                    SendContent::CreditFile { label, file } => {
                         sealed::validate_credit_label(&label)?;
                         let payload =
                             read_bounded(Path::new(&file), sealed::MAX_CREDIT_PAYLOAD_BYTES as u64)
@@ -1176,11 +1397,6 @@ pub fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Result<St
                             return Err(usage("the credit file is empty"));
                         }
                         Outgoing::Credit { label, payload }
-                    }
-                    _ => {
-                        return Err(usage(
-                            "msg send needs exactly one of --text TEXT or --credit-file FILE --label NAME",
-                        ))
                     }
                 };
                 let identity = identity::load(home)?;
@@ -1250,8 +1466,7 @@ pub fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Result<St
                 )
             }
         }
-        "outbox" => {
-            none_left(&args)?;
+        MsgCmd::Outbox => {
             let mut names: Vec<String> = fs::read_dir(home.join("outbox"))
                 .map(|rd| {
                     rd.filter_map(|e| e.ok())
@@ -1271,9 +1486,7 @@ pub fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Result<St
                 vec![field("count", JsonValue::num(n as u64))],
             )
         }
-        "receive" => {
-            let file = args.pop().ok_or_else(|| usage("msg receive FILE"))?;
-            none_left(&args)?;
+        MsgCmd::Receive { file } => {
             let identity = identity::load(home)?;
             let oracle = crate::store::build_oracle(home, &identity)?;
             let bytes = read_bounded(Path::new(&file), MAX_SEALED_BYTES as u64)?;
@@ -1434,8 +1647,7 @@ pub fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Result<St
                 _ => unreachable!("a credit object always has a summary"),
             }
         }
-        "list" => {
-            none_left(&args)?;
+        MsgCmd::List => {
             let names_in = |dir: PathBuf, suffix: &str, kind: &str| -> Vec<String> {
                 fs::read_dir(&dir)
                     .map(|rd| {
@@ -1460,7 +1672,6 @@ pub fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Result<St
                 vec![field("count", JsonValue::num(n as u64))],
             )
         }
-        other => return Err(usage(&format!("unknown `msg` subcommand: {other:?}"))),
     };
     Ok(r.render(json, &format!("msg.{verb}")))
 }

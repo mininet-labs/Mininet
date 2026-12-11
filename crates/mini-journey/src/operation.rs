@@ -28,6 +28,9 @@ pub const EXCHANGE_DIR: &str = "exchange";
 pub const MAX_EXCHANGE_FILE_BYTES: usize = 192 * 1024;
 /// Most files the exchange directory may hold.
 pub const MAX_EXCHANGE_FILES: usize = 256;
+/// Most files an exchange listing will return; beyond this it refuses rather
+/// than silently dropping entries.
+pub const MAX_EXCHANGE_LISTED: usize = 4096;
 /// Longest message text, in bytes (the sealed-message limit).
 pub const MAX_TEXT_BYTES: usize = crate::sealed::MAX_MESSAGE_BYTES;
 
@@ -235,8 +238,12 @@ pub fn exchange_list(home: &Path) -> Result<Vec<(String, u64)>> {
             out.push((name, meta.len()));
         }
     }
+    if out.len() > MAX_EXCHANGE_LISTED {
+        return Err(CliError::Io(format!(
+            "the exchange directory holds more than {MAX_EXCHANGE_LISTED} files; remove files you no longer need"
+        )));
+    }
     out.sort();
-    out.truncate(MAX_EXCHANGE_FILES);
     Ok(out)
 }
 
@@ -411,16 +418,23 @@ impl Operation {
                 who.as_str().to_string(),
                 s("--clear"),
             ],
-            Operation::MsgSend { grant, text, file } => vec![
-                s("msg"),
-                s("send"),
-                s("--grant"),
-                grant.as_str().to_string(),
-                s("--text"),
-                text.as_str().to_string(),
-                s("--out"),
-                path_arg(exchange, file),
-            ],
+            Operation::MsgSend { grant, text, file } => {
+                if text.as_str().starts_with('-') {
+                    return Err(usage(
+                        "a message text that starts with '-' cannot be written as a command line; the service runs the typed form, which has no such limit",
+                    ));
+                }
+                vec![
+                    s("msg"),
+                    s("send"),
+                    s("--grant"),
+                    grant.as_str().to_string(),
+                    s("--text"),
+                    text.as_str().to_string(),
+                    s("--out"),
+                    path_arg(exchange, file),
+                ]
+            }
             Operation::MsgSendRetry { message, file } => vec![
                 s("msg"),
                 s("send"),
@@ -502,7 +516,7 @@ impl Operation {
 /// An operation that writes an exchange file never replaces one that is
 /// already there: exporting a KEL under the name of a recovery escrow must not
 /// destroy the escrow. The same plain refusal as an import under a taken name.
-fn refuse_existing_output(exchange: &Path, op: &Operation) -> Result<()> {
+fn refuse_existing_output(home: &Path, exchange: &Path, op: &Operation) -> Result<()> {
     if let Some(name) = op.output_file() {
         if fs::symlink_metadata(exchange.join(name.as_str())).is_ok() {
             return Err(usage(format!(
@@ -510,62 +524,141 @@ fn refuse_existing_output(exchange: &Path, op: &Operation) -> Result<()> {
                 name.as_str()
             )));
         }
+        // Checked BEFORE the operation writes or spends anything (a message
+        // send consumes budget), so a full directory never makes a file that
+        // the listing cannot show.
+        if exchange_list(home)?.len() >= MAX_EXCHANGE_FILES {
+            return Err(usage(format!(
+                "the exchange directory is full ({MAX_EXCHANGE_FILES} files): nothing was written"
+            )));
+        }
     }
     Ok(())
 }
 
-fn run_inner(home: &Path, op: &Operation) -> Result<Outcome> {
-    let exchange = ensure_exchange_dir(home)?;
-    refuse_existing_output(&exchange, op)?;
-    let argv = op.argv(&exchange)?;
-    let rest: Vec<String> = argv[1..].to_vec();
-    match (argv[0].as_str(), op) {
-        ("identity", _) => Ok((identity_command(home, rest)?, Vec::new(), Vec::new())),
-        ("kel", Operation::KelExport { file }) => {
-            let result = identity::cmd_export_kel_result(home)?;
-            identity::replace_seed_file(&exchange.join(file.as_str()), result.human.as_bytes())?;
-            Ok((result.render(true, "kel.export"), Vec::new(), Vec::new()))
-        }
-        ("kel", Operation::KelTrust { .. }) => {
-            let result = store::cmd_trust_kel_result(home, &rest[1], None)?;
-            Ok((result.render(true, "kel.trust"), Vec::new(), Vec::new()))
-        }
-        ("contact", _) => {
-            let envelope = contact::dispatch_contact(home, rest, true)?;
-            let lines = match op {
-                Operation::ContactList => contact::grant_lines(home)?,
-                _ => Vec::new(),
-            };
-            Ok((envelope, lines, Vec::new()))
-        }
-        ("msg", _) => {
-            let envelope = contact::dispatch_msg(home, rest, true)?;
-            let lines = match op {
-                Operation::MsgOutbox => outbox_ids(home),
-                _ => Vec::new(),
-            };
-            let messages = match op {
-                Operation::MsgList | Operation::MsgReceive { .. } => contact::inbox_messages(home),
-                _ => Vec::new(),
-            };
-            Ok((envelope, lines, messages))
-        }
-        _ => Err(usage("unsupported operation")),
+impl Operation {
+    /// The typed `contact` command this operation is, if it is one. The same
+    /// value `parse_contact` makes from [`Operation::argv`]: a golden test
+    /// holds the two equal, so the CLI and the service cannot disagree.
+    pub fn contact_cmd(&self, exchange: &Path) -> Option<contact::ContactCmd> {
+        Some(match self {
+            Operation::ContactCardCreate { file } => contact::ContactCmd::Card {
+                out: path_arg(exchange, file),
+                valid_secs: None,
+            },
+            Operation::GrantCreate {
+                card,
+                budget,
+                valid_secs,
+                file,
+            } => contact::ContactCmd::Grant {
+                card_file: path_arg(exchange, card),
+                budget: *budget,
+                valid: *valid_secs,
+                out: path_arg(exchange, file),
+            },
+            Operation::GrantAccept { file } => contact::ContactCmd::Accept {
+                file: path_arg(exchange, file),
+            },
+            Operation::GrantRevoke { grant } => contact::ContactCmd::Revoke { id: id16(grant) },
+            Operation::ContactList => contact::ContactCmd::List,
+            Operation::ContactDistrust { who, from_sn } => contact::ContactCmd::Distrust {
+                who: did_mini::Did::parse(who.as_str()).ok()?,
+                from: Some(*from_sn),
+                clear: false,
+            },
+            Operation::ContactDistrustClear { who } => contact::ContactCmd::Distrust {
+                who: did_mini::Did::parse(who.as_str()).ok()?,
+                from: None,
+                clear: true,
+            },
+            _ => return None,
+        })
+    }
+
+    /// The typed `msg` command this operation is, if it is one.
+    pub fn msg_cmd(&self, exchange: &Path) -> Option<contact::MsgCmd> {
+        Some(match self {
+            Operation::MsgSend { grant, text, file } => contact::MsgCmd::Send {
+                id: id16(grant),
+                content: contact::SendContent::Text(text.as_str().to_string()),
+                out: path_arg(exchange, file),
+            },
+            Operation::MsgSendRetry { message, file } => contact::MsgCmd::Retry {
+                mid: id16(message),
+                out: path_arg(exchange, file),
+            },
+            Operation::MsgReceive { file } => contact::MsgCmd::Receive {
+                file: path_arg(exchange, file),
+            },
+            Operation::MsgList => contact::MsgCmd::List,
+            Operation::MsgOutbox => contact::MsgCmd::Outbox,
+            _ => return None,
+        })
     }
 }
 
-/// `mini identity ...` for the four identity operations, mirroring the CLI's
-/// own dispatch.
-fn identity_command(home: &Path, mut args: Vec<String>) -> Result<String> {
-    let noun = args.remove(0);
-    let result = match noun.as_str() {
-        "show" => identity::cmd_show_result(home),
-        "init" => identity::cmd_init_result(home),
-        "backup" => identity_lifecycle::cmd_backup(home, &mut args),
-        "recover" => identity_lifecycle::cmd_recover(home, &mut args),
-        _ => Err(usage("unsupported identity operation")),
-    }?;
-    Ok(result.render(true, &format!("identity.{noun}")))
+/// A validated 32-hex id as 16 bytes.
+fn id16(id: &HexId) -> [u8; 16] {
+    let mut out = [0u8; 16];
+    for (i, b) in out.iter_mut().enumerate() {
+        *b = u8::from_str_radix(&id.as_str()[i * 2..i * 2 + 2], 16).unwrap_or(0);
+    }
+    out
+}
+
+fn run_inner(home: &Path, op: &Operation) -> Result<Outcome> {
+    let exchange = ensure_exchange_dir(home)?;
+    refuse_existing_output(home, &exchange, op)?;
+    // Every operation runs its typed form directly: no value (a message
+    // text, a file name) is ever re-parsed as command-line arguments.
+    if let Some(cmd) = op.contact_cmd(&exchange) {
+        let envelope = contact::execute_contact(home, cmd, true)?;
+        let lines = match op {
+            Operation::ContactList => contact::grant_lines(home)?,
+            _ => Vec::new(),
+        };
+        return Ok((envelope, lines, Vec::new()));
+    }
+    if let Some(cmd) = op.msg_cmd(&exchange) {
+        let envelope = contact::execute_msg(home, cmd, true)?;
+        let lines = match op {
+            Operation::MsgOutbox => outbox_ids(home),
+            _ => Vec::new(),
+        };
+        let messages = match op {
+            Operation::MsgList | Operation::MsgReceive { .. } => contact::inbox_messages(home),
+            _ => Vec::new(),
+        };
+        return Ok((envelope, lines, messages));
+    }
+    let rendered = match op {
+        Operation::IdentityShow => identity::cmd_show_result(home)?.render(true, "identity.show"),
+        Operation::IdentityInit => identity::cmd_init_result(home)?.render(true, "identity.init"),
+        Operation::IdentityBackupExport { file } => {
+            identity_lifecycle::backup(home, &path_arg(&exchange, file))?
+                .render(true, "identity.backup")
+        }
+        Operation::IdentityRecover { kel_bundle, escrow } => identity_lifecycle::recover(
+            home,
+            &path_arg(&exchange, kel_bundle),
+            &path_arg(&exchange, escrow),
+        )?
+        .render(true, "identity.recover"),
+        Operation::KelExport { file } => {
+            let result = identity::cmd_export_kel_result(home)?;
+            identity::replace_seed_file(&exchange.join(file.as_str()), result.human.as_bytes())?;
+            result.render(true, "kel.export")
+        }
+        Operation::KelTrust { file } => {
+            let bytes = read_in(&exchange, file)?;
+            let text =
+                String::from_utf8(bytes).map_err(|_| usage("a KEL bundle file is hex text"))?;
+            store::cmd_trust_kel_result(home, text.trim(), None)?.render(true, "kel.trust")
+        }
+        _ => return Err(usage("unsupported operation")),
+    };
+    Ok((rendered, Vec::new(), Vec::new()))
 }
 
 /// Recorded outbound message ids, as `msg outbox` lists them.

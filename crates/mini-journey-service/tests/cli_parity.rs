@@ -181,6 +181,27 @@ fn every_operation_builds_the_argv_of_its_cli_command() {
     ];
     for (op, expected) in &table {
         assert_eq!(&op.argv(x).unwrap(), expected, "{op:?}");
+        // The CLI's parse of that argv and the service's direct construction
+        // are the same typed command, so the two cannot disagree.
+        let rest = expected[1..].to_vec();
+        match expected[0].as_str() {
+            "contact" => assert_eq!(
+                Some(mini_journey::contact::parse_contact(rest).unwrap()),
+                op.contact_cmd(x),
+                "{op:?}"
+            ),
+            "msg" => assert_eq!(
+                Some(mini_journey::contact::parse_msg(rest).unwrap()),
+                op.msg_cmd(x),
+                "{op:?}"
+            ),
+            _ => {
+                assert!(
+                    op.contact_cmd(x).is_none() && op.msg_cmd(x).is_none(),
+                    "{op:?}"
+                )
+            }
+        }
     }
     // KelTrust passes the file's hex text, as `mini kel trust HEX` does.
     let dir = tempfile::tempdir().unwrap();

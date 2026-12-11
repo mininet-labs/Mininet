@@ -735,3 +735,164 @@ fn exporting_a_kel_under_the_name_of_a_backup_does_not_destroy_the_backup() {
     c.ok(json!({"op": "kel_export", "file": "me.kel"}));
     running.stop();
 }
+
+#[test]
+fn message_texts_that_spell_options_are_stored_as_literal_text_and_change_nothing_else() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let pair = Pair {
+        dir: tempfile::tempdir().unwrap(),
+    };
+    let (ha, hb) = (pair.home("alice"), pair.home("bob"));
+    let (sa, sb) = (
+        Running::start(&ha, 0).unwrap(),
+        Running::start(&hb, 0).unwrap(),
+    );
+    let (alice, bob) = (Client::open(&sa), Client::open(&sb));
+    bootstrap_identities(&alice, &bob);
+    let grant = establish(&alice, &bob, 16, "opts");
+    let exchange_path = hb
+        .join("exchange")
+        .join("t15.sealed")
+        .to_string_lossy()
+        .to_string();
+    let texts: Vec<String> = [
+        "--out",
+        "--grant",
+        "--retry",
+        "--text",
+        "--credit-file",
+        "--label",
+        "--budget",
+        "--valid-secs",
+        "--from",
+        "--card",
+        "--bundle",
+        "--escrow",
+        "--clear",
+        "--",
+        "../x",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .chain(std::iter::once(exchange_path))
+    .collect();
+    assert_eq!(texts.len(), 16);
+    let cwd = std::env::current_dir().unwrap();
+    for (i, text) in texts.iter().enumerate() {
+        let file = format!("t{i}.sealed");
+        let files_before = bob.ok(json!({"op": "exchange_list"}))["files"]
+            .as_array()
+            .unwrap()
+            .len();
+        let sent = bob.ok(json!({"op": "msg_send", "grant": grant, "text": text, "file": file}));
+        assert!(sent["result"]["result"]["message_id"].is_string());
+        // Exactly the one named exchange file appeared, once.
+        let files = bob.ok(json!({"op": "exchange_list"}))["files"].clone();
+        assert_eq!(
+            files.as_array().unwrap().len(),
+            files_before + 1,
+            "{text:?}"
+        );
+        assert_eq!(
+            files
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|f| f["name"] == file.as_str() && f["bytes"].as_u64().unwrap() > 0)
+                .count(),
+            1,
+            "{text:?}"
+        );
+        // Exactly one unit of budget, one recorded message.
+        assert_eq!(
+            bob.ok(json!({"op": "msg_outbox"}))["lines"]
+                .as_array()
+                .unwrap()
+                .len(),
+            i + 1
+        );
+        assert!(
+            bob.ok(json!({"op": "contact_list"}))["lines"][0]
+                .as_str()
+                .unwrap()
+                .contains(&format!("used={}/16", i + 1)),
+            "{text:?}"
+        );
+        // Nothing was written anywhere else.
+        assert!(!hb.join("x").exists(), "{text:?}");
+        for stray in ["--out", "--text", "--grant", "--", "x"] {
+            assert!(
+                !cwd.join(stray).exists(),
+                "{stray} appeared in the working directory"
+            );
+        }
+        // And it arrives as the literal text.
+        bob.send_file(&file, &alice, &file);
+        let got = alice.ok(json!({"op": "msg_receive", "file": file}));
+        let hits = got["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|m| m["text"] == text.as_str())
+            .count();
+        assert_eq!(hits, 1, "{text:?} arrives once, as literal text");
+        assert_eq!(got["messages"].as_array().unwrap().len(), i + 1);
+    }
+    sa.stop();
+    sb.stop();
+}
+
+#[test]
+fn a_full_exchange_directory_refuses_a_send_before_it_spends_any_budget() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let pair = Pair {
+        dir: tempfile::tempdir().unwrap(),
+    };
+    let (sa, sb) = (
+        Running::start(&pair.home("alice"), 0).unwrap(),
+        Running::start(&pair.home("bob"), 0).unwrap(),
+    );
+    let (alice, bob) = (Client::open(&sa), Client::open(&sb));
+    bootstrap_identities(&alice, &bob);
+    let grant = establish(&alice, &bob, 3, "full");
+    let mut i = 0;
+    while bob.ok(json!({"op": "exchange_list"}))["files"]
+        .as_array()
+        .unwrap()
+        .len()
+        < mini_journey::operation::MAX_EXCHANGE_FILES
+    {
+        bob.ok(json!({"op": "exchange_import", "name": format!("fill{i}"), "hex": "00"}));
+        i += 1;
+    }
+    let before = bob.ok(json!({"op": "exchange_list"}))["files"].clone();
+    assert_eq!(before.as_array().unwrap().len(), 256);
+    let refused = bob
+        .fail(json!({"op": "msg_send", "grant": grant, "text": "hello", "file": "one-too-many"}));
+    assert!(refused.contains("is full"), "{refused}");
+    for body in [
+        json!({"op": "kel_export", "file": "k2"}),
+        json!({"op": "identity_backup_export", "file": "b2"}),
+        json!({"op": "contact_card_create", "file": "c2"}),
+    ] {
+        assert!(bob.fail(body).contains("is full"));
+    }
+    assert!(bob.ok(json!({"op": "contact_list"}))["lines"][0]
+        .as_str()
+        .unwrap()
+        .contains("used=0/3"));
+    assert_eq!(
+        bob.ok(json!({"op": "msg_outbox"}))["lines"]
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
+    assert_eq!(
+        bob.ok(json!({"op": "exchange_list"}))["files"],
+        before,
+        "every file is still listed"
+    );
+    sa.stop();
+    sb.stop();
+}
