@@ -27,9 +27,11 @@ if [ -z "$bin_dir" ]; then
   # use this feature: tools/check_no_prod_diagnostics.py guards the defaults.
   cargo build --release --locked -p mini-anon --features beta-diagnostics \
     --bin mini-anon-node --bin mini-anon-owner
+  # The identity-journey service (D-0790): no value crate, no diagnostics.
+  cargo build --release --locked -p mini-journey-service --bin mininet-journey
   bin_dir="target/release"
 fi
-for b in mini-anon-node mini-anon-owner; do
+for b in mini-anon-node mini-anon-owner mininet-journey; do
   [ -x "$bin_dir/$b" ] || { echo "missing $bin_dir/$b" >&2; exit 1; }
 done
 
@@ -37,10 +39,10 @@ name="mininet-anon-beta-${sha}${dirty}"
 stage="dist/$name"
 rm -rf "$stage"
 mkdir -p "$stage"
-cp "$bin_dir/mini-anon-node" "$bin_dir/mini-anon-owner" "$stage/"
-cp tools/linux/run-anon-node-tails.sh tools/linux/egress_check.py "$stage/"
+cp "$bin_dir/mini-anon-node" "$bin_dir/mini-anon-owner" "$bin_dir/mininet-journey" "$stage/"
+cp tools/linux/run-anon-node-tails.sh tools/linux/mininet tools/linux/egress_check.py "$stage/"
 cp docs/guides/tails-beta-testing.md "$stage/README-tails-beta.md"
-chmod 0755 "$stage/mini-anon-node" "$stage/mini-anon-owner" "$stage/run-anon-node-tails.sh" "$stage/egress_check.py"
+chmod 0755 "$stage/mini-anon-node" "$stage/mini-anon-owner" "$stage/mininet-journey" "$stage/run-anon-node-tails.sh" "$stage/mininet" "$stage/egress_check.py"
 {
   echo "git: $sha$dirty"
   echo "rustc: $(rustc --version 2>/dev/null || echo unknown)"
@@ -48,7 +50,7 @@ chmod 0755 "$stage/mini-anon-node" "$stage/mini-anon-owner" "$stage/run-anon-nod
   echo "features: beta-diagnostics (opt-in, local only, off unless --diagnostics-dir is given)"
   echo "note: unsigned; compare the tarball digest with one from a second source"
 } > "$stage/BUILD-INFO.txt"
-(cd "$stage" && sha256sum mini-anon-node mini-anon-owner run-anon-node-tails.sh egress_check.py README-tails-beta.md BUILD-INFO.txt > SHA256SUMS)
+(cd "$stage" && sha256sum mini-anon-node mini-anon-owner mininet-journey run-anon-node-tails.sh mininet egress_check.py README-tails-beta.md BUILD-INFO.txt > SHA256SUMS)
 
 tar -C dist -czf "dist/$name.tar.gz" "$name"
 (cd dist && sha256sum "$name.tar.gz" | tee "$name.tar.gz.sha256")

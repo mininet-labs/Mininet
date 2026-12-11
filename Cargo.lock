@@ -3264,6 +3264,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mini-journey-service"
+version = "0.0.1"
+dependencies = [
+ "mini-cli",
+ "mini-crypto",
+ "mini-durable",
+ "mini-journey",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "mini-keystone"
 version = "0.0.1"
 dependencies = [

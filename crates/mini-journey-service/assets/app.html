@@ -1,0 +1,94 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Mininet journeys</title>
+<link rel="stylesheet" href="/app.css"></head><body>
+<header>
+<h1>Mininet identity journeys</h1>
+<p class="warn" id="profile">Identity journeys: this profile signs with your identity root and is NOT anonymous.</p>
+<p id="mode">Offline only: Import/Export of files. Tor and relay delivery are not available here.</p>
+<p id="relay">Relay delivery of grants and messages: not built.</p>
+<p>Operations marked <span class="tag io">Import/Export</span> read or write files in your exchange folder. Unaudited beta software. Nothing here is a payment or a credit.</p>
+</header>
+<main>
+<section><h2>Result</h2><pre id="out">Ready.</pre><p id="pager" class="note"></p></section>
+<section id="s-identity"><h2>Identity</h2>
+<p class="note">By default the seed file is plaintext on this device; the result says so. The backup file is a SECRET: whoever holds it and your public KEL can take over this identity. Keep it off this device.</p>
+<form data-op="identity_show"><button>Show identity</button></form>
+<form data-op="identity_init"><button>Create identity</button></form>
+<h3>Backup (export escrow)<span class="tag io">Import/Export</span></h3>
+<form data-op="identity_backup_export">
+<label>New file name<input name="file" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._-]*"></label>
+<button>Backup (export escrow)</button></form>
+<h3>Export my public KEL<span class="tag io">Import/Export</span></h3>
+<form data-op="kel_export">
+<label>New file name<input name="file" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._-]*"></label>
+<button>Export my public KEL</button></form>
+<h3>Trust a peer KEL (import)<span class="tag io">Import/Export</span></h3>
+<form data-op="kel_trust">
+<label>Imported file<select name="file" class="file" required></select></label>
+<button>Trust a peer KEL (import)</button></form>
+<h3>Recover into an empty home<span class="tag io">Import/Export</span></h3>
+<form data-op="identity_recover">
+<label>KEL bundle file<select name="kel_bundle" class="file" required></select></label>
+<label>Escrow file<select name="escrow" class="file" required></select></label>
+<button>Recover into an empty home</button></form>
+</section>
+<section id="s-exchange"><h2>Exchange files</h2>
+<p class="note">Everything you send or receive is a file here. Import a file a peer gave you; download a file to give to a peer.</p>
+<form id="import-form"><label>File<input type="file" id="import-file" required></label>
+<label>Store as<input id="import-name" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._-]*"></label>
+<button>Import file</button><span class="tag io">Import/Export</span></form>
+<ul id="files"></ul></section>
+<section id="s-contacts"><h2>Contacts and grants</h2>
+<h3>Create my contact card<span class="tag io">Import/Export</span></h3>
+<form data-op="contact_card_create">
+<label>New file name<input name="file" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._-]*"></label>
+<button>Create my contact card</button></form>
+<h3>Grant a contact permission to message me<span class="tag io">Import/Export</span></h3>
+<form data-op="grant_create">
+<label>Their card file<select name="card" class="file" required></select></label>
+<label>Messages (1-16)<input name="budget" data-num="1" required inputmode="numeric"></label>
+<label>Valid seconds<input name="valid_secs" data-num="1" required inputmode="numeric"></label>
+<label>New grant file<input name="file" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._-]*"></label>
+<button>Grant a contact permission to message me</button></form>
+<h3>Accept a grant (import)<span class="tag io">Import/Export</span></h3>
+<form data-op="grant_accept">
+<label>Imported grant file<select name="file" class="file" required></select></label>
+<button>Accept a grant (import)</button></form>
+<h3>Revoke a grant I issued</h3>
+<form data-op="grant_revoke">
+<label>Grant id<input name="grant" required maxlength="4096"></label>
+<button>Revoke a grant I issued</button></form>
+<h3>Distrust a sender key state</h3>
+<form data-op="contact_distrust">
+<label>Their did:mini id<input name="who" required maxlength="4096"></label>
+<label>From KEL sequence<input name="from_sn" data-num="1" required inputmode="numeric"></label>
+<button>Distrust a sender key state</button></form>
+<h3>Clear distrust</h3>
+<form data-op="contact_distrust_clear">
+<label>Their did:mini id<input name="who" required maxlength="4096"></label>
+<button>Clear distrust</button></form>
+<form data-op="contact_list"><button>List grants</button></form></section>
+<section id="s-messages"><h2>Sealed messages</h2>
+<h3>Send a message<span class="tag io">Import/Export</span></h3>
+<form data-op="msg_send">
+<label>Grant id<input name="grant" required maxlength="4096"></label>
+<label>Message<input name="text" required maxlength="4096"></label>
+<label>New sealed file<input name="file" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._-]*"></label>
+<button>Send a message</button></form>
+<h3>Retry an interrupted send<span class="tag io">Import/Export</span></h3>
+<form data-op="msg_send_retry">
+<label>Message id<input name="message" required maxlength="4096"></label>
+<label>Sealed file name<input name="file" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._-]*"></label>
+<button>Retry an interrupted send</button></form>
+<h3>Receive a message (import)<span class="tag io">Import/Export</span></h3>
+<form data-op="msg_receive">
+<label>Imported sealed file<select name="file" class="file" required></select></label>
+<button>Receive a message (import)</button></form>
+<form data-op="msg_list"><label>Per page (1-200)<input name="limit" data-num="1" data-optional="1" inputmode="numeric" placeholder="50"></label><button>Show received messages (newest first)</button></form>
+<h3>Read one message</h3>
+<form data-op="msg_read">
+<label>Grant id<input name="grant" required maxlength="4096"></label>
+<label>Message id<input name="message" required maxlength="4096"></label>
+<button>Read one message</button></form>
+<form data-op="msg_outbox"><button>Show outbox</button></form></section>
+<section><h2>Service</h2><form data-op="stop"><button>Stop the service</button></form></section>
+</main><script src="/app.js"></script></body></html>

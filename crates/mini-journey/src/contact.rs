@@ -60,8 +60,42 @@ fn unhex16(s: &str) -> Result<[u8; 16]> {
         .map_err(|_| usage("an id is 32 hex characters"))
 }
 
+/// Every option that takes a value in `contact` and `msg`. The scanner below
+/// skips the value of any of these, so a VALUE (a message text, a path) that
+/// happens to spell an option name is never read as that option.
+const VALUE_FLAGS: &[&str] = &[
+    "--out",
+    "--retry",
+    "--grant",
+    "--credit-file",
+    "--label",
+    "--text",
+    "--card",
+    "--budget",
+    "--valid-secs",
+    "--from",
+];
+
+/// Where the option `name` starts in `args`, walking option by option so that
+/// option values are never mistaken for options.
+fn flag_position(args: &[String], name: &str) -> Option<usize> {
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == name {
+            return Some(i);
+        }
+        i += if VALUE_FLAGS.contains(&args[i].as_str()) {
+            2
+        } else {
+            1
+        };
+    }
+    None
+}
+
+/// Remove the option `name` together with its value (and only that pair).
 fn take_flag(args: &mut Vec<String>, name: &str) -> Result<Option<String>> {
-    match args.iter().position(|a| a == name) {
+    match flag_position(args, name) {
         None => Ok(None),
         Some(i) if i + 1 < args.len() => {
             let v = args.remove(i + 1);
@@ -69,6 +103,17 @@ fn take_flag(args: &mut Vec<String>, name: &str) -> Result<Option<String>> {
             Ok(Some(v))
         }
         Some(_) => Err(usage(&format!("{name} needs a value"))),
+    }
+}
+
+/// Remove a valueless switch such as `--clear`.
+fn take_switch(args: &mut Vec<String>, name: &str) -> bool {
+    match flag_position(args, name) {
+        Some(i) => {
+            args.remove(i);
+            true
+        }
+        None => false,
     }
 }
 
@@ -416,10 +461,9 @@ fn take_card_prekey(home: &Path, card: &sealed::VerifiedCard) -> Result<usize> {
 /// temporary in the same directory, hard-linked into place (which fails if the
 /// name exists), then the temporary is removed.
 fn commit_new_file(path: &Path, bytes: &[u8]) -> Result<()> {
-    let mut tmp_name = path.file_name().unwrap_or_default().to_os_string();
-    tmp_name.push(format!(".{}.tmp", std::process::id()));
-    let tmp = path.with_file_name(tmp_name);
-    let _ = fs::remove_file(&tmp);
+    // A fresh, unpredictable temporary created exclusively: an existing file
+    // is never removed, and only the file made here is cleaned up.
+    let tmp = identity::fresh_temp_path(path)?;
     write_new_private(&tmp, bytes)?;
     let linked = fs::hard_link(&tmp, path).map_err(|e| CliError::Io(e.to_string()));
     let _ = fs::remove_file(&tmp);
@@ -683,7 +727,271 @@ fn fresh_card(
     Ok((bytes, card_id))
 }
 
-pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Result<String> {
+/// One line per grant this home issued or holds, with its budget use and
+/// revocation (what `contact list` prints). Read-only.
+pub fn grant_lines(home: &Path) -> Result<Vec<String>> {
+    let mut lines = Vec::new();
+    for (kind, dir) in [
+        ("issued", home.join("contacts/issued")),
+        ("held", home.join("contacts/held")),
+    ] {
+        let Ok(rd) = fs::read_dir(&dir) else { continue };
+        let mut names: Vec<_> = rd.filter_map(|e| e.ok()).map(|e| e.path()).collect();
+        names.sort();
+        for p in names {
+            let rec = load_record(&p)?;
+            let id = p
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("?")
+                .to_string();
+            let who = rec
+                .get("holder")
+                .or_else(|_| rec.get("issuer"))?
+                .to_string();
+            let used = rec.num("used").unwrap_or_else(|_| {
+                unhex16(&id)
+                    .map(|g| outbox_count(home, &g) as u64)
+                    .unwrap_or(0)
+            });
+            let revoked = rec.get("revoked").unwrap_or("0");
+            lines.push(format!(
+                "{kind} {id} peer={who} used={used}/{} revoked={revoked}",
+                rec.num("budget")?
+            ));
+        }
+    }
+    Ok(lines)
+}
+
+/// A received text message as stored in the inbox.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InboxMessage {
+    /// The stored file name (`<grant>-<message id>.msg`).
+    pub name: String,
+    /// The grant id (32 hex characters) it arrived under.
+    pub grant_id: String,
+    /// The message id (32 hex characters).
+    pub message_id: String,
+    pub from: String,
+    pub sent_at_ms: u64,
+    pub text: String,
+}
+
+/// Most received messages one page may hold.
+pub const MAX_INBOX_PAGE: usize = 200;
+/// Most received messages the inbox index will scan; beyond it a listing is an
+/// error, never a silent cut.
+pub const MAX_INBOX_SCAN: usize = 100_000;
+
+/// One page of received messages, newest first, with the total so the caller
+/// can always say "showing N of M" and reach the rest through `next`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InboxPage {
+    pub messages: Vec<InboxMessage>,
+    /// Every received text message.
+    pub total: u64,
+    /// The cursor of the next (older) page, if there is one.
+    pub next: Option<String>,
+}
+
+/// `<grant>-<message>.msg` -> (grant, message) when both are 32 lowercase hex.
+fn split_inbox_name(name: &str) -> Option<(&str, &str)> {
+    let stem = name.strip_suffix(".msg")?;
+    let (grant, message) = stem.split_once('-')?;
+    let ok = |h: &str| h.len() == 32 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+    (ok(grant) && ok(message)).then_some((grant, message))
+}
+
+fn parse_inbox_file(name: &str, text: &str) -> Option<InboxMessage> {
+    let (grant, message) = split_inbox_name(name)?;
+    let (head, body) = text.split_once("\n\n")?;
+    let mut from = None;
+    let mut sent = None;
+    for line in head.lines() {
+        if let Some(v) = line.strip_prefix("from=") {
+            from = Some(v.to_string());
+        } else if let Some(v) = line.strip_prefix("sent_at_ms=") {
+            sent = v.parse().ok();
+        }
+    }
+    Some(InboxMessage {
+        name: name.to_string(),
+        grant_id: grant.to_string(),
+        message_id: message.to_string(),
+        from: from?,
+        sent_at_ms: sent?,
+        text: body.strip_suffix('\n').unwrap_or(body).to_string(),
+    })
+}
+
+/// `(sent_at_ms, grant-message stem)` of every received message, newest first.
+/// Only each file's header is read.
+fn inbox_index(home: &Path) -> Result<Vec<(u64, String)>> {
+    use std::io::Read;
+    let Ok(rd) = fs::read_dir(home.join("inbox")) else {
+        return Ok(Vec::new());
+    };
+    let mut keys = Vec::new();
+    for entry in rd.flatten() {
+        let Ok(name) = entry.file_name().into_string() else {
+            continue;
+        };
+        if split_inbox_name(&name).is_none() {
+            continue;
+        }
+        if keys.len() >= MAX_INBOX_SCAN {
+            return Err(CliError::Io(format!(
+                "the inbox holds more than {MAX_INBOX_SCAN} messages; archive some before listing"
+            )));
+        }
+        let Ok(file) = fs::File::open(entry.path()) else {
+            continue;
+        };
+        let mut head = Vec::new();
+        if file.take(2048).read_to_end(&mut head).is_err() {
+            continue;
+        }
+        let head = String::from_utf8_lossy(&head);
+        let Some(sent) = head.lines().find_map(|l| {
+            l.strip_prefix("sent_at_ms=")
+                .and_then(|v| v.parse::<u64>().ok())
+        }) else {
+            continue;
+        };
+        keys.push((sent, name.trim_end_matches(".msg").to_string()));
+    }
+    keys.sort_by(|a, b| b.cmp(a));
+    Ok(keys)
+}
+
+/// Whether `cursor` is `<sent_at_ms>:<grant>-<message>`.
+pub fn valid_inbox_cursor(cursor: &str) -> bool {
+    let Some((ms, stem)) = cursor.split_once(':') else {
+        return false;
+    };
+    !ms.is_empty()
+        && ms.len() <= 20
+        && ms.bytes().all(|b| b.is_ascii_digit())
+        && split_inbox_name(&format!("{stem}.msg")).is_some()
+}
+
+/// One page of received messages, newest first. `after` is the `next` cursor of
+/// the previous page; `limit` is clamped to `1..=`[`MAX_INBOX_PAGE`]. Read-only.
+pub fn inbox_page(home: &Path, after: Option<&str>, limit: usize) -> Result<InboxPage> {
+    let limit = limit.clamp(1, MAX_INBOX_PAGE);
+    let index = inbox_index(home)?;
+    let total = index.len() as u64;
+    let start = match after {
+        None => 0,
+        Some(c) => {
+            if !valid_inbox_cursor(c) {
+                return Err(usage("not a message page cursor"));
+            }
+            let (ms, stem) = c.split_once(':').expect("checked");
+            let key = (
+                ms.parse::<u64>()
+                    .map_err(|_| usage("not a message page cursor"))?,
+                stem.to_string(),
+            );
+            // The index is newest first: skip everything at or newer than the cursor.
+            index.partition_point(|k| k >= &key)
+        }
+    };
+    let page: Vec<&(u64, String)> = index[start..].iter().take(limit).collect();
+    let next = if start + page.len() < index.len() {
+        page.last().map(|(ms, stem)| format!("{ms}:{stem}"))
+    } else {
+        None
+    };
+    let messages = page
+        .into_iter()
+        .filter_map(|(_, stem)| {
+            let name = format!("{stem}.msg");
+            let bytes = read_bounded(&home.join("inbox").join(&name), MAX_LEDGER_BYTES).ok()?;
+            parse_inbox_file(&name, &String::from_utf8(bytes).ok()?)
+        })
+        .collect();
+    Ok(InboxPage {
+        messages,
+        total,
+        next,
+    })
+}
+
+/// One received message by its grant id and message id.
+pub fn inbox_read(home: &Path, grant: &str, message: &str) -> Result<InboxMessage> {
+    let name = format!("{grant}-{message}.msg");
+    if split_inbox_name(&name).is_none() {
+        return Err(usage("an id is 32 lowercase hex characters"));
+    }
+    let bytes = read_bounded(&home.join("inbox").join(&name), MAX_LEDGER_BYTES)
+        .map_err(|_| usage("no such received message"))?;
+    String::from_utf8(bytes)
+        .ok()
+        .and_then(|t| parse_inbox_file(&name, &t))
+        .ok_or_else(|| CliError::Io("that stored message is damaged".into()))
+}
+
+/// The names of the received text messages (unsorted), for noticing which
+/// message a receive just added.
+pub fn inbox_names(home: &Path) -> std::collections::BTreeSet<String> {
+    fs::read_dir(home.join("inbox"))
+        .map(|rd| {
+            rd.filter_map(|e| e.ok())
+                .filter_map(|e| e.file_name().into_string().ok())
+                .filter(|n| split_inbox_name(n).is_some())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// A parsed `contact` command: every value already separated from every option
+/// name. The CLI parses argv into this; the journey service builds it directly,
+/// so no free-form value ever travels through an argument parser.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ContactCmd {
+    Card {
+        out: String,
+        valid_secs: Option<u64>,
+    },
+    Grant {
+        card_file: String,
+        budget: u32,
+        valid: u64,
+        out: String,
+    },
+    Accept {
+        file: String,
+    },
+    List,
+    Revoke {
+        id: [u8; 16],
+    },
+    Distrust {
+        who: did_mini::Did,
+        from: Option<u64>,
+        clear: bool,
+    },
+    Retire,
+}
+
+impl ContactCmd {
+    fn verb(&self) -> &'static str {
+        match self {
+            ContactCmd::Card { .. } => "card",
+            ContactCmd::Grant { .. } => "grant",
+            ContactCmd::Accept { .. } => "accept",
+            ContactCmd::List => "list",
+            ContactCmd::Revoke { .. } => "revoke",
+            ContactCmd::Distrust { .. } => "distrust",
+            ContactCmd::Retire => "retire",
+        }
+    }
+}
+
+/// Parse `contact` arguments (the part after `contact`) into a typed command.
+pub fn parse_contact(mut args: Vec<String>) -> Result<ContactCmd> {
     let verb = if args.is_empty() {
         return Err(usage(
             "contact card|grant|accept|list|revoke|retire|distrust",
@@ -691,14 +999,83 @@ pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Resul
     } else {
         args.remove(0)
     };
-    let r = match verb.as_str() {
+    let cmd = match verb.as_str() {
         "card" => {
             let out = need(&mut args, "--out")?;
-            let valid_secs: u64 = take_flag(&mut args, "--valid-secs")?
+            let valid_secs: Option<u64> = take_flag(&mut args, "--valid-secs")?
                 .map(|v| v.parse().map_err(|_| usage("--valid-secs is a number")))
-                .transpose()?
-                .unwrap_or(CARD_TTL_MS / 1000);
+                .transpose()?;
             none_left(&args)?;
+            ContactCmd::Card { out, valid_secs }
+        }
+        "grant" => {
+            let card_file = need(&mut args, "--card")?;
+            let budget: u32 = need(&mut args, "--budget")?
+                .parse()
+                .map_err(|_| usage("--budget is a number"))?;
+            let valid: u64 = need(&mut args, "--valid-secs")?
+                .parse()
+                .map_err(|_| usage("--valid-secs is a number"))?;
+            let out = need(&mut args, "--out")?;
+            none_left(&args)?;
+            ContactCmd::Grant {
+                card_file,
+                budget,
+                valid,
+                out,
+            }
+        }
+        "accept" => {
+            let file = args.pop().ok_or_else(|| usage("contact accept FILE"))?;
+            none_left(&args)?;
+            ContactCmd::Accept { file }
+        }
+        "list" => {
+            none_left(&args)?;
+            ContactCmd::List
+        }
+        "revoke" => {
+            let id = unhex16(&args.pop().ok_or_else(|| usage("contact revoke ID"))?)?;
+            none_left(&args)?;
+            ContactCmd::Revoke { id }
+        }
+        "distrust" => {
+            // `contact distrust DID --from SN` marks the sender's key states
+            // from KEL sequence SN on as compromised here; `--clear` undoes it.
+            let who = did_mini::Did::parse(
+                &args
+                    .first()
+                    .cloned()
+                    .ok_or_else(|| usage("contact distrust DID --from SN | --clear"))?,
+            )
+            .map_err(|e| CliError::Identity(e.to_string()))?;
+            args.remove(0);
+            let clear = take_switch(&mut args, "--clear");
+            let from: Option<u64> = take_flag(&mut args, "--from")?
+                .map(|v| v.parse().map_err(|_| usage("--from is a number")))
+                .transpose()?;
+            none_left(&args)?;
+            ContactCmd::Distrust { who, from, clear }
+        }
+        "retire" => {
+            none_left(&args)?;
+            ContactCmd::Retire
+        }
+        other => return Err(usage(&format!("unknown `contact` subcommand: {other:?}"))),
+    };
+    Ok(cmd)
+}
+
+pub fn dispatch_contact(home: &Path, args: Vec<String>, json: bool) -> Result<String> {
+    execute_contact(home, parse_contact(args)?, json)
+}
+
+/// Run a typed `contact` command.
+pub fn execute_contact(home: &Path, cmd: ContactCmd, json: bool) -> Result<String> {
+    let verb = cmd.verb();
+    let r = match cmd {
+        ContactCmd::Card { out, valid_secs } => {
+            let valid_secs = valid_secs.unwrap_or(CARD_TTL_MS / 1000);
             if valid_secs == 0 {
                 return Err(usage("--valid-secs must be positive"));
             }
@@ -731,16 +1108,12 @@ pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Resul
                 ],
             )
         }
-        "grant" => {
-            let card_file = need(&mut args, "--card")?;
-            let budget: u32 = need(&mut args, "--budget")?
-                .parse()
-                .map_err(|_| usage("--budget is a number"))?;
-            let valid: u64 = need(&mut args, "--valid-secs")?
-                .parse()
-                .map_err(|_| usage("--valid-secs is a number"))?;
-            let out = need(&mut args, "--out")?;
-            none_left(&args)?;
+        ContactCmd::Grant {
+            card_file,
+            budget,
+            valid,
+            out,
+        } => {
             if budget == 0 || budget > MAX_BUDGET || valid == 0 {
                 return Err(usage(
                     "--budget must be 1..=16 (one prekey per message) and --valid-secs positive",
@@ -818,9 +1191,7 @@ pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Resul
                 ],
             )
         }
-        "accept" => {
-            let file = args.pop().ok_or_else(|| usage("contact accept FILE"))?;
-            none_left(&args)?;
+        ContactCmd::Accept { file } => {
             let identity = identity::load(home)?;
             let oracle = crate::store::build_oracle(home, &identity)?;
             let bytes = read_bounded(Path::new(&file), MAX_SEALED_BYTES as u64)?;
@@ -864,39 +1235,8 @@ pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Resul
                 ],
             )
         }
-        "list" => {
-            none_left(&args)?;
-            let mut lines = Vec::new();
-            for (kind, dir) in [
-                ("issued", home.join("contacts/issued")),
-                ("held", home.join("contacts/held")),
-            ] {
-                let Ok(rd) = fs::read_dir(&dir) else { continue };
-                let mut names: Vec<_> = rd.filter_map(|e| e.ok()).map(|e| e.path()).collect();
-                names.sort();
-                for p in names.into_iter().take(1000) {
-                    let rec = load_record(&p)?;
-                    let id = p
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or("?")
-                        .to_string();
-                    let who = rec
-                        .get("holder")
-                        .or_else(|_| rec.get("issuer"))?
-                        .to_string();
-                    let used = rec.num("used").unwrap_or_else(|_| {
-                        unhex16(&id)
-                            .map(|g| outbox_count(home, &g) as u64)
-                            .unwrap_or(0)
-                    });
-                    let revoked = rec.get("revoked").unwrap_or("0");
-                    lines.push(format!(
-                        "{kind} {id} peer={who} used={used}/{} revoked={revoked}",
-                        rec.num("budget")?
-                    ));
-                }
-            }
+        ContactCmd::List => {
+            let lines = grant_lines(home)?;
             let n = lines.len();
             result(
                 if lines.is_empty() {
@@ -907,9 +1247,7 @@ pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Resul
                 vec![field("count", JsonValue::num(n as u64))],
             )
         }
-        "revoke" => {
-            let id = unhex16(&args.pop().ok_or_else(|| usage("contact revoke ID"))?)?;
-            none_left(&args)?;
+        ContactCmd::Revoke { id } => {
             // The same lock `msg receive` holds across its read-modify-write, so a
             // revocation can never be overwritten by a stale receipt.
             private_dir(home)?;
@@ -927,27 +1265,7 @@ pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Resul
                 vec![field("revoked", JsonValue::Bool(true))],
             )
         }
-        "distrust" => {
-            // `contact distrust DID --from SN` marks the sender's key states
-            // from KEL sequence SN on as compromised here; `--clear` undoes it.
-            let who = did_mini::Did::parse(
-                &args
-                    .first()
-                    .cloned()
-                    .ok_or_else(|| usage("contact distrust DID --from SN | --clear"))?,
-            )
-            .map_err(|e| CliError::Identity(e.to_string()))?;
-            args.remove(0);
-            let clear = if let Some(i) = args.iter().position(|a| a == "--clear") {
-                args.remove(i);
-                true
-            } else {
-                false
-            };
-            let from: Option<u64> = take_flag(&mut args, "--from")?
-                .map(|v| v.parse().map_err(|_| usage("--from is a number")))
-                .transpose()?;
-            none_left(&args)?;
+        ContactCmd::Distrust { who, from, clear } => {
             private_dir(home)?;
             let _lock = mini_durable::lock_exclusive(&home.join("contacts.lock"))
                 .map_err(|e| CliError::Io(e.to_string()))?;
@@ -975,8 +1293,7 @@ pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Resul
                 )
             }
         }
-        "retire" => {
-            none_left(&args)?;
+        ContactCmd::Retire => {
             let (erased, retired) = retire_prekeys(home, crate::sequence::now_ms())?;
             result(
                 format!("retired {retired} card(s); erased {erased} unspent prekey secret(s)"),
@@ -986,7 +1303,6 @@ pub fn dispatch_contact(home: &Path, mut args: Vec<String>, json: bool) -> Resul
                 ],
             )
         }
-        other => return Err(usage(&format!("unknown `contact` subcommand: {other:?}"))),
     };
     Ok(r.render(json, &format!("contact.{verb}")))
 }
@@ -1060,54 +1376,163 @@ struct Received {
     content: Incoming,
 }
 
-pub fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Result<String> {
+/// What `msg send` seals, before any file is read or any bound is checked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SendContent {
+    Text(String),
+    CreditFile { label: String, file: String },
+}
+
+/// A parsed `msg` command (see [`ContactCmd`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MsgCmd {
+    Send {
+        id: [u8; 16],
+        content: SendContent,
+        out: String,
+    },
+    Retry {
+        mid: [u8; 16],
+        out: String,
+    },
+    Receive {
+        file: String,
+    },
+    List,
+    Outbox,
+    /// Show one received text message by its grant id and message id.
+    Read {
+        grant: String,
+        message: String,
+    },
+}
+
+impl MsgCmd {
+    fn verb(&self) -> &'static str {
+        match self {
+            MsgCmd::Send { .. } | MsgCmd::Retry { .. } => "send",
+            MsgCmd::Receive { .. } => "receive",
+            MsgCmd::List => "list",
+            MsgCmd::Outbox => "outbox",
+            MsgCmd::Read { .. } => "read",
+        }
+    }
+}
+
+/// Parse `msg` arguments (the part after `msg`) into a typed command.
+pub fn parse_msg(mut args: Vec<String>) -> Result<MsgCmd> {
     let verb = if args.is_empty() {
         return Err(usage("msg send|receive|list|outbox"));
     } else {
         args.remove(0)
     };
-    let r = match verb.as_str() {
+    let cmd = match verb.as_str() {
         "send" => {
             let out = need(&mut args, "--out")?;
-            let retry = take_flag(&mut args, "--retry")?;
-            if let Some(mid) = retry {
-                // Re-seal an already recorded message: same id, same prekey.
+            if let Some(mid) = take_flag(&mut args, "--retry")? {
                 none_left(&args)?;
-                let mid = unhex16(&mid)?;
-                if load_record(&outbox_path(home, &mid)).is_err() {
-                    return Err(usage("no such message in the outbox"));
+                MsgCmd::Retry {
+                    mid: unhex16(&mid)?,
+                    out,
                 }
-                // Under the contacts lock: repairing a partial reservation
-                // must not race a concurrent send.
-                private_dir(home)?;
-                let _lock = mini_durable::lock_exclusive(&home.join("contacts.lock"))
-                    .map_err(|e| CliError::Io(e.to_string()))?;
-                write_outbox_object(home, &mid, &out)?;
-                result(
-                    format!("message {} re-sealed to {out} (same message id: it cannot be delivered twice)", hex(&mid)),
-                    vec![field("message_id", JsonValue::str(hex(&mid))), field("retry", JsonValue::Bool(true))],
-                )
             } else {
                 let id = unhex16(&need(&mut args, "--grant")?)?;
                 let credit_file = take_flag(&mut args, "--credit-file")?;
                 let label = take_flag(&mut args, "--label")?;
                 let text_arg = take_flag(&mut args, "--text")?;
                 none_left(&args)?;
-                // Exactly one content kind, checked (and size-bounded) before
-                // anything is journaled or sealed.
+                // Exactly one content kind.
                 let content = match (text_arg, credit_file) {
                     (Some(text), None) => {
                         if label.is_some() {
                             return Err(usage("--label belongs to --credit-file"));
                         }
+                        SendContent::Text(text)
+                    }
+                    (None, Some(file)) => {
+                        let label =
+                            label.ok_or_else(|| usage("--credit-file needs --label NAME"))?;
+                        SendContent::CreditFile { label, file }
+                    }
+                    _ => {
+                        return Err(usage(
+                            "msg send needs exactly one of --text TEXT or --credit-file FILE --label NAME",
+                        ))
+                    }
+                };
+                MsgCmd::Send { id, content, out }
+            }
+        }
+        "outbox" => {
+            none_left(&args)?;
+            MsgCmd::Outbox
+        }
+        "receive" => {
+            let file = args.pop().ok_or_else(|| usage("msg receive FILE"))?;
+            none_left(&args)?;
+            MsgCmd::Receive { file }
+        }
+        "list" => {
+            none_left(&args)?;
+            MsgCmd::List
+        }
+        "read" => {
+            let message = args
+                .pop()
+                .ok_or_else(|| usage("msg read GRANT_ID MESSAGE_ID"))?;
+            let grant = args
+                .pop()
+                .ok_or_else(|| usage("msg read GRANT_ID MESSAGE_ID"))?;
+            none_left(&args)?;
+            MsgCmd::Read { grant, message }
+        }
+        other => return Err(usage(&format!("unknown `msg` subcommand: {other:?}"))),
+    };
+    Ok(cmd)
+}
+
+pub fn dispatch_msg(home: &Path, args: Vec<String>, json: bool) -> Result<String> {
+    execute_msg(home, parse_msg(args)?, json)
+}
+
+/// Run a typed `msg` command.
+pub fn execute_msg(home: &Path, cmd: MsgCmd, json: bool) -> Result<String> {
+    let verb = cmd.verb();
+    let r = match cmd {
+        MsgCmd::Retry { mid, out } => {
+            // Re-seal an already recorded message: same id, same prekey.
+            if load_record(&outbox_path(home, &mid)).is_err() {
+                return Err(usage("no such message in the outbox"));
+            }
+            // Under the contacts lock: repairing a partial reservation
+            // must not race a concurrent send.
+            private_dir(home)?;
+            let _lock = mini_durable::lock_exclusive(&home.join("contacts.lock"))
+                .map_err(|e| CliError::Io(e.to_string()))?;
+            write_outbox_object(home, &mid, &out)?;
+            result(
+                format!(
+                    "message {} re-sealed to {out} (same message id: it cannot be delivered twice)",
+                    hex(&mid)
+                ),
+                vec![
+                    field("message_id", JsonValue::str(hex(&mid))),
+                    field("retry", JsonValue::Bool(true)),
+                ],
+            )
+        }
+        MsgCmd::Send { id, content, out } => {
+            {
+                // The content is bound-checked (and a credit file read) before
+                // anything is journaled or sealed.
+                let content = match content {
+                    SendContent::Text(text) => {
                         if text.len() > sealed::MAX_MESSAGE_BYTES {
                             return Err(usage("a message is at most 4096 bytes"));
                         }
                         Outgoing::Text(text)
                     }
-                    (None, Some(file)) => {
-                        let label = label
-                            .ok_or_else(|| usage("--credit-file needs --label NAME"))?;
+                    SendContent::CreditFile { label, file } => {
                         sealed::validate_credit_label(&label)?;
                         let payload =
                             read_bounded(Path::new(&file), sealed::MAX_CREDIT_PAYLOAD_BYTES as u64)
@@ -1121,11 +1546,6 @@ pub fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Result<St
                             return Err(usage("the credit file is empty"));
                         }
                         Outgoing::Credit { label, payload }
-                    }
-                    _ => {
-                        return Err(usage(
-                            "msg send needs exactly one of --text TEXT or --credit-file FILE --label NAME",
-                        ))
                     }
                 };
                 let identity = identity::load(home)?;
@@ -1195,8 +1615,20 @@ pub fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Result<St
                 )
             }
         }
-        "outbox" => {
-            none_left(&args)?;
+        MsgCmd::Read { grant, message } => {
+            let m = inbox_read(home, &grant, &message)?;
+            result(
+                format!("message from {} at {}:\n{}", m.from, m.sent_at_ms, m.text),
+                vec![
+                    field("from", JsonValue::str(&m.from)),
+                    field("text", JsonValue::str(&m.text)),
+                    field("grant_id", JsonValue::str(&m.grant_id)),
+                    field("message_id", JsonValue::str(&m.message_id)),
+                    field("sent_at_ms", JsonValue::num(m.sent_at_ms)),
+                ],
+            )
+        }
+        MsgCmd::Outbox => {
             let mut names: Vec<String> = fs::read_dir(home.join("outbox"))
                 .map(|rd| {
                     rd.filter_map(|e| e.ok())
@@ -1216,9 +1648,7 @@ pub fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Result<St
                 vec![field("count", JsonValue::num(n as u64))],
             )
         }
-        "receive" => {
-            let file = args.pop().ok_or_else(|| usage("msg receive FILE"))?;
-            none_left(&args)?;
+        MsgCmd::Receive { file } => {
             let identity = identity::load(home)?;
             let oracle = crate::store::build_oracle(home, &identity)?;
             let bytes = read_bounded(Path::new(&file), MAX_SEALED_BYTES as u64)?;
@@ -1379,8 +1809,7 @@ pub fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Result<St
                 _ => unreachable!("a credit object always has a summary"),
             }
         }
-        "list" => {
-            none_left(&args)?;
+        MsgCmd::List => {
             let names_in = |dir: PathBuf, suffix: &str, kind: &str| -> Vec<String> {
                 fs::read_dir(&dir)
                     .map(|rd| {
@@ -1405,7 +1834,6 @@ pub fn dispatch_msg(home: &Path, mut args: Vec<String>, json: bool) -> Result<St
                 vec![field("count", JsonValue::num(n as u64))],
             )
         }
-        other => return Err(usage(&format!("unknown `msg` subcommand: {other:?}"))),
     };
     Ok(r.render(json, &format!("msg.{verb}")))
 }

@@ -216,6 +216,10 @@ pub fn is_identity_artifact(name: &str) -> bool {
         let digits = |p: &str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit());
         let ok = match parts.as_slice() {
             [n] => digits(n),
+            // Staging temporaries: `NAME.<pid>.tmp` (old), `NAME.<pid>.<random>.tmp`
+            // (current), and the same two for a numbered generation
+            // `NAME.<N>.<pid>[.<random>].tmp`. All fields are decimal digits.
+            [n, pid, rnd, "tmp"] => digits(n) && digits(pid) && digits(rnd),
             [n, pid, "tmp"] => digits(n) && digits(pid),
             [pid, "tmp"] => digits(pid),
             _ => false,
@@ -516,11 +520,21 @@ pub fn load_or_init(home: &Path) -> Result<Identity, CliError> {
 /// Replace a seed file atomically, keeping owner-only permissions from the
 /// first byte: a private temporary file in the same directory, flushed, then
 /// renamed over the target.
+/// A fresh temporary name next to `path`: `NAME.<pid>.<random>.tmp`. The random
+/// part is unpredictable and every use creates the file EXCLUSIVELY, so a file
+/// that is already there (a user's own `report.<pid>.tmp`, a stale temporary) is
+/// never touched, let alone removed. The shape still matches
+/// [`is_identity_artifact`], so a stale temporary of an identity file is
+/// collected like any other.
+pub(crate) fn fresh_temp_path(path: &Path) -> Result<PathBuf, CliError> {
+    let random = mini_crypto::random_32().map_err(|e| CliError::Io(e.to_string()))?;
+    let n = u64::from_be_bytes(random[..8].try_into().expect("8 bytes"));
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(format!(".{}.{n}.tmp", std::process::id()));
+    Ok(path.with_file_name(name))
+}
+
 pub fn replace_seed_file(path: &Path, bytes: &[u8]) -> Result<(), CliError> {
-    let mut temp_name = path.file_name().unwrap_or_default().to_os_string();
-    temp_name.push(format!(".{}.tmp", std::process::id()));
-    let temp = path.with_file_name(temp_name);
-    let _ = fs::remove_file(&temp); // a stale temp left by an interrupted run
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -528,9 +542,19 @@ pub fn replace_seed_file(path: &Path, bytes: &[u8]) -> Result<(), CliError> {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    let mut file = options
-        .open(&temp)
-        .map_err(|e| CliError::Io(e.to_string()))?;
+    // Exclusive creation under a fresh random name; a name that is already
+    // taken is skipped, never removed.
+    let mut attempts = 0;
+    let (temp, mut file) = loop {
+        let temp = fresh_temp_path(path)?;
+        match options.open(&temp) {
+            Ok(file) => break (temp, file),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && attempts < 8 => {
+                attempts += 1;
+            }
+            Err(e) => return Err(CliError::Io(e.to_string())),
+        }
+    };
     let written = file
         .write_all(bytes)
         .and_then(|_| file.sync_all())

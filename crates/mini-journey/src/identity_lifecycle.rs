@@ -211,8 +211,23 @@ pub fn cmd_replace_device(home: &Path) -> Result<CommandResult, CliError> {
     ))
 }
 
+/// Remove `name` and its value, walking option by option so that an option
+/// VALUE (a file path) is never read as an option.
 fn take_flag(args: &mut Vec<String>, name: &str) -> Result<Option<String>, CliError> {
-    match args.iter().position(|a| a == name) {
+    let mut at = None;
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == name {
+            at = Some(i);
+            break;
+        }
+        i += if matches!(args[i].as_str(), "--out" | "--bundle" | "--escrow") {
+            2
+        } else {
+            1
+        };
+    }
+    match at {
         None => Ok(None),
         Some(i) if i + 1 < args.len() => {
             let v = args.remove(i + 1);
@@ -240,6 +255,11 @@ pub fn cmd_backup(home: &Path, args: &mut Vec<String>) -> Result<CommandResult, 
             "unexpected identity backup arguments".into(),
         ));
     }
+    backup(home, &out)
+}
+
+/// `identity backup` with its destination already separated from the options.
+pub fn backup(home: &Path, out: &str) -> Result<CommandResult, CliError> {
     let _guard = lock(home)?;
     let identity = load_locked(home)?;
     let (_c, next) = read_seed_file(&layout(home)?.human_seed, "human")?;
@@ -255,9 +275,7 @@ pub fn cmd_backup(home: &Path, args: &mut Vec<String>) -> Result<CommandResult, 
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    let mut file = options
-        .open(&out)
-        .map_err(|e| CliError::Io(e.to_string()))?;
+    let mut file = options.open(out).map_err(|e| CliError::Io(e.to_string()))?;
     file.write_all(text.as_bytes())
         .and_then(|_| file.sync_all())
         .map_err(|e| CliError::Io(e.to_string()))?;
@@ -265,7 +283,7 @@ pub fn cmd_backup(home: &Path, args: &mut Vec<String>) -> Result<CommandResult, 
         home,
         format!("escrow written to {out}\n  SECRET: whoever holds this file and your public KEL can take over this identity; keep it off this device"),
         vec![
-            ("escrow_file", JsonValue::str(&out)),
+            ("escrow_file", JsonValue::str(out)),
             ("human_did", JsonValue::str(identity.human.did().as_str())),
         ],
     ))
@@ -286,6 +304,11 @@ pub fn cmd_recover(home: &Path, args: &mut Vec<String>) -> Result<CommandResult,
             "unexpected identity recover arguments".into(),
         ));
     }
+    recover(home, &bundle, &escrow)
+}
+
+/// `identity recover` with its two files already separated from the options.
+pub fn recover(home: &Path, bundle: &str, escrow: &str) -> Result<CommandResult, CliError> {
     if home.is_symlink() {
         return Err(CliError::Identity(
             "identity home must not be a symlink".into(),
@@ -310,12 +333,12 @@ pub fn cmd_recover(home: &Path, args: &mut Vec<String>) -> Result<CommandResult,
     {
         return Err(CliError::AlreadyInitialized);
     }
-    let hex_text = fs::read_to_string(&bundle).map_err(|e| CliError::Io(e.to_string()))?;
+    let hex_text = fs::read_to_string(bundle).map_err(|e| CliError::Io(e.to_string()))?;
     let bundle_bytes = crate::identity::hex_decode(hex_text.trim())?;
     let (human_kel_bytes, _device_kel_bytes) = unbundle_kels(&bundle_bytes)?;
     let kel = Kel::from_bytes(&human_kel_bytes).map_err(id_err)?;
     let escrow_text =
-        Zeroizing::new(fs::read_to_string(&escrow).map_err(|e| CliError::Io(e.to_string()))?);
+        Zeroizing::new(fs::read_to_string(escrow).map_err(|e| CliError::Io(e.to_string()))?);
     let mut lines = escrow_text.lines();
     if lines.next() != Some(ESCROW_HEADER) {
         return Err(CliError::Identity("not an identity escrow file".into()));
