@@ -483,8 +483,40 @@ pub fn run(home: &Path, op: &Operation) -> OperationResult {
 
 type Outcome = (String, Vec<String>, Vec<InboxMessage>);
 
+impl Operation {
+    /// The exchange file this operation CREATES, if any. Every such operation
+    /// refuses an existing name (see [`refuse_existing_output`]).
+    pub fn output_file(&self) -> Option<&ExchangeName> {
+        match self {
+            Operation::IdentityBackupExport { file }
+            | Operation::KelExport { file }
+            | Operation::ContactCardCreate { file }
+            | Operation::GrantCreate { file, .. }
+            | Operation::MsgSend { file, .. }
+            | Operation::MsgSendRetry { file, .. } => Some(file),
+            _ => None,
+        }
+    }
+}
+
+/// An operation that writes an exchange file never replaces one that is
+/// already there: exporting a KEL under the name of a recovery escrow must not
+/// destroy the escrow. The same plain refusal as an import under a taken name.
+fn refuse_existing_output(exchange: &Path, op: &Operation) -> Result<()> {
+    if let Some(name) = op.output_file() {
+        if fs::symlink_metadata(exchange.join(name.as_str())).is_ok() {
+            return Err(usage(format!(
+                "{} already exists in the exchange directory: pick another name",
+                name.as_str()
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn run_inner(home: &Path, op: &Operation) -> Result<Outcome> {
     let exchange = ensure_exchange_dir(home)?;
+    refuse_existing_output(&exchange, op)?;
     let argv = op.argv(&exchange)?;
     let rest: Vec<String> = argv[1..].to_vec();
     match (argv[0].as_str(), op) {

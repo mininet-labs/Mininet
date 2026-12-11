@@ -46,7 +46,6 @@ const MAX_BOOTSTRAP_FAILURES: u32 = 8;
 const MAX_CONNECTIONS: usize = 8;
 const REQUEST_DEADLINE: Duration = Duration::from_secs(10);
 
-const COOKIE: &str = "mj_session";
 const CSRF_HEADER: &str = "x-csrf-token";
 const CAPABILITY_HEADER: &str = "x-capability";
 
@@ -270,6 +269,13 @@ impl<H: ApiHandler> Adapter<H> {
         ))
     }
 
+    /// The session cookie's name. Cookies are scoped to a host, not a port, so
+    /// two services on 127.0.0.1 would otherwise overwrite each other's
+    /// session; the name carries this service's (non-secret) port.
+    pub fn cookie_name(&self) -> String {
+        format!("mj_session_{}", self.port)
+    }
+
     fn origin_ok(&self, value: &str) -> bool {
         value == format!("http://127.0.0.1:{}", self.port)
             || value == format!("http://localhost:{}", self.port)
@@ -286,9 +292,10 @@ impl<H: ApiHandler> Adapter<H> {
         need_capability: bool,
     ) -> Option<(String, String)> {
         let cookies = req.headers.get("cookie")?;
+        let cookie_name = self.cookie_name();
         let id = cookies.split(';').find_map(|c| {
             let (k, v) = c.trim().split_once('=')?;
-            (k == COOKIE).then_some(v)
+            (k == cookie_name).then_some(v)
         })?;
         let state = self.lock();
         let session = state
@@ -393,7 +400,10 @@ impl<H: ApiHandler> Adapter<H> {
             .push(("Location".into(), format!("/#{capability}")));
         r.headers.push((
             "Set-Cookie".into(),
-            format!("{COOKIE}={id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800"),
+            format!(
+                "{}={id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800",
+                self.cookie_name()
+            ),
         ));
         r
     }

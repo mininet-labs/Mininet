@@ -330,7 +330,7 @@ fn an_interrupted_send_retried_through_the_ui_path_is_one_visible_message() {
     let mut n = 0u64;
     loop {
         let text = format!("interrupted at boundary {n}");
-        let file = format!("r{n}.sealed");
+        let mut file = format!("r{n}.sealed");
         mini_journey::identity::set_fault_after(Some(n));
         let attempt = bob.op(json!({"op": "msg_send", "grant": grant, "text": text, "file": file}));
         mini_journey::identity::set_fault_after(None);
@@ -359,6 +359,8 @@ fn an_interrupted_send_retried_through_the_ui_path_is_one_visible_message() {
                     .find(|id| !delivered.iter().any(|d| d.contains(id.as_str())))
                     .cloned()
                     .expect("a recorded, undelivered message");
+                // A retry writes a NEW file name: an existing file is never replaced.
+                file = format!("r{n}-retry.sealed");
                 bob.ok(json!({"op": "msg_send_retry", "message": mid, "file": file}));
             } else {
                 bob.ok(json!({"op": "msg_send", "grant": grant, "text": text, "file": file}));
@@ -462,7 +464,7 @@ fn the_http_surface_refuses_what_it_should() {
     });
     assert_eq!(no_cookie.status, 403);
     let wrong_cookie = c.post_raw(r#"{"op":"status"}"#, |h| {
-        h.replace(&c.cookie, "mj_session=nope")
+        h.replace(&c.cookie, &format!("mj_session_{port}=nope"))
     });
     assert_eq!(wrong_cookie.status, 403);
     let wrong_cap = c.post_raw(r#"{"op":"status"}"#, |h| h.replace(&c.cap, "0000"));
@@ -645,4 +647,91 @@ fn an_identity_is_recovered_from_an_exported_backup_in_an_empty_home() {
     assert_eq!(did_of(&shown), did, "the same identity, recovered");
     sa.stop();
     sb.stop();
+}
+
+impl Client {
+    /// The same session, but sending `jar` as the Cookie header: what a
+    /// browser does, since cookies are scoped to the host, not the port.
+    fn with_jar(&self, jar: &str) -> Client {
+        Client {
+            port: self.port,
+            cookie: jar.to_string(),
+            cap: self.cap.clone(),
+            csrf: self.csrf.clone(),
+        }
+    }
+}
+
+#[test]
+fn two_services_in_one_browser_do_not_overwrite_each_others_session() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let pair = Pair {
+        dir: tempfile::tempdir().unwrap(),
+    };
+    let (sa, sb) = (
+        Running::start(&pair.home("alice"), 0).unwrap(),
+        Running::start(&pair.home("bob"), 0).unwrap(),
+    );
+    let (alice, bob) = (Client::open(&sa), Client::open(&sb));
+    // The cookies are named per service, so a shared jar holds both.
+    assert_ne!(alice.cookie.split('=').next(), bob.cookie.split('=').next());
+    assert!(alice
+        .cookie
+        .starts_with(&format!("mj_session_{}=", alice.port)));
+    let jar = format!("{}; {}", alice.cookie, bob.cookie);
+    let (a, b) = (alice.with_jar(&jar), bob.with_jar(&jar));
+    // Both pages keep working after both launch links were opened.
+    a.ok(json!({"op": "status"}));
+    b.ok(json!({"op": "status"}));
+    let page = get(a.port, "/", &format!("Cookie: {jar}\r\n"));
+    assert_eq!(page.status, 200);
+    let page = get(b.port, "/", &format!("Cookie: {jar}\r\n"));
+    assert_eq!(page.status, 200);
+    // Each service refuses the OTHER's cookie when it is all that is sent.
+    let only_bobs = alice.with_jar(&bob.cookie);
+    let r = only_bobs.post_raw(r#"{"op":"status"}"#, |h| h.to_string());
+    assert_eq!(r.status, 403);
+    let r = bob
+        .with_jar(&alice.cookie)
+        .post_raw(r#"{"op":"status"}"#, |h| h.to_string());
+    assert_eq!(r.status, 403);
+    // The capability and CSRF token are per service too (the capability rides
+    // in the URL fragment, the CSRF token in page memory, both per origin):
+    // one service's values do not open the other.
+    let mut crossed = a.with_jar(&jar);
+    crossed.cap = b.cap.clone();
+    assert_eq!(
+        crossed
+            .post_raw(r#"{"op":"status"}"#, |h| h.to_string())
+            .status,
+        403
+    );
+    let mut crossed = a.with_jar(&jar);
+    crossed.csrf = b.csrf.clone();
+    assert_eq!(
+        crossed
+            .post_raw(r#"{"op":"status"}"#, |h| h.to_string())
+            .status,
+        403
+    );
+    sa.stop();
+    sb.stop();
+}
+
+#[test]
+fn exporting_a_kel_under_the_name_of_a_backup_does_not_destroy_the_backup() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().unwrap();
+    let running = Running::start(&dir.path().join("h"), 0).unwrap();
+    let c = Client::open(&running);
+    c.ok(json!({"op": "identity_init"}));
+    c.ok(json!({"op": "identity_backup_export", "file": "backup.esc"}));
+    let before = c.ok(json!({"op": "exchange_export", "name": "backup.esc"}))["hex"].clone();
+    let refused = c.fail(json!({"op": "kel_export", "file": "backup.esc"}));
+    assert!(refused.contains("already exists"), "{refused}");
+    let after = c.ok(json!({"op": "exchange_export", "name": "backup.esc"}))["hex"].clone();
+    assert_eq!(before, after, "the escrow is byte-identical");
+    // A free name works.
+    c.ok(json!({"op": "kel_export", "file": "me.kel"}));
+    running.stop();
 }
