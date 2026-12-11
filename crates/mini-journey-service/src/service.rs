@@ -88,7 +88,7 @@ fn did(map: &mut Map<String, Value>, key: &str) -> Result<DidText, String> {
 }
 
 fn hex_bytes(s: &str) -> Result<Vec<u8>, String> {
-    if s.len() > 2 * MAX_EXCHANGE_FILE_BYTES || s.is_empty() || s.len() % 2 != 0 {
+    if s.len() > 2 * MAX_EXCHANGE_FILE_BYTES || s.is_empty() || !s.len().is_multiple_of(2) {
         return Err("file content must be non-empty hex within the size limit".into());
     }
     mini_journey::identity::hex_decode(s).map_err(|_| "file content is not valid hex".to_string())

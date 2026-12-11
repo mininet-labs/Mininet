@@ -375,7 +375,9 @@ fn an_interrupted_send_retried_through_the_ui_path_is_one_visible_message() {
             .count();
         assert_eq!(hits, 1, "exactly one visible message at boundary {n}");
         // Presenting the same file again never makes a second one.
-        assert!(alice.fail(json!({"op": "msg_receive", "file": file})).len() > 0);
+        assert!(!alice
+            .fail(json!({"op": "msg_receive", "file": file}))
+            .is_empty());
         assert_eq!(
             alice.ok(json!({"op": "msg_list"}))["messages"]
                 .as_array()
@@ -610,4 +612,37 @@ fn a_listener_that_is_not_loopback_is_refused() {
         .unwrap(),
     );
     assert!(serve_loopback(&listener, &adapter, || 0, || true).is_err());
+}
+
+#[test]
+fn an_identity_is_recovered_from_an_exported_backup_in_an_empty_home() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let pair = Pair {
+        dir: tempfile::tempdir().unwrap(),
+    };
+    let (sa, sb) = (
+        Running::start(&pair.home("alice"), 0).unwrap(),
+        Running::start(&pair.home("replacement"), 0).unwrap(),
+    );
+    let (alice, fresh) = (Client::open(&sa), Client::open(&sb));
+    let created = alice.ok(json!({"op": "identity_init"}));
+    // The plaintext-seed warning reaches the page through the result.
+    assert!(
+        created["result"]["result"]["warning"].is_string(),
+        "{created}"
+    );
+    let did = did_of(&created);
+    alice.ok(json!({"op": "kel_export", "file": "a.kel"}));
+    alice.ok(json!({"op": "identity_backup_export", "file": "a.escrow"}));
+    alice.send_file("a.kel", &fresh, "a.kel");
+    alice.send_file("a.escrow", &fresh, "a.escrow");
+    // A home that already has an identity refuses recovery.
+    assert!(!alice
+        .fail(json!({"op": "identity_recover", "kel_bundle": "a.kel", "escrow": "a.escrow"}))
+        .is_empty());
+    fresh.ok(json!({"op": "identity_recover", "kel_bundle": "a.kel", "escrow": "a.escrow"}));
+    let shown = fresh.ok(json!({"op": "identity_show"}));
+    assert_eq!(did_of(&shown), did, "the same identity, recovered");
+    sa.stop();
+    sb.stop();
 }

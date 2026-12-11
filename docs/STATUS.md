@@ -3767,3 +3767,9 @@ The Founder answered the open questions left by R3, R8, R9 and the pilot milesto
 ## Beta UI boundary and capability matrix (D-0788)
 
 Design only: the Linux ZIP's journeys (identity, contacts, messages, test credit) will run in a separate local journey service, never in the anonymous node, over a library extracted from `mini-cli`; credit objects are inspected across a process boundary. Every beta feature, with its status and owner, is in [`design/beta-ui-capability-matrix.md`](design/beta-ui-capability-matrix.md). Nothing in the UI for these journeys is built yet; the first slice needs a real Tails and Linux run.
+
+## The local journey service (D-0790)
+
+**Built:** `mini-journey` gains a closed typed `Operation` set (fixed argv per operation, validated fields, exchange files only); `mini-journey-service` (`mininet-journey`) serves a hardened loopback browser page over it with file Import/Export, a single-writer home lock and a clean stop; the Linux launcher has a `journeys` mode and the beta bundle includes the binary. Tested over real loopback HTTP with two homes: the journey, restart equality, revocation, interrupted-send retry, the negative HTTP cases, CLI argv/shape parity and the real binary.
+
+**Not built or not verified:** no real-browser render; nothing run on Tails; offline only (no Tor, no relay mailbox); no encrypt, rotate or replace-device operation yet; no credit objects or first-contact policy in the page; the HTTP hardening is copied from `mini-anon`, not shared. Unaudited; not anonymous.

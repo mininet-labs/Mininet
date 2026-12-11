@@ -651,6 +651,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         },
     ),
     (
+        "mini-journey-service",
+        Coverage::Gap {
+            reason: "loopback browser service over the journey operations; its evidence is its own two-service HTTP tests (journey, restart, revocation, interrupted-send retry, negative HTTP cases), the CLI-parity test and the binary test; no diagnostic area runs it, it is identity-root code, not anonymous, offline only, and has not been rendered in a real browser or run on Tails",
+        },
+    ),
+    (
         "mini-safety",
         Coverage::Gap {
             reason: "viewer-local block/mute state; block/unblock/mute/filter/import round-trip and persistence are already covered by its own in-crate tests",
