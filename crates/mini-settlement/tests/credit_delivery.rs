@@ -316,3 +316,15 @@ fn regenerate_golden_vectors_only_when_asked() {
     .unwrap();
     std::fs::write(format!("{VECTORS}/credit_delivery_iou.bin"), iou_envelope()).unwrap();
 }
+
+#[test]
+fn digest_matches_is_the_check_open_delivery_makes_first() {
+    let env = CreditDeliveryEnvelope::decode(&iou_envelope()).unwrap();
+    assert!(env.digest_matches());
+    let mut tampered = env.clone();
+    tampered.payload[3] ^= 1;
+    assert!(!tampered.digest_matches());
+    let mut redigested = env;
+    redigested.payload_digest[0] ^= 1;
+    assert!(!redigested.digest_matches());
+}

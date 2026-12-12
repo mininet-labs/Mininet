@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use mini_journey::credit::{Hex32, InspectMode};
 use mini_journey::operation::{
     self, DidText, ExchangeName, HexId, MessageText, MsgCursor, Operation, OperationResult,
     MAX_EXCHANGE_FILE_BYTES,
@@ -20,6 +21,7 @@ use mini_journey::operation::{
 use serde_json::{json, Map, Value};
 
 use crate::http::{serve_loopback, Adapter, ApiHandler, Assets};
+use crate::inspect::{validate_output, ProcessInspector};
 
 /// The page's profile line: the one thing it must never blur.
 pub const PROFILE: &str =
@@ -176,6 +178,27 @@ pub fn parse_op(body: &[u8]) -> Result<ServiceOp, String> {
             };
             ServiceOp::Journey(Operation::MsgList { after, limit })
         }
+        "credit_list" => {
+            let limit = match map.remove("limit") {
+                None | Some(Value::Null) => 50,
+                Some(Value::Number(n)) => n
+                    .as_u64()
+                    .filter(|n| (1..=200).contains(n))
+                    .ok_or("`limit` is 1 to 200")? as u32,
+                Some(_) => return Err("`limit` must be a number".into()),
+            };
+            ServiceOp::Journey(Operation::CreditList { limit })
+        }
+        "credit_inspect" => {
+            let grant = id(&mut map, "grant")?;
+            let message = id(&mut map, "message")?;
+            let mode = parse_inspect_mode(&mut map)?;
+            ServiceOp::Journey(Operation::CreditInspect {
+                grant,
+                message,
+                mode,
+            })
+        }
         "msg_read" => ServiceOp::Journey(Operation::MsgRead {
             grant: id(&mut map, "grant")?,
             message: id(&mut map, "message")?,
@@ -200,6 +223,36 @@ pub fn parse_op(body: &[u8]) -> Result<ServiceOp, String> {
     Ok(parsed)
 }
 
+fn hex32(map: &mut Map<String, Value>, key: &str) -> Result<Hex32, String> {
+    Hex32::parse(key, &take_str(map, key)?).map_err(|e| e.to_string())
+}
+
+/// The closed set of inspection modes, each with exactly its own anchors.
+fn parse_inspect_mode(map: &mut Map<String, Value>) -> Result<InspectMode, String> {
+    let mode = take_str(map, "mode")?;
+    let mode = match mode.as_str() {
+        "structure" => InspectMode::Structure,
+        "borrower" => InspectMode::Borrower {
+            borrower_key: hex32(map, "borrower_key")?,
+            issuer_key: hex32(map, "issuer_key")?,
+            network_id: hex32(map, "network_id")?,
+            max_height_span: take_u64(map, "max_height_span")?,
+        },
+        "payee" => InspectMode::Payee {
+            payee_commitment: hex32(map, "payee_commitment")?,
+            permit_grant: id(map, "permit_grant")?,
+            permit_message: id(map, "permit_message")?,
+            issuer_key: hex32(map, "issuer_key")?,
+            network_id: hex32(map, "network_id")?,
+            max_height_span: take_u64(map, "max_height_span")?,
+            observed_height: take_u64(map, "observed_height")?,
+        },
+        _ => return Err("unknown inspection mode".into()),
+    };
+    mode.validate().map_err(|e| e.to_string())?;
+    Ok(mode)
+}
+
 fn result_json(r: &OperationResult) -> Value {
     let envelope: Value = serde_json::from_str(&r.envelope).unwrap_or(Value::Null);
     json!({
@@ -214,8 +267,13 @@ fn result_json(r: &OperationResult) -> Value {
             "from": m.from, "sent_at_ms": m.sent_at_ms, "text": m.text,
         })).collect::<Vec<_>>(),
         "total": r.total,
-        "shown": r.messages.len(),
+        "shown": r.messages.len() + r.credit.len(),
         "next": r.next,
+        "credit": r.credit.iter().map(|c| json!({
+            "grant_id": c.grant_id, "message_id": c.message_id, "from": c.from,
+            "signing_sn": c.signing_sn, "sent_at_ms": c.sent_at_ms, "label": c.label,
+            "bytes": c.bytes, "sha256": c.sha256,
+        })).collect::<Vec<_>>(),
     })
 }
 
@@ -231,12 +289,18 @@ pub struct JourneyService {
     _lock: File,
     run: Mutex<()>,
     stop: AtomicBool,
+    inspector: ProcessInspector,
 }
 
 impl JourneyService {
     /// Open `home` (created owner-only) and take its single-writer lock; a
     /// second service on the same home is refused.
     pub fn open(home: &Path) -> Result<Self, String> {
+        Self::open_with(home, ProcessInspector::sibling())
+    }
+
+    /// As [`Self::open`], with an explicit credit inspector (tests use stubs).
+    pub fn open_with(home: &Path, inspector: ProcessInspector) -> Result<Self, String> {
         let mut builder = std::fs::DirBuilder::new();
         builder.recursive(true);
         #[cfg(unix)]
@@ -258,6 +322,7 @@ impl JourneyService {
             _lock: lock,
             run: Mutex::new(()),
             stop: AtomicBool::new(false),
+            inspector,
         })
     }
 
@@ -277,7 +342,26 @@ impl JourneyService {
     pub fn execute(&self, op: &ServiceOp) -> Value {
         let _one_at_a_time = self.run.lock().unwrap_or_else(|p| p.into_inner());
         match op {
-            ServiceOp::Journey(op) => result_json(&operation::run(&self.home, op)),
+            ServiceOp::Journey(op) => {
+                let mut r = operation::run_with(&self.home, op, &self.inspector);
+                let mut inspection = Value::Null;
+                if let Some(i) = r.inspection.take() {
+                    inspection =
+                        json!({"capability": i.capability.as_str(), "output": Value::Null});
+                    match i.line.as_deref().map(validate_output) {
+                        None => {}
+                        Some(Ok(out)) => inspection["output"] = out,
+                        Some(Err(why)) => {
+                            r.ok = false;
+                            r.message =
+                                Some(format!("the credit inspector's answer was refused: {why}"));
+                        }
+                    }
+                }
+                let mut v = result_json(&r);
+                v["inspection"] = inspection;
+                v
+            }
             ServiceOp::ExchangeList => match operation::exchange_list(&self.home) {
                 Ok(files) => json!({
                     "ok": true, "kind": "exchange.list",
@@ -306,6 +390,7 @@ impl JourneyService {
                 "ok": true, "kind": "service.status",
                 "profile": PROFILE, "mode": MODE, "relay": RELAY_STATUS,
                 "exchange_operations": EXCHANGE_OPS,
+                "credit_inspector": if self.inspector.installed() { "available" } else { "not_installed" },
                 "home": self.home.to_string_lossy(),
             }),
             ServiceOp::Stop => {
@@ -342,7 +427,12 @@ pub struct Running {
 impl Running {
     /// Bind a loopback port (`0` picks a free one) and start serving `home`.
     pub fn start(home: &Path, port: u16) -> Result<Self, String> {
-        let service = Arc::new(JourneyService::open(home)?);
+        Self::start_with(home, port, ProcessInspector::sibling())
+    }
+
+    /// As [`Self::start`], with an explicit credit inspector.
+    pub fn start_with(home: &Path, port: u16, inspector: ProcessInspector) -> Result<Self, String> {
+        let service = Arc::new(JourneyService::open_with(home, inspector)?);
         let listener = std::net::TcpListener::bind(("127.0.0.1", port))
             .map_err(|e| format!("cannot bind a loopback port: {e}"))?;
         let port = listener.local_addr().map_err(|e| e.to_string())?.port();

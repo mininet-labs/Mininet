@@ -111,6 +111,11 @@ so, everywhere, on purpose.
   Import/Export, calling the same code as `mini` through a closed typed operation
   set; offline only, unaudited, not anonymous; launched with `mininet journeys`;
   not yet rendered in a real browser or run on Tails
+- `mini-credit-inspect` (D-0791): `mininet-credit-inspect`, a separate value-side,
+  display-only inspector for a received credit delivery envelope (stdin in, one
+  JSON line out); it shows what delivery proves and always reports settlement as
+  not established, pending; links `mini-settlement` and nothing governance-side;
+  test credit only, unaudited
 - Forge-native contributor coordination (`mini team` / `mini task`, D-0407
   proposal): signed working-group charter proposals, task briefs, explicit
   expiring work claims, deterministic local suggestions, and exact-state
@@ -486,7 +491,7 @@ to people who will never meet them:
 2. [`docs/INVARIANTS.md`](docs/INVARIANTS.md) — *what can never be broken*,
    each row traced Directive → Invariant → Source → enforcing code + test.
 3. [`docs/DECISION_LOG.md`](docs/DECISION_LOG.md) — *why each choice was made,
-   and when it was superseded* (append-only; main sequence `D-0001`–`D-0790`
+   and when it was superseded* (append-only; main sequence `D-0001`–`D-0791`
    (`D-0513`–`D-0516`: adopting external Gate #28 DTN/satellite and Gate #98
    Wi-Fi bearer design-report architectures on engineering merit (new
    `mini-dtn` crate scaffold, `mini-settlement::PaymentClaimV2`

@@ -3027,6 +3027,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mini-credit-inspect"
+version = "0.0.1"
+dependencies = [
+ "mini-crypto",
+ "mini-settlement",
+ "serde_json",
+]
+
+[[package]]
 name = "mini-crypto"
 version = "0.0.1"
 dependencies = [

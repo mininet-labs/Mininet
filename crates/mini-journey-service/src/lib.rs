@@ -18,6 +18,7 @@
 #![warn(missing_debug_implementations)]
 
 pub mod http;
+pub mod inspect;
 pub mod service;
 
 pub use service::{parse_op, JourneyService, Running, ServiceOp};

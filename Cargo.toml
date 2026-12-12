@@ -60,6 +60,7 @@ members = [
     "crates/mini-cli",
     "crates/mini-journey",
     "crates/mini-journey-service",
+    "crates/mini-credit-inspect",
     "crates/mini-provenance",
     "crates/mini-pipeline",
     "crates/mini-pipeline-protocol",

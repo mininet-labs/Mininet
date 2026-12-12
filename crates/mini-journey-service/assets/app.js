@@ -41,10 +41,11 @@
       t.push('[' + m.name + '] from ' + m.from + ' at ' + m.sent_at_ms + ': ' + m.text);
     });
     if (r.files) { r.files.forEach(function (f) { t.push(f.name + ' (' + f.bytes + ' bytes)'); }); }
+    renderCredit(r);
     var pager = document.getElementById('pager');
     pager.textContent = '';
     if (r.total !== undefined && r.total !== null) {
-      pager.appendChild(document.createTextNode('Showing ' + r.shown + ' of ' + r.total + ' received messages. '));
+      pager.appendChild(document.createTextNode('Showing ' + r.shown + ' of ' + r.total + (r.kind === 'credit.list' ? ' received credit objects. ' : ' received messages. ')));
       if (r.next) {
         var more = document.createElement('button');
         more.textContent = 'Older messages';
@@ -56,6 +57,47 @@
     }
     ['profile', 'mode', 'relay'].forEach(function (k) { if (r[k]) { t.push(r[k]); } });
     show(t.join('\n'), r.ok === false ? 'err' : 'ok');
+  }
+  function renderCredit(r) {
+    if (r.kind === 'credit.list') {
+      var ul = document.getElementById('credit');
+      ul.textContent = '';
+      (r.credit || []).forEach(function (c) {
+        var li = document.createElement('li');
+        li.appendChild(document.createTextNode(c.label + ' (' + c.bytes + ' bytes) from ' + c.from + ' at ' + c.sent_at_ms + ' sequence ' + c.signing_sn + ' sha256 ' + c.sha256.slice(0, 16) + '... '));
+        var b = document.createElement('button');
+        b.textContent = 'Inspect';
+        b.addEventListener('click', function () {
+          document.getElementById('insp-grant').value = c.grant_id;
+          document.getElementById('insp-message').value = c.message_id;
+        });
+        li.appendChild(b);
+        ul.appendChild(li);
+      });
+    }
+    if (r.kind === 'credit.inspect') {
+      var d = document.getElementById('delivery-out');
+      var s = document.getElementById('settlement-out');
+      var ins = r.inspection;
+      if (r.ok === false) {
+        d.textContent = 'NOT INSPECTED: ' + (r.message || 'refused');
+      } else if (!ins || ins.capability === 'not_installed') {
+        d.textContent = 'Credit inspector not installed. This build cannot inspect credit objects.';
+      } else if (ins.output) {
+        var dl = ins.output.delivery, t = [];
+        t.push('Verdict: ' + dl.verdict + ' (' + dl.code + ')');
+        t.push(dl.explain);
+        t.push('Kind: ' + (dl.kind || 'unknown') + '; digest: ' + (dl.digest || 'none'));
+        t.push('Addressed to you (checked): ' + (dl.bound_to_recipient ? 'yes, against the anchors you gave' : 'NOT CHECKED'));
+        t.push('Signature checked: ' + (dl.signature_checked ? 'yes' : 'NOT CHECKED'));
+        if (dl.terms) {
+          Object.keys(dl.terms).forEach(function (k) { t.push('  ' + k + ': ' + dl.terms[k]); });
+        }
+        d.textContent = t.join('\n');
+      }
+      var st = ins && ins.output ? ins.output.settlement : null;
+      s.textContent = 'Not established (pending).\n' + (st ? st.explain : 'Nothing on this page checks settlement.');
+    }
   }
   function refreshFiles() {
     return api({ op: 'exchange_list' }).then(function (r) {
@@ -112,6 +154,25 @@
         return refreshFiles();
       });
     });
+  });
+  function syncAnchors() {
+    var mode = document.getElementById('insp-mode').value;
+    Array.prototype.forEach.call(document.querySelectorAll('.anchors'), function (el) {
+      var on = el.dataset.modes.split(' ').indexOf(mode) >= 0;
+      el.style.display = on ? '' : 'none';
+      Array.prototype.forEach.call(el.querySelectorAll('input'), function (i) { i.disabled = !on; });
+    });
+  }
+  document.getElementById('insp-mode').addEventListener('change', syncAnchors);
+  syncAnchors();
+  document.getElementById('inspect-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var body = { op: 'credit_inspect' };
+    Array.prototype.forEach.call(ev.target.querySelectorAll('input,select'), function (el) {
+      if (!el.name || el.disabled) { return; }
+      body[el.name] = el.dataset.num ? Number(el.value) : el.value;
+    });
+    api(body).then(function (r) { render(r); });
   });
   document.getElementById('import-form').addEventListener('submit', function (ev) {
     ev.preventDefault();

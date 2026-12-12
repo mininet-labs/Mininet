@@ -160,6 +160,13 @@ impl CreditDeliveryEnvelope {
         }
     }
 
+    /// Whether `payload_digest` is the digest of `payload` for this kind: the
+    /// check `open_delivery` makes first, available on its own so a
+    /// display-only inspector can say a digest is wrong without a recipient.
+    pub fn digest_matches(&self) -> bool {
+        payload_digest(self.kind, &self.payload) == self.payload_digest
+    }
+
     pub fn encode(&self) -> Result<Vec<u8>, CreditDeliveryError> {
         if self.payload.len() > MAX_CREDIT_DELIVERY_PAYLOAD {
             return Err(CreditDeliveryError::PayloadTooLarge);
