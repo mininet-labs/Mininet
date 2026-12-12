@@ -264,14 +264,14 @@ fn result_json(r: &OperationResult) -> Value {
         "lines": r.lines,
         "messages": r.messages.iter().map(|m| json!({
             "name": m.name, "grant_id": m.grant_id, "message_id": m.message_id,
-            "from": m.from, "sent_at_ms": m.sent_at_ms, "text": m.text,
+            "from": m.from, "sent_at_ms": m.sent_at_ms.to_string(), "text": m.text,
         })).collect::<Vec<_>>(),
         "total": r.total,
         "shown": r.messages.len() + r.credit.len(),
         "next": r.next,
         "credit": r.credit.iter().map(|c| json!({
             "grant_id": c.grant_id, "message_id": c.message_id, "from": c.from,
-            "signing_sn": c.signing_sn, "sent_at_ms": c.sent_at_ms, "label": c.label,
+            "signing_sn": c.signing_sn.to_string(), "sent_at_ms": c.sent_at_ms.to_string(), "label": c.label,
             "bytes": c.bytes, "sha256": c.sha256,
         })).collect::<Vec<_>>(),
     })
@@ -442,6 +442,7 @@ impl Running {
                 Assets {
                     html: include_str!("../assets/app.html"),
                     js: include_str!("../assets/app.js"),
+                    view_js: include_str!("../assets/inspect_view.js"),
                     css: include_str!("../assets/app.css"),
                 },
                 port,

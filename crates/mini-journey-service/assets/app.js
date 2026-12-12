@@ -75,29 +75,6 @@
         ul.appendChild(li);
       });
     }
-    if (r.kind === 'credit.inspect') {
-      var d = document.getElementById('delivery-out');
-      var s = document.getElementById('settlement-out');
-      var ins = r.inspection;
-      if (r.ok === false) {
-        d.textContent = 'NOT INSPECTED: ' + (r.message || 'refused');
-      } else if (!ins || ins.capability === 'not_installed') {
-        d.textContent = 'Credit inspector not installed. This build cannot inspect credit objects.';
-      } else if (ins.output) {
-        var dl = ins.output.delivery, t = [];
-        t.push('Verdict: ' + dl.verdict + ' (' + dl.code + ')');
-        t.push(dl.explain);
-        t.push('Kind: ' + (dl.kind || 'unknown') + '; digest: ' + (dl.digest || 'none'));
-        t.push('Addressed to you (checked): ' + (dl.bound_to_recipient ? 'yes, against the anchors you gave' : 'NOT CHECKED'));
-        t.push('Signature checked: ' + (dl.signature_checked ? 'yes' : 'NOT CHECKED'));
-        if (dl.terms) {
-          Object.keys(dl.terms).forEach(function (k) { t.push('  ' + k + ': ' + dl.terms[k]); });
-        }
-        d.textContent = t.join('\n');
-      }
-      var st = ins && ins.output ? ins.output.settlement : null;
-      s.textContent = 'Not established (pending).\n' + (st ? st.explain : 'Nothing on this page checks settlement.');
-    }
   }
   function refreshFiles() {
     return api({ op: 'exchange_list' }).then(function (r) {
@@ -165,6 +142,16 @@
   }
   document.getElementById('insp-mode').addEventListener('change', syncAnchors);
   syncAnchors();
+  var inspectSeq = 0;
+  function showInspection(req, outcome, seq) {
+    if (seq !== inspectSeq) { return; }   // an older request must never overwrite a newer one
+    var v = window.InspectView.describe(req, outcome);
+    var d = document.getElementById('delivery-out');
+    var s = document.getElementById('settlement-out');
+    d.textContent = v.delivery;
+    s.textContent = v.settlement;
+    document.getElementById('box-delivery').className = 'box ' + v.cls;
+  }
   document.getElementById('inspect-form').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var body = { op: 'credit_inspect' };
@@ -172,7 +159,22 @@
       if (!el.name || el.disabled) { return; }
       body[el.name] = el.dataset.num ? Number(el.value) : el.value;
     });
-    api(body).then(function (r) { render(r); });
+    var req = { grant: body.grant, message: body.message, mode: body.mode };
+    var seq = ++inspectSeq;
+    // Clear at the moment of submit: nothing from an earlier request stays on screen.
+    showInspection(req, { state: 'pending' }, seq);
+    fetch('/api/op', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Csrf-Token': csrf, 'X-Capability': cap },
+      body: JSON.stringify(body),
+    }).then(function (r) {
+      return r.text().then(function (text) {
+        var parsed;
+        try { parsed = JSON.parse(text); } catch (e) { return { state: 'bad_response', status: r.status }; }
+        return { state: 'response', status: r.status, body: parsed };
+      });
+    }).catch(function () { return { state: 'transport_error' }; })
+      .then(function (outcome) { showInspection(req, outcome, seq); });
   });
   document.getElementById('import-form').addEventListener('submit', function (ev) {
     ev.preventDefault();

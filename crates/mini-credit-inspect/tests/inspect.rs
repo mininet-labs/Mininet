@@ -120,13 +120,13 @@ fn structure_mode_describes_the_vectors_and_says_it_is_not_bound_to_you() {
             .unwrap()
             .contains("does NOT show the object is addressed to you"));
         assert_eq!(d["digest"].as_str().unwrap().len(), 64);
-        assert!(d["terms"]["not_after_ms"].is_number());
+        assert!(d["terms"]["not_after_ms"].is_string());
     }
     let iou = parsed(&run(&["structure"], &vector("credit_delivery_iou.bin")));
-    assert_eq!(iou["delivery"]["terms"]["amount_micro"], 50);
-    assert_eq!(iou["delivery"]["terms"]["sequence"], 0);
+    assert_eq!(iou["delivery"]["terms"]["amount_micro"], "50");
+    assert_eq!(iou["delivery"]["terms"]["sequence"], "0");
     let permit = parsed(&run(&["structure"], &vector("credit_delivery_permit.bin")));
-    assert_eq!(permit["delivery"]["terms"]["limit_micro"], 100);
+    assert_eq!(permit["delivery"]["terms"]["limit_micro"], "100");
 }
 
 #[test]
@@ -138,7 +138,7 @@ fn a_permit_opens_for_its_borrower_and_for_nobody_else() {
     assert_eq!(ok["delivery"]["code"], "ok");
     assert_eq!(ok["delivery"]["bound_to_recipient"], true);
     assert_eq!(ok["delivery"]["signature_checked"], true);
-    assert_eq!(ok["delivery"]["terms"]["valid_through_height"], 20);
+    assert_eq!(ok["delivery"]["terms"]["valid_through_height"], "20");
     // Each way to be wrong is its own stable code.
     for (args, code) in [
         (borrower_args(&key(9), &issuer, &network), "wrong_recipient"),
@@ -208,7 +208,7 @@ fn an_iou_opens_for_its_payee_against_the_permit_it_spends() {
     let ok = call(base(&payee, &issuer, "15"), &iou);
     assert_eq!(ok["delivery"]["verdict"], "verified");
     assert_eq!(ok["delivery"]["kind"], "iou");
-    assert_eq!(ok["delivery"]["terms"]["amount_micro"], 50);
+    assert_eq!(ok["delivery"]["terms"]["amount_micro"], "50");
     assert_eq!(ok["delivery"]["signature_checked"], true);
     assert_eq!(
         call(base(&hex(&[7u8; 32]), &issuer, "15"), &iou)["delivery"]["code"],
@@ -346,5 +346,207 @@ fn every_refusal_has_a_distinct_code_and_a_plain_explanation() {
     for c in &codes {
         assert!(c.chars().all(|ch| ch.is_ascii_lowercase() || ch == '_'));
         assert!(explain_code(c).len() > 20, "{c} has no plain explanation");
+    }
+}
+
+// ---- honesty: a claim is made only when its check passed --------------------------
+
+/// No refusal may carry any positive binding, signature or terms claim.
+fn assert_no_positive_claim(v: &Value, what: &str) {
+    let d = &v["delivery"];
+    assert_eq!(d["verdict"], "refused", "{what}");
+    assert_eq!(
+        d["bound_to_recipient"], false,
+        "{what}: said it was addressed to you"
+    );
+    assert_ne!(d["binding"], "verified", "{what}");
+    assert_eq!(d["signature_checked"], false, "{what}");
+    assert_ne!(d["signature"], "verified", "{what}");
+    assert!(d["terms"].is_null(), "{what}: terms of a refused object");
+    assert_eq!(d["terms_status"], "none", "{what}");
+    assert!(d["object_id"].is_null(), "{what}");
+}
+
+#[test]
+fn no_refusal_claims_the_object_is_addressed_to_you_or_signed_or_shows_its_terms() {
+    let (borrower, issuer, network) = (key(2), key(1), hex(&[3u8; 32]));
+    let permit = vector("credit_delivery_permit.bin");
+    // Each way a permit can be wrong for you.
+    for (what, args, extra) in [
+        (
+            "different borrower key",
+            borrower_args(&key(9), &issuer, &network),
+            vec![],
+        ),
+        (
+            "different issuer",
+            borrower_args(&borrower, &key(9), &network),
+            vec![],
+        ),
+        (
+            "different network",
+            borrower_args(&borrower, &issuer, &hex(&[9u8; 32])),
+            vec![],
+        ),
+        (
+            "expired",
+            borrower_args(&borrower, &issuer, &network),
+            vec!["--now-ms", "4000000000001"],
+        ),
+    ] {
+        let mut args = args;
+        args.extend(extra);
+        let v = parsed(&run(&args, &permit));
+        assert_no_positive_claim(&v, what);
+    }
+    // The refusals say which check refused, not that it passed.
+    let wrong_borrower = parsed(&run(&borrower_args(&key(9), &issuer, &network), &permit));
+    assert_eq!(wrong_borrower["delivery"]["binding"], "refused");
+    let wrong_issuer = parsed(&run(&borrower_args(&borrower, &key(9), &network), &permit));
+    assert_eq!(wrong_issuer["delivery"]["signature"], "refused");
+    assert_eq!(wrong_issuer["delivery"]["binding"], "not_checked");
+    // Wrong kinds and a wrong payee on an IOU.
+    let iou = vector("credit_delivery_iou.bin");
+    let permit_hex = hex(&permit);
+    let payee_args = |payee: &str, issuer: &str, height: &str| -> Vec<String> {
+        vec![
+            "open-payee".into(),
+            "--payee-commitment".into(),
+            payee.into(),
+            "--permit-envelope-hex".into(),
+            permit_hex.clone(),
+            "--issuer-key".into(),
+            issuer.into(),
+            "--network-id".into(),
+            network.clone(),
+            "--max-height-span".into(),
+            "10".into(),
+            "--observed-height".into(),
+            height.into(),
+        ]
+    };
+    let call = |a: Vec<String>, input: &[u8]| {
+        let refs: Vec<&str> = a.iter().map(String::as_str).collect();
+        parsed(&run(&refs, input))
+    };
+    assert_no_positive_claim(
+        &call(payee_args(&hex(&[7u8; 32]), &issuer, "15"), &iou),
+        "wrong payee",
+    );
+    assert_no_positive_claim(
+        &call(payee_args(&hex(&[6u8; 32]), &key(9), "15"), &iou),
+        "permit refused",
+    );
+    assert_no_positive_claim(
+        &call(payee_args(&hex(&[6u8; 32]), &issuer, "99"), &iou),
+        "outside window",
+    );
+    assert_no_positive_claim(
+        &call(payee_args(&hex(&[6u8; 32]), &issuer, "15"), &permit),
+        "wrong kind",
+    );
+    // Malformed and tampered objects likewise.
+    let mut tampered = iou.clone();
+    tampered[100] ^= 1;
+    assert_no_positive_claim(&parsed(&run(&["structure"], &tampered)), "tampered");
+    assert_no_positive_claim(&parsed(&run(&["structure"], &[1, 2, 3])), "malformed");
+    // A refused object does not even offer its kind or digest unless its digest held.
+    let v = parsed(&run(&["structure"], &tampered));
+    assert!(v["delivery"]["kind"].is_null() && v["delivery"]["digest"].is_null());
+
+    // The verified cases still claim exactly what was checked.
+    let ok = parsed(&run(&borrower_args(&borrower, &issuer, &network), &permit));
+    let d = &ok["delivery"];
+    assert_eq!(d["verdict"], "verified");
+    assert_eq!(d["bound_to_recipient"], true);
+    assert_eq!(d["binding"], "verified");
+    assert_eq!(d["signature_checked"], true);
+    assert_eq!(d["signature"], "verified");
+    assert_eq!(d["terms_status"], "verified");
+    assert_eq!(d["object_id"].as_str().unwrap().len(), 64);
+    // Structure mode checked neither, and says its contents are unverified.
+    let s = parsed(&run(&["structure"], &permit));
+    let d = &s["delivery"];
+    assert_eq!(d["verdict"], "verified");
+    assert_eq!(d["bound_to_recipient"], false);
+    assert_eq!(d["binding"], "not_checked");
+    assert_eq!(d["signature"], "not_checked");
+    assert_eq!(d["terms_status"], "unverified");
+    assert!(d["object_id"].is_null());
+}
+
+// ---- every u64 is a decimal string ---------------------------------------------------
+
+const MAX: &str = "18446744073709551615";
+const BEYOND_F64: &str = "9007199254740993";
+
+#[test]
+fn u64_values_above_2_pow_53_are_exact_decimal_strings_in_every_mode() {
+    // structure
+    let permit = parsed(&run(
+        &["structure"],
+        &vector("credit_delivery_permit_max.bin"),
+    ));
+    let t = &permit["delivery"]["terms"];
+    assert_eq!(t["limit_micro"], MAX);
+    assert_eq!(t["not_after_ms"], MAX);
+    assert_eq!(t["issued_height"], "10");
+    let heights = parsed(&run(
+        &["structure"],
+        &vector("credit_delivery_permit_heights.bin"),
+    ));
+    let t = &heights["delivery"]["terms"];
+    assert_eq!(t["limit_micro"], BEYOND_F64);
+    assert_eq!(t["issued_height"], BEYOND_F64);
+    assert_eq!(
+        t["valid_through_height"],
+        "9007199254740993"
+            .parse::<u64>()
+            .map(|n| (n + 10).to_string())
+            .unwrap()
+    );
+    assert_eq!(t["not_after_ms"], BEYOND_F64);
+    let iou = parsed(&run(&["structure"], &vector("credit_delivery_iou_max.bin")));
+    let t = &iou["delivery"]["terms"];
+    assert_eq!(t["amount_micro"], MAX);
+    assert_eq!(t["sequence"], MAX);
+    assert_eq!(t["not_after_ms"], MAX);
+    // open modes (verified): same values, still strings
+    let (borrower, issuer, network) = (key(2), key(1), hex(&[3u8; 32]));
+    let opened = parsed(&run(
+        &borrower_args(&borrower, &issuer, &network),
+        &vector("credit_delivery_permit_max.bin"),
+    ));
+    assert_eq!(opened["delivery"]["verdict"], "verified");
+    assert_eq!(opened["delivery"]["terms"]["limit_micro"], MAX);
+    let permit_hex = hex(&vector("credit_delivery_permit_max.bin"));
+    let args: Vec<String> = [
+        "open-payee",
+        "--payee-commitment",
+        &hex(&[6u8; 32]),
+        "--permit-envelope-hex",
+        &permit_hex,
+        "--issuer-key",
+        &issuer,
+        "--network-id",
+        &network,
+        "--max-height-span",
+        "10",
+        "--observed-height",
+        "15",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    let opened = parsed(&run(&refs, &vector("credit_delivery_iou_max.bin")));
+    assert_eq!(opened["delivery"]["verdict"], "verified");
+    assert_eq!(opened["delivery"]["terms"]["amount_micro"], MAX);
+    assert_eq!(opened["delivery"]["terms"]["sequence"], MAX);
+    // No number anywhere in `terms`: every value is a string.
+    for v in [&permit, &heights, &iou, &opened] {
+        for (k, val) in v["delivery"]["terms"].as_object().unwrap() {
+            assert!(val.is_string(), "{k} must be a string, got {val}");
+        }
     }
 }

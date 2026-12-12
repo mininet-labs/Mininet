@@ -409,7 +409,7 @@ fn a_received_credit_object_is_listed_then_inspected_with_delivery_verified_and_
     assert_eq!(delivery(&s)["verdict"], "verified");
     assert_eq!(delivery(&s)["bound_to_recipient"], false);
     assert_eq!(delivery(&s)["kind"], "iou");
-    assert_eq!(delivery(&s)["terms"]["amount_micro"], 50);
+    assert_eq!(delivery(&s)["terms"]["amount_micro"], "50");
     settlement_is_only_pending(&s);
 
     // A permit opened as its borrower: delivery verified, settlement pending.
@@ -417,14 +417,14 @@ fn a_received_credit_object_is_listed_then_inspected_with_delivery_verified_and_
     assert_eq!(delivery(&b)["verdict"], "verified");
     assert_eq!(delivery(&b)["bound_to_recipient"], true);
     assert_eq!(delivery(&b)["signature_checked"], true);
-    assert_eq!(delivery(&b)["terms"]["limit_micro"], 100);
+    assert_eq!(delivery(&b)["terms"]["limit_micro"], "100");
     settlement_is_only_pending(&b);
 
     // An IOU opened as its payee against that permit.
     let i = p.alice.ok(payee(&ig, &im, &pg, &pm));
     assert_eq!(delivery(&i)["verdict"], "verified");
     assert_eq!(delivery(&i)["kind"], "iou");
-    assert_eq!(delivery(&i)["terms"]["amount_micro"], 50);
+    assert_eq!(delivery(&i)["terms"]["amount_micro"], "50");
     settlement_is_only_pending(&i);
 
     // Wrong anchors are a typed refusal, and settlement is still not established.
@@ -465,7 +465,7 @@ fn a_missing_inspector_is_an_explicit_capability_status_not_an_error() {
     // The list still works without an inspector.
     assert_eq!(p.alice.ok(json!({"op": "credit_list"}))["total"], 1);
     // And the page says so in words.
-    let js = get(p.alice.port, "/app.js", "");
+    let js = get(p.alice.port, "/inspect_view.js", "");
     assert!(js.body.contains("Credit inspector not installed"));
     p.stop();
 }
@@ -482,7 +482,7 @@ fn stub(dir: &Path, name: &str, script: &str) -> PathBuf {
     path
 }
 
-const VALID_LINE: &str = r#"{"tool":"mini-credit-inspect","version":1,"mode":"structure","delivery":{"verdict":"verified","code":"ok","explain":"x","kind":"iou","digest":null,"bound_to_recipient":false,"signature_checked":false,"terms":null},"settlement":{"established":false,"state":"pending","explain":"This tool consults no ledger"}}"#;
+const VALID_LINE: &str = r#"{"tool":"mini-credit-inspect","version":1,"mode":"structure","delivery":{"verdict":"verified","code":"ok","explain":"x","kind":"iou","digest":null,"object_id":null,"binding":"not_checked","bound_to_recipient":false,"signature":"not_checked","signature_checked":false,"terms_status":"none","terms":null},"settlement":{"established":false,"state":"pending","explain":"This tool consults no ledger"}}"#;
 
 #[test]
 fn typed_fields_cannot_inject_arguments_and_the_argv_is_the_fixed_one() {
@@ -617,7 +617,7 @@ fn typed_fields_cannot_inject_arguments_and_the_argv_is_the_fixed_one() {
 fn a_hung_or_flooding_or_lying_inspector_is_cut_off_and_never_trusted() {
     let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let tmp = tempfile::tempdir().unwrap();
-    let cases: [(&str, String, &str); 6] = [
+    let cases: [(&str, String, &str); 10] = [
         (
             "hang",
             "while :; do :; done".into(),
@@ -641,6 +641,41 @@ fn a_hung_or_flooding_or_lying_inspector_is_cut_off_and_never_trusted() {
                 VALID_LINE.replace("\"pending\"", "\"final\"")
             ),
             "settlement state this tool cannot establish",
+        ),
+        (
+            "number-in-terms",
+            format!(
+                "printf '%s\\n' '{}'",
+                VALID_LINE.replace("\"terms\":null", "\"terms\":{\"amount_micro\":50}")
+            ),
+            "not in the expected form",
+        ),
+        (
+            "bound-without-binding",
+            format!(
+                "printf '%s\\n' '{}'",
+                VALID_LINE.replace(
+                    "\"bound_to_recipient\":false",
+                    "\"bound_to_recipient\":true"
+                )
+            ),
+            "not in the expected form",
+        ),
+        (
+            "signature-claimed-unchecked",
+            format!(
+                "printf '%s\\n' '{}'",
+                VALID_LINE.replace("\"signature_checked\":false", "\"signature_checked\":true")
+            ),
+            "not in the expected form",
+        ),
+        (
+            "unknown-binding",
+            format!(
+                "printf '%s\\n' '{}'",
+                VALID_LINE.replace("\"binding\":\"not_checked\"", "\"binding\":\"maybe\"")
+            ),
+            "not in the expected form",
         ),
         (
             "claims-established",
@@ -687,5 +722,51 @@ fn a_tampered_stored_object_is_refused_before_it_reaches_the_inspector() {
         .alice
         .fail(json!({"op": "credit_inspect", "grant": g, "message": m, "mode": "structure"}));
     assert!(msg.contains("does not match its record"), "{msg}");
+    p.stop();
+}
+
+#[test]
+fn large_values_and_the_binding_states_reach_the_page_exactly() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let p = Pair2::start(real_inspector());
+    let (pg, pm) = p.deliver("credit_delivery_permit_max.bin", "permit-max");
+    let (ig, im) = p.deliver("credit_delivery_iou_max.bin", "iou-max");
+    let (hg, hm) = p.deliver("credit_delivery_permit_heights.bin", "permit-heights");
+    const MAX: &str = "18446744073709551615";
+    // Verified open: exact decimal strings, every claim true.
+    let b = p.alice.ok(borrower(&pg, &pm));
+    let d = delivery(&b);
+    assert_eq!(d["verdict"], "verified");
+    assert_eq!(d["terms"]["limit_micro"], MAX);
+    assert_eq!(d["binding"], "verified");
+    assert_eq!(d["bound_to_recipient"], true);
+    assert_eq!(d["signature"], "verified");
+    assert_eq!(d["terms_status"], "verified");
+    // Structure of the IOU and of the heights vector.
+    let s = p
+        .alice
+        .ok(json!({"op": "credit_inspect", "grant": ig, "message": im, "mode": "structure"}));
+    assert_eq!(delivery(&s)["terms"]["amount_micro"], MAX);
+    assert_eq!(delivery(&s)["terms"]["sequence"], MAX);
+    assert_eq!(delivery(&s)["binding"], "not_checked");
+    assert_eq!(delivery(&s)["terms_status"], "unverified");
+    let h = p
+        .alice
+        .ok(json!({"op": "credit_inspect", "grant": hg, "message": hm, "mode": "structure"}));
+    assert_eq!(delivery(&h)["terms"]["issued_height"], "9007199254740993");
+    assert_eq!(
+        delivery(&h)["terms"]["valid_through_height"],
+        "9007199254741003"
+    );
+    // A wrong recipient never claims a positive binding or shows terms.
+    let mut wrong = borrower(&pg, &pm);
+    wrong["borrower_key"] = json!(key(9));
+    let w = p.alice.ok(wrong);
+    let d = delivery(&w);
+    assert_eq!(d["verdict"], "refused");
+    assert_eq!(d["bound_to_recipient"], false);
+    assert_eq!(d["binding"], "refused");
+    assert!(d["terms"].is_null());
+    assert_eq!(d["terms_status"], "none");
     p.stop();
 }

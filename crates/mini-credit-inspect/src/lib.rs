@@ -19,6 +19,16 @@
 //! need evidence it does not have and are left to a later reconciliation slice;
 //! it cannot emit them.
 //!
+//! A claim is made only when its check passed. `binding` (addressed to the
+//! anchors you gave) and `signature` are `verified` only after `open_delivery`
+//! accepted the object, `refused` when that very check ran and said no, and
+//! `not_checked` otherwise (structure mode runs neither). `bound_to_recipient`
+//! and `signature_checked` are true only for `verified`. Contents are labelled
+//! `terms_status`: `verified`, `unverified` (read from an object nobody has
+//! verified) or `none` (a refusal shows no contents). Every u64 (amounts,
+//! limits, heights, deadlines, sequences) is a DECIMAL STRING, because a JSON
+//! number above 2^53 is silently rounded by a JavaScript reader.
+//!
 //! No network, no file arguments for the object (stdin only, bounded), no
 //! environment-dependent behaviour (the clock is read unless `--now-ms` is
 //! given). Test credit only: amounts are transparent, nothing is anonymous, no
@@ -314,6 +324,13 @@ fn esc(s: &str) -> String {
     out
 }
 
+/// Every u64 is a DECIMAL STRING: a JSON number above 2^53 is silently rounded
+/// by any JavaScript reader, and these values (amounts, limits, heights,
+/// deadlines, sequences) are exactly the ones a reader must not alter.
+fn num(n: u64) -> String {
+    esc(&n.to_string())
+}
+
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -333,12 +350,12 @@ fn permit_terms(p: &VerifiedCreditPermit, not_after_ms: Option<u64>) -> String {
         ("policy_revision", esc(&hex(&t.policy_revision))),
         ("serial", esc(&hex(&t.serial))),
         ("borrower_key", esc(&hex(&t.borrower_key))),
-        ("limit_micro", t.limit_micro.to_string()),
-        ("issued_height", t.issued_height.to_string()),
-        ("valid_through_height", t.valid_through_height.to_string()),
+        ("limit_micro", num(t.limit_micro)),
+        ("issued_height", num(t.issued_height)),
+        ("valid_through_height", num(t.valid_through_height)),
     ];
     if let Some(n) = not_after_ms {
-        f.push(("not_after_ms", n.to_string()));
+        f.push(("not_after_ms", num(n)));
     }
     obj(&f)
 }
@@ -350,33 +367,57 @@ fn kind_name(kind: CreditDeliveryKind) -> &'static str {
     }
 }
 
+/// A claim is made only when its check passed: `binding` and `signature` are
+/// `verified` only after `open_delivery` accepted the object for the given
+/// anchors, `refused` when that very check ran and said no, and `not_checked`
+/// otherwise (including every mode and path that never ran it).
 struct Delivery {
     verdict: &'static str,
     code: String,
     explain: String,
+    /// Only when the envelope's digest matched its payload.
     kind: Option<CreditDeliveryKind>,
     digest: Option<[u8; 32]>,
-    bound: bool,
-    signature_checked: bool,
+    /// The permit id or IOU digest, only for an object that was opened.
+    object_id: Option<[u8; 32]>,
+    binding: &'static str,
+    signature: &'static str,
     terms: Option<String>,
+    terms_status: &'static str,
 }
 
 impl Delivery {
-    fn refused(code: &str, bytes: &[u8], bound: bool) -> Self {
-        let env = CreditDeliveryEnvelope::decode(bytes).ok();
+    fn refused(code: &str, bytes: &[u8]) -> Self {
+        // Kind and digest are shown only if the digest held: they are framing
+        // claims, and a digest mismatch means they are not to be believed.
+        let env = CreditDeliveryEnvelope::decode(bytes)
+            .ok()
+            .filter(|e| e.digest_matches());
         Self {
             verdict: "refused",
             code: code.to_string(),
             explain: explain_code(code).to_string(),
             kind: env.as_ref().map(|e| e.kind),
             digest: env.as_ref().map(|e| e.payload_digest),
-            bound,
-            signature_checked: false,
+            object_id: None,
+            binding: match code {
+                "wrong_recipient" | "envelope_binding_mismatch" | "wrong_kind_for_recipient" => {
+                    "refused"
+                }
+                _ => "not_checked",
+            },
+            signature: if code == "payload_bad_signature" {
+                "refused"
+            } else {
+                "not_checked"
+            },
             terms: None,
+            terms_status: "none",
         }
     }
 
     fn json(&self) -> String {
+        let verified = self.verdict == "verified";
         obj(&[
             ("verdict", esc(self.verdict)),
             ("code", esc(&self.code)),
@@ -389,8 +430,21 @@ impl Delivery {
                 "digest",
                 self.digest.map_or("null".into(), |d| esc(&hex(&d))),
             ),
-            ("bound_to_recipient", self.bound.to_string()),
-            ("signature_checked", self.signature_checked.to_string()),
+            (
+                "object_id",
+                self.object_id.map_or("null".into(), |d| esc(&hex(&d))),
+            ),
+            ("binding", esc(self.binding)),
+            (
+                "bound_to_recipient",
+                (verified && self.binding == "verified").to_string(),
+            ),
+            ("signature", esc(self.signature)),
+            (
+                "signature_checked",
+                (verified && self.signature == "verified").to_string(),
+            ),
+            ("terms_status", esc(self.terms_status)),
             ("terms", self.terms.clone().unwrap_or_else(|| "null".into())),
         ])
     }
@@ -407,16 +461,16 @@ fn settlement_json() -> String {
 fn structure(bytes: &[u8]) -> Delivery {
     let env = match CreditDeliveryEnvelope::decode(bytes) {
         Ok(e) => e,
-        Err(e) => return Delivery::refused(error_code(&e), bytes, false),
+        Err(e) => return Delivery::refused(error_code(&e), bytes),
     };
     if !env.digest_matches() {
-        return Delivery::refused("digest_mismatch", bytes, false);
+        return Delivery::refused("digest_mismatch", bytes);
     }
     let terms = match env.kind {
         CreditDeliveryKind::Permit => match SignedCreditPermit::decode(&env.payload) {
             Ok(p) => {
                 if p.terms.borrower_key != env.intended_payee {
-                    return Delivery::refused("envelope_binding_mismatch", bytes, false);
+                    return Delivery::refused("envelope_binding_mismatch", bytes);
                 }
                 let t = &p.terms;
                 obj(&[
@@ -424,29 +478,29 @@ fn structure(bytes: &[u8]) -> Delivery {
                     ("policy_revision", esc(&hex(&t.policy_revision))),
                     ("serial", esc(&hex(&t.serial))),
                     ("borrower_key", esc(&hex(&t.borrower_key))),
-                    ("limit_micro", t.limit_micro.to_string()),
-                    ("issued_height", t.issued_height.to_string()),
-                    ("valid_through_height", t.valid_through_height.to_string()),
-                    ("not_after_ms", env.not_after_ms.to_string()),
+                    ("limit_micro", num(t.limit_micro)),
+                    ("issued_height", num(t.issued_height)),
+                    ("valid_through_height", num(t.valid_through_height)),
+                    ("not_after_ms", num(env.not_after_ms)),
                 ])
             }
-            Err(_) => return Delivery::refused("payload_malformed", bytes, false),
+            Err(_) => return Delivery::refused("payload_malformed", bytes),
         },
         CreditDeliveryKind::Iou => match SignedCreditIou::decode(&env.payload) {
             Ok(i) => {
                 if i.terms.payee_commitment != env.intended_payee {
-                    return Delivery::refused("envelope_binding_mismatch", bytes, false);
+                    return Delivery::refused("envelope_binding_mismatch", bytes);
                 }
                 let t = &i.terms;
                 obj(&[
                     ("permit_id", esc(&hex(&t.permit_id))),
-                    ("sequence", t.sequence.to_string()),
+                    ("sequence", num(t.sequence)),
                     ("payee_commitment", esc(&hex(&t.payee_commitment))),
-                    ("amount_micro", t.amount_micro.to_string()),
-                    ("not_after_ms", env.not_after_ms.to_string()),
+                    ("amount_micro", num(t.amount_micro)),
+                    ("not_after_ms", num(env.not_after_ms)),
                 ])
             }
-            Err(_) => return Delivery::refused("payload_malformed", bytes, false),
+            Err(_) => return Delivery::refused("payload_malformed", bytes),
         },
     };
     Delivery {
@@ -458,9 +512,12 @@ fn structure(bytes: &[u8]) -> Delivery {
         ),
         kind: Some(env.kind),
         digest: Some(env.payload_digest),
-        bound: false,
-        signature_checked: false,
+        object_id: None,
+        binding: "not_checked",
+        signature: "not_checked",
         terms: Some(terms),
+        // Read from a payload nobody has verified: not tied to you, not signed-checked.
+        terms_status: "unverified",
     }
 }
 
@@ -473,7 +530,7 @@ fn open_borrower(
     now_ms: u64,
 ) -> Delivery {
     let Ok(issuer) = VerifyingKey::from_suite_bytes(SignatureSuite::DEFAULT, issuer_key) else {
-        return Delivery::refused("payload_invalid_terms", bytes, true);
+        return Delivery::refused("payload_invalid_terms", bytes);
     };
     let expected = ExpectedRecipient::Borrower {
         borrower_key,
@@ -489,14 +546,16 @@ fn open_borrower(
                 code: "ok".into(),
                 explain: "The envelope is intact (digest matches), not expired, addressed to the borrower key you gave, and the permit's signature verifies under the issuer key, network and span you gave. This shows what was delivered and by whom it was signed; it does not show the issuer is authorised, or that the permit is registered.".into(),
                 kind: Some(CreditDeliveryKind::Permit),
-                digest: Some(p.id().to_owned()),
-                bound: true,
-                signature_checked: true,
+                digest: env.as_ref().map(|e| e.payload_digest),
+                object_id: Some(p.id().to_owned()),
+                binding: "verified",
+                signature: "verified",
                 terms: Some(permit_terms(&p, env.map(|e| e.not_after_ms))),
+                terms_status: "verified",
             }
         }
-        Ok(VerifiedDelivery::Iou(_)) => Delivery::refused("wrong_kind_for_recipient", bytes, true),
-        Err(e) => Delivery::refused(error_code(&e), bytes, true),
+        Ok(VerifiedDelivery::Iou(_)) => Delivery::refused("wrong_kind_for_recipient", bytes),
+        Err(e) => Delivery::refused(error_code(&e), bytes),
     }
 }
 
@@ -527,7 +586,7 @@ fn open_payee(bytes: &[u8], a: &PayeeAnchors<'_>, now_ms: u64) -> Delivery {
         a.observed_height,
     );
     let Ok(issuer) = VerifyingKey::from_suite_bytes(SignatureSuite::DEFAULT, issuer_key) else {
-        return Delivery::refused("permit_refused", bytes, true);
+        return Delivery::refused("permit_refused", bytes);
     };
     // The permit the IOU spends against: its own envelope is checked, and its
     // signature verified under the issuer key given, before it is used.
@@ -540,7 +599,7 @@ fn open_payee(bytes: &[u8], a: &PayeeAnchors<'_>, now_ms: u64) -> Delivery {
         verify_credit_permit(&signed, &issuer, network_id, max_height_span).ok()
     })();
     let Some(permit) = permit else {
-        return Delivery::refused("permit_refused", bytes, true);
+        return Delivery::refused("permit_refused", bytes);
     };
     let expected = ExpectedRecipient::Payee {
         payee_commitment,
@@ -551,30 +610,31 @@ fn open_payee(bytes: &[u8], a: &PayeeAnchors<'_>, now_ms: u64) -> Delivery {
         Ok(VerifiedDelivery::Iou(i)) => {
             let t = i.terms();
             let env = CreditDeliveryEnvelope::decode(bytes).ok();
+            let not_after = env.as_ref().map(|e| e.not_after_ms);
             let mut f = vec![
                 ("permit_id", esc(&hex(&t.permit_id))),
-                ("sequence", t.sequence.to_string()),
+                ("sequence", num(t.sequence)),
                 ("payee_commitment", esc(&hex(&t.payee_commitment))),
-                ("amount_micro", t.amount_micro.to_string()),
+                ("amount_micro", num(t.amount_micro)),
             ];
-            if let Some(e) = env {
-                f.push(("not_after_ms", e.not_after_ms.to_string()));
+            if let Some(n) = not_after {
+                f.push(("not_after_ms", num(n)));
             }
             Delivery {
                 verdict: "verified",
                 code: "ok".into(),
                 explain: "The envelope is intact (digest matches), not expired, addressed to the payee commitment you gave, and the IOU is signed by the borrower of the permit you supplied, within its window. This shows what was delivered; it does not show the permit is registered, the allowance unspent, or that anyone will pay.".into(),
                 kind: Some(CreditDeliveryKind::Iou),
-                digest: Some(i.digest().to_owned()),
-                bound: true,
-                signature_checked: true,
+                digest: env.as_ref().map(|e| e.payload_digest),
+                object_id: Some(i.digest().to_owned()),
+                binding: "verified",
+                signature: "verified",
                 terms: Some(obj(&f)),
+                terms_status: "verified",
             }
         }
-        Ok(VerifiedDelivery::Permit(_)) => {
-            Delivery::refused("wrong_kind_for_recipient", bytes, true)
-        }
-        Err(e) => Delivery::refused(error_code(&e), bytes, true),
+        Ok(VerifiedDelivery::Permit(_)) => Delivery::refused("wrong_kind_for_recipient", bytes),
+        Err(e) => Delivery::refused(error_code(&e), bytes),
     }
 }
 

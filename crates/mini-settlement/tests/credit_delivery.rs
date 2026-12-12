@@ -328,3 +328,92 @@ fn digest_matches_is_the_check_open_delivery_makes_first() {
     redigested.payload_digest[0] ^= 1;
     assert!(!redigested.digest_matches());
 }
+
+// ---- large-value vectors: u64 values above 2^53 must survive display -------------
+
+const BEYOND_F64: u64 = 9_007_199_254_740_993; // 2^53 + 1
+
+fn permit_with(limit: u64, issued: u64) -> (SignedCreditPermit, VerifiedCreditPermit) {
+    let (issuer, borrower) = keys();
+    let signed = sign_credit_permit(
+        &issuer,
+        CreditPermitTerms {
+            network_id: NETWORK,
+            policy_revision: [4; 32],
+            serial: [5; 32],
+            borrower_key: borrower.verifying_key().to_bytes().try_into().unwrap(),
+            limit_micro: limit,
+            issued_height: issued,
+            valid_through_height: issued + 10,
+        },
+        SPAN,
+    )
+    .unwrap();
+    let verified = verify_credit_permit(&signed, &issuer.verifying_key(), &NETWORK, SPAN).unwrap();
+    (signed, verified)
+}
+
+/// limit u64::MAX, heights 10..20, deadline u64::MAX.
+fn permit_max_envelope() -> Vec<u8> {
+    let (signed, _) = permit_with(u64::MAX, 10);
+    CreditDeliveryEnvelope::for_permit(&signed, u64::MAX)
+        .unwrap()
+        .encode()
+        .unwrap()
+}
+
+/// An IOU for u64::MAX against that permit, deadline u64::MAX.
+fn iou_max_envelope() -> Vec<u8> {
+    let (_, verified) = permit_with(u64::MAX, 10);
+    CreditDeliveryEnvelope::for_iou(&iou(&verified, u64::MAX, u64::MAX, 6), u64::MAX)
+        .unwrap()
+        .encode()
+        .unwrap()
+}
+
+/// limit 2^53+1 and heights 2^53+1 .. 2^53+11 (display-only values).
+fn permit_heights_envelope() -> Vec<u8> {
+    let (signed, _) = permit_with(BEYOND_F64, BEYOND_F64);
+    CreditDeliveryEnvelope::for_permit(&signed, BEYOND_F64)
+        .unwrap()
+        .encode()
+        .unwrap()
+}
+
+#[test]
+fn the_large_value_vectors_are_stable_and_open() {
+    for (name, bytes) in [
+        ("credit_delivery_permit_max.bin", permit_max_envelope()),
+        ("credit_delivery_iou_max.bin", iou_max_envelope()),
+        (
+            "credit_delivery_permit_heights.bin",
+            permit_heights_envelope(),
+        ),
+    ] {
+        if std::env::var("MINI_REGEN_VECTORS").ok().as_deref() == Some("1") {
+            std::fs::create_dir_all(VECTORS).unwrap();
+            std::fs::write(format!("{VECTORS}/{name}"), &bytes).unwrap();
+        }
+        assert_eq!(
+            std::fs::read(format!("{VECTORS}/{name}")).unwrap(),
+            bytes,
+            "{name}"
+        );
+    }
+    let issuer = keys().0.verifying_key();
+    let borrower = as_borrower(&issuer, &NETWORK);
+    assert!(matches!(
+        open_delivery(&permit_max_envelope(), borrower, 1),
+        Ok(VerifiedDelivery::Permit(_))
+    ));
+    let (_, verified) = permit_with(u64::MAX, 10);
+    let payee = ExpectedRecipient::Payee {
+        payee_commitment: [6; 32],
+        permit: &verified,
+        observed_height: 15,
+    };
+    assert!(matches!(
+        open_delivery(&iou_max_envelope(), payee, 1),
+        Ok(VerifiedDelivery::Iou(_))
+    ));
+}

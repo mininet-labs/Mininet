@@ -1,9 +1,9 @@
 {
   "counts": {
     "crates": 111,
-    "files": 1585,
+    "files": 1581,
     "headings": 4823,
-    "rust_symbols": 20743
+    "rust_symbols": 20768
   },
   "crates": {
     "askama_derive": {
@@ -2411,91 +2411,6 @@
       "sha256": "dd8523a50991b1587b5b20b06d6588568638212298b8663dc21aa43e814ffd2c",
       "symbols": [],
       "title": "The Mininet Whitepaper"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "checksums",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/9.5.0/checksums/checksums.lock",
-      "sha256": "eebd5db0a8d207dc5f66f503d3d72855f3bb5b4879a2c65fa4e183a8f12ddbca",
-      "symbols": [],
-      "title": "checksums.lock"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "filehashes",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/9.5.0/fileHashes/fileHashes.lock",
-      "sha256": "21ffdd520cf72af87a036a252b2cb605bd1c89e20d61a9d281b635ad1981802d",
-      "symbols": [],
-      "title": "fileHashes.lock"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "kotlin-dsl-plugin-entries",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/9.5.0/kotlin-dsl-plugin-entries/kotlin-dsl-plugin-entries.lock",
-      "sha256": "cc0baf0e8bc298edb744b955a4408c8d6318b4c00b70e2b83843bb83fe182814",
-      "symbols": [],
-      "title": "kotlin-dsl-plugin-entries.lock"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "signature-verification",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/9.5.0/signature-verification/signature-verification.lock",
-      "sha256": "d993ef7299d9b05b48e13f1931879b9a908aca5e6c4969e064ff20895557c93e",
-      "symbols": [],
-      "title": "signature-verification.lock"
-    },
-    {
-      "bytes": 17,
-      "group": "root",
-      "headings": [],
-      "keywords": [
-        "buildoutputcleanup",
-        "app",
-        "android",
-        "gradle",
-        "lock"
-      ],
-      "lines": 0,
-      "path": "app/android/.gradle/buildOutputCleanup/buildOutputCleanup.lock",
-      "sha256": "2c50c5a83ffb6e365031f317d89fad7b395b3e5e13a5c34ea3ec9e69216c2379",
-      "symbols": [],
-      "title": "buildOutputCleanup.lock"
     },
     {
       "bytes": 1162,
@@ -51961,197 +51876,202 @@
       "title": "[package]"
     },
     {
-      "bytes": 24854,
+      "bytes": 27639,
       "group": "crate:mini-credit-inspect",
       "headings": [],
       "keywords": [
         "mode",
-        "str",
-        "flag",
-        "string",
-        "hex",
-        "bytes",
-        "format",
         "u64",
-        "len",
+        "str",
+        "hex",
         "delivery",
-        "envelope",
-        "permit",
-        "number",
         "structure",
+        "envelope",
+        "bytes",
+        "permit",
+        "verified",
         "what",
-        "value",
+        "object",
+        "its",
+        "check",
         "const",
-        "result",
-        "pairs",
+        "flag",
         "credit",
+        "value",
         "stdin",
         "says",
-        "its",
-        "say"
+        "addressed",
+        "say",
+        "tool",
+        "canonical"
       ],
-      "lines": 626,
+      "lines": 686,
       "path": "crates/mini-credit-inspect/src/lib.rs",
-      "sha256": "bf8235f5c47cc4adb9f31437b5a52e1c1b24350306ff5a30d5779d4425a2adf9",
+      "sha256": "b3bea31f4eb669052f82b0a30394db13183bfd6f05257cfb11228fd93dabf5b3",
       "symbols": [
         {
           "kind": "const",
-          "line": 41,
+          "line": 51,
           "name": "MAX_STDIN_BYTES"
         },
         {
           "kind": "const",
-          "line": 43,
+          "line": 53,
           "name": "MAX_PERMIT_HEX_CHARS"
         },
         {
           "kind": "const",
-          "line": 45,
+          "line": 55,
           "name": "OUTPUT_VERSION"
         },
         {
           "kind": "const",
-          "line": 49,
+          "line": 59,
           "name": "SETTLEMENT_EXPLAIN"
         },
         {
           "kind": "enum",
-          "line": 53,
+          "line": 63,
           "name": "Mode"
         },
         {
           "kind": "impl",
-          "line": 74,
+          "line": 84,
           "name": "Mode"
         },
         {
           "kind": "fn",
-          "line": 75,
+          "line": 85,
           "name": "name"
         },
         {
           "kind": "struct",
-          "line": 86,
+          "line": 96,
           "name": "Args"
         },
         {
           "kind": "fn",
-          "line": 93,
+          "line": 103,
           "name": "hex32"
         },
         {
           "kind": "fn",
-          "line": 104,
+          "line": 114,
           "name": "hex_bytes"
         },
         {
           "kind": "fn",
-          "line": 119,
+          "line": 129,
           "name": "number"
         },
         {
           "kind": "fn",
-          "line": 127,
+          "line": 137,
           "name": "pairs"
         },
         {
           "kind": "fn",
-          "line": 145,
+          "line": 155,
           "name": "need"
         },
         {
           "kind": "fn",
-          "line": 153,
+          "line": 163,
           "name": "parse_args"
         },
         {
           "kind": "fn",
-          "line": 236,
+          "line": 246,
           "name": "payload_code"
         },
         {
           "kind": "fn",
-          "line": 252,
+          "line": 262,
           "name": "error_code"
         },
         {
           "kind": "fn",
-          "line": 268,
+          "line": 278,
           "name": "explain_code"
         },
         {
           "kind": "fn",
-          "line": 297,
+          "line": 307,
           "name": "esc"
         },
         {
           "kind": "fn",
-          "line": 317,
+          "line": 330,
+          "name": "num"
+        },
+        {
+          "kind": "fn",
+          "line": 334,
           "name": "hex"
         },
         {
           "kind": "fn",
-          "line": 321,
+          "line": 338,
           "name": "obj"
         },
         {
           "kind": "fn",
-          "line": 329,
+          "line": 346,
           "name": "permit_terms"
         },
         {
           "kind": "fn",
-          "line": 346,
+          "line": 363,
           "name": "kind_name"
         },
         {
           "kind": "struct",
-          "line": 353,
+          "line": 374,
           "name": "Delivery"
         },
         {
           "kind": "impl",
-          "line": 364,
+          "line": 389,
           "name": "Delivery"
         },
         {
           "kind": "fn",
-          "line": 365,
+          "line": 390,
           "name": "refused"
         },
         {
           "kind": "fn",
-          "line": 379,
+          "line": 419,
           "name": "json"
         },
         {
           "kind": "fn",
-          "line": 399,
+          "line": 453,
           "name": "settlement_json"
         },
         {
           "kind": "fn",
-          "line": 407,
+          "line": 461,
           "name": "structure"
         },
         {
           "kind": "fn",
-          "line": 467,
+          "line": 524,
           "name": "open_borrower"
         },
         {
           "kind": "struct",
-          "line": 504,
+          "line": 563,
           "name": "PayeeAnchors"
         },
         {
           "kind": "fn",
-          "line": 513,
+          "line": 572,
           "name": "open_payee"
         },
         {
           "kind": "fn",
-          "line": 582,
+          "line": 642,
           "name": "inspect"
         }
       ],
@@ -52200,7 +52120,7 @@
       "title": "use std::io::{Read, Write};"
     },
     {
-      "bytes": 12673,
+      "bytes": 20411,
       "group": "crate:mini-credit-inspect",
       "headings": [],
       "keywords": [
@@ -52229,9 +52149,9 @@
         "hex",
         "borrower_args"
       ],
-      "lines": 351,
+      "lines": 553,
       "path": "crates/mini-credit-inspect/tests/inspect.rs",
-      "sha256": "0964dc6c8105d47722af8105cf08cbae0d63c11cdf1305ca282e355a9f15cc79",
+      "sha256": "16a381f5d094b045f3fbe4387f1e2796b14e683062e59a5a027299609c992aaf",
       "symbols": [
         {
           "kind": "fn",
@@ -52302,6 +52222,31 @@
           "kind": "fn",
           "line": 314,
           "name": "every_refusal_has_a_distinct_code_and_a_plain_explanation"
+        },
+        {
+          "kind": "fn",
+          "line": 355,
+          "name": "assert_no_positive_claim"
+        },
+        {
+          "kind": "fn",
+          "line": 371,
+          "name": "no_refusal_claims_the_object_is_addressed_to_you_or_signed_or_shows_its_terms"
+        },
+        {
+          "kind": "const",
+          "line": 480,
+          "name": "MAX"
+        },
+        {
+          "kind": "const",
+          "line": 481,
+          "name": "BEYOND_F64"
+        },
+        {
+          "kind": "fn",
+          "line": 484,
+          "name": "u64_values_above_2_pow_53_are_exact_decimal_strings_in_every_mode"
         }
       ],
       "title": "use mini_credit_inspect::{error_code, explain_code};"
@@ -80411,7 +80356,7 @@
       "title": "The golden test runs the real CLI beside the service. Dev-only: not in the"
     },
     {
-      "bytes": 20147,
+      "bytes": 20459,
       "group": "crate:mini-journey-service",
       "headings": [],
       "keywords": [
@@ -80440,9 +80385,9 @@
         "strict",
         "post"
       ],
-      "lines": 579,
+      "lines": 586,
       "path": "crates/mini-journey-service/src/http.rs",
-      "sha256": "9de37b58a8f2c7804b1fb4140bd60de7692794949c82d0324a5d8ec97d544042",
+      "sha256": "a9b0ea211c1a178158111d96e501fe7c3949aefad7133fe11d1d1abbeb5a4c1a",
       "symbols": [
         {
           "kind": "const",
@@ -80566,129 +80511,129 @@
         },
         {
           "kind": "struct",
-          "line": 219,
+          "line": 221,
           "name": "Adapter"
         },
         {
           "kind": "impl",
-          "line": 226,
+          "line": 228,
           "name": "std::fmt::Debug"
         },
         {
           "kind": "fn",
-          "line": 227,
+          "line": 229,
           "name": "fmt"
         },
         {
           "kind": "impl",
-          "line": 232,
+          "line": 234,
           "name": "Adapter<H>"
         },
         {
           "kind": "fn",
-          "line": 234,
+          "line": 236,
           "name": "new"
         },
         {
           "kind": "fn",
-          "line": 246,
+          "line": 248,
           "name": "lock"
         },
         {
           "kind": "fn",
-          "line": 250,
+          "line": 252,
           "name": "port"
         },
         {
           "kind": "fn",
-          "line": 254,
+          "line": 256,
           "name": "handler"
         },
         {
           "kind": "fn",
-          "line": 259,
+          "line": 261,
           "name": "launch_url"
         },
         {
           "kind": "fn",
-          "line": 275,
+          "line": 277,
           "name": "cookie_name"
         },
         {
           "kind": "fn",
-          "line": 279,
+          "line": 281,
           "name": "origin_ok"
         },
         {
           "kind": "fn",
-          "line": 284,
+          "line": 286,
           "name": "host_ok"
         },
         {
           "kind": "fn",
-          "line": 288,
+          "line": 290,
           "name": "authenticate"
         },
         {
           "kind": "fn",
-          "line": 315,
+          "line": 317,
           "name": "handle"
         },
         {
           "kind": "fn",
-          "line": 359,
+          "line": 366,
           "name": "bootstrap_route"
         },
         {
           "kind": "fn",
-          "line": 411,
+          "line": 418,
           "name": "op"
         },
         {
           "kind": "fn",
-          "line": 428,
+          "line": 435,
           "name": "secure"
         },
         {
           "kind": "fn",
-          "line": 444,
+          "line": 451,
           "name": "plain"
         },
         {
           "kind": "fn",
-          "line": 452,
+          "line": 459,
           "name": "json"
         },
         {
           "kind": "fn",
-          "line": 460,
+          "line": 467,
           "name": "asset"
         },
         {
           "kind": "fn",
-          "line": 469,
+          "line": 476,
           "name": "write_response"
         },
         {
           "kind": "fn",
-          "line": 494,
+          "line": 501,
           "name": "serve_loopback"
         },
         {
           "kind": "fn",
-          "line": 535,
+          "line": 542,
           "name": "handle_connection"
         },
         {
           "kind": "fn",
-          "line": 550,
+          "line": 557,
           "name": "read_request"
         }
       ],
       "title": "use std::collections::HashMap;"
     },
     {
-      "bytes": 8271,
+      "bytes": 11920,
       "group": "crate:mini-journey-service",
       "headings": [],
       "keywords": [
@@ -80717,9 +80662,9 @@
         "some",
         "err"
       ],
-      "lines": 222,
+      "lines": 341,
       "path": "crates/mini-journey-service/src/inspect.rs",
-      "sha256": "3e0bab7d07a4799d1b01043505b698a260166d131edc63f807fdd7bbcfedd5de",
+      "sha256": "881516ad421bb17af8e017e51e5782c38b465261bd533c4bd57a7cc873e41a8d",
       "symbols": [
         {
           "kind": "const",
@@ -80782,8 +80727,43 @@
           "name": "to_line"
         },
         {
+          "kind": "const",
+          "line": 182,
+          "name": "TRI"
+        },
+        {
+          "kind": "const",
+          "line": 183,
+          "name": "DELIVERY_KEYS"
+        },
+        {
+          "kind": "const",
+          "line": 197,
+          "name": "NUMBER_TERMS"
+        },
+        {
+          "kind": "const",
+          "line": 205,
+          "name": "HEX_TERMS"
+        },
+        {
           "kind": "fn",
-          "line": 185,
+          "line": 214,
+          "name": "is_hex64"
+        },
+        {
+          "kind": "fn",
+          "line": 220,
+          "name": "is_decimal_u64"
+        },
+        {
+          "kind": "fn",
+          "line": 229,
+          "name": "validate_delivery"
+        },
+        {
+          "kind": "fn",
+          "line": 314,
           "name": "validate_output"
         }
       ],
@@ -80884,7 +80864,7 @@
       "title": "use std::io::Write;"
     },
     {
-      "bytes": 21573,
+      "bytes": 21681,
       "group": "crate:mini-journey-service",
       "headings": [],
       "keywords": [
@@ -80913,9 +80893,9 @@
         "request",
         "some"
       ],
-      "lines": 552,
+      "lines": 553,
       "path": "crates/mini-journey-service/src/service.rs",
-      "sha256": "97f69185e548e5c7222c0f2efbbfefec704cbf02ef0794edc5c2405d78f5fe71",
+      "sha256": "bf42367e134dd73154694f90ac5213baa3711c51da273fa5577e83f7854e9d73",
       "symbols": [
         {
           "kind": "const",
@@ -81079,42 +81059,42 @@
         },
         {
           "kind": "fn",
-          "line": 464,
+          "line": 465,
           "name": "port"
         },
         {
           "kind": "fn",
-          "line": 469,
+          "line": 470,
           "name": "launch_url"
         },
         {
           "kind": "fn",
-          "line": 474,
+          "line": 475,
           "name": "stop"
         },
         {
           "kind": "fn",
-          "line": 482,
+          "line": 483,
           "name": "wait"
         },
         {
           "kind": "mod",
-          "line": 490,
+          "line": 491,
           "name": "tests"
         },
         {
           "kind": "fn",
-          "line": 493,
+          "line": 494,
           "name": "exchange_flag"
         },
         {
           "kind": "fn",
-          "line": 501,
+          "line": 502,
           "name": "exchange_ops_list_matches_the_typed_operations"
         },
         {
           "kind": "fn",
-          "line": 535,
+          "line": 536,
           "name": "the_operation_set_is_closed"
         }
       ],
@@ -81161,6 +81141,63 @@
         }
       ],
       "title": "use std::io::{BufRead, BufReader, Read, Write};"
+    },
+    {
+      "bytes": 2790,
+      "group": "crate:mini-journey-service",
+      "headings": [],
+      "keywords": [
+        "node",
+        "chromium",
+        "out",
+        "new",
+        "env",
+        "string",
+        "dir",
+        "playwright",
+        "std",
+        "path",
+        "command",
+        "arg",
+        "from_utf8_lossy",
+        "module",
+        "text",
+        "never",
+        "real",
+        "playwright_module",
+        "rendered",
+        "output",
+        "status",
+        "success",
+        "eprintln",
+        "skipped"
+      ],
+      "lines": 77,
+      "path": "crates/mini-journey-service/tests/browser_ui.rs",
+      "sha256": "c1796db90c63aea4cab9ac92cc2700f9c9e6e1b6231b6dca9ae00d6e10361b9e",
+      "symbols": [
+        {
+          "kind": "const",
+          "line": 18,
+          "name": "DIR"
+        },
+        {
+          "kind": "fn",
+          "line": 20,
+          "name": "node"
+        },
+        {
+          "kind": "fn",
+          "line": 31,
+          "name": "the_pure_render_logic_passes_under_node"
+        },
+        {
+          "kind": "fn",
+          "line": 49,
+          "name": "the_real_page_in_headless_chromium_never_shows_a_stale_verdict"
+        }
+      ],
+      "title": "use std::path::Path;"
     },
     {
       "bytes": 9076,
@@ -81230,7 +81267,7 @@
       "title": "use mini_journey::operation::{"
     },
     {
-      "bytes": 24300,
+      "bytes": 27547,
       "group": "crate:mini-journey-service",
       "headings": [],
       "keywords": [
@@ -81259,9 +81296,9 @@
         "cap",
         "assert_eq"
       ],
-      "lines": 692,
+      "lines": 773,
       "path": "crates/mini-journey-service/tests/credit_inspect_http.rs",
-      "sha256": "46cfbf71c3743ca9fe1440f08148a2837f3d230dedf3d9d89ecfda8de607c685",
+      "sha256": "7607d0fdca87764c4577c70bb629032659baf6bb6e2b10a3cfdb73fb678dba09",
       "symbols": [
         {
           "kind": "struct",
@@ -81475,14 +81512,24 @@
         },
         {
           "kind": "fn",
-          "line": 678,
+          "line": 713,
           "name": "a_tampered_stored_object_is_refused_before_it_reaches_the_inspector"
+        },
+        {
+          "kind": "fn",
+          "line": 729,
+          "name": "large_values_and_the_binding_states_reach_the_page_exactly"
+        },
+        {
+          "kind": "const",
+          "line": 735,
+          "name": "MAX"
         }
       ],
       "title": "use std::io::{Read, Write};"
     },
     {
-      "bytes": 36981,
+      "bytes": 37010,
       "group": "crate:mini-journey-service",
       "headings": [],
       "keywords": [
@@ -81511,9 +81558,9 @@
         "cap",
         "assert_eq"
       ],
-      "lines": 996,
+      "lines": 997,
       "path": "crates/mini-journey-service/tests/journey_http.rs",
-      "sha256": "edc41164988b6dd6794cf2784064d79fc35496c51f108d0565f541ad7f389831",
+      "sha256": "124c5eb8be743041974914a0dec3f917df361fb10f25fbbb61695711f9ab8cc2",
       "symbols": [
         {
           "kind": "struct",
@@ -81652,42 +81699,42 @@
         },
         {
           "kind": "fn",
-          "line": 620,
+          "line": 621,
           "name": "an_identity_is_recovered_from_an_exported_backup_in_an_empty_home"
         },
         {
           "kind": "impl",
-          "line": 652,
+          "line": 653,
           "name": "Client"
         },
         {
           "kind": "fn",
-          "line": 655,
+          "line": 656,
           "name": "with_jar"
         },
         {
           "kind": "fn",
-          "line": 666,
+          "line": 667,
           "name": "two_services_in_one_browser_do_not_overwrite_each_others_session"
         },
         {
           "kind": "fn",
-          "line": 722,
+          "line": 723,
           "name": "exporting_a_kel_under_the_name_of_a_backup_does_not_destroy_the_backup"
         },
         {
           "kind": "fn",
-          "line": 740,
+          "line": 741,
           "name": "message_texts_that_spell_options_are_stored_as_literal_text_and_change_nothing_else"
         },
         {
           "kind": "fn",
-          "line": 848,
+          "line": 849,
           "name": "a_full_exchange_directory_refuses_a_send_before_it_spends_any_budget"
         },
         {
           "kind": "fn",
-          "line": 903,
+          "line": 904,
           "name": "a_thousand_and_one_received_messages_are_all_reachable_through_the_page_api"
         }
       ],
@@ -114947,7 +114994,7 @@
       "title": "pub const MININET_NETWORK_ID: [u8; 32] = *b\"mininet-public-settlement-v1\\0\\0\\0\\0\";"
     },
     {
-      "bytes": 11012,
+      "bytes": 13904,
       "group": "crate:mini-settlement",
       "headings": [],
       "keywords": [
@@ -114976,9 +115023,9 @@
         "len",
         "err"
       ],
-      "lines": 331,
+      "lines": 420,
       "path": "crates/mini-settlement/tests/credit_delivery.rs",
-      "sha256": "d3cbfdc1e34a05a1ce6ab766f4086ca9e5d5541b3af58dd64245ef57ebeac30e",
+      "sha256": "4e30abcdb525bdeeecd189bfc713b7063d199aba882d193b1c939265dfbbcea2",
       "symbols": [
         {
           "kind": "const",
@@ -115069,6 +115116,36 @@
           "kind": "fn",
           "line": 321,
           "name": "digest_matches_is_the_check_open_delivery_makes_first"
+        },
+        {
+          "kind": "const",
+          "line": 334,
+          "name": "BEYOND_F64"
+        },
+        {
+          "kind": "fn",
+          "line": 336,
+          "name": "permit_with"
+        },
+        {
+          "kind": "fn",
+          "line": 357,
+          "name": "permit_max_envelope"
+        },
+        {
+          "kind": "fn",
+          "line": 366,
+          "name": "iou_max_envelope"
+        },
+        {
+          "kind": "fn",
+          "line": 375,
+          "name": "permit_heights_envelope"
+        },
+        {
+          "kind": "fn",
+          "line": 384,
+          "name": "the_large_value_vectors_are_stable_and_open"
         }
       ],
       "title": "use mini_crypto::SigningKey;"
@@ -146108,7 +146185,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1977446,
+      "bytes": 1978806,
       "group": "docs",
       "headings": [
         {
@@ -146540,7 +146617,7 @@
       ],
       "lines": 27920,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "b50f885b187abdf78d841e63dffba47cb77d498aa892104937eadd65208e4457",
+      "sha256": "849b3ed74d52038f6eec4598a88ffab175ae5573ebcfa4da68e12d0a891c33c6",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -147953,7 +148030,7 @@
       "title": "Mininet social network product contract"
     },
     {
-      "bytes": 267919,
+      "bytes": 268417,
       "group": "docs",
       "headings": [
         {
@@ -148278,7 +148355,7 @@
         },
         {
           "level": 2,
-          "line": 3782,
+          "line": 3784,
           "text": "First-contact requests (D-0792)"
         }
       ],
@@ -148308,9 +148385,9 @@
         "head",
         "implementation"
       ],
-      "lines": 3785,
+      "lines": 3787,
       "path": "docs/STATUS.md",
-      "sha256": "e7fc8da9fe8b339b6a33f00cf1394cf151699b406313aac8b9e47fe27291dbe8",
+      "sha256": "5043e5d07a87e56823d03e789bdef96f3b97e9662516e1976efc462f9d80d8eb",
       "symbols": [],
       "title": "Implementation status"
     },
@@ -186357,11 +186434,6 @@
     "README.md",
     "SECURITY.md",
     "WHITEPAPER.md",
-    "app/android/.gradle/9.5.0/checksums/checksums.lock",
-    "app/android/.gradle/9.5.0/fileHashes/fileHashes.lock",
-    "app/android/.gradle/9.5.0/kotlin-dsl-plugin-entries/kotlin-dsl-plugin-entries.lock",
-    "app/android/.gradle/9.5.0/signature-verification/signature-verification.lock",
-    "app/android/.gradle/buildOutputCleanup/buildOutputCleanup.lock",
     "app/android/gradle/libs.versions.toml",
     "app/android/scripts/build-rust.sh",
     "deny.toml",
