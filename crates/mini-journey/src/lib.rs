@@ -30,6 +30,7 @@
 #![warn(missing_debug_implementations)]
 
 pub mod contact;
+pub mod credit;
 pub mod error;
 pub mod identity;
 pub mod identity_lifecycle;

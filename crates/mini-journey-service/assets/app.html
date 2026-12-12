@@ -90,5 +90,35 @@
 <label>Message id<input name="message" required maxlength="4096"></label>
 <button>Read one message</button></form>
 <form data-op="msg_outbox"><button>Show outbox</button></form></section>
+<section id="s-credit"><h2>Test credit</h2>
+<p class="warn2"><strong>Test credit only.</strong> Amounts are transparent to the sender, you and anyone who sees the file. This is not anonymous and not real value (D-0037, D-0047). Delivery is not settlement.</p>
+<p class="note">A credit object someone sent you arrives as sealed, opaque bytes. This page never shows them. The inspector below is a separate program; if it is not installed here, the page says so.</p>
+<form data-op="credit_list"><button>List received credit objects</button></form>
+<ul id="credit"></ul>
+<h3>Inspect a received credit object</h3>
+<form id="inspect-form">
+<label>Grant id<input name="grant" required maxlength="32" id="insp-grant"></label>
+<label>Object (message) id<input name="message" required maxlength="32" id="insp-message"></label>
+<label>What to check<select name="mode" id="insp-mode">
+<option value="structure">Structure only (not tied to you)</option>
+<option value="borrower">Open a permit as its borrower</option>
+<option value="payee">Open an IOU as its payee</option>
+</select></label>
+<span class="anchors" data-modes="borrower">
+<label>Your borrower key (64 hex)<input name="borrower_key" maxlength="64"></label></span>
+<span class="anchors" data-modes="payee">
+<label>Your payee commitment (64 hex)<input name="payee_commitment" maxlength="64"></label>
+<label>Permit grant id<input name="permit_grant" maxlength="32"></label>
+<label>Permit object id<input name="permit_message" maxlength="32"></label>
+<label>Observed height<input name="observed_height" data-num="1" inputmode="numeric"></label></span>
+<span class="anchors" data-modes="borrower payee">
+<label>Issuer key you trust (64 hex)<input name="issuer_key" maxlength="64"></label>
+<label>Network id (64 hex)<input name="network_id" maxlength="64"></label>
+<label>Longest permit span (heights)<input name="max_height_span" data-num="1" inputmode="numeric"></label></span>
+<button>Inspect</button></form>
+<p class="note">Structure mode only says the bytes are well-formed; it does NOT show the object is addressed to you. The other modes check the keys and ids you type here, which you must have got from a source you trust, not from the object itself.</p>
+<div class="two"><div class="box" id="box-delivery"><h3>Delivery</h3><pre id="delivery-out">Nothing inspected yet.</pre></div>
+<div class="box" id="box-settlement"><h3>Settlement</h3><pre id="settlement-out">Not established (pending). Nothing on this page checks settlement.</pre></div></div>
+</section>
 <section><h2>Service</h2><form data-op="stop"><button>Stop the service</button></form></section>
-</main><script src="/app.js"></script></body></html>
+</main><script src="/inspect_view.js"></script><script src="/app.js"></script></body></html>

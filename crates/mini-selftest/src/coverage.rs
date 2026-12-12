@@ -651,6 +651,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         },
     ),
     (
+        "mini-credit-inspect",
+        Coverage::Gap {
+            reason: "value-side display-only inspector for a received credit envelope; its evidence is its own tests over the mini-settlement golden vectors (every refusal code, stdin bound, one-line output, settlement only ever pending) and the wall test; it consults no ledger, host or journal, so no diagnostic area can exercise it, and it is test credit only",
+        },
+    ),
+    (
         "mini-journey-service",
         Coverage::Gap {
             reason: "loopback browser service over the journey operations; its evidence is its own two-service HTTP tests (journey, restart, revocation, interrupted-send retry, negative HTTP cases), the CLI-parity test and the binary test; no diagnostic area runs it, it is identity-root code, not anonymous, offline only, and has not been rendered in a real browser or run on Tails",

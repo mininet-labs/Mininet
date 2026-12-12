@@ -41,10 +41,11 @@
       t.push('[' + m.name + '] from ' + m.from + ' at ' + m.sent_at_ms + ': ' + m.text);
     });
     if (r.files) { r.files.forEach(function (f) { t.push(f.name + ' (' + f.bytes + ' bytes)'); }); }
+    renderCredit(r);
     var pager = document.getElementById('pager');
     pager.textContent = '';
     if (r.total !== undefined && r.total !== null) {
-      pager.appendChild(document.createTextNode('Showing ' + r.shown + ' of ' + r.total + ' received messages. '));
+      pager.appendChild(document.createTextNode('Showing ' + r.shown + ' of ' + r.total + (r.kind === 'credit.list' ? ' received credit objects. ' : ' received messages. ')));
       if (r.next) {
         var more = document.createElement('button');
         more.textContent = 'Older messages';
@@ -56,6 +57,24 @@
     }
     ['profile', 'mode', 'relay'].forEach(function (k) { if (r[k]) { t.push(r[k]); } });
     show(t.join('\n'), r.ok === false ? 'err' : 'ok');
+  }
+  function renderCredit(r) {
+    if (r.kind === 'credit.list') {
+      var ul = document.getElementById('credit');
+      ul.textContent = '';
+      (r.credit || []).forEach(function (c) {
+        var li = document.createElement('li');
+        li.appendChild(document.createTextNode(c.label + ' (' + c.bytes + ' bytes) from ' + c.from + ' at ' + c.sent_at_ms + ' sequence ' + c.signing_sn + ' sha256 ' + c.sha256.slice(0, 16) + '... '));
+        var b = document.createElement('button');
+        b.textContent = 'Inspect';
+        b.addEventListener('click', function () {
+          document.getElementById('insp-grant').value = c.grant_id;
+          document.getElementById('insp-message').value = c.message_id;
+        });
+        li.appendChild(b);
+        ul.appendChild(li);
+      });
+    }
   }
   function refreshFiles() {
     return api({ op: 'exchange_list' }).then(function (r) {
@@ -112,6 +131,50 @@
         return refreshFiles();
       });
     });
+  });
+  function syncAnchors() {
+    var mode = document.getElementById('insp-mode').value;
+    Array.prototype.forEach.call(document.querySelectorAll('.anchors'), function (el) {
+      var on = el.dataset.modes.split(' ').indexOf(mode) >= 0;
+      el.style.display = on ? '' : 'none';
+      Array.prototype.forEach.call(el.querySelectorAll('input'), function (i) { i.disabled = !on; });
+    });
+  }
+  document.getElementById('insp-mode').addEventListener('change', syncAnchors);
+  syncAnchors();
+  var inspectSeq = 0;
+  function showInspection(req, outcome, seq) {
+    if (seq !== inspectSeq) { return; }   // an older request must never overwrite a newer one
+    var v = window.InspectView.describe(req, outcome);
+    var d = document.getElementById('delivery-out');
+    var s = document.getElementById('settlement-out');
+    d.textContent = v.delivery;
+    s.textContent = v.settlement;
+    document.getElementById('box-delivery').className = 'box ' + v.cls;
+  }
+  document.getElementById('inspect-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var body = { op: 'credit_inspect' };
+    Array.prototype.forEach.call(ev.target.querySelectorAll('input,select'), function (el) {
+      if (!el.name || el.disabled) { return; }
+      body[el.name] = el.dataset.num ? Number(el.value) : el.value;
+    });
+    var req = { grant: body.grant, message: body.message, mode: body.mode };
+    var seq = ++inspectSeq;
+    // Clear at the moment of submit: nothing from an earlier request stays on screen.
+    showInspection(req, { state: 'pending' }, seq);
+    fetch('/api/op', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Csrf-Token': csrf, 'X-Capability': cap },
+      body: JSON.stringify(body),
+    }).then(function (r) {
+      return r.text().then(function (text) {
+        var parsed;
+        try { parsed = JSON.parse(text); } catch (e) { return { state: 'bad_response', status: r.status }; }
+        return { state: 'response', status: r.status, body: parsed };
+      });
+    }).catch(function () { return { state: 'transport_error' }; })
+      .then(function (outcome) { showInspection(req, outcome, seq); });
   });
   document.getElementById('import-form').addEventListener('submit', function (ev) {
     ev.preventDefault();

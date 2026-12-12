@@ -16,3 +16,6 @@ button{cursor:pointer}
 pre{background:#f0f0ec;padding:.5rem;white-space:pre-wrap;word-break:break-word;max-height:18rem;overflow:auto}
 .err{color:#a1001d;font-weight:600}.ok{color:#146c2e;font-weight:600}
 .note{font-size:.8rem;color:#555}
+.two{display:flex;flex-wrap:wrap;gap:1rem}.box{flex:1 1 20rem;border:2px solid #888;border-radius:6px;padding:.3rem .8rem}
+#box-delivery{border-color:#1d5fb4}#box-settlement{border-color:#a1001d;background:#fff6f6}.warn2{background:#fff3cd;border:1px solid #d9b13b;padding:.4rem .6rem}
+.anchors{display:contents}

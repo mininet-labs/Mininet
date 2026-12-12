@@ -18,6 +18,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::contact::{self, InboxMessage};
+use crate::credit::{self, CreditEntry, InspectMode, InspectRunner, Inspection};
 use crate::error::{CliError, Result};
 use crate::{identity, identity_lifecycle, store};
 
@@ -205,6 +206,17 @@ pub enum Operation {
         message: HexId,
     },
     MsgOutbox,
+    /// The received credit objects (from their metadata; never their bytes).
+    CreditList {
+        limit: u32,
+    },
+    /// Inspect one received credit object in the separate value-side
+    /// inspector process, against typed anchors.
+    CreditInspect {
+        grant: HexId,
+        message: HexId,
+        mode: InspectMode,
+    },
 }
 
 /// The outcome of one operation, typed. `envelope` is the single-line JSON
@@ -225,6 +237,11 @@ pub struct OperationResult {
     pub total: Option<u64>,
     /// For `msg list`: the cursor of the next (older) page, if any.
     pub next: Option<String>,
+    /// For `credit list`: the received credit objects shown (newest first);
+    /// `total` is how many exist.
+    pub credit: Vec<CreditEntry>,
+    /// For `credit inspect`: whether the inspector exists and what it said.
+    pub inspection: Option<Inspection>,
 }
 
 pub fn exchange_dir(home: &Path) -> PathBuf {
@@ -348,6 +365,8 @@ impl Operation {
             Operation::MsgList { .. } => "msg.list",
             Operation::MsgRead { .. } => "msg.read",
             Operation::MsgOutbox => "msg.outbox",
+            Operation::CreditList { .. } => "credit.list",
+            Operation::CreditInspect { .. } => "credit.inspect",
         }
     }
 
@@ -490,6 +509,13 @@ impl Operation {
                 message.as_str().to_string(),
             ],
             Operation::MsgOutbox => vec![s("msg"), s("outbox")],
+            // No CLI command: the service inspects through a separate
+            // value-side process (see `credit::inspector_args`).
+            Operation::CreditList { .. } | Operation::CreditInspect { .. } => {
+                return Err(usage(
+                    "credit list and credit inspect have no `mini` command line",
+                ))
+            }
         })
     }
 }
@@ -514,8 +540,13 @@ fn read_in(exchange: &Path, name: &ExchangeName) -> Result<Vec<u8>> {
 /// Run one operation against `home` and return its typed result. Errors are
 /// returned as a result with `ok == false` and the CLI's own error text.
 pub fn run(home: &Path, op: &Operation) -> OperationResult {
+    run_with(home, op, &credit::NoInspector)
+}
+
+/// [`run`] with the runner that executes the value-side credit inspector.
+pub fn run_with(home: &Path, op: &Operation, runner: &dyn InspectRunner) -> OperationResult {
     let kind = op.kind().to_string();
-    match run_inner(home, op) {
+    match run_inner(home, op, runner) {
         Ok(out) => OperationResult {
             ok: true,
             kind,
@@ -526,6 +557,8 @@ pub fn run(home: &Path, op: &Operation) -> OperationResult {
             messages: out.messages,
             total: out.total,
             next: out.next,
+            credit: out.credit,
+            inspection: out.inspection,
         },
         Err(e) => OperationResult {
             ok: false,
@@ -537,6 +570,8 @@ pub fn run(home: &Path, op: &Operation) -> OperationResult {
             messages: Vec::new(),
             total: None,
             next: None,
+            credit: Vec::new(),
+            inspection: None,
         },
     }
 }
@@ -549,6 +584,8 @@ struct Outcome {
     messages: Vec<InboxMessage>,
     total: Option<u64>,
     next: Option<String>,
+    credit: Vec<CreditEntry>,
+    inspection: Option<Inspection>,
 }
 
 impl Outcome {
@@ -674,9 +711,33 @@ fn id16(id: &HexId) -> [u8; 16] {
     out
 }
 
-fn run_inner(home: &Path, op: &Operation) -> Result<Outcome> {
+fn run_inner(home: &Path, op: &Operation, runner: &dyn InspectRunner) -> Result<Outcome> {
     let exchange = ensure_exchange_dir(home)?;
     refuse_existing_output(home, &exchange, op)?;
+    match op {
+        Operation::CreditList { limit } => {
+            let (entries, total) = credit::credit_list(home, *limit as usize)?;
+            return Ok(Outcome {
+                envelope: crate::json::ok_envelope("credit.list", Vec::new()),
+                credit: entries,
+                total: Some(total),
+                ..Outcome::default()
+            });
+        }
+        Operation::CreditInspect {
+            grant,
+            message,
+            mode,
+        } => {
+            let inspection = credit::inspect(home, grant, message, mode, runner)?;
+            return Ok(Outcome {
+                envelope: crate::json::ok_envelope("credit.inspect", Vec::new()),
+                inspection: Some(inspection),
+                ..Outcome::default()
+            });
+        }
+        _ => {}
+    }
     // Every operation runs its typed form directly: no value (a message
     // text, a file name) is ever re-parsed as command-line arguments.
     if let Some(cmd) = op.contact_cmd(&exchange) {

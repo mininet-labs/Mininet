@@ -3774,6 +3774,13 @@ Design only: the Linux ZIP's journeys (identity, contacts, messages, test credit
 
 **Not built or not verified:** no real-browser render; nothing run on Tails; offline only (no Tor, no relay mailbox); no encrypt, rotate or replace-device operation yet; no credit objects or first-contact policy in the page; the HTTP hardening is copied from `mini-anon`, not shared. Unaudited; not anonymous.
 
+## The credit inspector (D-0791)
+
+**Built:** `mini-credit-inspect` (`mininet-credit-inspect`), a separate value-side, display-only process: envelope on stdin (bounded), typed anchors as arguments, one JSON line out with a `delivery` verdict (verified or a typed refusal with a stable code) and a `settlement` section that is always `established:false, state:"pending"`. The journey service lists received credit objects (`CreditList`) and inspects one (`CreditInspect`) by starting the sibling binary with a fixed argument vector (fixed name, no shell, cleared environment, timeout, output cap), and the page shows Delivery and Settlement in two separate boxes; a missing binary is shown as "credit inspector not installed". The beta bundle ships it next to `mininet-journey`. Tested over the `mini-settlement` golden vectors and over real loopback HTTP with two homes.
+
+**Review fixes (D-0791):** a refused or unchecked object never claims it is addressed to you or signed (tri-state `binding` and `signature`, contents labelled verified, unverified or none); the panel clears on submit and shows every failure in its own request's context; every u64 is a decimal string. The pure render logic runs under node and the real page was driven in headless Chromium (Playwright, in the sandbox); both tests skip, saying so, where node, Playwright or a Chromium is missing.
+
+**Not built or not verified:** no reconciliation (nothing can show `final` or `conflicted`; no ledger, canonical host or journal is consulted); no credit sending from the page; the inspector's anchors come from the tester, not from any registry; nothing rendered in a real browser; nothing run on Tails; test credit only, transparent amounts, not anonymous, no real value (D-0037/D-0047).
 ## First-contact requests (D-0792)
 
 Design only: strangers will reach the recipient-controlled inbox policy through a sealed `ContactRequest` addressed to a rotated request key (never a one-time prekey), with the policy state made durable. Not built; passes stay unbuilt, welcome desks are not wired, and requests are not anonymous. See [`design/first-contact-requests.md`](design/first-contact-requests.md).

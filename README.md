@@ -111,6 +111,11 @@ so, everywhere, on purpose.
   Import/Export, calling the same code as `mini` through a closed typed operation
   set; offline only, unaudited, not anonymous; launched with `mininet journeys`;
   not yet rendered in a real browser or run on Tails
+- `mini-credit-inspect` (D-0791): `mininet-credit-inspect`, a separate value-side,
+  display-only inspector for a received credit delivery envelope (stdin in, one
+  JSON line out); it shows what delivery proves and always reports settlement as
+  not established, pending; links `mini-settlement` and nothing governance-side;
+  test credit only, unaudited
 - Forge-native contributor coordination (`mini team` / `mini task`, D-0407
   proposal): signed working-group charter proposals, task briefs, explicit
   expiring work claims, deterministic local suggestions, and exact-state

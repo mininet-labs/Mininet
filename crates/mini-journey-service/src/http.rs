@@ -212,6 +212,8 @@ pub trait ApiHandler: Send + Sync + 'static {
 pub struct Assets {
     pub html: &'static str,
     pub js: &'static str,
+    /// The pure part of the credit-inspection panel (served as `/inspect_view.js`).
+    pub view_js: &'static str,
     pub css: &'static str,
 }
 
@@ -343,15 +345,20 @@ impl<H: ApiHandler> Adapter<H> {
                 asset("text/html; charset=utf-8", self.assets.html)
             }
             ("GET", "/app.js") => asset("application/javascript; charset=utf-8", self.assets.js),
+            ("GET", "/inspect_view.js") => {
+                asset("application/javascript; charset=utf-8", self.assets.view_js)
+            }
             ("GET", "/app.css") => asset("text/css; charset=utf-8", self.assets.css),
             ("GET", "/api/session") => match self.authenticate(req, now_ms, true) {
                 Some((csrf, _)) => json(200, &format!("{{\"csrf\":\"{csrf}\"}}")),
                 None => plain(403, "no session"),
             },
             ("POST", "/api/op") => self.op(req, now_ms),
-            (_, "/bootstrap" | "/" | "/app.js" | "/app.css" | "/api/session" | "/api/op") => {
-                plain(405, "method not allowed")
-            }
+            (
+                _,
+                "/bootstrap" | "/" | "/app.js" | "/inspect_view.js" | "/app.css" | "/api/session"
+                | "/api/op",
+            ) => plain(405, "method not allowed"),
             _ => plain(404, "not found"),
         }
     }

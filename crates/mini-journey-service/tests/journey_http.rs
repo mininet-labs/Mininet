@@ -607,6 +607,7 @@ fn a_listener_that_is_not_loopback_is_refused() {
             Assets {
                 html: "",
                 js: "",
+                view_js: "",
                 css: "",
             },
             port,
