@@ -34,7 +34,14 @@ requests, and a real contact could no longer be sealed to.
    time, a closed credential, a short note, and the sender's self-contained KEL so the
    recipient can verify the signature without having trusted the sender before. The
    credential is a closed enum mirroring `mini_inbox_policy::Credential`: none,
-   invitation token, introduced-by (an introducer's DID), or pass. **Passes are not
+   invitation token, a signed **introduction**, or pass. An introduction is a typed
+   record signed by the introducer's identity root that binds the introducer, the
+   sender, the recipient and an expiry (its own domain, so it cannot be replayed as
+   anything else). The recipient verifies it against the introducer's KEL it already
+   trusts and checks that it names this sender and this recipient and is unexpired;
+   only then is `Introduced { introducer }` given to the policy. An introducer's DID
+   alone is never accepted: the policy library leaves credential authentication to
+   its caller, so a bare DID would let anyone burn a registered introducer's budget. **Passes are not
    built** (the RFC 9497 vectors the VOPRF needs were unobtainable, D-0777), so a
    request carrying a pass is refused with a plain "anonymous passes are not built"
    and `accept_passes` stays false.
@@ -98,6 +105,9 @@ requests, and a real contact could no longer be sealed to.
   a second request from the same sender is refused `SenderAlreadyQueued`.
 - Invitation, introduced and blocked senders land in or are refused from the right
   lane with the typed reason; a request carrying a pass is refused as not built.
+- An introduction that is unsigned, signed by an unregistered or untrusted introducer,
+  names a different sender or recipient, is expired, or is replayed after the introducer's
+  budget is spent is refused, and none of these consume the introducer's budget.
 - Queue, grants, invitations, introducers and blocks survive a restart at every write
   boundary; a clock rollback never re-opens an expired grant or invitation.
 - A flood of requests never consumes a one-time prekey and never blocks an established

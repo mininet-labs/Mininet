@@ -144987,7 +144987,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1970840,
+      "bytes": 1970986,
       "group": "docs",
       "headings": [
         {
@@ -145419,7 +145419,7 @@
       ],
       "lines": 27905,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "0c37b548810c7da9891da121a12e70bd39a762babf4ffcbf67183966335c77db",
+      "sha256": "2b16902f40690e2b0954713cc40d3ae80bef12fbc9bd7555bdc6008c17b5c297",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -155029,7 +155029,7 @@
       "title": "Federated search exchange, merging, local re-ranking, and observation history: Track F1/F2/F3/F4/F7"
     },
     {
-      "bytes": 7418,
+      "bytes": 8282,
       "group": "docs",
       "headings": [
         {
@@ -155049,54 +155049,54 @@
         },
         {
           "level": 2,
-          "line": 73,
+          "line": 80,
           "text": "3. What this does not do"
         },
         {
           "level": 2,
-          "line": 86,
+          "line": 93,
           "text": "4. Alternatives rejected"
         },
         {
           "level": 2,
-          "line": 95,
+          "line": 102,
           "text": "5. Acceptance tests (when built)"
         },
         {
           "level": 2,
-          "line": 112,
+          "line": 122,
           "text": "6. Follow-up"
         }
       ],
       "keywords": [
         "request",
-        "requests",
-        "sender",
         "recipient",
-        "sealed",
+        "requests",
         "policy",
-        "grant",
-        "contact",
-        "object",
+        "sender",
+        "sealed",
+        "introducer",
         "credential",
+        "contact",
+        "grant",
+        "object",
         "card",
         "key",
         "inbox",
         "stranger",
-        "what",
-        "does",
         "built",
         "pass",
-        "queued",
-        "refused",
         "one",
         "one-time",
-        "lane",
+        "its",
+        "signed",
+        "did",
+        "never",
         "first-contact"
       ],
-      "lines": 117,
+      "lines": 127,
       "path": "docs/design/first-contact-requests.md",
-      "sha256": "dd6d3953cbeb860373567156a23cc0ccbe8204a690491f7c9a6d454b94e5578e",
+      "sha256": "c276b0a702e420b9470cb3e0f9580e4e62002fb3f3b7cff2843a5f7b38521e60",
       "symbols": [],
       "title": "First-contact requests: reaching the inbox policy from a stranger"
     },
