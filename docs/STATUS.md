@@ -3773,3 +3773,7 @@ Design only: the Linux ZIP's journeys (identity, contacts, messages, test credit
 **Built:** `mini-journey` gains a closed typed `Operation` set (fixed argv per operation, validated fields, exchange files only); `mini-journey-service` (`mininet-journey`) serves a hardened loopback browser page over it with file Import/Export, a single-writer home lock and a clean stop; the Linux launcher has a `journeys` mode and the beta bundle includes the binary. Tested over real loopback HTTP with two homes: the journey, restart equality, revocation, interrupted-send retry, the negative HTTP cases, CLI argv/shape parity and the real binary.
 
 **Not built or not verified:** no real-browser render; nothing run on Tails; offline only (no Tor, no relay mailbox); no encrypt, rotate or replace-device operation yet; no credit objects or first-contact policy in the page; the HTTP hardening is copied from `mini-anon`, not shared. Unaudited; not anonymous.
+
+## First-contact requests (D-0792)
+
+Design only: strangers will reach the recipient-controlled inbox policy through a sealed `ContactRequest` addressed to a rotated request key (never a one-time prekey), with the policy state made durable. Not built; passes stay unbuilt, welcome desks are not wired, and requests are not anonymous. See [`design/first-contact-requests.md`](design/first-contact-requests.md).
