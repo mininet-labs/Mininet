@@ -27884,3 +27884,21 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** A rendered-browser check; Tails verification; operations for seed encryption, rotation and replacement; a relay mailbox behind the same Import and Export buttons (matrix row 11); credit objects and first-contact policy in the UI (rows 12 to 14); extract the shared HTTP hardening into one crate used by both services once `mini-anon` can take the change under its own tests.
 
 **Supersedes:** None.
+
+### D-0792 — First-contact requests: a sealed request kind addressed to a rotated request key, a durable inbox-policy store, closed typed operations  ·  *Accepted for implementation; design only; nothing built here*
+
+**Date:** 2026-12-12 · **Refs:** D-0761, D-0777, D-0780, D-0781, D-0788, D-0790, `docs/design/first-contact-requests.md`, D-0037/D-0047.
+
+**Decision:** (1) Add a sealed object kind `ContactRequest` (own inner domain, typed, signed by the sender's identity root) carrying a request id, a sent time, a closed credential mirroring `mini_inbox_policy::Credential` (none, invitation token, introduced-by DID, pass), a note of at most 256 bytes, and the sender's self-contained KEL. A request carrying a pass is refused as "anonymous passes are not built" and `accept_passes` stays false. (2) Requests are sealed to a dedicated **request key** (hybrid X25519 plus ML-KEM-768, signed into the recipient's card as one extra entry, rotated on a schedule with one overlap period), never to a one-time prekey, so requests cannot exhaust a card's prekeys. (3) The `mini-inbox-policy` state is made durable under `<home>/inbox-policy/` (append-only journal plus snapshot, crash-safe like the credit journal); `Tick` is seconds on a clock that never goes backwards; `SenderId` is a domain-separated BLAKE3 hash of the DID and identifies an identity root, not a person. (4) The journey service gets closed typed operations to create, receive, list (by lane, with degraded lanes), accept (issues a grant through the existing path), decline, block, issue an invitation and register or remove an introducer, and always shows the typed policy outcome. (5) With file delivery the sender learns nothing until the recipient grants; a refusal or queue signal needs a relay and is a later transport.
+
+**Reason:** `mini-inbox-policy` has no runtime caller, a stranger has no object to send because the carrier needs a grant first, and sealing requests to one-time prekeys would let anyone holding a public card exhaust them.
+
+**Constitutional impact:** P1 and Directive 16 (no value crate is involved; the request path stays on the governance and voice side); typed domains (a distinct kind, inner domain and closed credential, no generic seal-bytes); no new cryptography (the existing hybrid sealed box to a different signed key); the honesty rules (requests are not anonymous, the request key's wider exposure window is stated, identity roots are not people, welcome desks and moderation economics stay unwired); D-0037/D-0047 (no value).
+
+**Implementation status:** Design only. No code, no new key, no persistence.
+
+**Failure point:** A request key that is never rotated, or requests that fall back to one-time prekeys under load, re-open the prekey-exhaustion attack or a long exposure window; a policy store that is not crash-safe forgets queued newcomers; a sender-chosen lane would invert the recipient-controlled policy.
+
+**Required follow-up:** Implement in `mini-journey` and the journey service (the kind, the request key and its rotation, the persisted policy store, the operations and the page), add table rows for any new crate, then instrument the welcome-desk staffing assumption (D-0781) in the same runtime.
+
+**Supersedes:** None.

@@ -1,9 +1,9 @@
 {
   "counts": {
     "crates": 110,
-    "files": 1569,
-    "headings": 4814,
-    "rust_symbols": 20583
+    "files": 1576,
+    "headings": 4822,
+    "rust_symbols": 20586
   },
   "crates": {
     "askama_derive": {
@@ -2235,7 +2235,7 @@
       ],
       "lines": 552,
       "path": "README.md",
-      "sha256": "16126899ad69e4882deaa20c5a85a7f578ba86bc38fd7a3ceb454f1292cacfa2",
+      "sha256": "0c669abb868b25362e3b1e84d0300e8497b252a4fb06fba442161108507b8217",
       "symbols": [],
       "title": "Mininet"
     },
@@ -2407,6 +2407,91 @@
       "sha256": "dd8523a50991b1587b5b20b06d6588568638212298b8663dc21aa43e814ffd2c",
       "symbols": [],
       "title": "The Mininet Whitepaper"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "checksums",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/9.5.0/checksums/checksums.lock",
+      "sha256": "eebd5db0a8d207dc5f66f503d3d72855f3bb5b4879a2c65fa4e183a8f12ddbca",
+      "symbols": [],
+      "title": "checksums.lock"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "filehashes",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/9.5.0/fileHashes/fileHashes.lock",
+      "sha256": "21ffdd520cf72af87a036a252b2cb605bd1c89e20d61a9d281b635ad1981802d",
+      "symbols": [],
+      "title": "fileHashes.lock"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "kotlin-dsl-plugin-entries",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/9.5.0/kotlin-dsl-plugin-entries/kotlin-dsl-plugin-entries.lock",
+      "sha256": "cc0baf0e8bc298edb744b955a4408c8d6318b4c00b70e2b83843bb83fe182814",
+      "symbols": [],
+      "title": "kotlin-dsl-plugin-entries.lock"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "signature-verification",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/9.5.0/signature-verification/signature-verification.lock",
+      "sha256": "d993ef7299d9b05b48e13f1931879b9a908aca5e6c4969e064ff20895557c93e",
+      "symbols": [],
+      "title": "signature-verification.lock"
+    },
+    {
+      "bytes": 17,
+      "group": "root",
+      "headings": [],
+      "keywords": [
+        "buildoutputcleanup",
+        "app",
+        "android",
+        "gradle",
+        "lock"
+      ],
+      "lines": 0,
+      "path": "app/android/.gradle/buildOutputCleanup/buildOutputCleanup.lock",
+      "sha256": "2c50c5a83ffb6e365031f317d89fad7b395b3e5e13a5c34ea3ec9e69216c2379",
+      "symbols": [],
+      "title": "buildOutputCleanup.lock"
     },
     {
       "bytes": 1162,
@@ -81378,7 +81463,7 @@
       "title": "use core::fmt;"
     },
     {
-      "bytes": 38711,
+      "bytes": 39022,
       "group": "crate:mini-journey",
       "headings": [],
       "keywords": [
@@ -81407,9 +81492,9 @@
         "human_seed",
         "device_seed"
       ],
-      "lines": 1001,
+      "lines": 1005,
       "path": "crates/mini-journey/src/identity.rs",
-      "sha256": "31027be874843331b98e2df2a274ae64dc1e575f8a51c062aaa10f9ae8824b58",
+      "sha256": "169519eacda0621608b984cf4d5f87cd212fc6fe62baca8ec0e17a6eb26a921b",
       "symbols": [
         {
           "kind": "const",
@@ -81508,237 +81593,237 @@
         },
         {
           "kind": "fn",
-          "line": 233,
+          "line": 237,
           "name": "collect_garbage"
         },
         {
           "kind": "fn",
-          "line": 249,
+          "line": 253,
           "name": "write_seed_file"
         },
         {
           "kind": "type",
-          "line": 271,
+          "line": 275,
           "name": "SeedPair"
         },
         {
           "kind": "fn",
-          "line": 273,
+          "line": 277,
           "name": "read_seed_file"
         },
         {
           "kind": "fn",
-          "line": 294,
+          "line": 298,
           "name": "read_seed_bytes"
         },
         {
           "kind": "fn",
-          "line": 335,
+          "line": 339,
           "name": "init"
         },
         {
           "kind": "fn",
-          "line": 381,
+          "line": 385,
           "name": "human_kel_path"
         },
         {
           "kind": "const",
-          "line": 385,
+          "line": 389,
           "name": "MAX_KEL_FILE_BYTES"
         },
         {
           "kind": "fn",
-          "line": 389,
+          "line": 393,
           "name": "read_human_kel_at"
         },
         {
           "kind": "fn",
-          "line": 404,
+          "line": 408,
           "name": "write_human_kel"
         },
         {
           "kind": "fn",
-          "line": 411,
+          "line": 415,
           "name": "restore_human"
         },
         {
           "kind": "fn",
-          "line": 427,
+          "line": 431,
           "name": "load"
         },
         {
           "kind": "fn",
-          "line": 443,
+          "line": 447,
           "name": "load_locked"
         },
         {
           "kind": "fn",
-          "line": 491,
+          "line": 495,
           "name": "human_root_seed"
         },
         {
           "kind": "fn",
-          "line": 508,
+          "line": 512,
           "name": "load_or_init"
         },
         {
           "kind": "fn",
-          "line": 533,
+          "line": 537,
           "name": "replace_seed_file"
         },
         {
           "kind": "enum",
-          "line": 571,
+          "line": 575,
           "name": "Convert"
         },
         {
           "kind": "fn",
-          "line": 579,
+          "line": 583,
           "name": "purge_obsolete_artifacts"
         },
         {
           "kind": "fn",
-          "line": 596,
+          "line": 600,
           "name": "convert_seeds"
         },
         {
           "kind": "fn",
-          "line": 654,
+          "line": 658,
           "name": "cmd_encrypt_result"
         },
         {
           "kind": "fn",
-          "line": 669,
+          "line": 673,
           "name": "cmd_decrypt_result"
         },
         {
           "kind": "fn",
-          "line": 684,
+          "line": 688,
           "name": "cmd_init"
         },
         {
           "kind": "fn",
-          "line": 688,
+          "line": 692,
           "name": "cmd_init_result"
         },
         {
           "kind": "fn",
-          "line": 699,
+          "line": 703,
           "name": "cmd_show"
         },
         {
           "kind": "fn",
-          "line": 703,
+          "line": 707,
           "name": "cmd_show_result"
         },
         {
           "kind": "fn",
-          "line": 716,
+          "line": 720,
           "name": "seed_storage"
         },
         {
           "kind": "const",
-          "line": 724,
+          "line": 728,
           "name": "PLAINTEXT_WARNING"
         },
         {
           "kind": "fn",
-          "line": 727,
+          "line": 731,
           "name": "storage_notice"
         },
         {
           "kind": "fn",
-          "line": 735,
+          "line": 739,
           "name": "identity_result"
         },
         {
           "kind": "fn",
-          "line": 766,
+          "line": 770,
           "name": "cmd_export_kel"
         },
         {
           "kind": "fn",
-          "line": 769,
+          "line": 773,
           "name": "cmd_export_kel_result"
         },
         {
           "kind": "const",
-          "line": 797,
+          "line": 801,
           "name": "MAX_BUNDLE_HEX_CHARS"
         },
         {
           "kind": "fn",
-          "line": 799,
+          "line": 803,
           "name": "bundle_kels"
         },
         {
           "kind": "fn",
-          "line": 804,
+          "line": 808,
           "name": "bundle_kel_pair"
         },
         {
           "kind": "fn",
-          "line": 815,
+          "line": 819,
           "name": "unbundle_kels"
         },
         {
           "kind": "fn",
-          "line": 838,
+          "line": 842,
           "name": "hex_encode"
         },
         {
           "kind": "fn",
-          "line": 848,
+          "line": 852,
           "name": "hex_decode"
         },
         {
           "kind": "fn",
-          "line": 868,
+          "line": 872,
           "name": "fresh_seed_pair"
         },
         {
           "kind": "mod",
-          "line": 878,
+          "line": 882,
           "name": "tests"
         },
         {
           "kind": "fn",
-          "line": 882,
+          "line": 886,
           "name": "init_then_load_reconstructs_the_identical_identity"
         },
         {
           "kind": "fn",
-          "line": 903,
+          "line": 907,
           "name": "init_twice_is_rejected"
         },
         {
           "kind": "fn",
-          "line": 910,
+          "line": 914,
           "name": "loading_before_init_fails"
         },
         {
           "kind": "fn",
-          "line": 916,
+          "line": 920,
           "name": "two_homes_get_different_identities"
         },
         {
           "kind": "fn",
-          "line": 925,
+          "line": 929,
           "name": "partial_initialization_never_overwrites_an_existing_device"
         },
         {
           "kind": "fn",
-          "line": 945,
+          "line": 949,
           "name": "secret_files_are_private_and_links_or_widened_permissions_are_refused"
         },
         {
           "kind": "fn",
-          "line": 967,
+          "line": 971,
           "name": "concurrent_initializers_publish_only_one_identity"
         },
         {
           "kind": "fn",
-          "line": 988,
+          "line": 992,
           "name": "tempdir"
         }
       ],
@@ -83546,6 +83631,58 @@
         }
       ],
       "title": "use std::fs;"
+    },
+    {
+      "bytes": 2195,
+      "group": "crate:mini-journey",
+      "headings": [],
+      "keywords": [
+        "seed",
+        "human",
+        "tmp",
+        "home",
+        "name",
+        "path",
+        "assert",
+        "unwrap",
+        "stale",
+        "keep",
+        "live",
+        "exists",
+        "is_identity_artifact",
+        "kel",
+        "bak",
+        "join",
+        "every_staging_temporary_shape_is_recognised",
+        "look_alike_user_files_are_never_recognised",
+        "files",
+        "identity",
+        "temporary",
+        "collect_garbage",
+        "init",
+        "layout"
+      ],
+      "lines": 64,
+      "path": "crates/mini-journey/tests/artifact_names.rs",
+      "sha256": "d16b7724e3cdfac08116dfe2277ac54df3b5f8a07808b31fb6324702699b0da9",
+      "symbols": [
+        {
+          "kind": "fn",
+          "line": 10,
+          "name": "every_staging_temporary_shape_is_recognised"
+        },
+        {
+          "kind": "fn",
+          "line": 26,
+          "name": "look_alike_user_files_are_never_recognised"
+        },
+        {
+          "kind": "fn",
+          "line": 41,
+          "name": "stale_generation_temporaries_are_collected_and_user_files_survive"
+        }
+      ],
+      "title": "use mini_journey::identity::{collect_garbage, init, is_identity_artifact, layout};"
     },
     {
       "bytes": 2354,
@@ -144850,7 +144987,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1967593,
+      "bytes": 1970840,
       "group": "docs",
       "headings": [
         {
@@ -145275,14 +145412,14 @@
         "review",
         "one",
         "policy",
+        "design",
         "evidence",
         "first",
-        "design",
         "signed"
       ],
-      "lines": 27887,
+      "lines": 27905,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "aa16b1cede908c7c13ea398662d5805e706109c71890a23a8ce09374e2b8344c",
+      "sha256": "0c37b548810c7da9891da121a12e70bd39a762babf4ffcbf67183966335c77db",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -146695,7 +146832,7 @@
       "title": "Mininet social network product contract"
     },
     {
-      "bytes": 266249,
+      "bytes": 266659,
       "group": "docs",
       "headings": [
         {
@@ -147012,6 +147149,11 @@
           "level": 2,
           "line": 3771,
           "text": "The local journey service (D-0790)"
+        },
+        {
+          "level": 2,
+          "line": 3777,
+          "text": "First-contact requests (D-0792)"
         }
       ],
       "keywords": [
@@ -147040,9 +147182,9 @@
         "head",
         "implementation"
       ],
-      "lines": 3776,
+      "lines": 3780,
       "path": "docs/STATUS.md",
-      "sha256": "3896a3ab0dd6559c6f23427c3b8fffeb96f2f37483eab879119af0e63fb5943b",
+      "sha256": "575c1d2abd5e287481eddedd7be7e26491790ba1f05c165d1fe70a8f013690b4",
       "symbols": [],
       "title": "Implementation status"
     },
@@ -152207,7 +152349,7 @@
       "title": "Open Beta and Forge Transition Milestone"
     },
     {
-      "bytes": 11071,
+      "bytes": 11087,
       "group": "docs",
       "headings": [
         {
@@ -152269,7 +152411,7 @@
       ],
       "lines": 108,
       "path": "docs/design/beta-ui-capability-matrix.md",
-      "sha256": "0ba6cfc4da023be1cd8f5d410e87c7574703750a12ee9ba3a4979af2cc0ba9bd",
+      "sha256": "89fa78be816114de4e1db53706b55f75027336c7fbd56cad3acff24a3ef68942",
       "symbols": [],
       "title": "Beta UI: capability matrix and app boundary"
     },
@@ -154885,6 +155027,78 @@
       "sha256": "75402c7c36f1ae55a5bc85f324221fb7dede8cd009eac726d2f61db5178a567d",
       "symbols": [],
       "title": "Federated search exchange, merging, local re-ranking, and observation history: Track F1/F2/F3/F4/F7"
+    },
+    {
+      "bytes": 7418,
+      "group": "docs",
+      "headings": [
+        {
+          "level": 1,
+          "line": 1,
+          "text": "First-contact requests: reaching the inbox policy from a stranger"
+        },
+        {
+          "level": 2,
+          "line": 7,
+          "text": "1. The problem"
+        },
+        {
+          "level": 2,
+          "line": 30,
+          "text": "2. Decision (D-0792)"
+        },
+        {
+          "level": 2,
+          "line": 73,
+          "text": "3. What this does not do"
+        },
+        {
+          "level": 2,
+          "line": 86,
+          "text": "4. Alternatives rejected"
+        },
+        {
+          "level": 2,
+          "line": 95,
+          "text": "5. Acceptance tests (when built)"
+        },
+        {
+          "level": 2,
+          "line": 112,
+          "text": "6. Follow-up"
+        }
+      ],
+      "keywords": [
+        "request",
+        "requests",
+        "sender",
+        "recipient",
+        "sealed",
+        "policy",
+        "grant",
+        "contact",
+        "object",
+        "credential",
+        "card",
+        "key",
+        "inbox",
+        "stranger",
+        "what",
+        "does",
+        "built",
+        "pass",
+        "queued",
+        "refused",
+        "one",
+        "one-time",
+        "lane",
+        "first-contact"
+      ],
+      "lines": 117,
+      "path": "docs/design/first-contact-requests.md",
+      "sha256": "dd6d3953cbeb860373567156a23cc0ccbe8204a690491f7c9a6d454b94e5578e",
+      "symbols": [],
+      "title": "First-contact requests: reaching the inbox policy from a stranger"
     },
     {
       "bytes": 9585,
@@ -185017,6 +185231,11 @@
     "README.md",
     "SECURITY.md",
     "WHITEPAPER.md",
+    "app/android/.gradle/9.5.0/checksums/checksums.lock",
+    "app/android/.gradle/9.5.0/fileHashes/fileHashes.lock",
+    "app/android/.gradle/9.5.0/kotlin-dsl-plugin-entries/kotlin-dsl-plugin-entries.lock",
+    "app/android/.gradle/9.5.0/signature-verification/signature-verification.lock",
+    "app/android/.gradle/buildOutputCleanup/buildOutputCleanup.lock",
     "app/android/gradle/libs.versions.toml",
     "app/android/scripts/build-rust.sh",
     "deny.toml",
