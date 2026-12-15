@@ -10,9 +10,9 @@ use mini_store::{MemoryBackend, Store};
 use mini_sync::{sync_private_route_bidirectional, SyncError, SyncRole};
 
 fn channels(a: &mut InProcessBearer, b: &mut InProcessBearer) -> (Channel, Channel) {
-    let (initiator, hello) = Initiator::start().unwrap();
+    let (initiator, hello) = Initiator::start_default().unwrap();
     a.send(&hello).unwrap();
-    let (responder_channel, response) = Responder::respond(&b.recv().unwrap()).unwrap();
+    let (responder_channel, response) = Responder::respond_default(&b.recv().unwrap()).unwrap();
     b.send(&response).unwrap();
     let initiator_channel = initiator.finish(&a.recv().unwrap()).unwrap();
     (initiator_channel, responder_channel)
@@ -137,7 +137,7 @@ fn selected_private_route_converges_over_real_tcp() {
         let (stream, _) = listener.accept().unwrap();
         let mut bearer = TcpBearer::from_stream(stream).unwrap();
         let hello = bearer.recv().unwrap();
-        let (mut channel, response) = Responder::respond(&hello).unwrap();
+        let (mut channel, response) = Responder::respond_default(&hello).unwrap();
         bearer.send(&response).unwrap();
         let report = sync_private_route_bidirectional(
             &mut bearer,
@@ -152,7 +152,7 @@ fn selected_private_route_converges_over_real_tcp() {
 
     let stream = std::net::TcpStream::connect(address).unwrap();
     let mut bearer = TcpBearer::from_stream(stream).unwrap();
-    let (initiator, hello) = Initiator::start().unwrap();
+    let (initiator, hello) = Initiator::start_default().unwrap();
     bearer.send(&hello).unwrap();
     let mut channel = initiator.finish(&bearer.recv().unwrap()).unwrap();
     let client_report = sync_private_route_bidirectional(

@@ -32,12 +32,17 @@ profile is paired, explicitly trusted nodes with reachable numeric TCP endpoints
   automatically and remembers already-held/fetched IDs for that run, so polling
   does not silently reset their retention after expiry.
 - Paid offers price **delivery of serialized object bytes**, rounded up per MiB.
-  The owner supplies a wallet-signed `mini-settlement::PaymentClaim`. A cap,
-  exact amount, payee, settlement network, signature and validity must match.
-  Only a digest commitment travels before delivery. The signed claim is released
-  after verification, with the witness acknowledgement. The provider persists a
-  per-network/payer/sequence reservation and a mutually signed delivery receipt.
-  Export retains the original canonical claim wire bytes.
+  The owner supplies a V3 private claim FILE (`mini v3 claim export`; the
+  shielded path, unaudited, test value). A cap, exact amount, payee wallet and
+  settlement network must match. The provider verifies and recognises the
+  payment by spawning `mini-v3-wallet` (`mini` never links the value stack) and
+  fails closed if that binary is missing or refuses. Only a digest commitment
+  travels before delivery. The claim is released after verification, with the
+  witness acknowledgement. The provider persists a per-network/key-image
+  reservation (one payment cannot pay for two fetches) and a mutually signed
+  delivery receipt. Export retains the original claim file bytes. The old
+  transparent signed-promise `PaymentClaim` and `--payee-hex`/`seed-payment-claims`
+  forms were removed (R3, D-0710) and no longer decode.
 
 A retention lease is a local commitment, not proof of continuous possession or
 independent replicas. An inactive provider earns no payment from this feature.
@@ -97,27 +102,37 @@ new reads cannot start. Multiple owners deliberately choose different durations.
 
 ## Paid delivery and settlement
 
-By default serving is free. To opt into paid delivery, configure the provider's
-wallet payee bytes, an exact 32-byte settlement network ID and a micro-MINI/MiB
-rate. These are service terms, not a new monetary issuance or protocol fee rule.
+By default serving is free. To opt into paid delivery, the provider first
+creates a V3 test wallet in its home (`mini v3 init`; `mini v3 address` prints
+the `mnv3t:...` payee address and `init` prints the network), then configures
+that address, the wallet's 32-byte network ID and a micro-MINI/MiB rate. These
+are service terms, not a new monetary issuance or protocol fee rule.
 
 ```text
-mini --home <provider-home> seed price --micro-per-mib 7 --payee-hex <wallet-payee-hex> --network-hex <32-byte-network-hex>
+mini --home <provider-home> seed price --micro-per-mib 7 --payee-address <mnv3t-wallet-address> --network-hex <32-byte-network-hex>
 mini --home <reader-home> seed quote --addr <provider-ip>:7401 --peer <provider-root-did> --id <object-id>
-mini --home <reader-home> seed fetch --addr <provider-ip>:7401 --peer <provider-root-did> --id <object-id> --max-micro 7 --payment-claim <wallet-signed-claim-file>
+mini --home <reader-home> seed fetch --addr <provider-ip>:7401 --peer <provider-root-did> --id <object-id> --max-micro 7 --payment-claim <v3-claim-file>
 mini --home <provider-home> seed earnings
 mini --home <provider-home> seed payment-export --receipt <receipt-id> --output <new-claim-file>
+mini --home <provider-home> v3 receive import --file <new-claim-file>   # the provider wallet recognises the payment
 ```
 
-Create the matching payment claim through an owner-controlled wallet using the
-existing settlement API. This command set neither generates a wallet nor signs
-payments. Payment keys are not identity seeds. The quote's payee is an opaque
-wallet address selected by that provider; verify its terms before authorizing a
-claim. Claims/amounts and this paired transport are not confidential payments.
+Create the matching payment with the owner's V3 test wallet:
+`mini v3 fund`, `intent create/approve --to <payee> --amount <quote>`,
+`claim build`, then `claim export --out <file>`. The seeding command set itself
+neither generates a wallet nor signs payments. Payment keys are not identity
+seeds. The quote's payee is a wallet address selected by that provider; verify
+its terms before authorizing a claim. The claim hides payer, payee and amount
+on the ledger (shielded, unaudited), but the provider necessarily learns the
+amount it was paid, and this paired TCP transport is not anonymous. The V3
+claim format has no valid-until, so the transparent path's expiry check no
+longer exists; replay is stopped by the provider's key-image reservation. The
+payer's wallet cannot read the payee's output, so only the provider can confirm
+the amount; the payer side checks validity and network only.
 
 **AcceptedLocal means accepted locally and still awaiting settlement; it is never
 a spendable balance or proof of getting paid.** The
-exported claim must enter the existing canonical settlement path. This runtime
+exported claim must enter the canonical shielded settlement path. This runtime
 does not submit it, query finalization, reserve a canonical balance or implement
 escrow. Cross-provider conflicting claims are resolved canonically, not by local
 journals. A provider gives bytes before receiving the signed claim, and a malicious

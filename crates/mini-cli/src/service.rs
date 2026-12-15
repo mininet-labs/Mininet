@@ -4,7 +4,7 @@
 //! endpoints; content signatures remain an independent trust boundary.
 use std::fs;
 use std::io::Read;
-use std::net::{IpAddr, Shutdown, SocketAddr, TcpListener, TcpStream};
+use std::net::{IpAddr, Shutdown, SocketAddr, TcpStream};
 use std::path::Path;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -171,6 +171,7 @@ pub fn dispatch(home: &Path, store: &Path, args: Vec<String>, json: bool) -> Res
                     "--addr" => address = value.clone(),
                     "--allow-peer" => {
                         let did = did_mini::Did::parse(value).map_err(|e| CliError::Identity(e.to_string()))?;
+                        crate::safety::refuse_if_blocked(home, &did)?;
                         if allowed_peers.len() >= 64 || allowed_peers.contains(&did) { return Err(usage("peer allowlist duplicate or exceeds64")); }
                         allowed_peers.push(did);
                     }
@@ -208,7 +209,7 @@ fn run(
     let _owner = mini_durable::try_lock_exclusive(&home.join("service.lock"))
         .map_err(|e| CliError::Io(format!("service already running or lock unavailable: {e}")))?;
     quota::initialize(store).map_err(|e| CliError::Store(e.to_string()))?;
-    let listener = TcpListener::bind(addr).map_err(io)?;
+    let listener = crate::transport::bind(&addr.to_string())?;
     listener.set_nonblocking(true).map_err(io)?;
     let mut state = State {
         address: listener.local_addr().map_err(io)?.to_string(),

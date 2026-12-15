@@ -5,11 +5,10 @@ use mini_attest::{
     InMemoryReviewRegistry, ReviewPayload, ReviewSubjectCommitment, SignedReviewV1,
     Tier0ReceiptContext, Tier0ReviewVerification, Verdict, MAX_REVIEW_BODY_BYTES,
 };
-use mini_crypto::SigningKey;
-use mini_engagement::{accept, complete, Engagement};
+use mini_engagement::{accept, complete, Engagement, EscrowTerms};
 use mini_objects::{ObjectBuilder, ObjectId, ObjectType, Payload};
 use mini_provider::{EngagementGrant, Permit};
-use mini_settlement::{claim_digest, sign_claim, InMemoryLedgerView};
+use mini_settlement::{InMemoryFinalityView, SettlementRef};
 
 const EPOCH_LENGTH_MS: u64 = 100;
 const EXPIRY_EPOCH: u64 = 20;
@@ -38,7 +37,7 @@ struct Fixture {
     holder_token: EngagementHolderToken,
     engagement: Engagement,
     grant: EngagementGrant,
-    ledger: InMemoryLedgerView,
+    ledger: InMemoryFinalityView,
     subject: ReviewSubjectCommitment,
 }
 
@@ -52,17 +51,16 @@ impl Fixture {
         let holder_token = EngagementHolderToken::from_bytes([0x66; 32]);
         let holder_commitment = holder_token.commit(&reviewer.did(), &provider.did(), &declaration);
 
-        let payer_key = SigningKey::from_seed(&[0x77; 32]);
-        let claim = sign_claim(
-            &payer_key,
-            b"private-payee-address",
-            987_654_321,
-            4,
+        // The escrow names a shielded payment only by its digest and key
+        // images; the amount is the parties' own term and must never leak.
+        let settlement = SettlementRef::new(
+            [0x11; 32],
+            [0x22; 32],
+            vec![vec![0x33; 32], vec![0x44; 32]],
             10_000,
-            b"private-chain-head",
-            0,
         )
         .unwrap();
+        let claim = EscrowTerms::new(987_654_321, settlement).unwrap();
         let payer = controller(60).did();
         let engagement = Engagement::offer(terms, payer, provider.did(), claim, 10_000);
         let engagement = accept(engagement, provider.did(), 500).unwrap();
@@ -79,12 +77,9 @@ impl Fixture {
             not_after_ms: 5_000,
             holder_commitment: *holder_commitment.as_bytes(),
         };
-        let mut ledger = InMemoryLedgerView::new();
-        ledger.finalize(
-            &engagement.escrow_claim.payer,
-            engagement.escrow_claim.sequence,
-            claim_digest(&engagement.escrow_claim),
-        );
+        let mut ledger = InMemoryFinalityView::new();
+        let settlement = engagement.escrow.settlement();
+        assert!(ledger.finalize(settlement.key_images(), *settlement.claim_digest()));
 
         Self {
             provider_kel: provider.kel(),
@@ -100,7 +95,7 @@ impl Fixture {
         }
     }
 
-    fn receipt_context(&self) -> Tier0ReceiptContext<'_, InMemoryLedgerView> {
+    fn receipt_context(&self) -> Tier0ReceiptContext<'_, InMemoryFinalityView> {
         Tier0ReceiptContext {
             engagement: &self.engagement,
             grant: &self.grant,
@@ -131,7 +126,7 @@ impl Fixture {
     fn verification<'a>(
         &'a self,
         receipt: &'a EngagementCompletionReceiptV1,
-    ) -> Tier0ReviewVerification<'a, InMemoryLedgerView> {
+    ) -> Tier0ReviewVerification<'a, InMemoryFinalityView> {
         Tier0ReviewVerification {
             receipt,
             engagement: &self.engagement,
@@ -184,9 +179,8 @@ fn public_receipt_and_review_exclude_private_payment_and_human_root_material() {
     let public = [receipt.to_bytes(), review.to_bytes()].concat();
 
     for forbidden in [
-        fixture.engagement.escrow_claim.payer.as_slice(),
-        fixture.engagement.escrow_claim.payee.as_slice(),
-        b"private-chain-head".as_slice(),
+        fixture.engagement.escrow.settlement().key_images()[0].as_slice(),
+        fixture.engagement.escrow.settlement().key_images()[1].as_slice(),
         fixture.hidden_human_root.as_str().as_bytes(),
         b"private engagement terms that must not be copied".as_slice(),
     ] {
@@ -206,7 +200,7 @@ fn public_receipt_and_review_exclude_private_payment_and_human_root_material() {
 #[test]
 fn receipt_cannot_issue_until_canonical_completion() {
     let fixture = Fixture::new();
-    let empty_ledger = InMemoryLedgerView::new();
+    let empty_ledger = InMemoryFinalityView::new();
     let context = Tier0ReceiptContext {
         ledger: &empty_ledger,
         ..fixture.receipt_context()
@@ -220,23 +214,12 @@ fn receipt_cannot_issue_until_canonical_completion() {
 #[test]
 fn conflicting_canonical_claim_cannot_issue_a_receipt() {
     let fixture = Fixture::new();
-    let other_key = SigningKey::from_seed(&[0x77; 32]);
-    let conflicting = sign_claim(
-        &other_key,
-        b"different-payee",
-        1,
-        fixture.engagement.escrow_claim.sequence,
-        10_000,
-        b"private-chain-head",
-        0,
-    )
-    .unwrap();
-    let mut conflict_ledger = InMemoryLedgerView::new();
-    conflict_ledger.finalize(
-        &conflicting.payer,
-        conflicting.sequence,
-        claim_digest(&conflicting),
-    );
+    // A different claim spent one of the same outputs first (M3).
+    let mut conflict_ledger = InMemoryFinalityView::new();
+    assert!(conflict_ledger.finalize(
+        &fixture.engagement.escrow.settlement().key_images()[..1],
+        [0x99; 32]
+    ));
     let context = Tier0ReceiptContext {
         ledger: &conflict_ledger,
         ..fixture.receipt_context()
@@ -340,7 +323,7 @@ fn failed_verification_does_not_consume_the_duplicate_key() {
     let fixture = Fixture::new();
     let receipt = fixture.receipt();
     let review = fixture.review(&receipt);
-    let empty_ledger = InMemoryLedgerView::new();
+    let empty_ledger = InMemoryFinalityView::new();
     let bad_verification = Tier0ReviewVerification {
         ledger: &empty_ledger,
         ..fixture.verification(&receipt)

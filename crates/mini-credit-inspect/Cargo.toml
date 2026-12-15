@@ -1,0 +1,25 @@
+[package]
+name = "mini-credit-inspect"
+version = "0.0.1"
+description = "A display-only inspector for a received credit delivery envelope (D-0791): reads the envelope from stdin, checks it with mini-settlement, prints one line of JSON, and says plainly that delivery is not settlement. Value-side process: it links mini-settlement and nothing governance-side, and consults no ledger, host or journal. Test credit only; unaudited."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+name = "mini_credit_inspect"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mininet-credit-inspect"
+path = "src/main.rs"
+
+[dependencies]
+mini-crypto = { path = "../mini-crypto" }
+mini-settlement = { path = "../mini-settlement" }
+
+[dev-dependencies]
+serde_json = "1"

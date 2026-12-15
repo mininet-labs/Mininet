@@ -38,7 +38,7 @@ fn mutually_authenticated_peers_bind_identity_to_one_real_tcp_channel() {
         let mut bearer = TcpBearer::from_stream(stream).unwrap();
 
         let hello = bearer.recv().unwrap();
-        let (mut channel, response) = Responder::respond(&hello).unwrap();
+        let (mut channel, response) = Responder::respond_default(&hello).unwrap();
         bearer.send(&response).unwrap();
 
         let sealed_client_claim = bearer.recv().unwrap();
@@ -78,7 +78,7 @@ fn mutually_authenticated_peers_bind_identity_to_one_real_tcp_channel() {
     });
 
     let mut bearer = TcpBearer::connect(address).unwrap();
-    let (initiator, hello) = Initiator::start().unwrap();
+    let (initiator, hello) = Initiator::start_default().unwrap();
     bearer.send(&hello).unwrap();
     let response = bearer.recv().unwrap();
     let mut channel = initiator.finish(&response).unwrap();

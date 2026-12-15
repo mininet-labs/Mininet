@@ -17,6 +17,14 @@
 //!   as a bundle readers load with `mini-anon-node --retirement`. Re-issue
 //!   after a root key rotation.
 //!
+//! * `verify-contact --file FILE --network-id HEX64 [--now-ms N]` -- decode a
+//!   contact (locator bundle) file, check its network, signatures, delegation
+//!   and key histories, and print the persona link and onion endpoint. It holds
+//!   no pins between runs, so it cannot detect a rollback; a node's `--contact`
+//!   import does that. A verified contact is a statement about keys, not about
+//!   who runs the service.
+//! * `link --persona DID` -- print the `mininet://` link for a persona id.
+//!
 //! Key files are plaintext seeds in owner-only directories: a development
 //! store, not a vault. No anonymity is claimed; unaudited.
 
@@ -24,7 +32,9 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use mini_anon::owner::RootCustody;
-use mini_anon::{MininetLink, ObjectId, PersonaLabel};
+use mini_anon::{
+    LocatorBundle, LocatorPins, MininetLink, ObjectId, PersonaLabel, MAX_BUNDLE_BYTES,
+};
 
 fn now_ms() -> u64 {
     SystemTime::now()
@@ -43,6 +53,10 @@ struct Opts {
     publisher: Option<String>,
     objects: Vec<String>,
     state_dir: Option<PathBuf>,
+    file: Option<PathBuf>,
+    network_id: Option<String>,
+    now_ms: Option<u64>,
+    persona: Option<String>,
 }
 
 fn options(args: &[String]) -> Result<Opts, String> {
@@ -53,6 +67,10 @@ fn options(args: &[String]) -> Result<Opts, String> {
         publisher: None,
         objects: Vec::new(),
         state_dir: None,
+        file: None,
+        network_id: None,
+        now_ms: None,
+        persona: None,
     };
     let mut it = args.iter();
     while let Some(flag) = it.next() {
@@ -64,10 +82,28 @@ fn options(args: &[String]) -> Result<Opts, String> {
             "--publisher" => o.publisher = Some(value()?),
             "--object" => o.objects.push(value()?),
             "--state-dir" => o.state_dir = Some(absolute(&value()?)?),
+            "--file" => o.file = Some(absolute(&value()?)?),
+            "--network-id" => o.network_id = Some(value()?),
+            "--now-ms" => {
+                o.now_ms = Some(value()?.parse().map_err(|_| "bad --now-ms".to_string())?)
+            }
+            "--persona" => o.persona = Some(value()?),
             other => return Err(format!("unknown option {other}")),
         }
     }
     Ok(o)
+}
+
+fn hex32(s: &str) -> Result<[u8; 32], String> {
+    if s.len() != 64 || !s.is_ascii() {
+        return Err("--network-id: expected 64 hex characters".into());
+    }
+    let mut out = [0u8; 32];
+    for (i, b) in out.iter_mut().enumerate() {
+        *b = u8::from_str_radix(&s[2 * i..2 * i + 2], 16)
+            .map_err(|_| "--network-id: bad hex".to_string())?;
+    }
+    Ok(out)
 }
 
 fn need<T>(v: Option<T>, name: &str) -> Result<T, String> {
@@ -139,6 +175,62 @@ fn run(args: Vec<String>) -> Result<(), String> {
             write_public_file(&out, &bytes)?;
             println!("endorsement: {}", out.display());
         }
+        "link" => {
+            let did =
+                mini_anon::Did::parse(&need(o.persona, "--persona")?).map_err(|e| e.to_string())?;
+            let label = PersonaLabel::from_did(&did).map_err(|e| e.to_string())?;
+            println!(
+                "{}",
+                MininetLink {
+                    persona: label,
+                    object: None
+                }
+                .to_link()
+            );
+        }
+        "verify-contact" => {
+            use std::io::Read;
+            let path = need(o.file, "--file")?;
+            let network = hex32(&need(o.network_id, "--network-id")?)?;
+            let mut bytes = Vec::new();
+            std::fs::File::open(&path)
+                .map_err(|e| format!("{}: {e}", path.display()))?
+                .take(MAX_BUNDLE_BYTES as u64 + 1)
+                .read_to_end(&mut bytes)
+                .map_err(|e| format!("{}: {e}", path.display()))?;
+            if bytes.len() > MAX_BUNDLE_BYTES {
+                return Err(format!("{}: contact file is too large", path.display()));
+            }
+            let bundle = LocatorBundle::from_bytes(&bytes).map_err(|e| e.to_string())?;
+            let verified = bundle
+                .verify(
+                    network,
+                    o.now_ms.unwrap_or_else(now_ms),
+                    &mut mini_anon::FreshnessPins::new(),
+                    &mut LocatorPins::new(),
+                )
+                .map_err(|e| format!("contact refused: {e}"))?;
+            let label = PersonaLabel::from_did(verified.persona()).map_err(|e| e.to_string())?;
+            println!(
+                "persona: {}",
+                MininetLink {
+                    persona: label,
+                    object: None
+                }
+                .to_link()
+            );
+            println!("role: {:?}", verified.role());
+            println!(
+                "onion: {}:{}",
+                verified.endpoint().hostname(),
+                verified.endpoint().port()
+            );
+            println!("sequence: {}", verified.sequence());
+            println!("expires-at-ms: {}", verified.expires_at_ms());
+            println!(
+                "verified: network, signatures, delegation and key histories; no rollback pins are kept by this command"
+            );
+        }
         other => return Err(format!("unknown command {other}")),
     }
     Ok(())
@@ -157,6 +249,8 @@ fn main() {
              mini-anon-owner retired --root FILE\n\
              mini-anon-owner withdraw --state-dir DIR --object ID...\n\
              mini-anon-owner endorse --root FILE --publisher DID --object ID... --out FILE\n\
+             mini-anon-owner link --persona DID\n\
+             mini-anon-owner verify-contact --file FILE --network-id HEX64 [--now-ms N]\n\
              Offline persona-root tool. Plaintext key files; no anonymity claimed; unaudited."
         );
         return;

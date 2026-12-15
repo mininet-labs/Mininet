@@ -34,9 +34,10 @@ use mini_consensus::net::{
 use mini_consensus::{
     CatchupRequest, CatchupResponse, ConsensusNode, EquivocatorRegistry, NodeConfig,
 };
-use mini_crypto::SigningKey;
-use mini_execution::SettlementBlockBody;
-use mini_settlement::sign_claim;
+use mini_execution::{
+    ClaimVerifier, NullifierRecord, SettlementBlockBody, ShieldedClaimEffects,
+    ShieldedGenesisAllocation, ShieldedOutput,
+};
 
 /// Local finality ends `run_to_height`, not the test's connected-network
 /// assumption. Keep completed nodes' sockets alive and relay pending votes until
@@ -90,23 +91,68 @@ impl ValidatorOracle for Directory {
     }
 }
 
-/// The block every proposer builds for `height`. A pure function of the
-/// height, so whichever validator is the designated proposer produces the
-/// *same* block — a distinct payer per height (deterministic key), one claim,
-/// sequence 0, so every height applies cleanly with no cross-height conflict.
+/// The block every proposer builds for `height`: one shielded spend of a
+/// per-height key image by a per-height claim. A pure function of the height,
+/// so whichever validator is the designated proposer produces the *same*
+/// block, and every height applies cleanly with no cross-height conflict.
 fn block_body(height: u64) -> SettlementBlockBody {
-    let payer = SigningKey::from_seed(&[height as u8; 32]);
-    let claim = sign_claim(
-        &payer,
-        b"merchant",
-        height * 100, // amount, micro-MINI; > 0 for every height >= 1
-        0,
-        1_000_000, // valid_until_ms, comfortably in the future of now_ms=0
-        b"genesis",
-        0,
+    SettlementBlockBody::default().with_nullifiers(vec![NullifierRecord::new(
+        vec![height as u8; 32],
+        claim_digest(height),
+    )])
+}
+
+fn claim_digest(height: u64) -> [u8; 32] {
+    [0xc0 + height as u8; 32]
+}
+
+/// Vouches for every per-height claim. Real validity is
+/// `mini-shielded-verify`'s job; what is under test here is ordering and
+/// convergence over a real network (this crate cannot link the value stack).
+struct HeightVerifier;
+impl ClaimVerifier for HeightVerifier {
+    fn verify_claim(
+        &self,
+        _: &[u8; 32],
+        digest: &[u8; 32],
+        _: &[NullifierRecord],
+    ) -> Option<ShieldedClaimEffects> {
+        (digest[0] >= 0xc0).then(|| ShieldedClaimEffects {
+            ring_members: vec![funding_output()],
+            outputs: vec![ShieldedOutput {
+                public_key: digest.to_vec(),
+                amount_commitment: vec![9; 32],
+            }],
+            fee_micro: 0,
+        })
+    }
+    fn verify_genesis_allocation(&self, _: &[u8; 32], _: &ShieldedGenesisAllocation) -> bool {
+        true
+    }
+}
+
+fn funding_output() -> ShieldedOutput {
+    ShieldedOutput {
+        public_key: vec![7; 32],
+        amount_commitment: vec![8; 32],
+    }
+}
+
+fn test_genesis() -> mini_execution::LedgerChain {
+    mini_execution::LedgerChain::genesis_with_shielded_allocations(
+        mini_settlement::MININET_NETWORK_ID,
+        vec![ShieldedGenesisAllocation {
+            output: funding_output(),
+            amount_micro: 1_000,
+        }],
+        &HeightVerifier,
     )
-    .unwrap();
-    SettlementBlockBody::new(vec![claim])
+    .unwrap()
+}
+
+/// A node at the shielded test genesis with the height verifier configured.
+fn test_node<O: ValidatorOracle>(config: NodeConfig<O>) -> ConsensusNode<O> {
+    ConsensusNode::new_with_genesis(config, test_genesis(), Some(Arc::new(HeightVerifier))).unwrap()
 }
 
 #[test]
@@ -157,7 +203,7 @@ fn four_nodes_over_a_real_tcp_mesh_finalize_and_converge() {
                 },
             )
             .unwrap();
-            let mut node = ConsensusNode::new(NodeConfig {
+            let mut node = test_node(NodeConfig {
                 root: root_did,
                 device,
                 validators,
@@ -206,7 +252,7 @@ fn four_nodes_over_a_real_tcp_mesh_finalize_and_converge() {
 
     // Sanity: consensus actually did something — the settled state is not
     // still genesis-empty.
-    let genesis = mini_execution::LedgerChain::genesis().state().commitment();
+    let genesis = test_genesis().state().commitment();
     assert_ne!(
         reference, genesis,
         "state never advanced past genesis — no block was really applied"
@@ -275,7 +321,7 @@ fn a_crashed_proposer_is_survived_by_view_change_and_the_cluster_still_converges
                 },
             )
             .unwrap();
-            let mut node = ConsensusNode::new(NodeConfig {
+            let mut node = test_node(NodeConfig {
                 root: root_did,
                 device,
                 validators,
@@ -311,7 +357,7 @@ fn a_crashed_proposer_is_survived_by_view_change_and_the_cluster_still_converges
             "online node {i} diverged despite view-change recovery"
         );
     }
-    let genesis = mini_execution::LedgerChain::genesis().state().commitment();
+    let genesis = test_genesis().state().commitment();
     assert_ne!(reference, genesis, "no block was really applied");
 }
 
@@ -373,7 +419,7 @@ fn a_late_joining_node_catches_up_via_real_tcp_and_matches_the_clusters_state() 
                 },
             )
             .unwrap();
-            let mut node = ConsensusNode::new(NodeConfig {
+            let mut node = test_node(NodeConfig {
                 root: root_did,
                 device: device0,
                 validators,
@@ -432,7 +478,7 @@ fn a_late_joining_node_catches_up_via_real_tcp_and_matches_the_clusters_state() 
                     },
                 )
                 .unwrap();
-                let mut node = ConsensusNode::new(NodeConfig {
+                let mut node = test_node(NodeConfig {
                     root: root_did,
                     device,
                     validators,
@@ -469,12 +515,12 @@ fn a_late_joining_node_catches_up_via_real_tcp_and_matches_the_clusters_state() 
     // ability to independently re-verify certificates against the real
     // validator set and oracle, exactly like any other verifier.
     let (late_root, late_device) = validator(200);
-    let mut late_node = ConsensusNode::new(NodeConfig {
+    let mut late_node = test_node(NodeConfig {
         root: late_root.did(),
         device: late_device,
         validators: validators.clone(),
         oracle: oracle.clone(),
-        body_source: Box::new(|_| SettlementBlockBody::new(Vec::new())),
+        body_source: Box::new(|_| SettlementBlockBody::default()),
     });
     assert_eq!(
         late_node.finalized_height(),
@@ -572,7 +618,7 @@ fn a_late_joining_node_catches_up_through_the_net_modules_own_encrypted_transpor
                 },
             )
             .unwrap();
-            let mut node = ConsensusNode::new(NodeConfig {
+            let mut node = test_node(NodeConfig {
                 root: root_did,
                 device: device0,
                 validators,
@@ -618,7 +664,7 @@ fn a_late_joining_node_catches_up_through_the_net_modules_own_encrypted_transpor
                     },
                 )
                 .unwrap();
-                let mut node = ConsensusNode::new(NodeConfig {
+                let mut node = test_node(NodeConfig {
                     root: root_did,
                     device,
                     validators,
@@ -651,12 +697,12 @@ fn a_late_joining_node_catches_up_through_the_net_modules_own_encrypted_transpor
     }
 
     let (late_root, late_device) = validator(200);
-    let mut late_node = ConsensusNode::new(NodeConfig {
+    let mut late_node = test_node(NodeConfig {
         root: late_root.did(),
         device: late_device,
         validators: validators.clone(),
         oracle: oracle.clone(),
-        body_source: Box::new(|_| SettlementBlockBody::new(Vec::new())),
+        body_source: Box::new(|_| SettlementBlockBody::default()),
     });
     let applied = catch_up_over_tcp(&mut late_node, catchup_addr).unwrap();
     assert_eq!(applied, TARGET_HEIGHT as usize);
@@ -732,7 +778,7 @@ fn four_nodes_over_a_partial_line_mesh_finalize_via_re_gossip() {
                 },
             )
             .unwrap();
-            let mut node = ConsensusNode::new(NodeConfig {
+            let mut node = test_node(NodeConfig {
                 root: root_did,
                 device,
                 validators,
@@ -765,7 +811,7 @@ fn four_nodes_over_a_partial_line_mesh_finalize_via_re_gossip() {
             "line node {i} diverged — re-gossip failed to propagate a quorum"
         );
     }
-    let genesis = mini_execution::LedgerChain::genesis().state().commitment();
+    let genesis = test_genesis().state().commitment();
     assert_ne!(reference, genesis, "no block was really applied");
 }
 

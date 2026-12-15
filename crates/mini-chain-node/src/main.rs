@@ -2,8 +2,9 @@
 //! this is and is not (a follower: not a validator, unaudited, one peer).
 //!
 //! ```text
-//! mini-chain-node follow --state DIR --trust DIR --peer HOST:PORT [--interval-secs N] [--iterations N]
-//! mini-chain-node status --state DIR --trust DIR [--payer HEX [--sequence N]]
+//! mini-chain-node follow --state DIR --trust DIR --peer HOST:PORT [--claim-evidence DIR [--claim-verify-bin PATH]]
+//!                        [--interval-secs N] [--iterations N]
+//! mini-chain-node status --state DIR --trust DIR [--claim-evidence DIR [--claim-verify-bin PATH]] [--key-image HEX]
 //! mini-chain-node serve  --state DIR --listen HOST:PORT [--connections N]
 //! ```
 
@@ -13,9 +14,12 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
+use std::sync::Arc;
 use std::time::Duration;
 
-use mini_chain_node::{hex, open_archive, unhex, Follower, NodeError, Trust};
+use mini_chain_node::{
+    hex, locate_binary, open_archive, unhex, Follower, NodeError, ProcessClaimVerifier, Trust,
+};
 use mini_consensus::net::serve_state_sync_stream;
 use mini_consensus::ConsensusArchive;
 
@@ -117,6 +121,39 @@ fn serve_loop(
     Ok(())
 }
 
+/// The weak-subjectivity window for pinned checkpoints (only consulted when the
+/// trust directory has a `checkpoints.txt`): `--ws-height-window N`,
+/// `--ws-age-secs N`, and `--now-ms N` to pin the local clock (tests).
+fn checkpoint_policy(args: &mut Args) -> Result<mini_chain_node::CheckpointPolicy, NodeError> {
+    let mut policy = mini_chain_node::CheckpointPolicy::default();
+    if let Some(n) = args.number("--ws-height-window")? {
+        policy.window.max_height_lag = n;
+    }
+    if let Some(n) = args.number("--ws-age-secs")? {
+        policy.window.max_age_ms = n.saturating_mul(1000);
+    }
+    policy.now_ms = args.number("--now-ms")?;
+    Ok(policy)
+}
+
+/// A process verifier from `--claim-evidence`/`--claim-verify-bin`, if asked.
+fn verifier(args: &mut Args) -> Result<Option<Arc<dyn mini_execution::ClaimVerifier>>, NodeError> {
+    let evidence = args.take("--claim-evidence")?;
+    let binary = args.take("--claim-verify-bin")?;
+    Ok(match (evidence, binary) {
+        (Some(evidence), binary) => Some(Arc::new(ProcessClaimVerifier::new(
+            locate_binary(binary.as_deref().map(std::path::Path::new)),
+            PathBuf::from(evidence),
+        ))),
+        (None, Some(_)) => {
+            return Err(NodeError::Usage(
+                "--claim-verify-bin needs --claim-evidence".to_string(),
+            ))
+        }
+        (None, None) => None,
+    })
+}
+
 fn run(argv: Vec<String>) -> Result<(), NodeError> {
     let mut it = argv.into_iter();
     let cmd = it.next().ok_or_else(|| {
@@ -130,8 +167,10 @@ fn run(argv: Vec<String>) -> Result<(), NodeError> {
             let peer = resolve(&args.require("--peer")?)?;
             let interval = args.number("--interval-secs")?.unwrap_or(0);
             let iterations = args.number("--iterations")?;
+            let verifier = verifier(&mut args)?;
+            let policy = checkpoint_policy(&mut args)?;
             args.finish()?;
-            let mut follower = Follower::open(&state, Trust::load(&trust)?)?;
+            let mut follower = Follower::open_with(&state, Trust::load(&trust)?, verifier, policy)?;
             let mut done = 0u64;
             loop {
                 done += 1;
@@ -147,6 +186,12 @@ fn run(argv: Vec<String>) -> Result<(), NodeError> {
                     }
                     // A bad peer must not kill a watching follower, and must
                     // never move its head; one-shot runs report and fail.
+                    // A follower that synced a state contradicting its pinned
+                    // checkpoint is not retried: it stops, and a restart refuses.
+                    Err(e) if follower.is_quarantined() => {
+                        print!("{}", follower.status().render());
+                        return Err(e);
+                    }
                     Err(e) if !one_shot => {
                         eprintln!("error: {e}");
                         println!("sync=failed");
@@ -167,22 +212,20 @@ fn run(argv: Vec<String>) -> Result<(), NodeError> {
         "status" => {
             let state = PathBuf::from(args.require("--state")?);
             let trust = PathBuf::from(args.require("--trust")?);
-            let payer = args.take("--payer")?;
-            let sequence = args.number("--sequence")?;
+            let key_image = args.take("--key-image")?;
+            let verifier = verifier(&mut args)?;
+            let policy = checkpoint_policy(&mut args)?;
             args.finish()?;
-            let follower = Follower::open(&state, Trust::load(&trust)?)?;
+            let follower = Follower::open_with(&state, Trust::load(&trust)?, verifier, policy)?;
             print!("{}", follower.status().render());
-            if let Some(payer) = payer {
-                let payer = unhex(&payer)
-                    .ok_or_else(|| NodeError::Usage("--payer must be hex".to_string()))?;
-                let (latest, digest) = follower.claim_view(&payer, sequence);
-                println!(
-                    "claim_finalized_sequence={}",
-                    latest.map_or("none".to_string(), |s| s.to_string())
-                );
+            if let Some(key_image) = key_image {
+                let key_image = unhex(&key_image)
+                    .ok_or_else(|| NodeError::Usage("--key-image must be hex".to_string()))?;
                 println!(
                     "claim_digest={}",
-                    digest.map_or("none".to_string(), |d| hex(&d))
+                    follower
+                        .claim_for_key_image(&key_image)
+                        .map_or("none".to_string(), |d| hex(&d))
                 );
             }
             Ok(())

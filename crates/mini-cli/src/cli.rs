@@ -13,8 +13,8 @@ use crate::error::{CliError, Result};
 use crate::json::CommandResult;
 use crate::{
     beta, beta_grants, beta_wallet, build, coordination, git, identity, installer, intake,
-    keystone, pr, provenance, release, remote, repo, resident, search, seed, service, store, sync,
-    witness,
+    keystone, pr, provenance, release, remote, repo, resident, search, seed, service, store, swarm,
+    sync, witness,
 };
 
 fn extract_flag(args: &mut Vec<String>, flag: &str) -> Option<String> {
@@ -68,6 +68,30 @@ fn dirs_home() -> Option<PathBuf> {
 pub fn run(raw_args: &[String]) -> Result<String> {
     let mut args: Vec<String> = raw_args.to_vec();
     let json = extract_bool_flag(&mut args, "--json");
+    // `--anon-socks HOST:PORT` (or MININET_ANON_SOCKS): route outbound dials
+    // through a loopback SOCKS5 proxy, never falling back to a direct dial.
+    // Always reset first so one invocation never inherits another's mode.
+    let anon_flag = extract_flag(&mut args, "--anon-socks");
+    if anon_flag.is_none() && args.iter().any(|a| a == "--anon-socks") {
+        crate::transport::configure(Some(String::new()))?;
+    }
+    crate::transport::configure(anon_flag)?;
+    // `--passphrase-file PATH|-` (or MININET_PASSPHRASE_FILE): where the
+    // passphrase for sealed identity seeds is read from. Reset every call.
+    crate::seal::configure(extract_flag(&mut args, "--passphrase-file"));
+    // `--handshake required|preferred|classical` (or MININET_HANDSHAKE): the
+    // bearer handshake policy for this invocation (D-0775). The default is
+    // `required`: the hybrid X25519 + ML-KEM-768 handshake, refusing a peer that
+    // cannot do it. `preferred` also accepts classical peers when listening;
+    // `classical` speaks only the legacy handshake, for old peers. The flag
+    // sets a process-wide policy and is not reset by a later invocation in the
+    // same process (the real binary runs one command per process).
+    if let Some(mode) = extract_flag(&mut args, "--handshake") {
+        let policy = mini_bearer::HandshakePolicy::parse(&mode).ok_or_else(|| {
+            CliError::Usage("--handshake takes required, preferred or classical".to_string())
+        })?;
+        mini_bearer::HandshakePolicy::set_process_default(policy);
+    }
     let home = extract_flag(&mut args, "--home")
         .map(PathBuf::from)
         .unwrap_or_else(default_home);
@@ -148,6 +172,8 @@ fn dispatch(home: &Path, store_path: &Path, mut args: Vec<String>, json: bool) -
     let verb = args.remove(0);
     match verb.as_str() {
         "identity" => dispatch_identity(home, args, json),
+        "contact" => crate::contact::dispatch_contact(home, args, json),
+        "msg" => crate::contact::dispatch_msg(home, args, json),
         "kel" => dispatch_kel(home, args, json),
         "repo" => dispatch_repo(home, store_path, args, json),
         "pr" => dispatch_pr(home, store_path, args, json),
@@ -155,6 +181,7 @@ fn dispatch(home: &Path, store_path: &Path, mut args: Vec<String>, json: bool) -
         "service" => service::dispatch(home, store_path, args, json),
         "git" => git::dispatch(home, store_path, args, json),
         "seed" => seed::dispatch(home, store_path, args, json),
+        "swarm" => swarm::dispatch(args, json),
         "resident" => resident::dispatch(home, store_path, args, json),
         "team" => dispatch_team(home, store_path, args, json),
         "task" => dispatch_task(home, store_path, args, json),
@@ -170,6 +197,10 @@ fn dispatch(home: &Path, store_path: &Path, mut args: Vec<String>, json: bool) -
         "intake" => {
             reject_json(json, "intake")?;
             dispatch_intake(home, store_path, args)
+        }
+        "safety" => {
+            reject_json(json, "safety")?;
+            crate::safety::dispatch(home, args)
         }
         "search" => dispatch_search(home, args, json),
         "build" => dispatch_build(args, json),
@@ -376,12 +407,18 @@ fn dispatch_task(
 
 fn dispatch_identity(home: &Path, mut args: Vec<String>, json: bool) -> Result<String> {
     let noun = next(&mut args, "identity")?;
-    if !args.is_empty() {
+    if !matches!(noun.as_str(), "backup" | "recover") && !args.is_empty() {
         return Err(CliError::Usage("unexpected identity arguments".into()));
     }
     let result = match noun.as_str() {
+        "rotate" => crate::identity_lifecycle::cmd_rotate(home),
+        "replace-device" => crate::identity_lifecycle::cmd_replace_device(home),
+        "backup" => crate::identity_lifecycle::cmd_backup(home, &mut args),
+        "recover" => crate::identity_lifecycle::cmd_recover(home, &mut args),
         "init" => identity::cmd_init_result(home),
         "show" => identity::cmd_show_result(home),
+        "encrypt" => identity::cmd_encrypt_result(home),
+        "decrypt" => identity::cmd_decrypt_result(home),
         other => Err(CliError::Usage(format!(
             "unknown `identity` subcommand: {other:?}"
         ))),
@@ -541,6 +578,7 @@ fn dispatch_kel(home: &Path, mut args: Vec<String>, json: bool) -> Result<String
             store::cmd_trust_kel_result(home, &hex, confirm.as_deref())
         }
         "freshness" => witness::cmd_freshness(home, args),
+        "gate" => witness::cmd_gate(home, args),
         other => Err(CliError::Usage(format!(
             "unknown `kel` subcommand: {other:?}"
         ))),
@@ -878,8 +916,11 @@ fn dispatch_sync(home: &Path, store_path: &Path, mut args: Vec<String>) -> Resul
     let noun = next(&mut args, "sync")?;
     match noun.as_str() {
         "listen" => {
-            let addr = extract_flag(&mut args, "--addr")
-                .ok_or_else(|| CliError::Usage("--addr required".to_string()))?;
+            let onion = extract_bool_flag(&mut args, "--onion");
+            let control = extract_flag(&mut args, "--tor-control");
+            let cookie = extract_flag(&mut args, "--tor-cookie");
+            let onion_port = extract_flag(&mut args, "--onion-port");
+            let addr = extract_flag(&mut args, "--addr");
             let repeat: u32 = extract_flag(&mut args, "--repeat")
                 .map(|s| {
                     s.parse()
@@ -887,6 +928,47 @@ fn dispatch_sync(home: &Path, store_path: &Path, mut args: Vec<String>) -> Resul
                 })
                 .transpose()?
                 .unwrap_or(1);
+            if onion {
+                if addr.is_some() {
+                    return Err(CliError::Usage(
+                        "--onion serves on its own loopback listener; do not pass --addr".into(),
+                    ));
+                }
+                let control = control
+                    .ok_or_else(|| {
+                        CliError::Usage("--onion needs --tor-control 127.0.0.1:PORT".into())
+                    })?
+                    .parse::<std::net::SocketAddr>()
+                    .map_err(|_| {
+                        CliError::Usage("--tor-control must be a numeric loopback address".into())
+                    })?;
+                let virtual_port = onion_port
+                    .map(|p| {
+                        p.parse::<u16>()
+                            .ok()
+                            .filter(|p| *p != 0)
+                            .ok_or_else(|| CliError::Usage("bad --onion-port".into()))
+                    })
+                    .transpose()?
+                    .unwrap_or(4455);
+                return sync::listen_onion(
+                    home,
+                    store_path,
+                    repeat,
+                    &sync::OnionOptions {
+                        control,
+                        cookie: cookie.map(PathBuf::from),
+                        virtual_port,
+                    },
+                );
+            }
+            if control.is_some() || cookie.is_some() || onion_port.is_some() {
+                return Err(CliError::Usage(
+                    "--tor-control, --tor-cookie and --onion-port need --onion".into(),
+                ));
+            }
+            let addr =
+                addr.ok_or_else(|| CliError::Usage("--addr required (or --onion)".to_string()))?;
             sync::listen(home, store_path, &addr, repeat)
         }
         "connect" => {

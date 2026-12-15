@@ -6,7 +6,7 @@ use did_mini::{Controller, Did, IndexedSig, Kel};
 use mini_crypto::HashAlgorithm;
 use mini_engagement::Engagement;
 use mini_provider::EngagementGrant;
-use mini_settlement::CanonicalLedgerView;
+use mini_settlement::FinalityView;
 
 use crate::codec::{Reader, Writer};
 use crate::receipt::{
@@ -233,7 +233,7 @@ pub fn issue_tier0_review(
 /// Everything a verifier needs to check the public receipt against canonical
 /// settlement and the review against its pairwise holder.
 #[derive(Debug)]
-pub struct Tier0ReviewVerification<'a, L: CanonicalLedgerView> {
+pub struct Tier0ReviewVerification<'a, L: FinalityView> {
     pub receipt: &'a EngagementCompletionReceiptV1,
     pub engagement: &'a Engagement,
     pub grant: &'a EngagementGrant,
@@ -281,7 +281,7 @@ impl ReviewRegistry for InMemoryReviewRegistry {
 
 pub fn verify_and_record_tier0_review(
     review: &SignedReviewV1,
-    verification: &Tier0ReviewVerification<'_, impl CanonicalLedgerView>,
+    verification: &Tier0ReviewVerification<'_, impl FinalityView>,
     registry: &mut impl ReviewRegistry,
 ) -> Result<()> {
     if review.tier != AssuranceTier::LinkableTier0 {

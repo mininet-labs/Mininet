@@ -256,6 +256,9 @@ address.
 
 ## 12. What this beta is not
 
+For exactly which parts you can run and which exist only as library code,
+see `docs/BETA_TEST_SURFACE.md`.
+
 - Not anonymous: peers see your IP. Not a relay: behind CGNAT you need one
   reachable partner (everything you post and receive flows through that
   hub, so two CGNAT testers can still see each other's posts via it).

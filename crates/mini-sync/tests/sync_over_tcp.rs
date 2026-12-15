@@ -60,13 +60,13 @@ fn seeded(seed: u8, n: u64) -> (Store<MemoryBackend>, KelCache) {
 
 fn handshake_responder(bearer: &mut dyn Bearer) -> Channel {
     let hello = bearer.recv().unwrap();
-    let (chan, response) = Responder::respond(&hello).unwrap();
+    let (chan, response) = Responder::respond_default(&hello).unwrap();
     bearer.send(&response).unwrap();
     chan
 }
 
 fn handshake_initiator(bearer: &mut dyn Bearer) -> Channel {
-    let (init, hello) = Initiator::start().unwrap();
+    let (init, hello) = Initiator::start_default().unwrap();
     bearer.send(&hello).unwrap();
     let response = bearer.recv().unwrap();
     init.finish(&response).unwrap()

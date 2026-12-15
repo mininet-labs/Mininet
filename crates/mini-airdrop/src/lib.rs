@@ -33,7 +33,7 @@
 //!   (issues #222-#225), not this crate.
 //! - **Not a settlement executor.** [`claim::verify_and_resolve_claim`]
 //!   returns a [`claim::ClaimOutcome`] -- an amount and a recipient --
-//!   never a signed `mini_settlement::PaymentClaim`. This crate never
+//!   never a payment claim. This crate never
 //!   holds treasury signing authority and never could. `mini-airdrop-
 //!   treasury` (a separate crate) composes a `ClaimOutcome` with
 //!   `mini-treasury`'s existing distinct-identity approval counting to

@@ -260,7 +260,7 @@ fn connect_within(endpoint: &str, deadline: Duration) -> Result<(Link, Channel),
         TcpBearer::from_stream(stream).map_err(|error| error.to_string())?,
         deadline,
     );
-    let (initiator, hello) = Initiator::start().map_err(|error| error.to_string())?;
+    let (initiator, hello) = Initiator::start_default().map_err(|error| error.to_string())?;
     bearer.send(&hello).map_err(|error| error.to_string())?;
     let response = bearer.recv().map_err(|error| error.to_string())?;
     let channel = initiator
@@ -276,7 +276,8 @@ fn accept(stream: TcpStream) -> Result<(Link, Channel), String> {
     configure_peer_stream(&stream)?;
     let mut bearer = bound(TcpBearer::from_stream(stream).map_err(|error| error.to_string())?);
     let hello = bearer.recv().map_err(|error| error.to_string())?;
-    let (channel, response) = Responder::respond(&hello).map_err(|error| error.to_string())?;
+    let (channel, response) =
+        Responder::respond_default(&hello).map_err(|error| error.to_string())?;
     bearer.send(&response).map_err(|error| error.to_string())?;
     Ok((bearer, channel))
 }

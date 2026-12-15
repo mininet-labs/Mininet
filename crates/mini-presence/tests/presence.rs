@@ -43,8 +43,8 @@ fn human(
 
 /// A fresh channel binding from a real handshake.
 fn fresh_binding() -> [u8; 32] {
-    let (initiator, hello1) = Initiator::start().unwrap();
-    let (responder_channel, hello2) = Responder::respond(&hello1).unwrap();
+    let (initiator, hello1) = Initiator::start_default().unwrap();
+    let (responder_channel, hello2) = Responder::respond_default(&hello1).unwrap();
     let initiator_channel = initiator.finish(&hello2).unwrap();
     assert_eq!(
         initiator_channel.channel_binding(),

@@ -1034,7 +1034,7 @@ mod tests {
         let proposer = Controller::incept_single_from_seeds(&[4; 32], &[5; 32])
             .unwrap()
             .did();
-        let body = mini_execution::SettlementBlockBody::new(Vec::new());
+        let body = mini_execution::SettlementBlockBody::default();
         let header = BlockHeader {
             height,
             prev_hash: previous,

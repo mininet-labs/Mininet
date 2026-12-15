@@ -230,8 +230,8 @@ mod tests {
     }
 
     fn established_pair() -> (Channel, Channel) {
-        let (initiator, hello) = Initiator::start().unwrap();
-        let (responder_channel, responder_hello) = Responder::respond(&hello).unwrap();
+        let (initiator, hello) = Initiator::start_default().unwrap();
+        let (responder_channel, responder_hello) = Responder::respond_default(&hello).unwrap();
         let initiator_channel = initiator.finish(&responder_hello).unwrap();
         (initiator_channel, responder_channel)
     }

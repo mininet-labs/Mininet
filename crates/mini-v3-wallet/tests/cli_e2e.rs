@@ -635,3 +635,41 @@ fn an_uninitialised_home_and_a_second_init_are_refused() {
     // Output stays labelled test value.
     assert!(s(&ok(home.path(), &["status"]), "label").contains("no real value"));
 }
+
+#[test]
+fn claim_inspect_reports_key_images_and_recognised_amounts_without_storing() {
+    let alice = party();
+    let bob = party();
+    let carol = party();
+    let (intent, claim) = pay(&alice, &bob, 5_000, "inspect-1");
+    let (file, _) = send_file(&alice, &intent, &carol);
+    let file = file.to_str().unwrap().to_string();
+
+    // The recipient recognises the amount; the claim's key images are listed.
+    let seen = ok(bob.home.path(), &["claim", "inspect", "--file", &file]);
+    assert_eq!(s(&seen, "claim_id"), claim);
+    assert_eq!(seen["total_micro"], 5_000);
+    assert_eq!(seen["payments"].as_array().unwrap().len(), 1);
+    assert_eq!(seen["key_images"].as_array().unwrap().len(), 1);
+    assert_eq!(s(&seen, "address"), bob.address);
+    assert_eq!(seen["chain_membership_checked"], false);
+
+    // A bystander verifies the same claim but recognises nothing, and sees the
+    // same network and key images (the replay-protection key).
+    let other = ok(carol.home.path(), &["claim", "inspect", "--file", &file]);
+    assert_eq!(other["total_micro"], 0);
+    assert_eq!(other["key_images"], seen["key_images"]);
+    assert_eq!(other["network"], seen["network"]);
+
+    // Inspecting stores nothing: Bob's received list stays empty.
+    assert_eq!(ok(bob.home.path(), &["receive", "scan"])["recognised"], 0);
+
+    // Not a V3 claim: refused with a stable code.
+    let junk = bob.home.path().join("junk.claim");
+    std::fs::write(&junk, b"not a claim").unwrap();
+    fails(
+        bob.home.path(),
+        &["claim", "inspect", "--file", junk.to_str().unwrap()],
+        "claim_malformed",
+    );
+}

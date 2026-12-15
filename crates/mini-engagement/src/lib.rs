@@ -9,15 +9,17 @@
 //! professional service) uses this same [`EngagementState`] shape.
 //!
 //! FD-05 applies unchanged: **a signed promise is never final ownership.**
-//! [`Engagement::escrow_claim`] is a real `mini_settlement::PaymentClaim`;
-//! this crate tracks how much of it has been released through which state
-//! transitions. [`settlement::canonical_completion_status`] reconciles that
-//! claim against a real `CanonicalLedgerView` so a caller can honestly
+//! [`Engagement::escrow`] names the shielded payment that settles the
+//! engagement by an opaque `mini_settlement::SettlementRef` (claim digest and
+//! key images) plus the amount the parties agreed. There is no transparent
+//! claim here and no way to build one (D-0710): this crate tracks how much of
+//! the agreed amount has been released through which state transitions.
+//! [`settlement::canonical_completion_status`] reconciles the reference
+//! against a real `mini_settlement::FinalityView` so a caller can honestly
 //! distinguish a locally-recorded `Completed` state from one the canonical
-//! ledger actually agrees happened (roadmap #226). Broadcasting a claim
-//! toward consensus in the first place -- so it *can* eventually finalize
-//! -- is separate, later networked-consensus wiring (#36-#45), not built
-//! here.
+//! ledger actually agrees happened (roadmap #226). Building the private claim
+//! is a wallet's job, and broadcasting it toward consensus is separate
+//! networked-consensus wiring (#36-#45), not built here.
 //!
 //! [`transitions::timeout`] is the one obligation encoded as a function
 //! rather than left to a caller's discipline: every non-terminal state has
@@ -35,5 +37,5 @@ mod transitions;
 
 pub use error::{EngagementError, Result};
 pub use settlement::{canonical_completion_status, CanonicalCompletionStatus};
-pub use state::{Engagement, EngagementState, Party};
+pub use state::{Engagement, EngagementState, EscrowTerms, Party};
 pub use transitions::{accept, complete, dispute, release_milestone, timeout};

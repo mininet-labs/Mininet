@@ -13,14 +13,14 @@
 //! provider registry. A valid review proves only that:
 //!
 //! 1. a provider signed a minimal, content-addressed receipt;
-//! 2. the supplied original engagement is locally complete and its payment
-//!    claim is finalized in the caller's [`mini_settlement::CanonicalLedgerView`];
+//! 2. the supplied original engagement is locally complete and its shielded
+//!    payment is finalized in the caller's [`mini_settlement::FinalityView`];
 //! 3. the receipt matches that engagement and its provider grant;
 //! 4. the pairwise grant subject signed the review payload; and
 //! 5. the presenter knows the secret behind the grant's holder commitment.
 //!
 //! The canonical-settlement check deliberately requires the original
-//! [`mini_engagement::Engagement`] and ledger view. The current ledger API has
+//! [`mini_engagement::Engagement`] and ledger view. The current ledger view has
 //! no standalone inclusion proof keyed only by a claim digest; a provider
 //! signature is not silently promoted into consensus evidence.
 //!

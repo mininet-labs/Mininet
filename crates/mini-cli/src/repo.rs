@@ -978,6 +978,15 @@ pub fn branch(
             seq,
         )
         .map_err(|e| CliError::Forge(e.to_string()))?;
+        // The store keeps the head with the highest author sequence and silently
+        // ignores a lower one. Never report success for an ignored update.
+        let landed = resolve_branch(&store, &human, branch_name)
+            .map_err(|e| CliError::Forge(e.to_string()))?;
+        if landed.as_ref() != Some(&commit_id) {
+            return Err(CliError::Forge(format!(
+                "the branch update was IGNORED: the store already holds a head for {branch_name:?} with a higher author sequence than {seq}, so this identity's sequence is behind its own history (typically after `identity recover` without the pre-recovery key history, or with a store from another home). Nothing changed. Restore `<home>/identity-history/` or reconcile the author sequence before signing again"
+            )));
+        }
         return Ok(format!(
             "raw branch pointer {branch_name:?} set to {} -- NOT canonical until governance resolves it (see `mini repo status`)",
             commit_id.as_str()

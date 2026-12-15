@@ -11,8 +11,20 @@
 //! [`SettlementState::is_final`] is the one function any wallet or
 //! merchant-facing code should ever call to decide "is this money mine."
 
-/// Where a [`crate::PaymentClaim`] stands, from first signature to
-/// canonical resolution. There is deliberately no "merged" or "reconciled"
+/// The settlement network every public MINI claim is bound to. A claim built
+/// for a test network must never be replayable onto the real one.
+pub const MININET_NETWORK_ID: [u8; 32] = *b"mininet-public-settlement-v1\0\0\0\0";
+
+/// Consensus-authenticated reason an exact claim did not execute.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[non_exhaustive]
+pub enum CanonicalRejection {
+    /// The claim was built for a different settlement network.
+    WrongNetwork,
+}
+
+/// Where a shielded payment stands, from first signature to canonical
+/// resolution. There is deliberately no "merged" or "reconciled"
 /// state — **M1** (`docs/INVARIANTS.md` §4) forbids money from ever
 /// CRDT-merging, so the state machine has no operation that could produce
 /// one: a claim is Finalized, or it is not, and two conflicting claims are
@@ -27,13 +39,13 @@ pub enum SettlementState {
     /// the claim. **Never final** — see [`SettlementState::is_final`].
     AcceptedLocal,
     /// Submitted toward canonical inclusion; the canonical ledger has not
-    /// yet resolved this claim's `(payer, sequence)` slot one way or another.
+    /// yet resolved this claim's key-image set one way or another.
     PendingCanonical,
     /// The canonical ledger has included **exactly this claim** at its
-    /// `(payer, sequence)` slot. This is the only state where value has
+    /// key-image set. This is the only state where value has
     /// actually moved.
     Finalized,
-    /// The canonical ledger resolved this claim's `(payer, sequence)` slot
+    /// The canonical ledger resolved this claim's key-image set
     /// with a **different** claim — M3's canonical-ordering rule in
     /// action. This claim is rejected outright; it is never merged,
     /// retried, or partially honored.
@@ -88,7 +100,7 @@ pub enum WalletLabel {
     AcceptedNotFinal,
     /// Canonically final. Value has moved.
     Finalized,
-    /// Lost to a conflicting claim at the same `(payer, sequence)`.
+    /// Lost to a conflicting claim that took one of its key images first.
     Rejected,
     /// Timed out before resolution.
     Expired,
@@ -106,8 +118,7 @@ mod tests {
         assert!(!SettlementState::PendingCanonical.is_final());
         assert!(!SettlementState::RejectedConflict.is_final());
         assert!(
-            !SettlementState::RejectedCanonical(crate::CanonicalRejection::InsufficientFunds)
-                .is_final()
+            !SettlementState::RejectedCanonical(crate::CanonicalRejection::WrongNetwork).is_final()
         );
         assert!(!SettlementState::Expired.is_final());
     }

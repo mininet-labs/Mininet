@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# `mininet journeys` prints the single-use loopback link of the local identity
+# journey service (identity root, NOT anonymous, offline Import/Export only).
+# Other modes pass through to run-anon-node-tails.sh (check, run).
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+case "${1:-}" in
+  journeys|check|run) exec "$here/run-anon-node-tails.sh" "$@" ;;
+  *) echo "usage: mininet journeys | check | run [options]" >&2; exit 2 ;;
+esac

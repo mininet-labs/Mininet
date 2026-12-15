@@ -1,0 +1,656 @@
+{
+ "schema": 1,
+ "approvals": [
+  {
+   "id": "D-0101",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0207",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0373",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0377",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0408",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0409",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0413",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0414",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0415",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0416",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0417",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0418",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0419",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0420",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0421",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0422",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0423",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0424",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0425",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0426",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0428",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0429",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0430",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0438",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0439",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0440",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0441",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0443",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0444",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0445",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0448",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0449",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0450",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0451",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0452",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0453",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0454",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0455",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0456",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0457",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0458",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0459",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0460",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0461",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0462",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0463",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0464",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0465",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0466",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0467",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0468",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0469",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0470",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0471",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0472",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0473",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0474",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0475",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0476",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0477",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0478",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0479",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0480",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0481",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0482",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0483",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0484",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0485",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0486",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0487",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0488",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0489",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0490",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0491",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0492",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0493",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0494",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0495",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0496",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0497",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0498",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0499",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0503",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0504",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0505",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0529",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0536",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0538",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0553",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0564",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0620",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0740",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  },
+  {
+   "id": "D-0761",
+   "approved_by": "Founder",
+   "approved_at": "2026-12-09",
+   "recorded_in": "D-0771",
+   "basis": "Founder direction in chat on 2026-12-09 (D-0770 items 7, 8, 14)"
+  }
+ ]
+}

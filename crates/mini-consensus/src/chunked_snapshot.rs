@@ -689,8 +689,6 @@ mod tests {
 
     use did_mini::{Capabilities, Controller, Did, Kel};
     use mini_chain::{sign_vote, VoteKind};
-    use mini_crypto::SigningKey;
-    use mini_economy::Amount;
     use mini_execution::LedgerState;
 
     use super::*;
@@ -704,27 +702,56 @@ mod tests {
         }
     }
 
-    /// A finalized, QC-bound snapshot over a non-trivially-sized state (100
-    /// funded accounts, each a real Ed25519 key -- the only account shape
-    /// `LedgerState` accepts), so its encoded bytes reliably span several
-    /// `MIN_CHUNK_BYTES`-sized chunks. Also returns the validator set/oracle
-    /// that can verify its QC.
+    /// Accepts any claim: the chunk codec is under test, not claim validity.
+    struct AcceptAll;
+    impl mini_execution::ClaimVerifier for AcceptAll {
+        fn verify_claim(
+            &self,
+            _: &[u8; 32],
+            _: &[u8; 32],
+            _: &[mini_execution::NullifierRecord],
+        ) -> Option<mini_execution::ShieldedClaimEffects> {
+            None
+        }
+        fn verify_genesis_allocation(
+            &self,
+            _: &[u8; 32],
+            _: &mini_execution::ShieldedGenesisAllocation,
+        ) -> bool {
+            true
+        }
+    }
+
+    /// A non-trivially-sized state: 600 funded shielded outputs, so its encoded
+    /// bytes reliably span several `MIN_CHUNK_BYTES`-sized chunks.
+    fn shielded_state(salt: u8) -> LedgerState {
+        let allocations = (0u16..600)
+            .map(|i| mini_execution::ShieldedGenesisAllocation {
+                output: mini_execution::ShieldedOutput {
+                    public_key: [&[salt][..], &i.to_be_bytes()[..], &[7u8; 29][..]].concat(),
+                    amount_commitment: vec![8; 32],
+                },
+                amount_micro: 1_000 + u64::from(i),
+            })
+            .collect();
+        LedgerState::with_shielded_genesis(
+            mini_settlement::MININET_NETWORK_ID,
+            allocations,
+            &AcceptAll,
+        )
+        .unwrap()
+    }
+
+    /// A finalized, QC-bound snapshot over a non-trivially-sized state, also
+    /// returning the validator set/oracle that can verify its QC.
     fn snapshot_and_validators() -> (ConsensusSnapshot, ValidatorSet, Directory) {
         let mut directory = Directory::default();
-        let mut allocations = Vec::new();
-        let mut total = Amount::ZERO;
-        for i in 0u8..100 {
-            let account = SigningKey::from_seed(&[i; 32]).verifying_key().to_bytes();
-            let amount = Amount::from_micro(1_000 + i as u128);
-            total = total.checked_add(amount).unwrap();
-            allocations.push((account, amount));
-        }
-        let state = LedgerState::with_genesis_balances(total, allocations).unwrap();
+        let state = shielded_state(0);
         let header = BlockHeader {
             height: 1,
             prev_hash: [0; 32],
             state_root: state.commitment(),
-            body_root: mini_execution::SettlementBlockBody::new(Vec::new()).hash(),
+            body_root: mini_execution::SettlementBlockBody::default().hash(),
             timestamp_ms: 1,
             proposer: Controller::incept_single_from_seeds(&[90; 32], &[91; 32])
                 .unwrap()
@@ -782,22 +809,12 @@ mod tests {
     /// genuinely different, still-decodable state bytes and a real
     /// `chunks_root` over them, for the attack test below.
     fn differently_keyed_snapshot() -> ConsensusSnapshot {
-        let mut allocations = Vec::new();
-        let mut total = Amount::ZERO;
-        for i in 0u8..100 {
-            let account = SigningKey::from_seed(&[200u8.wrapping_add(i); 32])
-                .verifying_key()
-                .to_bytes();
-            let amount = Amount::from_micro(2_000 + i as u128);
-            total = total.checked_add(amount).unwrap();
-            allocations.push((account, amount));
-        }
-        let state = LedgerState::with_genesis_balances(total, allocations).unwrap();
+        let state = shielded_state(200);
         let header = BlockHeader {
             height: 1,
             prev_hash: [0; 32],
             state_root: state.commitment(),
-            body_root: mini_execution::SettlementBlockBody::new(Vec::new()).hash(),
+            body_root: mini_execution::SettlementBlockBody::default().hash(),
             timestamp_ms: 1,
             proposer: Controller::incept_single_from_seeds(&[192; 32], &[193; 32])
                 .unwrap()
@@ -826,6 +843,7 @@ mod tests {
     fn full_chunk_by_chunk_transfer_reassembles_into_the_same_chain() {
         let (snapshot, validators, directory) = snapshot_and_validators();
         let expected_commitment = snapshot.state.commitment();
+        let expected_genesis = snapshot.state.shielded_genesis_commitment();
         let chunker = SnapshotChunker::new(&snapshot, MIN_CHUNK_BYTES).unwrap();
         let manifest = chunker.manifest().clone();
         assert!(manifest.chunk_count > 1, "fixture state must span >1 chunk");
@@ -846,7 +864,13 @@ mod tests {
         let reassembled = assembler.finish().unwrap();
         assert_eq!(reassembled.state.commitment(), expected_commitment);
         let chain = reassembled
-            .into_chain(mini_settlement::MININET_NETWORK_ID, &validators, &directory)
+            .into_chain_with_verifier(
+                mini_settlement::MININET_NETWORK_ID,
+                &validators,
+                &directory,
+                expected_genesis,
+                Some(&AcceptAll),
+            )
             .unwrap();
         assert_eq!(chain.height(), 1);
         assert_eq!(chain.state().commitment(), expected_commitment);

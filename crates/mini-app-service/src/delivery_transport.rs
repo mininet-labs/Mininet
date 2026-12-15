@@ -272,7 +272,7 @@ fn establish(
     let mut bearer = BoundedBearer::new(stream, interrupt);
     check_stop(interrupt)?;
     let channel = if initiator {
-        let (initiator, hello) = Initiator::start().map_err(unavailable)?;
+        let (initiator, hello) = Initiator::start_default().map_err(unavailable)?;
         bearer.send(&hello).map_err(unavailable)?;
         // A busy listener may answer with an admission challenge (escalating
         // work) instead of its handshake response; this solves it transparently.
@@ -284,7 +284,7 @@ fn establish(
             gate.check(&mut bearer, &hello, now_ms)
                 .map_err(gate_failure)?;
         }
-        let (channel, response) = Responder::respond(&hello).map_err(rejected)?;
+        let (channel, response) = Responder::respond_default(&hello).map_err(rejected)?;
         bearer.send(&response).map_err(unavailable)?;
         channel
     };

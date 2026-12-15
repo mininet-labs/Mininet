@@ -25,3 +25,6 @@ sha3 = { version = "0.10", default-features = false }
 [features]
 # Beta-only, local, opt-in, privacy-safe diagnostics (D-0579). Not for production builds.
 beta-diagnostics = ["mini-diag/beta"]
+
+[dev-dependencies]
+tempfile = "3"

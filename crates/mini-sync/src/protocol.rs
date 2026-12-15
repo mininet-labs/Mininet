@@ -909,8 +909,8 @@ mod paged_tests {
     #[test]
     fn paged_offer_rejects_duplicate_ids_across_pages() {
         let (mut client, mut server) = pair();
-        let (init, hello) = Initiator::start().unwrap();
-        let (mut server_channel, response) = Responder::respond(&hello).unwrap();
+        let (init, hello) = Initiator::start_default().unwrap();
+        let (mut server_channel, response) = Responder::respond_default(&hello).unwrap();
         let mut client_channel = init.finish(&response).unwrap();
         let task = std::thread::spawn(move || {
             assert!(matches!(
@@ -970,8 +970,8 @@ mod paged_tests {
             ids.push(id);
         }
         let (mut client, mut server) = pair();
-        let (init, hello) = Initiator::start().unwrap();
-        let (mut server_channel, response) = Responder::respond(&hello).unwrap();
+        let (init, hello) = Initiator::start_default().unwrap();
+        let (mut server_channel, response) = Responder::respond_default(&hello).unwrap();
         let mut client_channel = init.finish(&response).unwrap();
         let task = std::thread::spawn(move || {
             assert!(matches!(
@@ -1052,8 +1052,8 @@ mod paged_tests {
         let mut client_cache = KelCache::new();
         let mut encounter = || {
             let (mut client, mut server) = pair();
-            let (init, hello) = Initiator::start().unwrap();
-            let (mut server_channel, response) = Responder::respond(&hello).unwrap();
+            let (init, hello) = Initiator::start_default().unwrap();
+            let (mut server_channel, response) = Responder::respond_default(&hello).unwrap();
             let mut client_channel = init.finish(&response).unwrap();
             std::thread::scope(|scope| {
                 let server_store = &mut server_store;
@@ -1225,8 +1225,8 @@ mod retrieval_ingest_tests {
         Channel,
     ) {
         let (client, server) = mini_bearer::pair();
-        let (init, hello) = mini_bearer::Initiator::start().unwrap();
-        let (server_channel, response) = mini_bearer::Responder::respond(&hello).unwrap();
+        let (init, hello) = mini_bearer::Initiator::start_default().unwrap();
+        let (server_channel, response) = mini_bearer::Responder::respond_default(&hello).unwrap();
         let client_channel = init.finish(&response).unwrap();
         (client, client_channel, server, server_channel)
     }

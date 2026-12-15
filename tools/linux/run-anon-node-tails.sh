@@ -7,6 +7,12 @@
 #       loopback. Starts nothing.
 #   run-anon-node-tails.sh run [extra mini-anon-node options...]
 #       Start the node with --external-tor --enable-anonymous --require-bootstrap.
+#   run-anon-node-tails.sh journeys [mininet-journey options...]
+#       Start the local identity-journey service (D-0790) and print its
+#       single-use loopback link. This is a DIFFERENT profile from `run`: it
+#       signs with your identity root and is NOT anonymous; offline file
+#       Import/Export only (no Tor, no relay). Verified only on ordinary
+#       Linux over loopback HTTP; NOT verified on Tails or in a real browser.
 #
 # Environment (all optional):
 #   MININET_STATE_DIR   node state; default ~/Persistent/mininet-anon on Tails
@@ -16,6 +22,9 @@
 #   TOR_SOCKS_PORT      default 9050.
 #   TOR_CONTROL_PORT    default 9051.
 #   TOR_CONTROL_COOKIE  path to a Tor control cookie, if the control port needs one.
+#   MININET_JOURNEY_HOME  state of the journeys mode; default ~/Persistent/mininet-journey
+#                       if ~/Persistent exists, otherwise ~/.mininet-journey.
+#   MININET_JOURNEY_BIN path to mininet-journey; default next to this script.
 #
 # What this does NOT do: it does not start or configure Tor, it does not prove
 # the Tor it reaches is the one that owns your network, and it makes no
@@ -79,8 +88,25 @@ case "${1:-}" in
     echo "Open the printed launch URL in Tor Browser (loopback). It is single-use."
     exec "$node" "${args[@]}" "$@"
     ;;
+  journeys)
+    shift
+    journey="${MININET_JOURNEY_BIN:-$here/mininet-journey}"
+    [ -x "$journey" ] || { echo "mininet-journey not found or not executable: $journey" >&2; exit 2; }
+    if [ -z "${MININET_JOURNEY_HOME:-}" ]; then
+      if [ -d "$HOME/Persistent" ]; then
+        MININET_JOURNEY_HOME="$HOME/Persistent/mininet-journey"
+      else
+        MININET_JOURNEY_HOME="$HOME/.mininet-journey"
+      fi
+    fi
+    export MININET_JOURNEY_HOME
+    umask 077
+    echo "Identity journeys: identity root, NOT anonymous, offline Import/Export only."
+    echo "journey home: $MININET_JOURNEY_HOME"
+    exec "$journey" "$@"
+    ;;
   *)
-    sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,33p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
     ;;
 esac

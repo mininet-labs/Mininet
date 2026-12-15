@@ -58,10 +58,10 @@ fn seeded(seed: u8, n: u64) -> (Store<MemoryBackend>, KelCache, Controller, Cont
 
 /// Handshake two connected bearers into channels.
 fn channels(a: &mut InProcessBearer, b: &mut InProcessBearer) -> (Channel, Channel) {
-    let (init, hello1) = Initiator::start().unwrap();
+    let (init, hello1) = Initiator::start_default().unwrap();
     a.send(&hello1).unwrap();
     let got1 = b.recv().unwrap();
-    let (chan_b, hello2) = Responder::respond(&got1).unwrap();
+    let (chan_b, hello2) = Responder::respond_default(&got1).unwrap();
     b.send(&hello2).unwrap();
     let got2 = a.recv().unwrap();
     (init.finish(&got2).unwrap(), chan_b)
@@ -271,7 +271,7 @@ fn interrupted_sync_resumes_by_idempotence() {
     // handshake without running its side.
     {
         let (mut ba, bb) = pair();
-        let (init, hello1) = Initiator::start().unwrap();
+        let (init, hello1) = Initiator::start_default().unwrap();
         ba.send(&hello1).unwrap();
         drop(bb); // peer walks away
         let _ = init; // channel never established; initiator would error on recv

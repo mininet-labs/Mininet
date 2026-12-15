@@ -274,31 +274,128 @@ fn selected_history_is_served_reseeded_and_revoked_without_source_loss() {
         .contains(&mini_objects::ObjectId::parse(&id).unwrap())
         .unwrap());
 }
-#[test]
-fn paid_delivery_exports_real_pending_claim_and_rejects_replay_and_budget() {
-    let temp = tempfile::tempdir().unwrap();
-    let (h, s) = setup(temp.path());
-    let id = object(&h[0], &s[0], "paid retained data");
-    add(&h[0], &s[0], &id);
-    let payee = [22u8; 32];
-    let network = [9u8; 32];
-    fn hex(b: &[u8]) -> String {
-        b.iter().map(|b| format!("{b:02x}")).collect()
-    }
+/// The V3 wallet is a separate binary (`mini` never links the value stack, so
+/// paid seeding spawns it). Build it once next to the test profile's binaries.
+fn ensure_wallet_binary() {
+    static BUILT: std::sync::Once = std::sync::Once::new();
+    BUILT.call_once(|| {
+        let exe = std::env::current_exe().unwrap();
+        let profile_dir = exe.parent().unwrap().parent().unwrap().to_path_buf();
+        let mut build =
+            std::process::Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
+        build.args(["build", "-p", "mini-v3-wallet"]);
+        if profile_dir.file_name().is_some_and(|n| n == "release") {
+            build.arg("--release");
+        }
+        let status = build.status().expect("cargo build -p mini-v3-wallet");
+        assert!(status.success(), "building mini-v3-wallet failed");
+        assert!(
+            profile_dir.join("mini-v3-wallet").is_file(),
+            "mini-v3-wallet not found next to {profile_dir:?}"
+        );
+    });
+}
+/// `mini v3 <args>` against `h`, returning the wallet's JSON envelope.
+fn v3(h: &Path, s: &Path, args: &[&str]) -> Value {
+    let mut a = vec!["v3"];
+    a.extend_from_slice(args);
+    let v = run(h, s, &a);
+    assert_eq!(v["ok"], true, "{args:?}: {v}");
+    v
+}
+/// Build, export and return a V3 claim file paying `amount` to `address`.
+fn v3_claim_file(h: &Path, s: &Path, address: &str, amount: u64, invoice: &str, out: &Path) {
+    let fee = v3(h, s, &["fees"])["fee_micro"].as_u64().unwrap();
+    v3(h, s, &["fund", "--amount", &(amount + fee).to_string()]);
+    let intent = v3(
+        h,
+        s,
+        &[
+            "intent",
+            "create",
+            "--to",
+            address,
+            "--amount",
+            &amount.to_string(),
+            "--invoice",
+            invoice,
+        ],
+    )["intent_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    v3(h, s, &["intent", "approve", "--intent", &intent]);
+    v3(h, s, &["claim", "build", "--intent", &intent]);
+    v3(
+        h,
+        s,
+        &[
+            "claim",
+            "export",
+            "--intent",
+            &intent,
+            "--out",
+            out.to_str().unwrap(),
+        ],
+    );
+}
+fn fetch_paid(
+    h: &Path,
+    s: &Path,
+    addr: &str,
+    peer: &str,
+    id: &str,
+    max: &str,
+    claim: &Path,
+) -> Result<Value, String> {
+    cmd(
+        h,
+        s,
+        &[
+            "seed",
+            "fetch",
+            "--addr",
+            addr,
+            "--peer",
+            peer,
+            "--id",
+            id,
+            "--max-micro",
+            max,
+            "--payment-claim",
+            claim.to_str().unwrap(),
+        ],
+    )
+}
+fn price_to_wallet(h: &Path, s: &Path, payee: &str, network: &str) {
     run(
-        &h[0],
-        &s[0],
+        h,
+        s,
         &[
             "seed",
             "price",
             "--micro-per-mib",
             "7",
-            "--payee-hex",
-            &hex(&payee),
+            "--payee-address",
+            payee,
             "--network-hex",
-            &hex(&network),
+            network,
         ],
     );
+}
+#[test]
+fn paid_delivery_exports_real_pending_claim_and_rejects_replay_and_budget() {
+    ensure_wallet_binary();
+    let temp = tempfile::tempdir().unwrap();
+    let (h, s) = setup(temp.path());
+    let id = object(&h[0], &s[0], "paid retained data");
+    add(&h[0], &s[0], &id);
+    // The provider (h[0]) and the payer (h[1]) each have a V3 test wallet.
+    let provider_wallet = v3(&h[0], &s[0], &["init"]);
+    let payee = provider_wallet["address"].as_str().unwrap().to_string();
+    let network = provider_wallet["network"].as_str().unwrap().to_string();
+    v3(&h[1], &s[1], &["init"]);
+    price_to_wallet(&h[0], &s[0], &payee, &network);
     let provider = Service::start(&h[0], &s[0], &[root(&h[1])]);
     let quote = run(
         &h[1],
@@ -315,61 +412,31 @@ fn paid_delivery_exports_real_pending_claim_and_rejects_replay_and_budget() {
         ],
     );
     assert_eq!(quote["result"]["amount_micro"], 7);
-    let key = mini_crypto::SigningKey::from_seed(&[33u8; 32]);
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_millis() as u64;
-    let claim = mini_settlement::sign_claim_for_network(
-        &key,
-        &payee,
-        7,
-        1,
-        now + 60_000,
-        &network,
-        b"observed-test-chain",
-        now,
-    )
-    .unwrap();
-    let path = temp.path().join("wallet.claim");
-    std::fs::write(&path, claim.to_wire_bytes().unwrap()).unwrap();
-    assert!(cmd(
+    let claim_path = temp.path().join("wallet.claim");
+    v3_claim_file(&h[1], &s[1], &payee, 7, "seed-fetch-1", &claim_path);
+    let claim_bytes = std::fs::read(&claim_path).unwrap();
+    let peer = root(&h[0]);
+    // Over the owner's budget: refused before anything is paid.
+    assert!(fetch_paid(
         &h[1],
         &s[1],
-        &[
-            "seed",
-            "fetch",
-            "--addr",
-            &provider.address,
-            "--peer",
-            &root(&h[0]),
-            "--id",
-            &id,
-            "--max-micro",
-            "6",
-            "--payment-claim",
-            path.to_str().unwrap()
-        ]
+        &provider.address,
+        &peer,
+        &id,
+        "6",
+        &claim_path
     )
     .is_err());
-    let result = run(
+    let result = fetch_paid(
         &h[1],
         &s[1],
-        &[
-            "seed",
-            "fetch",
-            "--addr",
-            &provider.address,
-            "--peer",
-            &root(&h[0]),
-            "--id",
-            &id,
-            "--max-micro",
-            "7",
-            "--payment-claim",
-            path.to_str().unwrap(),
-        ],
-    );
+        &provider.address,
+        &peer,
+        &id,
+        "7",
+        &claim_path,
+    )
+    .unwrap_or_else(|e| panic!("paid fetch failed: {e}"));
     assert_eq!(result["result"]["payment_state"], "AcceptedLocal");
     let out = temp.path().join("submission.claim");
     run(
@@ -385,28 +452,29 @@ fn paid_delivery_exports_real_pending_claim_and_rejects_replay_and_budget() {
         ],
     );
     assert_eq!(
-        mini_settlement::PaymentClaim::from_wire_bytes(&std::fs::read(out).unwrap()).unwrap(),
-        claim
+        std::fs::read(&out).unwrap(),
+        claim_bytes,
+        "the provider exports exactly the V3 claim file it was paid with"
     );
-    assert!(cmd(
+    // The provider's own wallet can ingest that file and recognises the payment.
+    v3(
+        &h[0],
+        &s[0],
+        &["receive", "import", "--file", out.to_str().unwrap()],
+    );
+    assert_eq!(v3(&h[0], &s[0], &["receive", "scan"])["total_micro"], 7);
+    // Replay: the same payment cannot pay for a second fetch.
+    let replay = fetch_paid(
         &h[1],
         &s[1],
-        &[
-            "seed",
-            "fetch",
-            "--addr",
-            &provider.address,
-            "--peer",
-            &root(&h[0]),
-            "--id",
-            &id,
-            "--max-micro",
-            "7",
-            "--payment-claim",
-            path.to_str().unwrap()
-        ]
+        &provider.address,
+        &peer,
+        &id,
+        "7",
+        &claim_path,
     )
-    .is_err());
+    .expect_err("replayed payment must be refused");
+    assert!(replay.contains("seed:"), "{replay}");
     run(
         &h[1],
         &s[1],
@@ -431,6 +499,147 @@ fn paid_delivery_exports_real_pending_claim_and_rejects_replay_and_budget() {
     assert_eq!(search["result"]["failures"].as_array().unwrap().len(), 1);
     let earnings = run(&h[0], &s[0], &["seed", "earnings"]);
     assert!(earnings["result"]["finalized_micro"].is_null());
+}
+#[test]
+fn paid_delivery_refuses_wrong_amount_wrong_payee_and_old_transparent_claims() {
+    ensure_wallet_binary();
+    let temp = tempfile::tempdir().unwrap();
+    let (h, s) = setup(temp.path());
+    let id = object(&h[0], &s[0], "paid retained data two");
+    add(&h[0], &s[0], &id);
+    let provider_wallet = v3(&h[0], &s[0], &["init"]);
+    let payee = provider_wallet["address"].as_str().unwrap().to_string();
+    let network = provider_wallet["network"].as_str().unwrap().to_string();
+    v3(&h[1], &s[1], &["init"]);
+    // A third party the provider is NOT: its wallet cannot read this payment.
+    v3(&h[2], &s[2], &["init"]);
+    let stranger = v3(&h[2], &s[2], &["address"])["address"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    price_to_wallet(&h[0], &s[0], &payee, &network);
+    // The transparent hex payee form is gone.
+    let old_flag = cmd(
+        &h[0],
+        &s[0],
+        &[
+            "seed",
+            "price",
+            "--micro-per-mib",
+            "7",
+            "--payee-hex",
+            "2222222222222222222222222222222222222222222222222222222222222222",
+            "--network-hex",
+            &network,
+        ],
+    );
+    assert!(old_flag.is_err());
+    let provider = Service::start(&h[0], &s[0], &[root(&h[1])]);
+    let peer = root(&h[0]);
+    // The provider refuses (the payer cannot see inside the payee's output, so the
+    // refusal arrives as a closed session), and the provider's own wallet confirms
+    // WHY: it reads 8 micro, or nothing at all, where the quote said 7.
+    let attempt = |name: &str, address: &str, amount: u64| {
+        let path = temp.path().join(format!("{name}.claim"));
+        v3_claim_file(&h[1], &s[1], address, amount, name, &path);
+        let fetched = fetch_paid(&h[1], &s[1], &provider.address, &peer, &id, "7", &path);
+        let seen = v3(
+            &h[0],
+            &s[0],
+            &["claim", "inspect", "--file", path.to_str().unwrap()],
+        );
+        (fetched, seen["total_micro"].as_u64().unwrap())
+    };
+    let (fetched, seen) = attempt("wrong-amount", &payee, 8);
+    assert!(
+        fetched.is_err(),
+        "an 8 micro payment must not buy a 7 micro quote"
+    );
+    assert_eq!(seen, 8);
+    let (fetched, seen) = attempt("wrong-payee", &stranger, 7);
+    assert!(
+        fetched.is_err(),
+        "a payment to someone else must not buy the object"
+    );
+    assert_eq!(seen, 0, "the provider's view key must not recognise it");
+    // A pre-R3 transparent claim file (any non-V3 bytes) stops decoding, with guidance.
+    let old = temp.path().join("old-transparent.claim");
+    std::fs::write(&old, b"legacy transparent signed promise bytes").unwrap();
+    let legacy = fetch_paid(&h[1], &s[1], &provider.address, &peer, &id, "7", &old)
+        .expect_err("a transparent claim must not be accepted");
+    assert!(legacy.contains("removed (R3)"), "{legacy}");
+    assert!(legacy.contains("mini v3 claim export"), "{legacy}");
+    // Nothing was delivered or reserved by the refused attempts: a correct payment still works.
+    let good = temp.path().join("good.claim");
+    v3_claim_file(&h[1], &s[1], &payee, 7, "good", &good);
+    fetch_paid(&h[1], &s[1], &provider.address, &peer, &id, "7", &good)
+        .unwrap_or_else(|e| panic!("correct payment refused: {e}"));
+}
+#[cfg(unix)]
+#[test]
+fn paid_fetch_fails_closed_when_the_wallet_binary_is_missing() {
+    ensure_wallet_binary();
+    let temp = tempfile::tempdir().unwrap();
+    let (h, s) = setup(temp.path());
+    let id = object(&h[0], &s[0], "paid retained data three");
+    add(&h[0], &s[0], &id);
+    let provider_wallet = v3(&h[0], &s[0], &["init"]);
+    let payee = provider_wallet["address"].as_str().unwrap().to_string();
+    let network = provider_wallet["network"].as_str().unwrap().to_string();
+    v3(&h[1], &s[1], &["init"]);
+    price_to_wallet(&h[0], &s[0], &payee, &network);
+    let provider = Service::start(&h[0], &s[0], &[root(&h[1])]);
+    let claim = temp.path().join("c.claim");
+    v3_claim_file(&h[1], &s[1], &payee, 7, "no-wallet", &claim);
+    // A copy of `mini` with no wallet beside it and an empty PATH.
+    let lone = temp.path().join("lone");
+    std::fs::create_dir(&lone).unwrap();
+    let mini = lone.join("mini");
+    std::fs::copy(env!("CARGO_BIN_EXE_mini"), &mini).unwrap();
+    let mut command = std::process::Command::new(&mini);
+    command.env_clear().env("PATH", "/nonexistent").args([
+        "--home",
+        h[1].to_str().unwrap(),
+        "--store",
+        s[1].to_str().unwrap(),
+        "seed",
+        "fetch",
+        "--addr",
+        &provider.address,
+        "--peer",
+        &root(&h[0]),
+        "--id",
+        &id,
+        "--max-micro",
+        "7",
+        "--payment-claim",
+        claim.to_str().unwrap(),
+    ]);
+    // A concurrent fork in a sibling test can briefly hold the freshly copied
+    // executable open for writing (ETXTBSY); retry rather than flake.
+    let out = {
+        let mut attempts = 0;
+        loop {
+            match command.output() {
+                Ok(out) => break out,
+                Err(e) if e.raw_os_error() == Some(26) && attempts < 50 => {
+                    attempts += 1;
+                    thread::sleep(Duration::from_millis(100));
+                }
+                Err(e) => panic!("spawning the lone mini failed: {e}"),
+            }
+        }
+    };
+    assert!(!out.status.success());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("fails closed"), "{stderr}");
+    assert!(
+        !mini_cli::store::open_store(&s[1])
+            .unwrap()
+            .contains(&mini_objects::ObjectId::parse(&id).unwrap())
+            .unwrap(),
+        "no object may be ingested when the payment could not be verified"
+    );
 }
 #[test]
 fn private_cold_untrusted_and_unauthorized_content_stays_out() {

@@ -334,7 +334,7 @@ mod tests {
             height,
             prev_hash: [0; 32],
             state_root: [0; 32],
-            body_root: SettlementBlockBody::new(Vec::new()).hash(),
+            body_root: SettlementBlockBody::default().hash(),
             timestamp_ms: height,
             proposer,
         };
@@ -346,7 +346,7 @@ mod tests {
                 votes: Vec::new(),
             },
             header,
-            body: SettlementBlockBody::new(Vec::new()),
+            body: SettlementBlockBody::default(),
         }
     }
 

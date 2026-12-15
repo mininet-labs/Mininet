@@ -44,10 +44,46 @@ pub(crate) fn connect_via_socks(
     }
     connect_until(
         proxy,
-        endpoint,
+        &endpoint.hostname(),
+        endpoint.port(),
         isolation,
         Instant::now() + timeout,
         cancelled,
+    )
+}
+
+/// Dial `proxy` and CONNECT to the domain name `host`:`port` (any name the
+/// proxy can route, including a `.onion` name), within `timeout`, with a fresh
+/// random isolation token. The name is sent to the proxy as text (`ATYP =
+/// 0x03`) and is never resolved by this process or the operating system, even
+/// when it looks like an IP literal. A non-loopback proxy is refused; there is
+/// no fallback to a direct connection and no retry over another route. The
+/// connection is only as private as the proxy: this proves nothing about
+/// anonymity.
+pub fn dial_host_via_socks(
+    proxy: SocketAddr,
+    host: &str,
+    port: u16,
+    timeout: Duration,
+) -> Result<TcpStream> {
+    if timeout.is_zero() {
+        return Err(AnonError::Expired);
+    }
+    if host.is_empty()
+        || host.len() > 255
+        || port == 0
+        || !host.bytes().all(|b| b.is_ascii_graphic())
+    {
+        return Err(AnonError::Malformed);
+    }
+    let isolation = IsolationContext::fresh()?;
+    connect_until(
+        proxy,
+        host,
+        port,
+        &isolation,
+        Instant::now() + timeout,
+        || false,
     )
 }
 
@@ -60,7 +96,8 @@ const DIAL_SLICE: Duration = Duration::from_millis(100);
 /// still pending.
 pub(crate) fn connect_until(
     proxy: SocketAddr,
-    endpoint: &OnionV3Endpoint,
+    host: &str,
+    port: u16,
     isolation: &IsolationContext,
     deadline: Instant,
     cancelled: impl Fn() -> bool + Send + Sync + 'static,
@@ -100,12 +137,7 @@ pub(crate) fn connect_until(
     // replies hold it open.
     let watch = cancelled.clone();
     let guard = crate::profile::DeadlineGuard::start(stream.try_clone()?, left, move || watch());
-    let negotiated = handshake(
-        &mut stream,
-        &endpoint.hostname(),
-        endpoint.port(),
-        isolation.token().as_bytes(),
-    );
+    let negotiated = handshake(&mut stream, host, port, isolation.token().as_bytes());
     drop(guard);
     negotiated?;
     // The session's own deadlines are the caller's concern from here on.
@@ -374,7 +406,15 @@ pub(crate) mod tests {
         // only the remaining 200 ms may go to the handshake, not a new 500.
         let started = Instant::now();
         let deadline = started + Duration::from_millis(200);
-        let err = connect_until(addr, &endpoint, &isolation, deadline, || false).unwrap_err();
+        let err = connect_until(
+            addr,
+            &endpoint.hostname(),
+            endpoint.port(),
+            &isolation,
+            deadline,
+            || false,
+        )
+        .unwrap_err();
         assert!(
             started.elapsed() < Duration::from_millis(450),
             "{:?} after {:?}",
@@ -388,7 +428,14 @@ pub(crate) mod tests {
         drop(server);
 
         // A deadline already in the past never dials at all.
-        let none = connect_until(addr, &endpoint, &isolation, Instant::now(), || false);
+        let none = connect_until(
+            addr,
+            &endpoint.hostname(),
+            endpoint.port(),
+            &isolation,
+            Instant::now(),
+            || false,
+        );
         assert_eq!(none.unwrap_err(), AnonError::Expired);
     }
 
@@ -430,5 +477,31 @@ pub(crate) mod tests {
         flag.store(true, std::sync::atomic::Ordering::SeqCst);
         assert!(h.join().unwrap().is_err());
         assert!(t.elapsed() < Duration::from_secs(2), "{:?}", t.elapsed());
+    }
+
+    #[test]
+    fn a_generic_host_is_sent_as_a_domain_and_a_non_loopback_proxy_is_refused() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (mut s, _) = listener.accept().unwrap();
+            serve_handshake(&mut s)
+        });
+        // An IP-looking name is still a domain on the wire: never resolved here.
+        let _s = dial_host_via_socks(addr, "192.0.2.7", 4040, Duration::from_secs(5)).unwrap();
+        let (host, port, pass) = server.join().unwrap();
+        assert_eq!((host.as_str(), port), ("192.0.2.7", 4040));
+        assert_eq!(pass.len(), 32);
+        let remote: SocketAddr = "192.0.2.1:9050".parse().unwrap();
+        assert_eq!(
+            dial_host_via_socks(remote, "a.example", 1, Duration::from_secs(1)).unwrap_err(),
+            AnonError::ProfileDenied
+        );
+        for bad in ["", "a b", "a\u{0}b"] {
+            assert_eq!(
+                dial_host_via_socks(addr, bad, 1, Duration::from_secs(1)).unwrap_err(),
+                AnonError::Malformed
+            );
+        }
     }
 }

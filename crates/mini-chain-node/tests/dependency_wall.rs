@@ -21,10 +21,43 @@ fn chain_node_has_no_value_beta_or_forge_dependencies() {
         "mini-forge",
         "mini-airdrop",
         "mini-custody",
+        // D-0710: shielded validity is checked by a separate PROCESS
+        // (`mini-claim-verify`), never by linking its stack.
+        "mini-shielded-verify",
+        "mini-claim-verify",
+        "mini-claim-transport",
+        "mini-payment-intent",
+        "mini-v3-wallet",
     ] {
         assert!(
             !deps.contains(forbidden),
             "mini-chain-node must not depend on {forbidden}"
+        );
+    }
+}
+
+#[test]
+fn not_even_a_dev_dependency_links_the_value_stack() {
+    // The integration tests reach the verifier as a spawned binary by path.
+    // A dev-dependency would still put the value stack in `cargo tree`, so the
+    // whole manifest, comments aside, is held to the same list.
+    let manifest = include_str!("../Cargo.toml");
+    let code: String = manifest
+        .lines()
+        .filter(|l| !l.trim_start().starts_with('#'))
+        .filter(|l| !l.trim_start().starts_with("description"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    for forbidden in [
+        "mini-value",
+        "mini-private-payment",
+        "mini-shielded-verify",
+        "mini-claim-verify",
+        "mini-v3-wallet",
+    ] {
+        assert!(
+            !code.contains(forbidden),
+            "mini-chain-node's manifest must not name {forbidden}"
         );
     }
 }

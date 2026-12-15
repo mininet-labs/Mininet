@@ -27,10 +27,6 @@ pub enum ExecutionError {
     /// is independent of `state_root` because rejected operations may leave
     /// the same post-state while changing historical block bytes.
     BodyRootMismatch,
-    /// A block body contained more claims than [`crate::MAX_CLAIMS_PER_BLOCK`]
-    /// — an allocation/CPU bound applied before processing, the same
-    /// discipline `mini-chain::MAX_VOTES_PER_CERTIFICATE` applies.
-    TooManyClaims,
     /// The body carries more shielded-spend records than
     /// [`crate::MAX_NULLIFIERS_PER_BLOCK`], bounded before any allocation.
     TooManyNullifiers,
@@ -42,8 +38,22 @@ pub enum ExecutionError {
     DuplicateShieldedOutput,
     ShieldedGenesisMismatch,
     TooManyMonetaryEpochs,
+    /// The body carries more mints than [`crate::MAX_MINTS_PER_BLOCK`].
+    TooManyMints,
+    /// A mint was malformed, a duplicate of an existing output, or rejected
+    /// by the injected verifier's public-amount, zero-blinding check.
+    InvalidShieldedMint,
+    /// A mint asked for more than the finalized issuance not yet placed in
+    /// the shielded pool. Nothing is minted partially.
+    MintExceedsUnallocated,
+    /// A mint was not authorized by a configured allocation: unknown
+    /// allocation key, bad signature, an epoch not yet finalized, or more
+    /// than that allocation's per-epoch allowance (D-0772).
+    UnauthorizedMint,
+    /// The configured mint allocations are invalid (duplicate or malformed
+    /// key, zero allowance, too many, or set twice).
+    InvalidMintAllocation,
     InvalidMonetaryEpoch(mini_economy::EconomyError),
-    InvalidGenesisAllocation,
     AmountOverflow,
     SupplyConservationViolation,
     /// Exact ledger snapshot bytes were truncated, non-canonical, or
@@ -89,7 +99,6 @@ impl fmt::Display for ExecutionError {
             ExecutionError::BodyRootMismatch => {
                 write!(f, "header's body_root does not match the exact block body")
             }
-            ExecutionError::TooManyClaims => write!(f, "block body exceeds the claim-count cap"),
             ExecutionError::TooManyNullifiers => {
                 write!(f, "block body exceeds the shielded-spend record cap")
             }
@@ -98,18 +107,28 @@ impl fmt::Display for ExecutionError {
             ExecutionError::ShieldedGenesisMismatch => write!(f, "shielded genesis differs from configured canonical genesis"),
             ExecutionError::MissingClaimVerifier => write!(f, "shielded validity verifier is required"),
             ExecutionError::InvalidShieldedClaim => write!(f, "shielded claim evidence is invalid or unavailable"),
+            ExecutionError::TooManyMints => write!(f, "block body exceeds the mint cap"),
+            ExecutionError::InvalidShieldedMint => {
+                write!(f, "shielded mint is malformed, duplicated or unverified")
+            }
+            ExecutionError::MintExceedsUnallocated => {
+                write!(f, "mint exceeds finalized, unallocated issuance")
+            }
+            ExecutionError::UnauthorizedMint => {
+                write!(f, "mint is not authorized by an allocation unlock")
+            }
+            ExecutionError::InvalidMintAllocation => {
+                write!(f, "mint allocations are invalid")
+            }
             ExecutionError::TooManyMonetaryEpochs => {
                 write!(f, "block body contains more than one monetary epoch")
             }
             ExecutionError::InvalidMonetaryEpoch(error) => {
                 write!(f, "invalid monetary epoch: {error}")
             }
-            ExecutionError::InvalidGenesisAllocation => {
-                write!(f, "genesis account allocations are malformed or do not equal supply")
-            }
             ExecutionError::AmountOverflow => write!(f, "account amount arithmetic overflow"),
             ExecutionError::SupplyConservationViolation => {
-                write!(f, "account balances plus unallocated value do not equal circulating supply")
+                write!(f, "shielded pool plus unallocated issuance does not equal circulating supply")
             }
             ExecutionError::SnapshotMalformed => write!(f, "ledger snapshot is malformed"),
             ExecutionError::SnapshotTooLarge => write!(f, "ledger snapshot exceeds its cap"),

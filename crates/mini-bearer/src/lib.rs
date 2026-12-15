@@ -54,6 +54,7 @@ mod channel;
 mod discovery;
 mod encrypted_link;
 mod error;
+mod hybrid;
 mod inprocess;
 mod local_route;
 mod tcp;
@@ -70,6 +71,10 @@ pub use discovery::{
 };
 pub use encrypted_link::EncryptedLink;
 pub use error::{BearerError, Result};
+pub use hybrid::{
+    HandshakePolicy, HYBRID_INITIATOR_HELLO_LEN, HYBRID_PROTOCOL_VERSION,
+    HYBRID_RESPONDER_HELLO_LEN, KEM_SUITE_ML_KEM_768,
+};
 pub use inprocess::{pair, InProcessBearer};
 pub use local_route::{LocalRouteHint, LocalServiceRecord, MAX_LOCAL_SERVICE_RECORD_TXT_BYTES};
 pub use tcp::TcpBearer;

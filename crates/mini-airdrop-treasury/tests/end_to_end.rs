@@ -5,7 +5,7 @@
 //! `TreasuryApprovedPayout`.
 //!
 //! This is deliberately still not a full airdrop: nothing here submits a
-//! `mini_settlement::PaymentClaim` or moves value. See `mini-airdrop-
+//! payment claim or moves value. See `mini-airdrop-
 //! treasury`'s own crate docs and D-0356 for exactly where the composed
 //! flow currently stops and why.
 

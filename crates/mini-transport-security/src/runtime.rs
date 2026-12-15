@@ -565,7 +565,7 @@ fn establish_tcp_initiator(address: SocketAddr, timeout_ms: u64) -> Result<(TcpB
         .set_write_timeout(Some(timeout))
         .map_err(BearerError::from)?;
     let mut bearer = TcpBearer::from_stream(stream)?;
-    let (initiator, hello) = Initiator::start()?;
+    let (initiator, hello) = Initiator::start_default()?;
     bearer.send(&hello)?;
     let response = bearer.recv()?;
     let channel = initiator.finish(&response)?;
@@ -715,8 +715,8 @@ mod tests {
             (root, device)
         };
         let routing = AgreementSecretKey::from_seed(&[84; 32]).public_key();
-        let (initiator, hello) = mini_bearer::Initiator::start().unwrap();
-        let (_responder, response) = mini_bearer::Responder::respond(&hello).unwrap();
+        let (initiator, hello) = mini_bearer::Initiator::start_default().unwrap();
+        let (_responder, response) = mini_bearer::Responder::respond_default(&hello).unwrap();
         let channel = initiator.finish(&response).unwrap();
         let peer = AuthenticatedPeer {
             root: root.did(),
@@ -879,8 +879,8 @@ mod tests {
     fn recording_connection(
         ad: &VerifiedPeerAdvertisement,
     ) -> (AuthenticatedConnection<RecordingBearer>, Channel) {
-        let (initiator, hello) = mini_bearer::Initiator::start().unwrap();
-        let (remote, response) = mini_bearer::Responder::respond(&hello).unwrap();
+        let (initiator, hello) = mini_bearer::Initiator::start_default().unwrap();
+        let (remote, response) = mini_bearer::Responder::respond_default(&hello).unwrap();
         let channel = initiator.finish(&response).unwrap();
         let peer = AuthenticatedPeer {
             root: ad.root().clone(),

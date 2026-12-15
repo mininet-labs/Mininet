@@ -77,13 +77,13 @@ fn publisher() -> (Controller, Controller) {
 
 fn handshake_responder(bearer: &mut TcpBearer) -> Channel {
     let hello = bearer.recv().expect("receive initiator hello");
-    let (chan, response) = Responder::respond(&hello).expect("respond to handshake");
+    let (chan, response) = Responder::respond_default(&hello).expect("respond to handshake");
     bearer.send(&response).expect("send responder hello");
     chan
 }
 
 fn handshake_initiator(bearer: &mut TcpBearer) -> Channel {
-    let (init, hello) = Initiator::start().expect("start handshake");
+    let (init, hello) = Initiator::start_default().expect("start handshake");
     bearer.send(&hello).expect("send initiator hello");
     let response = bearer.recv().expect("receive responder hello");
     init.finish(&response).expect("finish handshake")

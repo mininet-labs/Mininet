@@ -5,6 +5,15 @@
 //! `--heights` blocks, leaves validator 0's archive in `--state`, and writes the
 //! matching pinned-trust directory to `--trust-out`.
 //!
+//! With `--fixture DIR` (written by `mini-claim-verify fixture --out DIR`, the
+//! value-side tool this crate must not link) the chain starts from a real
+//! shielded genesis and the blocks carry real shielded spends and a mint from
+//! the fixture's `plan.txt`; every validator verifies them through the
+//! process verifier against the fixture's `evidence/` directory, so no block is
+//! finalized on a quorum alone. `--plan FILE` substitutes another plan file
+//! (for example the fixture's `double-spend.txt`). The trust directory written
+//! by `--trust-out` carries the same `genesis.txt` so a follower pins it.
+//!
 //! **Never a network anyone should trust.** Every validator key is derived from
 //! a small public seed number, so anyone can forge this chain's certificates.
 //! `--seed-base` picks a different (still public) key family, which the
@@ -15,6 +24,7 @@
 //! ```text
 //! mini-chain-devnet produce --state DIR --trust-out DIR --heights H
 //!                           [--validators N] [--seed-base S] [--body-salt K]
+//!                           [--fixture DIR [--plan FILE] [--claim-verify-bin PATH]]
 //! ```
 
 use std::collections::BTreeSet;
@@ -27,14 +37,15 @@ use std::time::{Duration, Instant};
 
 use did_mini::{Capabilities, Controller, Did};
 use mini_chain::ValidatorSet;
-use mini_chain_node::{archive_path, KelDirectory, Trust};
+use mini_chain_node::{archive_path, locate_binary, KelDirectory, ProcessClaimVerifier, Trust};
 use mini_consensus::net::{run_to_height, MeshAdmission, TcpMesh};
 use mini_consensus::{
     ConsensusArchive, ConsensusArchiveConfig, ConsensusNode, EquivocatorRegistry, NodeConfig,
 };
-use mini_crypto::SigningKey;
-use mini_execution::SettlementBlockBody;
-use mini_settlement::sign_claim;
+use mini_execution::process_wire::{
+    decode_genesis_text, decode_mint_allowances_text, decode_plan_text, PlanStep,
+};
+use mini_execution::{ClaimVerifier, LedgerChain, SettlementBlockBody};
 
 fn validator(seed: u8) -> (Controller, Controller) {
     let mut root = Controller::incept_single_from_seeds(&[seed; 32], &[seed + 1; 32]).unwrap();
@@ -46,21 +57,14 @@ fn validator(seed: u8) -> (Controller, Controller) {
     (root, device)
 }
 
-/// Deterministic block body: one claim from a per-height payer. `salt` shifts
-/// the amount so a differently salted chain from the same keys forks.
-fn block_body(height: u64, salt: u64) -> SettlementBlockBody {
-    let payer = SigningKey::from_seed(&[height as u8; 32]);
-    let claim = sign_claim(
-        &payer,
-        b"merchant",
-        height * 100 + salt,
-        0,
-        1_000_000,
-        b"genesis",
-        0,
-    )
-    .unwrap();
-    SettlementBlockBody::new(vec![claim])
+/// Block body for `height` from the plan (empty past its end). `salt` puts
+/// that many empty blocks first, so a differently salted chain from the same
+/// keys forks.
+fn block_body(plan: &[PlanStep], height: u64, salt: u64) -> SettlementBlockBody {
+    let index = (height - 1).checked_sub(salt).map(|i| i as usize);
+    index
+        .and_then(|i| plan.get(i))
+        .map_or_else(SettlementBlockBody::default, PlanStep::body)
 }
 
 fn flag(args: &mut Vec<String>, name: &str) -> Option<String> {
@@ -73,8 +77,74 @@ fn flag(args: &mut Vec<String>, name: &str) -> Option<String> {
     Some(v)
 }
 
+/// `mini-chain-devnet checkpoint --height H --commitment HEX --network HEX
+/// --issued-at-ms MS [--validators N] [--seed-base S] [--signers K]`: print one
+/// hex-encoded signed checkpoint (the format of a trust directory's
+/// `checkpoints.txt`) signed by the first `K` devnet validators (default all).
+/// DEV ONLY: the seeds are public, so anyone can forge this.
+fn checkpoint_command(mut args: Vec<String>) -> Result<(), String> {
+    let num = |v: Option<String>, name: &str| -> Result<u64, String> {
+        v.ok_or(format!("{name} required"))?
+            .parse()
+            .map_err(|_| format!("{name} must be a number"))
+    };
+    let height = num(flag(&mut args, "--height"), "--height")?;
+    let issued_at_ms = num(flag(&mut args, "--issued-at-ms"), "--issued-at-ms")?;
+    let n = flag(&mut args, "--validators").map_or(Ok(4), |v| v.parse::<usize>());
+    let n = n.map_err(|_| "--validators must be a number")?;
+    let seed_base = flag(&mut args, "--seed-base").map_or(Ok(10), |v| v.parse::<u16>());
+    let seed_base = seed_base.map_err(|_| "--seed-base must be a small number")?;
+    let signer_count = match flag(&mut args, "--signers") {
+        Some(v) => v
+            .parse::<usize>()
+            .map_err(|_| "--signers must be a number")?,
+        None => n,
+    };
+    let hex32 = |v: Option<String>, name: &str| -> Result<[u8; 32], String> {
+        mini_chain_node::unhex(&v.ok_or(format!("{name} required"))?)
+            .and_then(|b| b.try_into().ok())
+            .ok_or(format!("{name} must be 64 hex characters"))
+    };
+    let commitment = hex32(flag(&mut args, "--commitment"), "--commitment")?;
+    let network = hex32(flag(&mut args, "--network"), "--network")?;
+    if !args.is_empty()
+        || !(1..=7).contains(&n)
+        || signer_count > n
+        || u32::from(seed_base) + (n as u32 - 1) * 10 + 3 > 255
+    {
+        return Err(format!("bad arguments: {args:?}"));
+    }
+    let seed_base = seed_base as u8;
+    let validators: Vec<(Controller, Controller)> = (0..n as u8)
+        .map(|i| validator(seed_base + i * 10))
+        .collect();
+    let set = ValidatorSet::new(validators.iter().map(|(r, _)| r.did()).collect())
+        .map_err(|e| e.to_string())?;
+    let checkpoint = mini_chain::Checkpoint {
+        network_id: network,
+        height,
+        state_commitment: commitment,
+        validator_set_commitment: mini_chain::validator_set_commitment(&set),
+        issued_at_ms,
+    };
+    let signed = mini_chain::SignedCheckpoint {
+        checkpoint: checkpoint.clone(),
+        signatures: validators
+            .iter()
+            .take(signer_count)
+            .map(|(root, device)| mini_chain::sign_checkpoint(&checkpoint, &root.did(), device))
+            .collect(),
+    };
+    println!("{}", mini_chain_node::hex(&signed.to_wire_bytes()));
+    Ok(())
+}
+
 fn run() -> Result<(), String> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("checkpoint") {
+        args.remove(0);
+        return checkpoint_command(args);
+    }
     if args.first().map(String::as_str) != Some("produce") {
         return Err("usage: mini-chain-devnet produce --state DIR --trust-out DIR --heights H [--validators N] [--seed-base S] [--body-salt K]".into());
     }
@@ -94,6 +164,9 @@ fn run() -> Result<(), String> {
     let salt: u64 = flag(&mut args, "--body-salt")
         .map_or(Ok(0), |v| v.parse())
         .map_err(|_| "--body-salt must be a number")?;
+    let fixture = flag(&mut args, "--fixture").map(std::path::PathBuf::from);
+    let plan_file = flag(&mut args, "--plan").map(std::path::PathBuf::from);
+    let verify_bin = flag(&mut args, "--claim-verify-bin").map(std::path::PathBuf::from);
     // Highest seed byte used is seed_base + (n-1)*10 + 3; it must fit in a u8.
     if !args.is_empty()
         || !(1..=7).contains(&n)
@@ -120,6 +193,38 @@ fn run() -> Result<(), String> {
     let validators = ValidatorSet::new(roots.clone()).map_err(|e| e.to_string())?;
     Trust::write(std::path::Path::new(&trust_out), &roots, &kels).map_err(|e| e.to_string())?;
 
+    // Shielded genesis, plan and verifier, if a fixture was supplied.
+    let (genesis_allocations, mint_allowances, plan, verifier): (
+        _,
+        _,
+        Vec<PlanStep>,
+        Option<Arc<dyn ClaimVerifier>>,
+    ) = match &fixture {
+        None => (Vec::new(), Vec::new(), Vec::new(), None),
+        Some(dir) => {
+            let genesis_text = std::fs::read_to_string(dir.join("genesis.txt"))
+                .map_err(|e| format!("fixture genesis.txt: {e}"))?;
+            let genesis =
+                decode_genesis_text(&genesis_text).ok_or("fixture genesis.txt is malformed")?;
+            let allowances = decode_mint_allowances_text(&genesis_text)
+                .ok_or("fixture genesis.txt has a malformed mint-allowance")?;
+            std::fs::write(
+                std::path::Path::new(&trust_out).join(mini_chain_node::GENESIS_FILE),
+                &genesis_text,
+            )
+            .map_err(|e| e.to_string())?;
+            let plan_text =
+                std::fs::read_to_string(plan_file.unwrap_or_else(|| dir.join("plan.txt")))
+                    .map_err(|e| format!("fixture plan: {e}"))?;
+            let plan = decode_plan_text(&plan_text).ok_or("fixture plan is malformed")?;
+            let verifier: Arc<dyn ClaimVerifier> = Arc::new(ProcessClaimVerifier::new(
+                locate_binary(verify_bin.as_deref()),
+                dir.join("evidence"),
+            ));
+            (genesis, allowances, plan, Some(verifier))
+        }
+    };
+
     let listeners: Vec<TcpListener> = (0..n)
         .map(|_| TcpListener::bind("127.0.0.1:0").unwrap())
         .collect();
@@ -141,6 +246,12 @@ fn run() -> Result<(), String> {
         );
         let completed = Arc::clone(&completed);
         let archive = (index == 0).then(|| archive.clone());
+        let (genesis_allocations, mint_allowances, plan, verifier) = (
+            genesis_allocations.clone(),
+            mint_allowances.clone(),
+            plan.clone(),
+            verifier.clone(),
+        );
         handles.push(thread::spawn(move || -> Result<u64, String> {
             let root_did = root.did();
             let mut mesh = TcpMesh::establish(
@@ -162,11 +273,28 @@ fn run() -> Result<(), String> {
                 device,
                 validators,
                 oracle,
-                body_source: Box::new(move |h| block_body(h, salt)),
+                body_source: Box::new(move |h| block_body(&plan, h, salt)),
             };
+            let genesis = match (
+                &verifier,
+                genesis_allocations.is_empty() && mint_allowances.is_empty(),
+            ) {
+                (Some(v), false) => {
+                    LedgerChain::genesis_with_shielded_allocations_and_mint_allowances(
+                        mini_settlement::MININET_NETWORK_ID,
+                        genesis_allocations,
+                        mint_allowances,
+                        v.as_ref(),
+                    )
+                }
+                .map_err(|e| e.to_string())?,
+                _ => LedgerChain::genesis(),
+            };
+            let node = ConsensusNode::new_with_genesis(config, genesis, verifier)
+                .map_err(|e| e.to_string())?;
             let mut node = match archive {
-                Some(a) => ConsensusNode::new_with_archive(config, a).map_err(|e| e.to_string())?,
-                None => ConsensusNode::new(config),
+                Some(a) => node.recover_archive(a).map_err(|e| e.to_string())?,
+                None => node,
             };
             let mut equivocators = EquivocatorRegistry::new();
             run_to_height(

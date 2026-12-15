@@ -7,8 +7,7 @@
 use mini_crypto::HashAlgorithm;
 
 /// Hard cap on shielded-spend records per block, applied before any
-/// allocation — the same discipline [`crate::MAX_CLAIMS_PER_BLOCK`] applies
-/// to the transparent list.
+/// allocation, so an untrusted body cannot force unbounded verification work.
 pub const MAX_NULLIFIERS_PER_BLOCK: usize = 4_096;
 
 /// Longest key image the ledger will store. Ristretto key images are 32
@@ -83,7 +82,7 @@ impl NullifierRecord {
 /// match `group`/`digest` rather than merely existing.
 ///
 /// Required for every shielded state transition and checkpoint. A missing
-/// verifier rejects shielded input; transparent-only bodies remain supported.
+/// verifier rejects shielded input; a body with neither spends nor mints needs none.
 /// `mini-shielded-verify` provides the concrete cryptographic implementation
 /// without adding a value dependency to the consensus crates.
 pub trait ClaimVerifier: Send + Sync {
@@ -103,6 +102,14 @@ pub trait ClaimVerifier: Send + Sync {
         network_id: &[u8; 32],
         allocation: &crate::ShieldedGenesisAllocation,
     ) -> bool;
+
+    /// Verify a post-genesis mint: the output's commitment must equal the
+    /// public amount with zero blinding, exactly as for genesis funding.
+    /// The default delegates to [`ClaimVerifier::verify_genesis_allocation`],
+    /// so a verifier that rejects genesis funding rejects mints too.
+    fn verify_mint(&self, network_id: &[u8; 32], mint: &crate::ShieldedMint) -> bool {
+        self.verify_genesis_allocation(network_id, &mint.as_allocation())
+    }
 }
 
 #[cfg(test)]

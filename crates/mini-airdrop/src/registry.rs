@@ -1,6 +1,6 @@
 //! Replay prevention: has this identity root already redeemed this
-//! campaign? Mirrors the same seam `mini_settlement::ClaimWatcher` and
-//! `mini_settlement::CanonicalLedgerView` already use in this workspace --
+//! campaign? Mirrors the same seam `mini_settlement::FinalityView`
+//! already uses in this workspace --
 //! a trait this crate's verification logic is fully specified and tested
 //! against today (via [`InMemoryClaimedRegistry`]), that a real persisted
 //! backend implements later with no change to the verification rules
@@ -33,7 +33,7 @@
 //! recipient) still fails with
 //! [`crate::error::AirdropError::AlreadyClaimed`] exactly as before.
 //!
-//! This crate still never produces a `mini_settlement::PaymentClaim` or a
+//! This crate still never produces a payment claim or a
 //! canonical payment digest -- that honest separation (this is claim
 //! *bookkeeping*, not proof of payment) is unchanged; see this crate's
 //! and `mini-airdrop-treasury`'s top-level docs.

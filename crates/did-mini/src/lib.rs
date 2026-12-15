@@ -48,6 +48,7 @@
 #![warn(missing_debug_implementations)]
 
 mod assurance;
+mod assurance_policy;
 mod base_device;
 mod codec;
 mod controller;
@@ -55,6 +56,7 @@ mod delegation;
 mod duplicity;
 mod error;
 mod event;
+mod false_attestation;
 mod freshness;
 mod gossip;
 mod identity_mode;
@@ -67,7 +69,13 @@ mod witness_state;
 
 use mini_crypto::{encoding, Multihash};
 
-pub use assurance::{assess_kel_assurance, KelAssurance, WitnessEvidence};
+pub use assurance::{
+    assess_kel_assurance, KelAssurance, WitnessEvidence, RECEIPT_FUTURE_SKEW_EPOCHS,
+};
+pub use assurance_policy::{
+    evaluate_assurance_gate, AssurancePolicy, GateAction, GateDecision, GateRefusal,
+    GateRefusalReason, VerifierState,
+};
 pub use base_device::{AvailabilityWindow, BaseDeviceRole, BatteryPolicy, PrivacyMode};
 pub use controller::Controller;
 pub use delegation::{Capabilities, DeviceTier, Seal};
@@ -75,6 +83,12 @@ pub use duplicity::DuplicityRegistry;
 pub use error::{IdentityError, Result};
 pub use event::{
     canonicalize_signatures, signatures_are_canonical, Establishment, Event, EventKind, IndexedSig,
+};
+pub use false_attestation::{
+    cap_assurance, verify_dead_witness_recovery_unless_proven_false, FalseAttestationProof,
+    FalseAttestationRegistry, RecordOutcome, ASSURANCE_CAP_UNDER_FALSE_ATTESTATION,
+    FALSE_ATTESTATION_MAX_IDENTITIES, FALSE_ATTESTATION_MAX_PER_IDENTITY,
+    FALSE_ATTESTATION_MAX_PROOF_BYTES, FALSE_ATTESTATION_MIN_SKEW_MARGIN_EPOCHS,
 };
 pub use freshness::FreshnessPins;
 pub use gossip::{compare_head_summaries, HeadAgreement, KelHeadSummary};

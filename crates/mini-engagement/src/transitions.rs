@@ -3,7 +3,7 @@
 //! No transition here ever executes a payment, submits anything to
 //! consensus, or contacts a counterparty -- these are in-memory state
 //! moves only. Wiring a transition to real settlement submission
-//! (`mini_settlement::reconcile`) is separate, later work.
+//! (`mini_settlement::reconcile_images`) is separate, later work.
 
 use did_mini::Did;
 
@@ -37,7 +37,7 @@ pub fn release_milestone(
                 .released_micromini
                 .checked_add(released_micromini)
                 .ok_or(EngagementError::MilestoneExceedsEscrow)?;
-            if new_total > e.escrow_claim.amount_micro {
+            if new_total > e.escrow.amount_micro() {
                 return Err(EngagementError::MilestoneExceedsEscrow);
             }
             e.released_micromini = new_total;
@@ -98,10 +98,10 @@ pub fn timeout(mut e: Engagement, now_ms: u64) -> Engagement {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::EscrowTerms;
     use did_mini::Controller;
-    use mini_crypto::SigningKey;
     use mini_objects::{ObjectBuilder, ObjectType, Payload};
-    use mini_settlement::sign_claim;
+    use mini_settlement::SettlementRef;
 
     fn sample_object_id() -> mini_objects::ObjectId {
         let root = Controller::incept_single_from_seeds(&[1u8; 32], &[2u8; 32]).unwrap();
@@ -118,17 +118,9 @@ mod tests {
     fn sample_engagement(amount_micro: u64, deadline_ms: u64) -> Engagement {
         let payer = Controller::incept_single().unwrap().did();
         let performer = Controller::incept_single().unwrap().did();
-        let payer_key = SigningKey::from_seed(&[9u8; 32]);
-        let claim = sign_claim(
-            &payer_key,
-            b"performer-payee-bytes",
-            amount_micro,
-            1,
-            u64::MAX,
-            b"chain-state",
-            0,
-        )
-        .unwrap();
+        let settlement =
+            SettlementRef::new([7u8; 32], [9u8; 32], vec![vec![3u8; 32]], u64::MAX).unwrap();
+        let claim = EscrowTerms::new(amount_micro, settlement).unwrap();
         Engagement::offer(sample_object_id(), payer, performer, claim, deadline_ms)
     }
 

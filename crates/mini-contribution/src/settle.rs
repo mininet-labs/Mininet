@@ -1,72 +1,47 @@
-//! Turning a completed, evidence-bound engagement into real settlement
-//! claims.
+//! Turning a completed, evidence-bound engagement into payment instructions
+//! for a wallet.
 
-use mini_crypto::SigningKey;
 use mini_engagement::{Engagement, EngagementState};
-use mini_settlement::{sign_claim_for_network, PaymentClaim};
 
 use crate::error::{ContributionError, Result};
 use crate::evidence::DeliveryEvidence;
-use crate::split::{split_amount, RewardSplit};
+use crate::split::{split_amount, PayeeShare, RewardSplit};
 
-/// Build the settlement claims for a completed, delivery-evidenced
-/// engagement: one [`PaymentClaim`] per non-zero payee share, signed by the
-/// payer's own key, each at its own fresh sequence number starting at
-/// `start_sequence`. Builds but does **not** submit anything -- the caller
-/// admits each returned claim into a real `PaymentAdmissionPool` (or
-/// equivalent) themselves.
+/// Compute the payee shares for a completed, delivery-evidenced engagement:
+/// one [`PayeeShare`] per non-zero share, in a fixed order (creator, then
+/// seeder). **Builds nothing that can move value.**
 ///
-/// `engagement.escrow_claim` itself is never submitted here: it remains the
-/// locally recorded terms of the deal (FD-05 -- a signed promise is never
-/// final ownership by itself). These freshly built claims, once actually
-/// admitted and finalized by a caller, are the real payment.
+/// Since D-0710 there is no transparent claim anywhere in the tree, and this
+/// crate does not link the value stack, so it cannot sign or build a payment.
+/// The returned shares are instructions: the payer's wallet turns them into
+/// the outputs of **one** private claim (a multi-output claim hides which
+/// output is which, and a split is just more outputs), and the engagement's
+/// [`mini_engagement::EscrowTerms::settlement`] is derived from that claim.
+/// A signed or built payment is still never final ownership (FD-05); only
+/// canonical finality of that claim is, which
+/// [`mini_engagement::canonical_completion_status`] reads.
+///
+/// `share.account` is an opaque recipient address (for the shielded path, the
+/// recipient's published stealth-address keys), never a ledger account.
 ///
 /// `_evidence` is not read by this function -- its role is purely as a
 /// caller-side proof that [`crate::bind_delivery_evidence`] already checked
 /// a real verified serve against this exact engagement before settlement
 /// was attempted. A `DeliveryEvidence` value cannot exist otherwise.
-#[allow(clippy::too_many_arguments)]
 pub fn settle_completed_engagement(
     engagement: &Engagement,
     _evidence: &DeliveryEvidence,
-    payer_key: &SigningKey,
     split: RewardSplit,
-    creator_account: Vec<u8>,
-    seeder_account: Vec<u8>,
-    start_sequence: u64,
-    valid_until_ms: u64,
-    last_known_chain: &[u8],
-    now_ms: u64,
-) -> Result<Vec<PaymentClaim>> {
+    creator_recipient: Vec<u8>,
+    seeder_recipient: Vec<u8>,
+) -> Result<Vec<PayeeShare>> {
     if !matches!(engagement.state, EngagementState::Completed { .. }) {
         return Err(ContributionError::EngagementNotCompleted);
     }
-
-    let shares = split_amount(
-        engagement.escrow_claim.amount_micro,
+    Ok(split_amount(
+        engagement.escrow.amount_micro(),
         split,
-        creator_account,
-        seeder_account,
-    );
-
-    let network_id = engagement.escrow_claim.network_id;
-    let mut claims = Vec::with_capacity(shares.len());
-    for (i, share) in shares.into_iter().enumerate() {
-        let sequence = start_sequence
-            .checked_add(i as u64)
-            .ok_or(ContributionError::SequenceOverflow)?;
-        let claim = sign_claim_for_network(
-            payer_key,
-            &share.account,
-            share.amount_micro,
-            sequence,
-            valid_until_ms,
-            &network_id,
-            last_known_chain,
-            now_ms,
-        )
-        .map_err(ContributionError::ClaimSigning)?;
-        claims.push(claim);
-    }
-    Ok(claims)
+        creator_recipient,
+        seeder_recipient,
+    ))
 }

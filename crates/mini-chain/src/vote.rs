@@ -192,13 +192,13 @@ impl Vote {
 }
 
 /// Append a length-prefixed UTF-8 string (`u32` big-endian length, then bytes).
-fn put_str(w: &mut Vec<u8>, s: &str) {
+pub(crate) fn put_str(w: &mut Vec<u8>, s: &str) {
     w.extend_from_slice(&(s.len() as u32).to_be_bytes());
     w.extend_from_slice(s.as_bytes());
 }
 
 /// Read a length-prefixed, bounded `did:mini` string and parse it.
-fn take_did(r: &mut SliceReader<'_>) -> Result<Did> {
+pub(crate) fn take_did(r: &mut SliceReader<'_>) -> Result<Did> {
     let len = r.u32()? as usize;
     if len > MAX_DID_BYTES {
         return Err(ChainError::Malformed);
@@ -210,40 +210,40 @@ fn take_did(r: &mut SliceReader<'_>) -> Result<Did> {
 /// A minimal cursor over untrusted bytes: every read is bounds-checked and
 /// returns [`ChainError::Malformed`] on truncation, so a short or lying
 /// frame can never index out of range or over-allocate.
-struct SliceReader<'a> {
+pub(crate) struct SliceReader<'a> {
     buf: &'a [u8],
     pos: usize,
 }
 
 impl<'a> SliceReader<'a> {
-    fn new(buf: &'a [u8]) -> Self {
+    pub(crate) fn new(buf: &'a [u8]) -> Self {
         SliceReader { buf, pos: 0 }
     }
 
-    fn take(&mut self, n: usize) -> Result<&'a [u8]> {
+    pub(crate) fn take(&mut self, n: usize) -> Result<&'a [u8]> {
         let end = self.pos.checked_add(n).ok_or(ChainError::Malformed)?;
         let slice = self.buf.get(self.pos..end).ok_or(ChainError::Malformed)?;
         self.pos = end;
         Ok(slice)
     }
 
-    fn u8(&mut self) -> Result<u8> {
+    pub(crate) fn u8(&mut self) -> Result<u8> {
         Ok(self.take(1)?[0])
     }
 
-    fn u32(&mut self) -> Result<u32> {
+    pub(crate) fn u32(&mut self) -> Result<u32> {
         let mut a = [0u8; 4];
         a.copy_from_slice(self.take(4)?);
         Ok(u32::from_be_bytes(a))
     }
 
-    fn u64(&mut self) -> Result<u64> {
+    pub(crate) fn u64(&mut self) -> Result<u64> {
         let mut a = [0u8; 8];
         a.copy_from_slice(self.take(8)?);
         Ok(u64::from_be_bytes(a))
     }
 
-    fn finished(&self) -> bool {
+    pub(crate) fn finished(&self) -> bool {
         self.pos == self.buf.len()
     }
 }

@@ -55,7 +55,7 @@ code, and frozen. A full, code-mapped register is in
 - **Offline money is a signed promise, never final ownership** until canonical
   consensus accepts it — so a network partition can never manufacture a
   double-spend ([`crates/mini-settlement`](crates/mini-settlement), whose
-  height-anchored `PaymentClaimV2` and the new
+  height-anchored `PaymentClaimV2` (the transparent claim path is being retired by R3/D-0710 in favour of shielded V3 claims) and the new
   [`crates/mini-dtn`](crates/mini-dtn) store-carry-forward scaffold extend
   that same rule to disaster/satellite-scale delay — D-0513 — without
   ever letting a partitioned region finalize canonical money on its own).
@@ -102,6 +102,20 @@ so, everywhere, on purpose.
 - `mini`, a real command-line developer tool (`mini-cli`): three
   independent identities on a shared store path can propose, review, and
   governed-merge a commit with no GitHub involved (D-0067)
+- `mini-journey` (D-0789): the identity, identity-generation, sealed contact
+  and private-message code that `mini` dispatches over, as a library a future
+  local journey service can call too; moved out of `mini-cli` with no behaviour
+  change; unaudited, not anonymous, no value-crate dependency
+- `mini-journey-service` (D-0790): `mininet-journey`, a loopback-only browser
+  service for the identity, contact-grant and sealed-message journey with file
+  Import/Export, calling the same code as `mini` through a closed typed operation
+  set; offline only, unaudited, not anonymous; launched with `mininet journeys`;
+  not yet rendered in a real browser or run on Tails
+- `mini-credit-inspect` (D-0791): `mininet-credit-inspect`, a separate value-side,
+  display-only inspector for a received credit delivery envelope (stdin in, one
+  JSON line out); it shows what delivery proves and always reports settlement as
+  not established, pending; links `mini-settlement` and nothing governance-side;
+  test credit only, unaudited
 - Forge-native contributor coordination (`mini team` / `mini task`, D-0407
   proposal): signed working-group charter proposals, task briefs, explicit
   expiring work claims, deterministic local suggestions, and exact-state
@@ -400,12 +414,12 @@ The full account, with what would actually close each item, is
 | Phase | Critical path | Status |
 |---|---|---|
 | **1. Trustworthy tree** | Governance validator reads data not commentary (R1); green CI baseline (R2) | 2 done |
-| **2. Money layer, auditable as one thing** | Retire the transparent payment path (R3); fees, change and multi-output (R4); chain-backed private ledger view (R5); amount disclosure (R6); decoy weights fitted to real traffic (R7) | 3 done, 1 ready, 1 blocked |
-| **3. A network, not a protocol** | Consensus production gaps (R8); KEL freshness and witnesses (R9); BLE transport on real hardware (R10); a usable client (R11) | 2 active, 1 ready, 1 outside |
+| **2. Money layer, auditable as one thing** | Retire the transparent payment path (R3); fees, change and multi-output (R4); chain-backed private ledger view (R5); amount disclosure (R6); decoy weights fitted to real traffic (R7) | 4 done, 1 blocked |
+| **3. A network, not a protocol** | Consensus production gaps (R8); KEL freshness and witnesses (R9); BLE transport on real hardware (R10); a usable client (R11) | 1 done, 1 active, 1 ready, 1 outside |
 | **4. Gates code cannot close** | External cryptography audit (R12); FROST DKG audit (R13); legal counsel (R14); Sybil resistance and personhood (R15); tokenomics validation (R16) | 5 outside |
 | **5. Release engineering** | Adversarial testing at scale (R17); genesis and validator set (R18); install and rollback on real targets (R19); the honest launch statement (R20) | 1 ready, 3 blocked |
 
-**20 items: 5 done, 2 active, 3 ready, 4 blocked, 6 outside.**
+**20 items: 7 done, 1 active, 2 ready, 4 blocked, 6 outside.**
 <!-- ROADMAP-SUMMARY-END -->
 
 `outside` means **this repository cannot close it** — it needs an auditor,
@@ -477,11 +491,11 @@ to people who will never meet them:
 2. [`docs/INVARIANTS.md`](docs/INVARIANTS.md) — *what can never be broken*,
    each row traced Directive → Invariant → Source → enforcing code + test.
 3. [`docs/DECISION_LOG.md`](docs/DECISION_LOG.md) — *why each choice was made,
-   and when it was superseded* (append-only; main sequence `D-0001`–`D-0620`
+   and when it was superseded* (append-only; main sequence `D-0001`–`D-0792`
    (`D-0513`–`D-0516`: adopting external Gate #28 DTN/satellite and Gate #98
    Wi-Fi bearer design-report architectures on engineering merit (new
    `mini-dtn` crate scaffold, `mini-settlement::PaymentClaimV2`
-   height-anchored settlement, `mini-bearer::LocalServiceRecord`/
+   height-anchored settlement (removed by R3, D-0710), `mini-bearer::LocalServiceRecord`/
    `LocalRouteHint` closed types, zero Wi-Fi network-context personhood
    weight) while explicitly leaving issues #28/#98 open; a governance-doc
    numbering/registry fix (`D-0515`); and a third Codex remediation batch

@@ -22,6 +22,9 @@
 //!    binary.
 //! 4. `receive import` verifies a claim file and stores it; `receive scan` --
 //!    the recipient recognises its own payments by view key.
+//!    `claim inspect --file F` verifies a claim file WITHOUT storing it and
+//!    reports its network, key images and the outputs this wallet recognises
+//!    (paid seeding spawns it; `mini` cannot link the value stack).
 //! 5. `fees`, `status`, `intent show`, `history` -- inspection.
 //!
 //! # Honest limits (read these)

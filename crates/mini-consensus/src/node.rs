@@ -117,7 +117,7 @@ pub struct ConsensusNode<O> {
     /// Optional local, non-authoritative persistent recovery archive.
     archive: Option<ConsensusArchive>,
     /// Required to process shielded bodies or checkpoints on any live or
-    /// recovery path. Without one, this node supports transparent bodies only.
+    /// recovery path. Without one, this node can apply only bodies with no shielded spend or mint.
     claim_verifier: Option<Arc<dyn mini_execution::ClaimVerifier>>,
 }
 
@@ -271,6 +271,19 @@ impl<O: ValidatorOracle> ConsensusNode<O> {
             .iter()
             .filter(|b| b.header.height > from_height)
             .take(MAX_CATCHUP_BLOCKS)
+            .cloned()
+            .collect()
+    }
+
+    /// At most `max_blocks` retained finalized blocks after `from_height`,
+    /// cloning only that prefix (unlike [`Self::history_since`], which clones
+    /// up to [`MAX_CATCHUP_BLOCKS`]). Used by the dynamic mesh so a hostile
+    /// request cannot force a large clone before it is bounded.
+    pub fn history_page(&self, from_height: u64, max_blocks: usize) -> Vec<FinalizedBlock> {
+        self.history
+            .iter()
+            .filter(|b| b.header.height > from_height)
+            .take(max_blocks)
             .cloned()
             .collect()
     }
@@ -507,6 +520,35 @@ impl<O: ValidatorOracle> ConsensusNode<O> {
         Ok(())
     }
 
+    /// Who authentically authored `msg`, and the height it is for: a pure
+    /// check that reads only the pinned validator set and the oracle and
+    /// changes no state.
+    ///
+    /// A proposal counts only if it comes from the designated proposer for its
+    /// `(height, round)`; a vote only if its validator root is in the pinned
+    /// set and its signature verifies for a delegated device of that root. This
+    /// is what lets a node that is behind *notice* it is behind (an
+    /// authenticated validator participating at a higher height) without
+    /// trusting any single peer: the observation only prompts a verified state
+    /// sync, never changes the chain.
+    pub fn authenticated_participation(&self, msg: &ConsensusMessage) -> Option<(Did, u64)> {
+        match msg {
+            ConsensusMessage::Proposal(p) => self
+                .proposal_is_authentic(p)
+                .then(|| (p.proposer_root.clone(), p.header.height)),
+            ConsensusMessage::Vote(v) => {
+                if !self.validators.contains(&v.validator_root) {
+                    return None;
+                }
+                let root_kel = self.oracle.kel(&v.validator_root)?;
+                let device_kel = self.oracle.kel(&v.validator_device)?;
+                mini_chain::verify_vote(v, root_kel, device_kel)
+                    .ok()
+                    .map(|()| (v.validator_root.clone(), v.height))
+            }
+        }
+    }
+
     /// Whether `p` really comes from `(height, round)`'s designated proposer:
     /// its `proposer_root` is exactly [`proposer_for`]'s selection for that
     /// slot, and its signature verifies as a `VOTE`-capable device of that
@@ -728,9 +770,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use did_mini::{Capabilities, Kel};
-    use mini_crypto::SigningKey;
     use mini_execution::{apply_block, ClaimVerifier, NullifierRecord};
-    use mini_settlement::sign_claim;
 
     use super::*;
     use crate::wire::sign_proposal;
@@ -762,9 +802,9 @@ mod tests {
     }
 
     fn body() -> SettlementBlockBody {
-        let payer = SigningKey::from_seed(&[100u8; 32]);
-        let claim = sign_claim(&payer, b"merchant", 100, 0, 1_000_000, b"genesis", 0).unwrap();
-        SettlementBlockBody::new(vec![claim])
+        // Needs no verifier: a body of shielded spends cannot be applied by a
+        // node without one, and these tests are about consensus, not validity.
+        SettlementBlockBody::default()
     }
 
     struct Fx {
@@ -848,7 +888,7 @@ mod tests {
                 height,
                 prev_hash: [0; 32],
                 state_root: [0; 32],
-                body_root: SettlementBlockBody::new(Vec::new()).hash(),
+                body_root: SettlementBlockBody::default().hash(),
                 timestamp_ms: height,
                 proposer: fx.signers[0].0.did(),
             };
@@ -860,7 +900,7 @@ mod tests {
                     votes: Vec::new(),
                 },
                 header,
-                body: SettlementBlockBody::new(Vec::new()),
+                body: SettlementBlockBody::default(),
             });
         }
         assert_eq!(node.history.len(), MAX_CATCHUP_BLOCKS);
@@ -1082,7 +1122,7 @@ mod tests {
         .unwrap()
     }
     fn body_with_shielded_spend() -> SettlementBlockBody {
-        SettlementBlockBody::new(vec![])
+        SettlementBlockBody::default()
             .with_nullifiers(vec![NullifierRecord::new(vec![0x5c; 32], SHIELDED_CLAIM)])
     }
 

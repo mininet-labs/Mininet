@@ -3,7 +3,7 @@
 //!
 //! # What each transparent field became
 //!
-//! | `mini_settlement::PaymentClaim` | here |
+//! | the former transparent claim (deleted, D-0710) | here |
 //! |---|---|
 //! | `payer: Vec<u8>` — a stable key | *absent*; a ring signature proves some member of an anonymity set authorized this |
 //! | `payee: Vec<u8>` — a stable address | [`mini_value::StealthOutput`] — a fresh one-time address per payment |

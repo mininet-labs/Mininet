@@ -138,10 +138,10 @@ mod tests {
         Channel,
     ) {
         let (mut bearer_a, mut bearer_b) = pair();
-        let (initiator, hello1) = Initiator::start().unwrap();
+        let (initiator, hello1) = Initiator::start_default().unwrap();
         bearer_a.send(&hello1).unwrap();
         let got1 = bearer_b.recv().unwrap();
-        let (chan_b, hello2) = Responder::respond(&got1).unwrap();
+        let (chan_b, hello2) = Responder::respond_default(&got1).unwrap();
         bearer_b.send(&hello2).unwrap();
         let got2 = bearer_a.recv().unwrap();
         let chan_a = initiator.finish(&got2).unwrap();

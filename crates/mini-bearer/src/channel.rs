@@ -66,25 +66,68 @@ const HELLO_LEN: usize = 36;
 /// receives the responder's hello.
 #[derive(Debug)]
 pub struct Initiator {
-    ephemeral: AgreementSecretKey,
-    e_i_pub: [u8; 32],
+    kind: InitiatorKind,
+}
+
+#[derive(Debug)]
+enum InitiatorKind {
+    Classical {
+        ephemeral: AgreementSecretKey,
+        e_i_pub: [u8; 32],
+    },
+    Hybrid(crate::hybrid::HybridInitiator),
 }
 
 impl Initiator {
-    /// Begin a handshake: generate an ephemeral key and produce the hello to send.
+    /// Begin a **classical (CH1)** handshake: generate an ephemeral key and
+    /// produce the hello to send. CH1 is frozen (D-0015) and has no quantum
+    /// resistance; new links should use [`Self::start_default`] or
+    /// [`Self::start_with`].
     pub fn start() -> Result<(Self, Vec<u8>)> {
         let ephemeral = AgreementSecretKey::generate()?;
         let e_i_pub = ephemeral.public_key().to_bytes();
-        Ok((Initiator { ephemeral, e_i_pub }, hello_msg(&e_i_pub)))
+        Ok((
+            Initiator {
+                kind: InitiatorKind::Classical { ephemeral, e_i_pub },
+            },
+            hello_msg(&e_i_pub),
+        ))
+    }
+
+    /// Begin a handshake under `policy`: the hybrid CH2 for `Required` and
+    /// `Preferred`, the classical CH1 for `ClassicalOnly`.
+    pub fn start_with(policy: crate::HandshakePolicy) -> Result<(Self, Vec<u8>)> {
+        match policy {
+            crate::HandshakePolicy::ClassicalOnly => Self::start(),
+            crate::HandshakePolicy::Required | crate::HandshakePolicy::Preferred => {
+                let (inner, hello) = crate::hybrid::HybridInitiator::start()?;
+                Ok((
+                    Initiator {
+                        kind: InitiatorKind::Hybrid(inner),
+                    },
+                    hello,
+                ))
+            }
+        }
+    }
+
+    /// Begin a handshake under the process-wide [`crate::HandshakePolicy`]
+    /// (default `Required`: the hybrid CH2).
+    pub fn start_default() -> Result<(Self, Vec<u8>)> {
+        Self::start_with(crate::HandshakePolicy::process_default())
     }
 
     /// Complete the handshake from the responder's hello, yielding an established
     /// channel. Consumes `self`, so the ephemeral secret is dropped and zeroized.
     pub fn finish(self, responder_hello: &[u8]) -> Result<Channel> {
+        let (ephemeral, e_i_pub) = match self.kind {
+            InitiatorKind::Classical { ephemeral, e_i_pub } => (ephemeral, e_i_pub),
+            InitiatorKind::Hybrid(inner) => return inner.finish(responder_hello),
+        };
         let e_r_pub = parse_hello(responder_hello)?;
         let peer = AgreementPublicKey::from_suite_bytes(KA_SUITE, &e_r_pub)?;
-        let dh = self.ephemeral.agree(&peer)?;
-        let initiator_hello = hello_msg(&self.e_i_pub);
+        let dh = ephemeral.agree(&peer)?;
+        let initiator_hello = hello_msg(&e_i_pub);
         let (k_i2r, k_r2i, binding) =
             derive_keys(&initiator_hello, responder_hello, dh.as_bytes())?;
         // Initiator sends on i2r, receives on r2i.
@@ -97,8 +140,40 @@ impl Initiator {
 pub struct Responder;
 
 impl Responder {
-    /// Respond to an initiator's hello: generate an ephemeral key, derive the
-    /// session, and return the established channel plus the hello to send back.
+    /// Respond to a hello under `policy`, dispatching on its version byte: a
+    /// CH2 (hybrid) hello is answered with CH2 unless the policy is
+    /// `ClassicalOnly`; a CH1 hello is answered only if the policy is not
+    /// `Required` (a `Required` responder returns
+    /// [`BearerError::DowngradeRefused`]).
+    pub fn respond_with(
+        initiator_hello: &[u8],
+        policy: crate::HandshakePolicy,
+    ) -> Result<(Channel, Vec<u8>)> {
+        match initiator_hello.first() {
+            Some(&crate::HYBRID_PROTOCOL_VERSION) => match policy {
+                crate::HandshakePolicy::ClassicalOnly => Err(BearerError::UnsupportedVersion(
+                    crate::HYBRID_PROTOCOL_VERSION,
+                )),
+                _ => crate::hybrid::hybrid_respond(initiator_hello),
+            },
+            Some(&PROTOCOL_VERSION) => match policy {
+                crate::HandshakePolicy::Required => Err(BearerError::DowngradeRefused),
+                _ => Self::respond(initiator_hello),
+            },
+            Some(&other) => Err(BearerError::UnsupportedVersion(other)),
+            None => Err(BearerError::BadHandshake),
+        }
+    }
+
+    /// [`Self::respond_with`] under the process-wide policy (default `Required`).
+    pub fn respond_default(initiator_hello: &[u8]) -> Result<(Channel, Vec<u8>)> {
+        Self::respond_with(initiator_hello, crate::HandshakePolicy::process_default())
+    }
+
+    /// Respond to a **classical (CH1)** hello: generate an ephemeral key, derive
+    /// the session, and return the established channel plus the hello to send
+    /// back. Frozen CH1 behaviour (D-0015); see [`Self::respond_with`] for the
+    /// policy-aware entry point.
     pub fn respond(initiator_hello: &[u8]) -> Result<(Channel, Vec<u8>)> {
         let e_i_pub = parse_hello(initiator_hello)?;
         let ephemeral = AgreementSecretKey::generate()?;
@@ -127,7 +202,7 @@ pub struct Channel {
 }
 
 impl Channel {
-    fn new(send_key: AeadKey, recv_key: AeadKey, binding: [u8; 32]) -> Self {
+    pub(crate) fn new(send_key: AeadKey, recv_key: AeadKey, binding: [u8; 32]) -> Self {
         Channel {
             send_key,
             recv_key,

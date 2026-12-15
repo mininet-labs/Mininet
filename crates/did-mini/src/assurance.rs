@@ -108,6 +108,12 @@ impl core::fmt::Debug for WitnessEvidence<'_> {
     }
 }
 
+/// How many epochs ahead of `now_epoch` a witness receipt's `observed_epoch`
+/// may be and still count toward `WitnessedRecent` (clock skew allowance).
+/// A floor: stricter callers may not lower it; a receipt beyond it is
+/// treated as not recent, never as fresher than now.
+pub const RECEIPT_FUTURE_SKEW_EPOCHS: u64 = 1;
+
 /// Classify a verifier's assurance for `kel`, per the module doc's scope.
 ///
 /// `pins` is advanced exactly as [`FreshnessPins::check_and_pin`] already
@@ -152,11 +158,17 @@ pub fn assess_kel_assurance(
         {
             return Err(IdentityError::WitnessReceiptMismatch);
         }
+        // A receipt dated in the future (beyond a small clock-skew allowance)
+        // is never "recent": `saturating_sub` would otherwise read its age as
+        // zero, so a trusted-but-compromised witness could sign an epoch of
+        // `u64::MAX` and keep an attester recent forever.
         let recent = evidence.certificate.receipts.iter().all(|r| {
-            evidence
-                .now_epoch
-                .saturating_sub(r.statement.observed_epoch)
-                <= evidence.max_epoch_age
+            let observed = r.statement.observed_epoch;
+            observed
+                <= evidence
+                    .now_epoch
+                    .saturating_add(RECEIPT_FUTURE_SKEW_EPOCHS)
+                && evidence.now_epoch.saturating_sub(observed) <= evidence.max_epoch_age
         });
         return Ok(if recent {
             KelAssurance::WitnessedRecent
@@ -276,6 +288,44 @@ mod tests {
         let assurance =
             assess_kel_assurance(&alice.kel(), &mut pins, Some(evidence), false).unwrap();
         assert_eq!(assurance, KelAssurance::WitnessedRecent);
+    }
+
+    fn assurance_at(receipt_epoch: u64, now: u64) -> KelAssurance {
+        let (alice, witnesses) = an_identity_with_witnesses(2, 2);
+        let cert = certificate_for_head(&alice.kel(), &witnesses, 1, receipt_epoch);
+        let resolve = |id: &WitnessId| {
+            witnesses
+                .iter()
+                .find(|(wid, _, _)| wid == id)
+                .map(|(_, _, vk)| vk.clone())
+        };
+        let mut pins = FreshnessPins::new();
+        let evidence = WitnessEvidence {
+            certificate: &cert,
+            resolve_witness_key: &resolve,
+            now_epoch: now,
+            max_epoch_age: 10,
+        };
+        assess_kel_assurance(&alice.kel(), &mut pins, Some(evidence), false).unwrap()
+    }
+
+    #[test]
+    fn a_future_dated_receipt_is_never_recent() {
+        // A witness signing observed_epoch = u64::MAX must not read as age 0.
+        assert_eq!(assurance_at(u64::MAX, 1_000), KelAssurance::Witnessed);
+        assert_eq!(
+            assurance_at(1_000 + RECEIPT_FUTURE_SKEW_EPOCHS + 1, 1_000),
+            KelAssurance::Witnessed
+        );
+    }
+
+    #[test]
+    fn a_receipt_at_now_or_within_the_skew_allowance_is_still_recent() {
+        assert_eq!(assurance_at(1_000, 1_000), KelAssurance::WitnessedRecent);
+        assert_eq!(
+            assurance_at(1_000 + RECEIPT_FUTURE_SKEW_EPOCHS, 1_000),
+            KelAssurance::WitnessedRecent
+        );
     }
 
     #[test]

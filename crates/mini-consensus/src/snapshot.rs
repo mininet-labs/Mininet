@@ -150,7 +150,7 @@ mod tests {
             height: 1,
             prev_hash: [0; 32],
             state_root: state.commitment(),
-            body_root: mini_execution::SettlementBlockBody::new(Vec::new()).hash(),
+            body_root: mini_execution::SettlementBlockBody::default().hash(),
             timestamp_ms: 1,
             proposer: Controller::incept_single_from_seeds(&[90; 32], &[91; 32])
                 .unwrap()

@@ -5,6 +5,11 @@
 
 use crate::{EconomyError, Result, YEAR_MS};
 
+/// One week, in milliseconds.
+pub const WEEK_MS: u64 = 7 * 24 * 60 * 60 * 1_000;
+/// Thirty days, in milliseconds: the monthly issuance period.
+pub const MONTH_MS: u64 = 30 * 24 * 60 * 60 * 1_000;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SettlementCadence {
     target_round_ms: u64,
@@ -33,6 +38,27 @@ impl SettlementCadence {
             rounds_per_issuance,
         })
     }
+    /// A cadence whose issuance epoch lasts `period_ms` (for instance
+    /// [`WEEK_MS`] or [`MONTH_MS`]) with settlement rounds of `target_round_ms`.
+    /// The period must be a whole number of rounds, so an epoch boundary always
+    /// lands on a finalized-round boundary and never between two blocks.
+    pub fn with_issuance_period(target_round_ms: u64, period_ms: u64) -> Result<Self> {
+        if target_round_ms == 0 || !period_ms.is_multiple_of(target_round_ms) {
+            return Err(EconomyError::InvalidDuration);
+        }
+        Self::new(target_round_ms, period_ms / target_round_ms)
+    }
+
+    /// One issuance epoch per week (D-0770, D-0772).
+    pub fn weekly(target_round_ms: u64) -> Result<Self> {
+        Self::with_issuance_period(target_round_ms, WEEK_MS)
+    }
+
+    /// One issuance epoch per 30 days (D-0770, D-0772).
+    pub fn monthly(target_round_ms: u64) -> Result<Self> {
+        Self::with_issuance_period(target_round_ms, MONTH_MS)
+    }
+
     pub fn target_round_ms(self) -> u64 {
         self.target_round_ms
     }
@@ -64,6 +90,25 @@ impl SettlementCadence {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn weekly_and_monthly_epochs_land_on_round_boundaries() {
+        let weekly = SettlementCadence::weekly(4_000).unwrap();
+        assert_eq!(weekly.issuance_duration_ms(), WEEK_MS);
+        let monthly = SettlementCadence::monthly(4_000).unwrap();
+        assert_eq!(monthly.issuance_duration_ms(), MONTH_MS);
+        // The first epoch closes on the round that completes the week, and
+        // not one round earlier.
+        let rounds = WEEK_MS / 4_000;
+        assert_eq!(weekly.next_after(rounds - 2).unwrap().issuance_epoch, None);
+        assert_eq!(
+            weekly.next_after(rounds - 1).unwrap().issuance_epoch,
+            Some(0)
+        );
+        // A round length that does not divide the period is refused, not rounded.
+        assert!(SettlementCadence::weekly(7_000_001).is_err());
+        assert!(SettlementCadence::weekly(0).is_err());
+    }
+
     #[test]
     fn fast_settlement_does_not_mint_every_round() {
         let cadence = SettlementCadence::new(4_000, 21_600).unwrap();

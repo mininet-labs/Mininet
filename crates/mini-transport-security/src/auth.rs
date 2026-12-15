@@ -447,8 +447,8 @@ mod tests {
     }
 
     fn binding() -> [u8; 32] {
-        let (initiator, hello) = Initiator::start().unwrap();
-        let (responder, response) = Responder::respond(&hello).unwrap();
+        let (initiator, hello) = Initiator::start_default().unwrap();
+        let (responder, response) = Responder::respond_default(&hello).unwrap();
         let initiator = initiator.finish(&response).unwrap();
         assert_eq!(initiator.channel_binding(), responder.channel_binding());
         initiator.channel_binding()

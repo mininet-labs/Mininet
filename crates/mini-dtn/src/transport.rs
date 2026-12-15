@@ -8,7 +8,7 @@ use crate::model::{DeferredId, DeferredParcel, DeferredStatus, DeliveredParcel, 
 /// no assumption that any node has a trustworthy wall clock (D28-29:
 /// "Bundle Age becomes mandatory" for exactly this reason). Callers supply
 /// whatever time source they trust, the same caller-supplied-time
-/// discipline `mini_settlement::reconcile` already uses.
+/// discipline `mini_settlement::reconcile_images` already uses.
 ///
 /// No method here can ever answer a canonical-finality question about
 /// what it carries (D28-12/76: a BP agent is not a trust root). A

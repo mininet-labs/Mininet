@@ -3,7 +3,7 @@
 //!
 //! Before this module, `transitions::complete` only ever produced
 //! [`EngagementState::Completed`] in memory -- nothing in this crate ever
-//! asked a real [`CanonicalLedgerView`] whether `escrow_claim` actually
+//! asked a real [`FinalityView`] whether `escrow settlement` actually
 //! reached canonical finality (M2/M3, `docs/INVARIANTS.md` §4). A caller
 //! who only read `Engagement::state` could not honestly distinguish "I
 //! locally recorded this as done" from "the canonical ledger agrees value
@@ -12,16 +12,16 @@
 //! completion from a serialized struct a reviewer supplied).
 //!
 //! [`canonical_completion_status`] closes that gap the same way
-//! `mini_settlement::reconcile` itself works: strictly read-only, no
+//! `mini_settlement::reconcile_images` itself works: strictly read-only, no
 //! merging (M1), no authority to finalize anything on its own. It answers
-//! one question -- does the canonical ledger's view of `escrow_claim`
+//! one question -- does the canonical ledger's view of `escrow settlement`
 //! agree with this engagement's local state? -- and nothing more.
 //! Actually getting a claim in front of a canonical ledger (broadcasting
 //! it toward consensus so it *can* finalize) is real, separate networked-
 //! consensus wiring (roadmap #36-#45) this module does not perform; it
-//! only reads whatever a [`CanonicalLedgerView`] already reports.
+//! only reads whatever a [`FinalityView`] already reports.
 
-use mini_settlement::{reconcile, CanonicalLedgerView, CanonicalRejection, SettlementState};
+use mini_settlement::{CanonicalRejection, FinalityView, SettlementState};
 
 use crate::error::{EngagementError, Result};
 use crate::state::{Engagement, EngagementState};
@@ -29,7 +29,7 @@ use crate::state::{Engagement, EngagementState};
 /// Whether an engagement's escrow claim -- the only thing that ever
 /// actually moves value here (FD-05: a signed promise is never final
 /// ownership by itself) -- has reached canonical resolution, read from a
-/// real [`CanonicalLedgerView`] rather than trusted from whatever local
+/// real [`FinalityView`] rather than trusted from whatever local
 /// [`EngagementState`] a caller was handed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -73,23 +73,26 @@ impl CanonicalCompletionStatus {
     }
 }
 
-/// Reconcile `engagement.escrow_claim` against a real canonical ledger and
+/// Reconcile `engagement.escrow settlement` against a real canonical ledger and
 /// combine that truth with the engagement's local state.
 ///
-/// Read-only, exactly mirroring [`mini_settlement::reconcile`]: never
-/// writes to `ledger`, never submits `engagement.escrow_claim` anywhere,
+/// Read-only, exactly mirroring [`mini_settlement::reconcile_images`]: never
+/// writes to `ledger`, never submits `engagement.escrow settlement` anywhere,
 /// and never finalizes anything on its own authority. A caller who wants
 /// to actually get the claim in front of consensus does that separately,
 /// through whatever real `mini-net`/`mini-chain` submission path exists;
-/// this function only ever reads what a [`CanonicalLedgerView`] already
+/// this function only ever reads what a [`FinalityView`] already
 /// knows.
 pub fn canonical_completion_status(
     engagement: &Engagement,
-    ledger: &impl CanonicalLedgerView,
+    ledger: &impl FinalityView,
     now_ms: u64,
 ) -> Result<CanonicalCompletionStatus> {
-    let settlement =
-        reconcile(&engagement.escrow_claim, ledger, now_ms).map_err(EngagementError::Settlement)?;
+    let settlement = engagement
+        .escrow
+        .settlement()
+        .reconcile(ledger, now_ms)
+        .map_err(EngagementError::Settlement)?;
 
     Ok(match settlement {
         SettlementState::Finalized => {
@@ -113,10 +116,12 @@ pub fn canonical_completion_status(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::EscrowTerms;
     use did_mini::Controller;
-    use mini_crypto::SigningKey;
     use mini_objects::{ObjectBuilder, ObjectType, Payload};
-    use mini_settlement::{claim_digest, sign_claim, InMemoryLedgerView};
+    use mini_settlement::{InMemoryFinalityView, SettlementRef};
+
+    const DIGEST: [u8; 32] = [0xd1; 32];
 
     fn sample_object_id() -> mini_objects::ObjectId {
         let root = Controller::incept_single_from_seeds(&[1u8; 32], &[2u8; 32]).unwrap();
@@ -130,31 +135,28 @@ mod tests {
         obj.id().clone()
     }
 
-    fn sample_engagement_with_key(
-        payer_key: &SigningKey,
-        amount_micro: u64,
-        deadline_ms: u64,
-    ) -> Engagement {
+    fn settlement(digest: [u8; 32], valid_until_ms: u64) -> SettlementRef {
+        SettlementRef::new([7u8; 32], digest, vec![vec![5u8; 32]], valid_until_ms).unwrap()
+    }
+
+    fn sample_engagement(amount_micro: u64, valid_until_ms: u64) -> Engagement {
         let payer = Controller::incept_single().unwrap().did();
         let performer = Controller::incept_single().unwrap().did();
-        let claim = sign_claim(
-            payer_key,
-            b"performer-payee-bytes",
-            amount_micro,
-            1,
-            u64::MAX,
-            b"chain-state",
-            0,
-        )
-        .unwrap();
-        Engagement::offer(sample_object_id(), payer, performer, claim, deadline_ms)
+        let escrow = EscrowTerms::new(amount_micro, settlement(DIGEST, valid_until_ms)).unwrap();
+        Engagement::offer(sample_object_id(), payer, performer, escrow, 10_000)
+    }
+
+    fn completed() -> Engagement {
+        let e = sample_engagement(1_000, u64::MAX);
+        let by = Controller::incept_single().unwrap().did();
+        let e = crate::transitions::accept(e, by, 500).unwrap();
+        crate::transitions::complete(e, 700).unwrap()
     }
 
     #[test]
     fn nothing_finalized_yet_is_pending() {
-        let payer_key = SigningKey::from_seed(&[9u8; 32]);
-        let e = sample_engagement_with_key(&payer_key, 1_000, 10_000);
-        let ledger = InMemoryLedgerView::new();
+        let e = sample_engagement(1_000, u64::MAX);
+        let ledger = InMemoryFinalityView::new();
         assert_eq!(
             canonical_completion_status(&e, &ledger, 100).unwrap(),
             CanonicalCompletionStatus::Pending
@@ -163,18 +165,10 @@ mod tests {
 
     #[test]
     fn finalized_claim_with_local_completion_is_canonically_completed() {
-        let payer_key = SigningKey::from_seed(&[9u8; 32]);
-        let e = sample_engagement_with_key(&payer_key, 1_000, 10_000);
-        let by = Controller::incept_single().unwrap().did();
-        let e = crate::transitions::accept(e, by, 500).unwrap();
-        let e = crate::transitions::complete(e, 700).unwrap();
-
-        let mut ledger = InMemoryLedgerView::new();
-        ledger.finalize(
-            &e.escrow_claim.payer,
-            e.escrow_claim.sequence,
-            claim_digest(&e.escrow_claim),
-        );
+        let e = completed();
+        let mut ledger = InMemoryFinalityView::new();
+        let s = e.escrow.settlement();
+        assert!(ledger.finalize(s.key_images(), *s.claim_digest()));
 
         let status = canonical_completion_status(&e, &ledger, 800).unwrap();
         assert_eq!(status, CanonicalCompletionStatus::CanonicallyCompleted);
@@ -183,15 +177,10 @@ mod tests {
 
     #[test]
     fn finalized_claim_without_local_completion_is_flagged_not_silently_completed() {
-        let payer_key = SigningKey::from_seed(&[9u8; 32]);
-        let e = sample_engagement_with_key(&payer_key, 1_000, 10_000);
-
-        let mut ledger = InMemoryLedgerView::new();
-        ledger.finalize(
-            &e.escrow_claim.payer,
-            e.escrow_claim.sequence,
-            claim_digest(&e.escrow_claim),
-        );
+        let e = sample_engagement(1_000, u64::MAX);
+        let mut ledger = InMemoryFinalityView::new();
+        let s = e.escrow.settlement();
+        assert!(ledger.finalize(s.key_images(), *s.claim_digest()));
 
         // Local state is still `Offered` -- never accepted, never completed.
         let status = canonical_completion_status(&e, &ledger, 800).unwrap();
@@ -204,25 +193,10 @@ mod tests {
 
     #[test]
     fn a_conflicting_finalized_claim_is_rejected_regardless_of_local_completion() {
-        let payer_key = SigningKey::from_seed(&[9u8; 32]);
-        let e = sample_engagement_with_key(&payer_key, 1_000, 10_000);
-        let by = Controller::incept_single().unwrap().did();
-        let e = crate::transitions::accept(e, by, 500).unwrap();
-        let e = crate::transitions::complete(e, 700).unwrap();
-
-        // A *different* claim from the same payer won this exact sequence.
-        let other = sign_claim(
-            &payer_key,
-            b"someone-else",
-            50,
-            e.escrow_claim.sequence,
-            u64::MAX,
-            b"chain-state",
-            0,
-        )
-        .unwrap();
-        let mut ledger = InMemoryLedgerView::new();
-        ledger.finalize(&other.payer, other.sequence, claim_digest(&other));
+        let e = completed();
+        // A *different* claim spent the same output first (M3).
+        let mut ledger = InMemoryFinalityView::new();
+        assert!(ledger.finalize(e.escrow.settlement().key_images(), [0xee; 32]));
 
         let status = canonical_completion_status(&e, &ledger, 800).unwrap();
         assert_eq!(status, CanonicalCompletionStatus::RejectedConflict);
@@ -231,52 +205,60 @@ mod tests {
 
     #[test]
     fn a_canonical_payment_rejection_is_not_reported_pending() {
-        let payer_key = SigningKey::from_seed(&[9u8; 32]);
-        let e = sample_engagement_with_key(&payer_key, 1_000, 10_000);
-        let mut ledger = InMemoryLedgerView::new();
-        ledger.reject(
-            claim_digest(&e.escrow_claim),
-            CanonicalRejection::InsufficientFunds,
-        );
+        let e = sample_engagement(1_000, u64::MAX);
+        let mut ledger = InMemoryFinalityView::new();
+        ledger.reject(DIGEST, CanonicalRejection::WrongNetwork);
 
         assert_eq!(
             canonical_completion_status(&e, &ledger, 800).unwrap(),
-            CanonicalCompletionStatus::RejectedCanonical(CanonicalRejection::InsufficientFunds)
+            CanonicalCompletionStatus::RejectedCanonical(CanonicalRejection::WrongNetwork)
         );
     }
 
     #[test]
     fn an_unresolved_claim_past_its_validity_window_is_expired() {
-        let payer_key = SigningKey::from_seed(&[9u8; 32]);
-        let payer = Controller::incept_single().unwrap().did();
-        let performer = Controller::incept_single().unwrap().did();
-        let claim = sign_claim(
-            &payer_key,
-            b"performer-payee-bytes",
-            1_000,
-            1,
-            500,
-            b"chain-state",
-            0,
-        )
-        .unwrap();
-        let e = Engagement::offer(sample_object_id(), payer, performer, claim, 10_000);
-
-        let ledger = InMemoryLedgerView::new();
+        let e = sample_engagement(1_000, 500);
+        let ledger = InMemoryFinalityView::new();
         let status = canonical_completion_status(&e, &ledger, 600).unwrap();
         assert_eq!(status, CanonicalCompletionStatus::Expired);
     }
 
     #[test]
-    fn a_bad_signature_on_the_escrow_claim_is_rejected_not_silently_pending() {
-        let payer_key = SigningKey::from_seed(&[9u8; 32]);
-        let mut e = sample_engagement_with_key(&payer_key, 1_000, 10_000);
-        e.escrow_claim.amount_micro = 999_999; // tamper after signing
-
-        let ledger = InMemoryLedgerView::new();
-        assert_eq!(
-            canonical_completion_status(&e, &ledger, 100).unwrap_err(),
-            EngagementError::Settlement(mini_settlement::SettlementError::BadSignature)
+    fn a_partially_finalized_view_is_an_error_not_silently_pending() {
+        // Replaces the old bad-signature test, whose intent was "a tampered
+        // escrow must not read as merely pending". A claim is atomic: a view
+        // that finalized only some of its inputs is surfaced, never folded
+        // into `Pending` or `CanonicallyCompleted`.
+        struct Partial;
+        impl FinalityView for Partial {
+            fn finalized_claim(&self, key_image: &[u8]) -> Option<[u8; 32]> {
+                (key_image == [5u8; 32]).then_some(DIGEST)
+            }
+        }
+        let payer = Controller::incept_single().unwrap().did();
+        let performer = Controller::incept_single().unwrap().did();
+        let two_inputs = SettlementRef::new(
+            [7u8; 32],
+            DIGEST,
+            vec![vec![5u8; 32], vec![6u8; 32]],
+            u64::MAX,
+        )
+        .unwrap();
+        let e = Engagement::offer(
+            sample_object_id(),
+            payer,
+            performer,
+            EscrowTerms::new(1_000, two_inputs).unwrap(),
+            10_000,
         );
+        assert_eq!(
+            canonical_completion_status(&e, &Partial, 100).unwrap_err(),
+            EngagementError::Settlement(mini_settlement::SettlementError::IncompleteFinality)
+        );
+    }
+
+    #[test]
+    fn an_escrow_must_move_real_value() {
+        assert!(EscrowTerms::new(0, settlement(DIGEST, 1)).is_none());
     }
 }

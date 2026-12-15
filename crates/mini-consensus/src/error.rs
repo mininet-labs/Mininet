@@ -83,6 +83,14 @@ pub enum ConsensusError {
     /// is a currently seated validator for a particular epoch — that is
     /// this separate check.
     ValidatorHandshakeNotAMember,
+    /// [`crate::mesh::run_node`]'s startup catch-up could not obtain the
+    /// required number of verified peer responses within its bounded
+    /// attempts. The node fails closed: it does not start a round on an
+    /// unconfirmed height.
+    StartupSyncFailed,
+    /// A [`crate::mesh`] limit or identity configuration was inconsistent
+    /// (for example a zero bound, or a local root not in the validator set).
+    MeshConfig,
 }
 
 impl core::fmt::Display for ConsensusError {
@@ -146,6 +154,11 @@ impl core::fmt::Display for ConsensusError {
                 f,
                 "validator-handshake root is not a member of the checked validator set"
             ),
+            ConsensusError::StartupSyncFailed => write!(
+                f,
+                "startup catch-up could not obtain a verified peer response; not starting a round"
+            ),
+            ConsensusError::MeshConfig => write!(f, "dynamic mesh configuration is invalid"),
         }
     }
 }

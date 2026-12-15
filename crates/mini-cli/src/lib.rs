@@ -53,12 +53,9 @@ mod build;
 mod cli;
 mod coordination;
 mod corroboration;
-mod error;
 mod git;
-pub mod identity;
 mod installer;
 mod intake;
-mod json;
 mod keystone;
 mod maintenance;
 mod pr;
@@ -71,18 +68,47 @@ mod resident;
 mod search;
 mod seed;
 mod selftest;
-mod sequence;
 mod service;
 mod standing;
 mod storage;
-pub mod store;
+mod swarm;
 mod sync;
+mod transport;
 mod v3;
 mod windows;
 mod witness;
 
 pub use cli::run;
-pub use error::{CliError, Result};
+
+/// Beta builds only: if the tester set `MININET_BETA_DIAGNOSTICS_DIR`, record
+/// coarse local events there (D-0579, D-0700): connection route and outcome
+/// class, and storage-guard levels. A production build does not even read the
+/// variable, and nothing is ever sent anywhere.
+#[cfg(feature = "beta-diagnostics")]
+pub fn install_beta_diagnostics() {
+    let Some(dir) = std::env::var_os("MININET_BETA_DIAGNOSTICS_DIR") else {
+        return;
+    };
+    match mini_diag::open_dir(std::path::Path::new(&dir)) {
+        Ok(diag) => {
+            mini_diag::install(diag);
+            eprintln!(
+                "mini: BETA diagnostics ON: coarse events are stored locally and never sent."
+            );
+        }
+        Err(_) => eprintln!("mini: beta diagnostics directory unusable; continuing without"),
+    }
+}
+
+/// Production build: diagnostics are not compiled in and nothing is read.
+#[cfg(not(feature = "beta-diagnostics"))]
+pub fn install_beta_diagnostics() {}
+// The identity/contact journey lives in `mini-journey` (D-0789); the CLI
+// dispatches over it. `identity` and `store` stay public here because tests and
+// embedders reach them as `mini_cli::identity` / `mini_cli::store`.
+use mini_journey::{contact, error, identity_lifecycle, json, safety, seal, sequence};
+pub use mini_journey::{identity, store};
+pub use mini_journey::{CliError, Result};
 
 /// Render a failed command as the same single-line JSON envelope shape
 /// [`json::CommandResult::render`] uses on success

@@ -646,7 +646,7 @@ mod tests {
                 .unwrap();
             let mut bearer = TcpBearer::from_stream(stream).unwrap();
             let hello = bearer.recv().unwrap();
-            let (channel, response) = Responder::respond(&hello).unwrap();
+            let (channel, response) = Responder::respond_default(&hello).unwrap();
             bearer.send(&response).unwrap();
             let mut pins = did_mini::FreshnessPins::new();
             let mut replay = ReplayCache::new(32).unwrap();
@@ -677,7 +677,7 @@ mod tests {
             .set_read_timeout(Some(std::time::Duration::from_secs(5)))
             .unwrap();
         let mut bearer = TcpBearer::from_stream(stream).unwrap();
-        let (initiator, hello) = Initiator::start().unwrap();
+        let (initiator, hello) = Initiator::start_default().unwrap();
         bearer.send(&hello).unwrap();
         let response = bearer.recv().unwrap();
         let channel = initiator.finish(&response).unwrap();

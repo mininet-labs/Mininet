@@ -46,6 +46,11 @@
 #![forbid(unsafe_code)]
 #![warn(missing_debug_implementations)]
 
+mod assurance_gate;
+pub use assurance_gate::{
+    verify_governed_release_gated, verify_release_artifact_gated, AttesterAssuranceGate,
+    GatedRelease,
+};
 mod collection;
 pub use collection::{source_dependencies, SourceNodeKind};
 mod coordination;
@@ -160,6 +165,20 @@ pub enum ForgeError {
     Media(mini_media::MediaError),
     /// Identity/KEL verification failure.
     Identity(did_mini::IdentityError),
+    /// The opt-in attester assurance gate (R9, D-0740) refused the WHOLE
+    /// decision, as its policy directed, citing the refused attester.
+    AssuranceRefusedDecision(Box<did_mini::GateRefusal>),
+    /// Enough attestations existed under the ordinary rules, but too few
+    /// attesters met the opt-in assurance gate (R9, D-0740). Every refused
+    /// attester is listed with its typed reason.
+    InsufficientAssuredAttesters {
+        /// Required distinct attesting identity roots.
+        needed: u32,
+        /// Found that met the gate.
+        got: u32,
+        /// The attesters the gate refused.
+        refused: Vec<did_mini::GateRefusal>,
+    },
 }
 
 impl core::fmt::Display for ForgeError {
@@ -196,6 +215,26 @@ impl core::fmt::Display for ForgeError {
             ForgeError::Object(e) => write!(f, "object: {e}"),
             ForgeError::Media(e) => write!(f, "media: {e}"),
             ForgeError::Identity(e) => write!(f, "identity: {e}"),
+            ForgeError::AssuranceRefusedDecision(r) => write!(
+                f,
+                "assurance gate refused the decision: {} ({})",
+                r.identity.as_str(),
+                r.reason.code()
+            ),
+            ForgeError::InsufficientAssuredAttesters {
+                needed,
+                got,
+                refused,
+            } => write!(
+                f,
+                "need {needed} attesters meeting the assurance gate, got {got}; {} refused ({})",
+                refused.len(),
+                refused
+                    .iter()
+                    .map(|r| format!("{}:{}", r.identity.as_str(), r.reason.code()))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
         }
     }
 }
@@ -730,6 +769,19 @@ pub fn verify_release_artifact_only<B: Backend>(
     release_id: &ObjectId,
     policy: &ReleasePolicy,
 ) -> Result<VerifiedRelease> {
+    verify_release_artifact_inner(store, oracle, release_id, policy, None)
+        .map(|(verified, _refused)| verified)
+}
+
+pub(crate) fn verify_release_artifact_inner<B: Backend>(
+    store: &Store<B>,
+    oracle: &dyn IdentityOracle,
+    release_id: &ObjectId,
+    policy: &ReleasePolicy,
+    mut gate: Option<&mut assurance_gate::AttesterAssuranceGate<'_>>,
+) -> Result<(VerifiedRelease, Vec<did_mini::GateRefusal>)> {
+    let mut refused: Vec<did_mini::GateRefusal> = Vec::new();
+    let mut refused_scids: Vec<String> = Vec::new();
     let rel = store.get(release_id)?;
     if rel.object_type != ObjectType::RELEASE {
         return Err(ForgeError::BadObject);
@@ -766,9 +818,35 @@ pub fn verify_release_artifact_only<B: Backend>(
         if scid == author_scid || attesters.contains(&scid) {
             continue; // author excluded; one identity root counts once
         }
+        // Opt-in assurance gate (R9, D-0740): only ever removes an attester
+        // from the count, with a typed reason; never adds one.
+        if let Some(gate) = gate.as_deref_mut() {
+            if refused_scids.contains(&scid) {
+                continue;
+            }
+            match gate.admit(oracle, &a.author_human) {
+                Ok(()) => {}
+                Err(refusal) => {
+                    let decision_wide = refusal.action == did_mini::GateAction::RefuseDecision;
+                    refused_scids.push(scid);
+                    refused.push(refusal.clone());
+                    if decision_wide {
+                        return Err(ForgeError::AssuranceRefusedDecision(Box::new(refusal)));
+                    }
+                    continue;
+                }
+            }
+        }
         attesters.push(scid);
     }
     if (attesters.len() as u32) < policy.min_attestations {
+        if !refused.is_empty() {
+            return Err(ForgeError::InsufficientAssuredAttesters {
+                needed: policy.min_attestations,
+                got: attesters.len() as u32,
+                refused,
+            });
+        }
         return Err(ForgeError::NotEnoughAttestations {
             needed: policy.min_attestations,
             got: attesters.len() as u32,
@@ -786,12 +864,15 @@ pub fn verify_release_artifact_only<B: Backend>(
         Err(_) => return Err(ForgeError::ArtifactUnavailable),
     }
 
-    Ok(VerifiedRelease {
-        id: release_id.clone(),
-        version,
-        artifact: manifest,
-        attesters: attesters.len() as u32,
-    })
+    Ok((
+        VerifiedRelease {
+            id: release_id.clone(),
+            version,
+            artifact: manifest,
+            attesters: attesters.len() as u32,
+        },
+        refused,
+    ))
 }
 
 /// The full "built from inside MINI" validity chain, machine-enforced:
@@ -819,6 +900,19 @@ pub fn verify_governed_release<B: Backend>(
     branch: &str,
     policy: &ReleasePolicy,
 ) -> Result<VerifiedRelease> {
+    verify_governed_release_inner(store, oracle, release_id, project_id, branch, policy, None)
+        .map(|(verified, _refused)| verified)
+}
+
+pub(crate) fn verify_governed_release_inner<B: Backend>(
+    store: &Store<B>,
+    oracle: &dyn IdentityOracle,
+    release_id: &ObjectId,
+    project_id: &ObjectId,
+    branch: &str,
+    policy: &ReleasePolicy,
+    gate: Option<&mut assurance_gate::AttesterAssuranceGate<'_>>,
+) -> Result<(VerifiedRelease, Vec<did_mini::GateRefusal>)> {
     // 0. Adoption floors: callers cannot weaken the gate below the frozen
     //    minimums.
     policy.validate_for_adoption()?;
@@ -859,7 +953,7 @@ pub fn verify_governed_release<B: Backend>(
 
     // 4. Everything else: author re-binding, timelock, independent
     //    attestations, complete digest-checked artifact.
-    verify_release_artifact_only(store, oracle, release_id, policy)
+    verify_release_artifact_inner(store, oracle, release_id, policy, gate)
 }
 
 pub(crate) fn take_str(b: &[u8], off: &mut usize) -> Option<String> {

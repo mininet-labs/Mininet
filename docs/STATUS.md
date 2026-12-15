@@ -94,6 +94,23 @@ prepared claim can never honestly be `ExpiredFinal`), a production finality view
 node certificates, an externally backed anchor (a same-disk file anchor protects
 nothing), merchant receipts/API. Unaudited.
 
+**Transparent payment path retired (D-0710, Founder direction 2026-12-09; R3 done).**
+`mini_settlement::PaymentClaim`, `PaymentClaimV2` and everything that settled through
+them are **deleted**; value moves only through `mini-private-payment`. `mini-execution`
+is shielded-only (nullifier set, shielded outputs, monetary ledger, unallocated
+issuance); value enters only as a public-amount, zero-blinding genesis output or
+`ShieldedMint` (D-0711). The chain follower verifies every spend and mint by spawning
+the value-side `mini-claim-verify` binary against operator-supplied evidence files and
+refuses a block whose evidence it lacks (D-0713); `mini-chain-node` links no value
+crate. `mini-engagement`, `mini-contribution`, `mini-attest` and
+`mini-airdrop-treasury` hold only an opaque `SettlementRef` and read finality through
+`FinalityView` (D-0712). Survey and design:
+[retire-transparent-payment](design/retire-transparent-payment.md). **Still
+transparent:** the offline credit receivables (`credit_permit`), mint and genesis
+amounts, and a claim's public fee and input/output counts. **Not built:** evidence
+fetched over the network, a governed mint-authorization and vesting rule, audited
+cryptography. Real value stays NO-GO.
+
 **Shipped as code, not activated, unaudited:** `mini-shielded-verify` now has a V3
 evidence pool and `ClaimVerifier` behind the existing canonical execution boundary,
 proven through real quorum certificates, replay and snapshot restore
@@ -617,8 +634,8 @@ given time.
   identity recoverable — PQ recovery Class C (an identity with no
   pre-break anchor cannot be distinguished from an attacker) remains
   exactly as unsolved as before.
-- **not started** — device hierarchy beyond current single-tier
-  delegation ([#14](../../issues/14)), on-chain pre-rotation anchoring
+- **shipped (PR #360, closes #14)** — a tiered device-hierarchy policy layer over
+  `did-mini` delegation. **Still not started:** on-chain pre-rotation anchoring
   (needs the chain).
 - **shipped (D-0485)** — 9 signature-bearing wire codecs across
   `mini-chain`, `mini-consensus`, `mini-objects`, `mini-bridge`,
@@ -670,6 +687,24 @@ given time.
   are not self-proving in the same way; the registry is local, so consensus
   on who has been proven faulty is a governance question; and re-admission
   is undecided. 13 tests, most of them about accusations that must fail.
+
+- **shipped (D-0730)** — `mini-consensus::mesh` wires D-0207/D-0460/D-0462/D-0463
+  into an **opt-in, identity-gated dynamic mesh** (`TcpMesh::establish` is
+  unchanged). Links are admitted only after the frozen anonymous handshake
+  plus the validator attestation for a pinned validator, and fail closed
+  otherwise; topology comes from a bootstrap list, announced addresses and
+  in-band PEX with a lower-id-dials rule and bounded tables, dials,
+  handshakes and per-prefix load; `NodeRunner` does bounded, verified,
+  fail-closed catch-up before any round; detected equivocation becomes a
+  verified, deduplicated, gossiped `EquivocationProof`. **Nothing excludes a
+  validator by default**: `RecordOnly` is the default policy and adopting an
+  exclusion is a governance matter (recommendation in D-0730). Tested over
+  real loopback TCP, including refused non-validator, replayed, impersonating
+  and wrong-network dialers, PEX poisoning, fabricated evidence and
+  catch-up from a bad-QC peer. Honest limits: unaudited, loopback only,
+  pinned static validator set, no retransmission, startup-only catch-up
+  served from bounded in-memory history, coarse prefix cap, a Byzantine
+  validator can still misdirect hints. R8 stays `active`.
 
 - **shipped (D-0463)** — `mini-consensus` gains a **validator-authenticated
   bearer handshake**, closing R8's last remaining named gap.
@@ -1095,7 +1130,8 @@ given time.
   vesting metadata, expiring unused capacity, and deterministic
   non-privileged genesis manifests. `mini-econ-sim` corrects the old Python
   harness's holdings-proportional Human Share error with a cohort model and a
-  reproducible 200-year run. Existing `u64` micro-MINI payment claims remain
+  reproducible 200-year run. (Day-0 history: the `u64` transparent payment claims
+  mentioned here were later deleted by R3/D-0710.) Existing `u64` micro-MINI amounts remain
   wire-unchanged; `u128` is accounting headroom only. Neither crate mints,
   chooses humans, validates service evidence, verifies bridge receipts,
   enforces vesting on chain, or authorizes production genesis. The wider
@@ -1213,7 +1249,9 @@ given time.
   non-Unix hosts can now build and test the rest of the workspace.
 - **partial** — `mini-bootstrap` (genesis/capsule protocol logic) is
   shipped, and now proven live over real TCP (D-0062, closes #23, see §8);
-  real BLE/Wi-Fi radio adapters remain not started (need phone hardware).
+  the Rust-side BLE bearer, its UniFFI radio callback and BLE multi-hop mesh relay
+  have shipped (PRs #259, #260, #333); evidence on physical devices and real
+  Wi-Fi radio adapters remain not done (need phone hardware).
 - **not started** — the emergency-update-path question
   ([#53](../../issues/53)) and fork-legitimacy criteria (F1,
   `docs/INVARIANTS.md` §5) beyond the frozen statement of the requirement
@@ -2832,7 +2870,7 @@ the top development priority.
   is right to), bit-reproducible compiler output for the binaries inside the
   container (SPEC-11), a per-machine install, installer localization,
   and wiring `mini-update`'s adoption/provenance gates to this install path.
-- **not started** — mobile and browser clients.
+- **partial** — an Android shell exists (`app/android`, loads `mini-ffi`, builds in CI) but is not verified on physical devices; the only browser surface is the local `mini-anon` loopback adapter. There is no general browser client.
 
 See `docs/PLATFORM_PRODUCT_ARCHITECTURE.md` for the unified product shell,
 backend composition, maturity matrix, and implementation order.
@@ -3121,15 +3159,15 @@ dishonest `treasury_balance_micro` input.
   signed network-bound discovery, validity-window replay retention, local
   prefix-diverse dial planning, real three-hop destination-encrypted onion
   forwarding, and a runtime-fail-closed Mixed/Burst gate.
-- **implemented in draft PR #296** — `AuthenticatedConnection<B>` fuses one
+- **shipped in PR #296 (merged)** — `AuthenticatedConnection<B>` fuses one
   bearer, exact CH1 channel, and peer verified on that channel. The TCP path
   performs signed-advertisement dial, responder-first proof, exact
   advertisement/session binding, and transactional freshness/replay commit.
-- **implemented in draft PR #296** — bounded local retry discards every failed
+- **shipped in PR #296 (merged)** — bounded local retry discards every failed
   attempt whole; bridge-created channels enter the same authentication seam
   through the existing `mini-bridge` boundary; verified onion route assembly
   rejects visible endpoint/routing-key/root/device reuse across roles.
-- **implemented in draft PR #296** — optional named F6 search uses the distinct
+- **shipped in PR #296 (merged)** — optional named F6 search uses the distinct
   `SearchQuery` purpose, derives a provider pseudonym from the verified advertised
   endpoint, keeps it stable across channels so F3 tie-breaks remain deterministic,
   and seals the authenticated merge input behind private fields. Anonymous search
@@ -3347,8 +3385,11 @@ still has its own separate `muted.txt`, and integrating both onto
 The `mini-seed` pool and `mini seed` CLI connect owner-selected public signed
 objects to retention days, bounded quotas, authenticated seed-only serving,
 explicit-peer following and reseeding, and real mutually signed delivery
-receipts. Optional paid delivery accepts external wallet-signed settlement claims
-and exports their unchanged wire bytes as **pending**, never a finalized balance.
+receipts. Optional paid delivery accepts V3 private-payment claim files, verified by
+spawning `mini-v3-wallet` (`claim inspect`; the provider's own wallet recognises the
+payment), reserves the claim's key images against replay and exports their unchanged
+wire bytes as **pending**, never a finalized balance (the transparent claim format
+was removed by R3/D-0710).
 No global discovery, automatic payout/finality reconciliation, fair-exchange
 escrow, web search/ranking pipeline integration, private-data seeding or remote deletion
 is claimed. This developer profile is documented in `docs/design/seed-network.md`.
@@ -3437,7 +3478,7 @@ CLI and unit checks cover end-to-end handoff, stale metadata/governance, untrust
 head provenance and missing-store refusal. No hardware or production claim.
 ## Proposed integrated runtime delivery slice
 
-Draft PR #379 extends the existing application core with a bounded durable
+PR #379 (merged) extends the existing application core with a bounded durable
 public-post outbox, persistent peer authorization, authenticated exact-object
 delivery, verified-storage acknowledgments, retry/cancellation state and idle
 service scheduling. Networking stays default off and requires an unlocked
@@ -3507,7 +3548,7 @@ claimed; unaudited.
 
 `mini-anon-node --external-tor --tor-control-port N` uses a Tor the system already runs instead of spawning a pinned one: it waits for the SOCKS port, optionally for Tor's own `PROGRESS=100`, and asks the control port for one ephemeral, non-detached v3 onion service (`DiscardPK`), through a typed, loopback-only control client that sends only four fixed request kinds. The node stops itself if the control connection dies and closes it on every exit path. `tools/linux/build-anon-beta-bundle.sh` packages the node, the offline owner tool, a launcher and a runbook (`docs/guides/tails-beta-testing.md`) with a SHA-256 manifest. The bundle also ships `egress_check.py`, a point-in-time `/proc` check that a process holds only loopback sockets (listeners, connections and UDP); it is not a packet capture. **Tested** with a fake control port and SOCKS listener; **not run** against a real Tails or Tor, the onion address is ephemeral per run (readers need the new locator), key files are plaintext seeds, the bundle is unsigned, `mininet-desktop` and `mini` do not use `mini-anon`, and no anonymity claim is made.
 
-### `mini-anon` beta operations (D-0571; draft PR #448)
+### `mini-anon` beta operations (D-0571; PR #448, merged)
 
 An opt-in `--inbox DIR` allows the running reader to import bounded, strictly
 verified `.contact` locator files and `.retirement` proof bundles through the
@@ -3584,3 +3625,162 @@ repository index regeneration, CI and independent review. This is **not**
 a live-Tor, anonymity, ordinary-browser-resolution, vault-security, or
 multi-device beta release claim. See D-0571 and PR #448 for the complete
 follow-up and operational limits.
+
+## Anonymous transport for the `mini` CLI (D-0700)
+
+`mini --anon-socks 127.0.0.1:9050 sync connect <onion-or-host:port>` (also `remote sync`, `release retrieve`,
+`seed ...`, `search query --peer`, `witness ...`, `build dispatch`) dials through a loopback SOCKS5 proxy using the
+`mini-anon` client, with the target sent by name (never resolved locally) and **no fallback to a direct
+connection**; a non-loopback proxy, a dead, refusing or hanging proxy, and a public listener in that mode are all
+refused. `mini sync listen --onion --tor-control 127.0.0.1:9051` serves through one ephemeral onion service made by
+the system Tor's control port and prints its locator. Beta builds record only `sync_connect` route and outcome class
+and storage-guard levels, behind the existing opt-in variable. `mini-anon-owner verify-contact` and `link` check a
+signed contact file. Tested against fake SOCKS and control-port fixtures only. **Not anonymity:** nothing was run
+over real Tor or Tails, Tor is unaudited here, the proxy is trusted, timing and volume are visible, identity roots
+are still shown to the peer, and `mini` is not in the Tails archive yet. Passphrase-encrypted persona and signer
+files are not built (no password-hardening KDF in `mini-crypto`).
+
+## Anonymous encrypted swarm, first slice (D-0720)
+
+`mini swarm publish FILE --out DIR` encrypts a file chunk by chunk (per-chunk HKDF subkeys, `mini-crypto`
+ChaCha20-Poly1305), erasure-codes groups of chunks into k-of-n pieces (`mini-erasure`), and places each piece of a
+group in a different host directory (`mini-replication-policy`; no host gets k pieces of a group). It prints a
+manifest id (an encrypted, content-addressed manifest holding no key) and a separate capability string (the
+key). `mini swarm host --dir DIR --addr A` (or `--onion`) serves ciphertext blobs by content id and never sees the
+key. `mini --anon-socks 127.0.0.1:9050 swarm fetch --manifest ID --capability-file F --peer ADDR ... --out FILE`
+fetches each piece over its own SOCKS5 connection (fresh isolation token each), verifies every piece id, drops and
+re-asks around corrupt or withheld pieces, erasure-decodes, authenticates every chunk, checks a keyed
+whole-payload digest, and only then writes the output. Tested with the real binaries against fake SOCKS5 proxies
+and misbehaving hosts only. **Not anonymity:** nothing ran over real Tor, peers are given by hand (no discovery),
+hosts are not authenticated, sizes and timing are visible, and nothing is audited. Not built: repair, incentives,
+`mini-seed`/`mini-store` integration, resumable fetch.
+
+## Pilot milestone 1: convergence suite, inbox policy experiment, journey and crypto inventory (D-0760, D-0761, D-0762)
+
+- **Offline-payment convergence (D-0760).** `canonical_chain_v3.rs::offline_conflict`: two conflicting V3 spends of one
+  output, every delivery order of block and evidence per wallet, wallets on independent replicas, restarts between
+  steps, no-quorum (both stay pending, no local-clock decision), a follower with an exhausted evidence pool (pending,
+  not rejected), fee and change conservation from chain state. In-process, pinned validator set; not a network test.
+  The wallet status (`mini_payment_intent::Stage`) already existed.
+- **Inbox policy experiment (D-0761).** New leaf crate `mini-inbox-policy`: bounded invited/pass/open lanes,
+  budgeted revocable expiring grants, invitations, introducer budgets, an explicit lane-full signal, a `PassVerifier`
+  seam (test double only; no blind-signature cryptography), and a deterministic simulation reporting unwanted delivery
+  and newcomer success per class. A policy that silences spam by stranding isolated newcomers fails the placeholder
+  threshold; the mixed policy still leaves low-end newcomers with no introducer or pass unreachable under a flood.
+  Simulation, not field evidence; not wired to any runtime.
+- **Journey, observer matrix and crypto inventory (D-0762).** `docs/design/pilot-three-phone-journey.md` (stage plan,
+  what the CLI supports, observer matrix, cross-context checklist) and `docs/design/crypto-and-quantum-inventory.md`
+  (every deployed primitive and its quantum exposure; ML-DSA-65 exists in `mini-crypto` but is not activated in any
+  identity; the bearer handshake is classical with no negotiation). `crates/mini-cli/tests/pilot_journey.rs` drives
+  the real binary; contact, message, block and recovery commands do not exist and are asserted as gaps.
+
+## Pilot milestone 2: process tests, blocklist command, admission analysis (D-0763, D-0764, D-0765)
+
+- **Conflicting spends over real processes (D-0763).** `conflicting_spend_processes.rs` and
+  `follower_convergence_processes.rs`: the real devnet, follower and claim-verify binaries; two conflicting V3 spends of one
+  output (the first owns the key image for every follower), followers through different peers, a killed-and-revived
+  follower, evidence in different orders, a no-quorum peer, a missing verifier. The wallet-journal half is still in-process only.
+- **`mini safety block|unblock|list` (D-0764).** A viewer-local blocklist, persisted and process-tested. Nothing
+  consults it yet. Contact-grant exchange, private messages, pseudonymous posts and key recovery from the CLI remain
+  gaps with documented design reasons.
+- **Validator admission and checkpoint trust (D-0765).** Analysis only, with options and Founder questions;
+  nothing implemented.
+## R9 close-out: assurance gate and false-attestation consequence (D-0740)
+
+`did-mini::AssurancePolicy` is an opt-in, fail-closed gate over `KelAssurance`; `mini-forge`'s
+`verify_governed_release_gated`/`verify_release_artifact_gated` apply it to counting a release attester (the level
+comes from the attester's own signed KEL and the verifier's own pins, duplicity and false-attestation state; a caller
+can only present witness evidence, never a level). Refused attesters come back with typed reasons. The default is no
+gate, existing callers are byte-for-byte unchanged, and the 2-attestation and timelock floors still run first.
+`FalseAttestationProof` (controller's signed unavailability attestation plus that witness's own receipt inside the
+claimed window, after a 1-epoch skew margin) verifies offline, is recorded in a bounded, deduplicated
+`FalseAttestationRegistry`, caps the identity's assurance at `Direct`, and refuses that controller's dead-witness
+recovery: loss of assurance only, no stake or payment. `mini kel gate` and `mini witness false-attestation
+verify|record|status` expose both (real-binary, one-process-per-command tests). **Awaiting Founder confirmation:**
+every policy default, listed as D-0740 items 1-11. **Not built:** exposure on `mini release verify`/`mini
+installer`, rebuttal or expiry, proof gossip carrier, persistence in `mini-witness-service`; a compromised witness or
+a leaked retired key can frame a controller; unaudited.
+
+## Moderation economics for first contact (D-0777)
+
+- `mini-inbox-policy::moderation`: reach dampening from block/report signals (per-cluster cap, decay, credibility, strictly positive floor, opt-in), capped hosting-cost surcharge, report-abuse dampening, first-contact rate and cost. Local policy over stranger traffic only; no account is excluded; reach cannot be bought.
+- Simulation (`tests/moderation_sim.rs`, a model, not field evidence): a persistent campaign becomes rate-limited and costly; a brigade of any size cannot push a legitimate account below `reach_lower_bound`; no newcomer class gets worse. **The isolated low-end newcomer is still below the 0.50 per-class floor** (0.10 persistent, 0.00 fresh-identity flood); mitigations proposed, not built.
+- **Anonymous passes (`mini-pass`, RFC 9497) are not built**: the Appendix A test vectors could not be obtained, so no cryptography ships; the `PassVerifier` seam is unchanged.
+## Hybrid X25519 + ML-KEM-768 bearer handshake (D-0775)
+
+- `mini-crypto::kem`: typed ML-KEM-768 wrapper over `fips203` (FIPS 203), with NIST ACVP keyGen vectors reproduced.
+- `mini-bearer`: additive CH2 hybrid handshake (1221 + 1125 B, one round trip), `HandshakePolicy` defaulting to `Required`; CH1 stays frozen and available. Every handshake call site in the tree uses the policy-aware entry points; `mini --handshake required|preferred|classical`.
+- Unaudited, not an anonymity claim; Ed25519 identity and release signatures, ring signatures, stealth addresses, Pedersen commitments and FROST stay classical (see `docs/design/crypto-and-quantum-inventory.md`).
+## Mint authorization (D-0772)
+
+A shielded mint now needs an unlock signed by a standing allocation key configured in the pinned genesis, bounded per unlock period (one per finalized monetary epoch, weekly or monthly), and with no allowance configured no mint is accepted. This closes the "proposer can mint to itself" finding (#486). Execution checks the unlock itself; only the commitment goes to the separate verifier process, so the node still links no value crate. **Not built:** the Founder's choice of allocation holders and sizes, key rotation and recovery, threshold keys; unlocks by one key are linkable to each other; nothing is audited.
+## Founder directives of 2026-12-09 and the approvals record (D-0770, D-0771)
+
+The Founder answered the open questions left by R3, R8, R9 and the pilot milestones. The outcomes are recorded in D-0770 (claim verification stays out of process; epoch-based mints bound to unlock keys; credit receivables must become confidential; evidence delivered by content id over isolated anonymous circuits; moderation never excludes an account and makes abuse expensive instead; the f+1 single-peer catch-up lockout is replaced; D-0740 and the pilot thresholds confirmed; anonymous passes, CLI journey gaps and the hybrid handshake are to be built; validator admission is pinned genesis plus signed checkpoints; persona keys reuse Argon2; the real Tails and Tor run is left to canary testers). R9 is `done` in the roadmap with the opt-in gate stated as a limit. Every decision entry that still said *Proposed* is approved through the append-only `docs/decision-approvals.json` and `tools/decision_status.py` (D-0771); no old heading was edited. **Not built:** the staged implementations (D-0772 to D-0776); nothing here is audited and real value stays NO-GO.
+
+## Seed encryption, catch-up outcome, blocklist wiring, credit and journey designs (D-0778)
+
+- `mini identity encrypt|decrypt` seal the identity seed files under a passphrase (Argon2id plus the AEAD of `mini-crypto`), read from `--passphrase-file`; unaudited, covers the two identity seed files only.
+- `mini-chain-node status` shows `catch_up=never|confirmed|degraded` from the last sync (one peer's answer, not proof of the network head).
+- `remote add --peer`, `remote sync` and `service run --allow-peer` consult the `mini safety` blocklist.
+- Design only: `docs/design/confidential-credit-receivables.md`, `docs/design/cli-journey-carriers.md`. Contact grants, private messages, pseudonymous posts, full-KEL recovery and signed checkpoints are **not built**.
+
+## Signed checkpoints and a weak-subjectivity window (D-0779)
+
+- `mini-chain::checkpoint`: typed `Checkpoint`, `CheckpointSignature` (only `sign_checkpoint`), threshold verification against the pinned set (same threshold as a QC), and `evaluate_checkpoint` with a typed `Refusal` (wrong network, stale by time or height, future-dated, replay below an accepted checkpoint, node too far behind, conflict at the same height).
+- `mini-chain-node`: optional `checkpoints.txt` in the trust directory; `status` shows `checkpoint=none|accepted`. A refused or unverifiable checkpoint stops the node from starting. No checkpoint, no change in behaviour.
+- Bounds long-range attacks only as far as the window and the operator's pinned set hold; installs no state; **set transitions via QC-finalized blocks are not built**; unaudited.
+
+## Persisted identity generations, sealed contact grants and private messages (D-0780)
+
+- `mini identity rotate|replace-device|backup|recover`: full KEL persisted; every change is a new numbered generation switched by one atomic `identity.gen` commit; fault-injection tests at every write boundary.
+- `mini contact card|grant|accept|list|revoke` and `mini msg send|receive|list|outbox` (all with `--json`): hybrid X25519 + ML-KEM-768 sealed boxes to one-time prekeys erased after delivery, signed inner records, an issuer-side grant ledger, retry without loss or duplication. Files only: **no relay mailbox store exists**; unaudited.
+- **Not built:** pseudonymous posts under a per-scope delegation.
+## Credit journal key custody and a design correction (D-0782)
+
+`FileCreditJournal` was already ChaCha20-Poly1305 sealed at rest under a caller-supplied key (D-0529); the D-0778 design note wrongly called it plaintext and is corrected. New: `credit_journal::derive_journal_key(device_secret, permit_id)` (HKDF-SHA256, domain-separated, bound to one permit) so a caller needs no passphrase prompt. **Not built:** no shipped binary opens a credit journal, so nothing calls it yet; permits and IOUs are still transparent on the wire and to their issuer, payee and canonical host; confidential amounts and payees (Layer C) need a written balance-update spec and external review first. Unaudited.
+
+## First contact for isolated low-end senders: a fair comparison and welcome desks (D-0781)
+
+- `mini-inbox-policy::desk` (welcome desks: optional, recipient-selected, budgeted, bounded queue and staff capacity, a typed screening decision; a grant carries no status or authority) and `first_contact` (one runner, identical traffic and capacity, per-class success, time to first delivery, cost, unwanted delivery and desk workload), with `tests/low_end_first_contact.rs` applying an executable selection rule against a persistent campaign, a fresh-identity flood and an adaptive one.
+- Result: pre-registered modest desks do **not** clear (isolated class 0.07-0.25); a reserved first-time share is defeated by an adaptive flood; a longer horizon alone does nothing; well-staffed desks plus a longer low-end horizon clear (0.88-0.90) **only under a staffing precondition chosen after the modest spec failed**. Assisted passes are a model only. The 0.50 floor is unchanged. A model, not field evidence; no desk is wired into any runtime.
+## Credit journal rotation and restore gate (D-0784)
+
+`credit_journal::JournalKey` (typed), `FileCreditJournal::rekey` (verified staged re-seal; old key works until the replace, new key after, never neither), and `open_restored` / `mark_reconciled` (a restored backup is authentic but may be stale, so it will not sign until reconciled with the canonical host). **Not built:** the identity-rotation and journal-rekey shared recovery boundary (needs PR-G's generation record), any caller (no shipped binary opens a credit journal), and any defence against whole-directory rollback beyond the host's own M3 detection. Crash points are simulated, not process-killed. Unaudited.
+## Three-home acceptance harness (D-0783)
+
+`crates/mini-cli/tests/pilot_acceptance.rs` and `tools/pilot_acceptance.sh`: three separate `mini` homes plus an observer that sees only the shared store, producing a structured evidence report (`works` / `gap` / `available` / `not_run_here`). It shows the CLI half of the journey only; it says nothing about phones, radios, anonymity or a real network. **Not run:** any real low-end device; newcomer first contact; a disconnected recipient's pending state. Unaudited.
+- **Not protected (D-0780):** with the default plaintext `human.seed` the device holds the recovery (next) key; a stolen unprotected device is stolen recovery authority and can start a competing branch of the same public KEL after the owner recovers. `mini identity encrypt` (D-0778) and an off-device escrow mitigate it; an off-device recovery credential is not built. The CLI now says so when the home is plaintext.
+
+
+## Credit delivery over the sealed carrier (Layer B, D-0787)
+
+**Built:** `mini msg send --credit-file F --label L` seals an opaque payload (1 byte to 16 KiB) as a `CreditObject` under a contact grant, with the same budget, exactly-once retry, replay refusal, revocation, expiry and key-state policy as text messages; `mini msg receive` stores it untouched under `credit-inbox/` with a metadata record (sender, signing sequence, time, label, SHA-256) and never prints it; `msg list` shows each entry's kind. `mini-settlement::credit_delivery` adds the typed, digest-bound envelope and `open_delivery`, with golden vectors that `mini-cli` carries as plain bytes (no dependency edge between them).
+
+**Not built:** no confidentiality from the payee, issuer or a canonical host; no anonymity; no relay mailbox (files only); amounts transparent; no caller opens a credit journal or registers a permit from a received object; Layer C is specification only and unreviewed (D-0786). Real value stays gated by D-0037/D-0047.
+
+## `mini-journey` library extracted from `mini-cli` (D-0789)
+
+**Built:** the identity, identity-lifecycle (generations), contact, sealed-object and message code, with the support it needs (`seal`, `sequence`, `store`, `safety`, `error`, `json`), now lives in the library crate `mini-journey`; `mini-cli` dispatches over it and re-exports `identity` and `store`. No behaviour change: the full `mini-cli` suite has the same pass counts before and after.
+
+**Not built:** no typed operation API and no local journey service yet (stage B); the moved items are `pub` as they were. Unaudited; the journey profile uses the identity root and is not anonymous.
+## Beta UI boundary and capability matrix (D-0788)
+
+Design only: the Linux ZIP's journeys (identity, contacts, messages, test credit) will run in a separate local journey service, never in the anonymous node, over a library extracted from `mini-cli`; credit objects are inspected across a process boundary. Every beta feature, with its status and owner, is in [`design/beta-ui-capability-matrix.md`](design/beta-ui-capability-matrix.md). Nothing in the UI for these journeys is built yet; the first slice needs a real Tails and Linux run.
+
+## The local journey service (D-0790)
+
+**Built:** `mini-journey` gains a closed typed `Operation` set (fixed argv per operation, validated fields, exchange files only); `mini-journey-service` (`mininet-journey`) serves a hardened loopback browser page over it with file Import/Export, a single-writer home lock and a clean stop; the Linux launcher has a `journeys` mode and the beta bundle includes the binary. Tested over real loopback HTTP with two homes: the journey, restart equality, revocation, interrupted-send retry, the negative HTTP cases, CLI argv/shape parity and the real binary.
+
+**Not built or not verified:** no real-browser render; nothing run on Tails; offline only (no Tor, no relay mailbox); no encrypt, rotate or replace-device operation yet; no credit objects or first-contact policy in the page; the HTTP hardening is copied from `mini-anon`, not shared. Unaudited; not anonymous.
+
+## The credit inspector (D-0791)
+
+**Built:** `mini-credit-inspect` (`mininet-credit-inspect`), a separate value-side, display-only process: envelope on stdin (bounded), typed anchors as arguments, one JSON line out with a `delivery` verdict (verified or a typed refusal with a stable code) and a `settlement` section that is always `established:false, state:"pending"`. The journey service lists received credit objects (`CreditList`) and inspects one (`CreditInspect`) by starting the sibling binary with a fixed argument vector (fixed name, no shell, cleared environment, timeout, output cap), and the page shows Delivery and Settlement in two separate boxes; a missing binary is shown as "credit inspector not installed". The beta bundle ships it next to `mininet-journey`. Tested over the `mini-settlement` golden vectors and over real loopback HTTP with two homes.
+
+**Review fixes (D-0791):** a refused or unchecked object never claims it is addressed to you or signed (tri-state `binding` and `signature`, contents labelled verified, unverified or none); the panel clears on submit and shows every failure in its own request's context; every u64 is a decimal string. The pure render logic runs under node and the real page was driven in headless Chromium (Playwright, in the sandbox); both tests skip, saying so, where node, Playwright or a Chromium is missing.
+
+**Not built or not verified:** no reconciliation (nothing can show `final` or `conflicted`; no ledger, canonical host or journal is consulted); no credit sending from the page; the inspector's anchors come from the tester, not from any registry; nothing rendered in a real browser; nothing run on Tails; test credit only, transparent amounts, not anonymous, no real value (D-0037/D-0047).
+## First-contact requests (D-0792)
+
+Design only: strangers will reach the recipient-controlled inbox policy through a sealed `ContactRequest` addressed to a rotated request key (never a one-time prekey), with the policy state made durable. Not built; passes stay unbuilt, welcome desks are not wired, and requests are not anonymous. See [`design/first-contact-requests.md`](design/first-contact-requests.md).

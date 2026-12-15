@@ -13,11 +13,8 @@ publish = false
 # Identity vocabulary only (parties to an engagement are named by did:mini).
 did-mini = { path = "../did-mini" }
 # Escrow references a real mini-objects::Object content id (the terms) and
-# a real mini-settlement payment claim -- FD-05 applies unchanged: escrow
-# release emits a settlement promise, never final ownership by itself.
+# an opaque mini-settlement reference to a shielded payment (D-0710) -- FD-05
+# applies unchanged: escrow release is never final ownership by itself.
 mini-objects = { path = "../mini-objects" }
 mini-settlement = { path = "../mini-settlement" }
 
-[dev-dependencies]
-# Test-only: constructing a real PaymentClaim needs a SigningKey.
-mini-crypto = { path = "../mini-crypto" }

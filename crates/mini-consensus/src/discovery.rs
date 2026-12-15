@@ -112,7 +112,7 @@ fn pex_over_tcp_with_timeout(
     configure(&stream, timeout)?;
     let mut bearer = TcpBearer::from_stream(stream)?;
 
-    let (initiator, hello) = Initiator::start()?;
+    let (initiator, hello) = Initiator::start_default()?;
     bearer.send(&hello)?;
     let hello_response = bearer.recv()?;
     let mut channel = initiator.finish(&hello_response)?;
@@ -157,7 +157,7 @@ fn serve_pex_over_tcp_with_timeout(
     let mut bearer = TcpBearer::from_stream(stream)?;
 
     let hello = bearer.recv()?;
-    let (mut channel, hello_response) = Responder::respond(&hello)?;
+    let (mut channel, hello_response) = Responder::respond_default(&hello)?;
     bearer.send(&hello_response)?;
 
     let sealed_request = bearer.recv()?;
@@ -308,7 +308,7 @@ mod tests {
             let (stream, _) = listener.accept().unwrap();
             let mut bearer = TcpBearer::from_stream(stream).unwrap();
             let hello = bearer.recv().unwrap();
-            let (mut channel, hello_response) = Responder::respond(&hello).unwrap();
+            let (mut channel, hello_response) = Responder::respond_default(&hello).unwrap();
             bearer.send(&hello_response).unwrap();
 
             let sealed_request = bearer.recv().unwrap();

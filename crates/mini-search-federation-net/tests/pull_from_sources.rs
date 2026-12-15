@@ -82,10 +82,10 @@ fn seeded_provider(seed: u8, tag: &str) -> (Store<MemoryBackend>, Controller, Co
 }
 
 fn channels(a: &mut InProcessBearer, b: &mut InProcessBearer) -> (Channel, Channel) {
-    let (init, hello1) = Initiator::start().unwrap();
+    let (init, hello1) = Initiator::start_default().unwrap();
     a.send(&hello1).unwrap();
     let got1 = b.recv().unwrap();
-    let (chan_b, hello2) = Responder::respond(&got1).unwrap();
+    let (chan_b, hello2) = Responder::respond_default(&got1).unwrap();
     b.send(&hello2).unwrap();
     let got2 = a.recv().unwrap();
     (init.finish(&got2).unwrap(), chan_b)

@@ -10,14 +10,14 @@
 //!
 //! # The gap this closes
 //!
-//! `mini-value` has had real stealth addresses, ring signatures, and range
-//! proofs for some time. **Nothing composed them into a payment.** Every
-//! payment this tree can actually make goes through
-//! `mini_settlement::PaymentClaim`, which carries a stable payer key, a
-//! stable payee address, a cleartext `amount_micro`, and a per-payer
-//! `sequence` counter. Every crate that pays anyone — `mini-contribution`
-//! for creator and seeder payouts, `mini-engagement` for escrowed work,
-//! `mini-bounty` — settles through it.
+//! `mini-value` had real stealth addresses, ring signatures, and range
+//! proofs for some time. **Nothing composed them into a payment**, and the
+//! only payment this tree could make was a transparent claim with a stable
+//! payer key, a stable payee address, a cleartext amount and a per-payer
+//! sequence counter. That claim was **deleted outright** (D-0710, roadmap R3):
+//! this crate is now the only way value moves, and the coordination crates
+//! (`mini-contribution`, `mini-engagement`, `mini-attest`) hold only an opaque
+//! `mini_settlement::SettlementRef` to a claim a wallet built here.
 //!
 //! So the complete transaction graph is public by construction: who paid
 //! whom, how much, in what order. The `sequence` field alone hands an
@@ -124,8 +124,8 @@
 //! # Auditability without a transparent format (D-0451)
 //!
 //! Some payments should be checkable by anyone — a treasury disbursement
-//! most obviously. The tempting answer is to keep the transparent
-//! `mini_settlement::PaymentClaim` path alongside this one and use it for
+//! most obviously. The tempting answer is to keep a transparent
+//! payment-claim path alongside this one and use it for
 //! those. That is the wrong shape: **if both formats exist, choosing the
 //! private one is itself a signal.** Privacy that must be opted into is
 //! privacy for nobody, because the people who most need it are exactly the

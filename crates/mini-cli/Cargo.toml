@@ -13,14 +13,22 @@ publish = false
 name = "mini"
 path = "src/main.rs"
 
+[features]
+# Beta-only, local, opt-in diagnostics (D-0579, D-0700). Not for production builds.
+beta-diagnostics = ["mini-diag/beta"]
+
 [dependencies]
+# No-op unless `beta-diagnostics` is on (never in a production build).
+mini-diag = { path = "../mini-diag" }
 mini-seed = { path = "../mini-seed" }
 mini-storage = { path = "../mini-storage" }
-mini-settlement = { path = "../mini-settlement" }
 serde = { version = "1", features = ["derive"] }
 mini-resident = { path = "../mini-resident" }
 serde_json = "1"
 zeroize = "1"
+# Passphrase stretching for sealed identity seeds (D-0778): the same reviewed
+# crate mini-custody uses; mini-custody itself is NOT linked into mini-cli.
+argon2 = "0.5"
 mini-durable = { path = "../mini-durable" }
 blake3 = "1"
 did-mini = { path = "../did-mini" }
@@ -28,6 +36,7 @@ fs4 = { version = "1.1.0", features = ["sync"] }
 mini-beta = { path = "../mini-beta" }
 mini-beta-exec = { path = "../mini-beta-exec" }
 mini-beta-grants = { path = "../mini-beta-grants" }
+mini-anon = { path = "../mini-anon" }
 mini-bearer = { path = "../mini-bearer" }
 mini-crypto = { path = "../mini-crypto" }
 mini-transport-security = { path = "../mini-transport-security" }
@@ -36,11 +45,13 @@ mini-installer = { path = "../mini-installer" }
 mini-selftest = { path = "../mini-selftest" }
 mini-windows-setup = { path = "../mini-windows-setup" }
 mini-intake = { path = "../mini-intake" }
+mini-journey = { path = "../mini-journey" }
 mini-intake-social = { path = "../mini-intake-social" }
 mini-intake-types = { path = "../mini-intake-types" }
 mini-keystone = { path = "../mini-keystone" }
 mini-media = { path = "../mini-media" }
 mini-objects = { path = "../mini-objects" }
+mini-safety = { path = "../mini-safety" }
 mini-presence = { path = "../mini-presence" }
 # Only for the Capability/ResourceLimits request types and the
 # ExecutionRequest/ExecutionResult wire framing `mini build run` speaks to
@@ -60,6 +71,8 @@ mini-web-types = { path = "../mini-web-types" }
 mini-search-federation = { path = "../mini-search-federation" }
 mini-search-federation-net = { path = "../mini-search-federation-net" }
 mini-sync = { path = "../mini-sync" }
+mini-erasure = { path = "../mini-erasure" }
+mini-replication-policy = { path = "../mini-replication-policy" }
 mini-witness-service = { path = "../mini-witness-service" }
 
 [dev-dependencies]

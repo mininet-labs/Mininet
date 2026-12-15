@@ -1469,6 +1469,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5baebc0774151f905a1a2cc41989300b1e6fbb29aff0ceffa1064fdd3088d582"
 
 [[package]]
+name = "fips203"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "602e37d80ffd53e1b6037a91bbc471d94bd18a6d1f86493b721b7ef4609a013c"
+dependencies = [
+ "rand_core 0.6.4",
+ "sha3",
+ "subtle",
+ "zeroize",
+]
+
+[[package]]
 name = "fips204"
 version = "0.4.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2689,6 +2701,7 @@ dependencies = [
  "mini-objects",
  "mini-store",
  "sha3",
+ "tempfile",
 ]
 
 [[package]]
@@ -2874,24 +2887,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "mini-claim-verify"
+version = "0.0.1"
+dependencies = [
+ "mini-crypto",
+ "mini-execution",
+ "mini-private-payment",
+ "mini-settlement",
+ "mini-shielded-verify",
+ "mini-value",
+ "tempfile",
+]
+
+[[package]]
 name = "mini-cli"
 version = "0.0.1"
 dependencies = [
+ "argon2",
  "blake3",
  "did-mini",
  "fs4",
+ "mini-anon",
  "mini-bearer",
  "mini-beta",
  "mini-beta-exec",
  "mini-beta-grants",
  "mini-build-runner-wasmtime",
  "mini-crypto",
+ "mini-diag",
  "mini-durable",
+ "mini-erasure",
  "mini-forge",
  "mini-installer",
  "mini-intake",
  "mini-intake-social",
  "mini-intake-types",
+ "mini-journey",
  "mini-keystone",
  "mini-lexical-index",
  "mini-media",
@@ -2902,12 +2933,13 @@ dependencies = [
  "mini-provenance",
  "mini-query",
  "mini-ranker",
+ "mini-replication-policy",
  "mini-resident",
+ "mini-safety",
  "mini-search-federation",
  "mini-search-federation-net",
  "mini-seed",
  "mini-selftest",
- "mini-settlement",
  "mini-standing",
  "mini-storage",
  "mini-store",
@@ -2995,6 +3027,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mini-credit-inspect"
+version = "0.0.1"
+dependencies = [
+ "mini-crypto",
+ "mini-settlement",
+ "serde_json",
+]
+
+[[package]]
 name = "mini-crypto"
 version = "0.0.1"
 dependencies = [
@@ -3002,6 +3043,7 @@ dependencies = [
  "bs58",
  "chacha20poly1305",
  "ed25519-dalek",
+ "fips203",
  "fips204",
  "getrandom 0.2.17",
  "hkdf",
@@ -3096,7 +3138,6 @@ name = "mini-engagement"
 version = "0.0.1"
 dependencies = [
  "did-mini",
- "mini-crypto",
  "mini-objects",
  "mini-settlement",
 ]
@@ -3166,6 +3207,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "mini-inbox-policy"
+version = "0.0.1"
+
+[[package]]
 name = "mini-installer"
 version = "0.0.1"
 dependencies = [
@@ -3207,6 +3252,36 @@ name = "mini-intake-types"
 version = "0.0.1"
 dependencies = [
  "mini-crypto",
+]
+
+[[package]]
+name = "mini-journey"
+version = "0.0.1"
+dependencies = [
+ "argon2",
+ "blake3",
+ "did-mini",
+ "mini-crypto",
+ "mini-durable",
+ "mini-forge",
+ "mini-objects",
+ "mini-safety",
+ "mini-store",
+ "mini-sync",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "mini-journey-service"
+version = "0.0.1"
+dependencies = [
+ "mini-cli",
+ "mini-crypto",
+ "mini-durable",
+ "mini-journey",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -3533,7 +3608,6 @@ dependencies = [
  "mini-replication-policy",
  "mini-resource-pricing",
  "mini-reward",
- "mini-settlement",
  "mini-social",
  "mini-spacetime",
  "mini-store",
@@ -3568,6 +3642,7 @@ dependencies = [
  "mini-consensus",
  "mini-crypto",
  "mini-durable",
+ "mini-economy",
  "mini-execution",
  "mini-fee-policy",
  "mini-payment-intent",
@@ -5117,6 +5192,7 @@ checksum = "77fd7028345d415a4034cf8777cd4f8ab1851274233b45f84e3d955502d93874"
 dependencies = [
  "digest 0.10.7",
  "keccak",
+ "zeroize",
 ]
 
 [[package]]
