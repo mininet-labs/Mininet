@@ -1,0 +1,38 @@
+# EXAMPLE FOR REVIEW. UNTESTED ON REAL TAILS. NOT INSTALLED BY ANYTHING HERE.
+#
+# Tails puts a filter called onion-grater in front of Tor's control port. A
+# program without a matching profile can connect and even "authenticate", but
+# every other command it sends is refused with 510. This is a first draft of the
+# profile mini-anon-node would need.
+#
+# Before anyone relies on it:
+#   - The file format below was written from memory of Tails' own profiles, not
+#     checked against a Tails release. Compare it with the profiles that ship in
+#     /etc/onion-grater.d/ on your Tails version, and correct it.
+#   - `apparmor-profiles` names the program allowed to use this profile. Whether
+#     Tails matches an unconfined program started from a home directory by its
+#     path is an open question. The path below is a placeholder. A path that an
+#     ordinary user can write to means anything running as that user can replace
+#     the program and inherit this permission.
+#   - Installing a profile needs the administration password and changes a
+#     security filter of the whole system. Read it, decide yourself, and expect
+#     to repeat it after each restart. Do not let a script do it for you.
+#
+# The commands are exactly the ones crates/mini-anon/src/torcontrol.rs can send,
+# besides AUTHENTICATE. If that file changes, this one is wrong.
+---
+- apparmor-profiles:
+    - '/REPLACE/WITH/ABSOLUTE/PATH/mini-anon-node'
+  users:
+    - 'amnesia'
+  commands:
+    GETINFO:
+      # Liveness check, repeated while the node runs.
+      - 'version'
+      # Has Tor finished connecting?
+      - 'status/bootstrap-phase'
+    ADD_ONION:
+      # One temporary onion service per connection. Tor discards the key and
+      # removes the service when the connection closes. Virtual port 80,
+      # forwarded only to this machine, to the port the node picked at start.
+      - 'NEW:ED25519-V3 Flags=DiscardPK Port=80,127\.0\.0\.1:[0-9]{1,5}'

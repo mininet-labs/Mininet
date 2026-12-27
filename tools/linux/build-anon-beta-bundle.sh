@@ -43,7 +43,7 @@ stage="dist/$name"
 rm -rf "$stage"
 mkdir -p "$stage"
 cp "$bin_dir/mini-anon-node" "$bin_dir/mini-anon-owner" "$bin_dir/mininet-journey" "$bin_dir/mininet-credit-inspect" "$stage/"
-cp tools/linux/run-anon-node-tails.sh tools/linux/mininet tools/linux/egress_check.py "$stage/"
+cp tools/linux/run-anon-node-tails.sh tools/linux/mininet tools/linux/egress_check.py tools/linux/onion-grater-mini-anon-node.yml.example "$stage/"
 cp docs/guides/tails-beta-testing.md "$stage/README-tails-beta.md"
 chmod 0755 "$stage/mini-anon-node" "$stage/mini-anon-owner" "$stage/mininet-journey" "$stage/mininet-credit-inspect" "$stage/run-anon-node-tails.sh" "$stage/mininet" "$stage/egress_check.py"
 {
@@ -53,7 +53,7 @@ chmod 0755 "$stage/mini-anon-node" "$stage/mini-anon-owner" "$stage/mininet-jour
   echo "features: beta-diagnostics (opt-in, local only, off unless --diagnostics-dir is given)"
   echo "note: unsigned; compare the tarball digest with one from a second source"
 } > "$stage/BUILD-INFO.txt"
-(cd "$stage" && sha256sum mini-anon-node mini-anon-owner mininet-journey mininet-credit-inspect run-anon-node-tails.sh mininet egress_check.py README-tails-beta.md BUILD-INFO.txt > SHA256SUMS)
+(cd "$stage" && sha256sum mini-anon-node mini-anon-owner mininet-journey mininet-credit-inspect run-anon-node-tails.sh mininet egress_check.py onion-grater-mini-anon-node.yml.example README-tails-beta.md BUILD-INFO.txt > SHA256SUMS)
 
 tar -C dist -czf "dist/$name.tar.gz" "$name"
 (cd dist && sha256sum "$name.tar.gz" | tee "$name.tar.gz.sha256")

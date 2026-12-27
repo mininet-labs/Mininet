@@ -311,6 +311,13 @@ fn draw_age_offset(draw: &mut Draw, output_count: usize) -> usize {
 /// making, not a value read out of the audit, and it should be revisited
 /// if the audit (or a follow-up from the same reviewers) clarifies units.
 ///
+/// **The unit is unconfirmed, and there is a third reading.** `x` may be the
+/// natural log of the spend age in *seconds*, not `log2` of the age counted in
+/// outputs. The two give different curves over the same buckets, so this table
+/// may be the right shape on the wrong axis. Nothing in this repository settles
+/// it. The weights stay as derived until the auditor confirms the unit; do not
+/// describe them as a verified fit.
+///
 /// # Derivation
 ///
 /// `raw[i] = round(1_000_000 * (F(i + 1) - F(i)))` for `i = 0..=14`, and
@@ -322,6 +329,13 @@ fn draw_age_offset(draw: &mut Draw, output_count: usize) -> usize {
 /// `betacf`/`betai` algorithm) at derivation time; only the resulting
 /// integers are frozen here; there is no floating point at runtime.
 ///
+/// The table says how much mass the tail has, not where inside the tail it
+/// lies. The sampler spreads bucket 15 **uniformly** over every age from
+/// 32,767 to the oldest output, which makes old decoys possible but is not a
+/// good statistical fit: a curve would keep falling with age. Old spends are
+/// therefore better hidden than when they had no company at all, and still
+/// distinguishable in principle.
+///
 /// **Frozen**, for the same reason [`AGE_WEIGHTS`] is: changing these
 /// numbers splits the anonymity set between wallets on different versions.
 /// A change is a version bump (V4) and a decision entry, never a tuning
@@ -331,13 +345,30 @@ pub const OSPEAD_AGE_WEIGHTS: [u32; 16] = [
     67902, 50209, 77986,
 ];
 
-/// Pick one age offset (positions back from the newest) under
-/// [`OSPEAD_AGE_WEIGHTS`]. The V3 counterpart of [`draw_age_offset`].
-fn draw_age_offset_v3(draw: &mut Draw, output_count: usize) -> usize {
+/// Draw one age offset (positions back from the newest) under
+/// [`OSPEAD_AGE_WEIGHTS`], or `None` when the draw lands past the oldest
+/// output and the caller must draw again.
+///
+/// Two differences from [`draw_age_offset`], both deliberate:
+///
+/// - **No clamping.** Clamping a too-old draw to the oldest output piles all
+///   of that mass onto one output, which then appears in most rings of a
+///   small set and is discounted by any observer. Drawing again conditions
+///   the same distribution on the ages that exist.
+/// - **The last bucket has no upper end.** It covers every age from 32,767 to
+///   the oldest output. With an end at 65,534 any older real spend was older
+///   than all of its decoys, always.
+///
+/// While the set is too small to fill the last bucket's nominal range, that
+/// bucket keeps its nominal width and draws past the end are rejected like any
+/// other. Shrinking it to fit would hand its whole weight to the few oldest
+/// outputs of a set just over 32,767 — the clamping fault again.
+fn draw_age_offset_v3(draw: &mut Draw, output_count: usize) -> Option<usize> {
     let total: u64 = OSPEAD_AGE_WEIGHTS.iter().map(|w| u64::from(*w)).sum();
     let mut target = draw.below(total);
 
-    let mut bucket = OSPEAD_AGE_WEIGHTS.len() - 1;
+    let last = OSPEAD_AGE_WEIGHTS.len() - 1;
+    let mut bucket = last;
     for (index, weight) in OSPEAD_AGE_WEIGHTS.iter().enumerate() {
         let weight = u64::from(*weight);
         if target < weight {
@@ -348,13 +379,16 @@ fn draw_age_offset_v3(draw: &mut Draw, output_count: usize) -> usize {
     }
 
     // Bucket `i` spans ages [2^i - 1, 2^(i+1) - 1), same convention as
-    // draw_age_offset.
+    // draw_age_offset, except that the last one runs on to the oldest output.
+    let count = output_count as u64;
     let low = (1u64 << bucket) - 1;
-    let high = (1u64 << (bucket + 1)) - 1;
-    let span = high - low;
-    let offset = low + draw.below(span);
+    let mut high = (1u64 << (bucket + 1)) - 1;
+    if bucket == last {
+        high = high.max(count);
+    }
+    let offset = low + draw.below(high - low);
 
-    (offset as usize).min(output_count.saturating_sub(1))
+    (offset < count).then_some(offset as usize)
 }
 
 /// The [`select_ring_indices`] selection, drawing decoy ages from the
@@ -365,6 +399,10 @@ fn draw_age_offset_v3(draw: &mut Draw, output_count: usize) -> usize {
 /// runtime parameter on [`select_ring_indices`] so V1 rings can never
 /// silently start drawing from a different weight table underneath an
 /// unrelated code change.
+///
+/// Every loop is bounded: at most `ring_size * 64` weighted draws (a rejected
+/// draw counts), then at most as many uniform draws, then one pass over the
+/// set. A set whose distinct keys cannot fill the ring is refused.
 pub fn select_ring_indices_v3(
     outputs: &impl OutputSet,
     real_index: usize,
@@ -397,28 +435,41 @@ pub fn select_ring_indices_v3(
     let mut draw = Draw::with_domain(DECOY_DOMAIN_V3, entropy);
     let mut chosen: Vec<usize> = vec![real_index];
     let mut keys: Vec<Vec<u8>> = vec![real_key.clone()];
-
-    let mut attempts = 0usize;
-    let max_attempts = ring_size * 64;
-    while chosen.len() < ring_size && attempts < max_attempts {
-        attempts += 1;
-        let offset = draw_age_offset_v3(&mut draw, outputs.len());
-        let index = newest - offset;
-        let Some(key) = outputs.key_at(index) else {
-            continue;
-        };
-        if !keys.contains(&key) {
-            keys.push(key);
-            chosen.push(index);
-        }
-    }
-    while chosen.len() < ring_size {
-        let index = draw.below(outputs.len() as u64) as usize;
+    let mut take = |index: usize, chosen: &mut Vec<usize>| {
         if let Some(key) = outputs.key_at(index) {
             if !keys.contains(&key) {
                 keys.push(key);
                 chosen.push(index);
             }
+        }
+    };
+
+    let max_attempts = ring_size * 64;
+    for _ in 0..max_attempts {
+        if chosen.len() == ring_size {
+            break;
+        }
+        if let Some(offset) = draw_age_offset_v3(&mut draw, outputs.len()) {
+            take(newest - offset, &mut chosen);
+        }
+    }
+    // Only sets barely larger than the ring get here in practice.
+    for _ in 0..max_attempts {
+        if chosen.len() == ring_size {
+            break;
+        }
+        let index = draw.below(outputs.len() as u64) as usize;
+        take(index, &mut chosen);
+    }
+    // Last resort, so the outcome never depends on luck: a full ring if the
+    // set has enough distinct keys, a refusal if it does not.
+    if chosen.len() < ring_size {
+        let start = draw.below(outputs.len() as u64) as usize;
+        for step in 0..outputs.len() {
+            if chosen.len() == ring_size {
+                break;
+            }
+            take((start + step) % outputs.len(), &mut chosen);
         }
     }
 
@@ -829,5 +880,96 @@ mod tests {
             }
         }
         assert!(ancient > 0, "the tail must be reachable, got {ancient}");
+    }
+
+    /// An output set that computes its keys, so large sets cost no memory.
+    struct Synthetic(usize);
+
+    impl OutputSet for Synthetic {
+        fn len(&self) -> usize {
+            self.0
+        }
+        fn key_at(&self, index: usize) -> Option<Vec<u8>> {
+            (index < self.0).then(|| (index as u64).to_be_bytes().to_vec())
+        }
+        fn commitment_at(&self, _index: usize) -> Option<Vec<u8>> {
+            None
+        }
+    }
+
+    /// Over `rings` V3 rings: how many contain the oldest output, and in how
+    /// many the real output is older than every decoy.
+    fn v3_tail_counts(outputs: usize, real: usize, rings: u32) -> (u32, u32) {
+        let set = Synthetic(outputs);
+        let (mut with_oldest, mut real_is_oldest) = (0, 0);
+        for seed in 0..rings {
+            let mut entropy = [0u8; 32];
+            entropy[0..4].copy_from_slice(&seed.to_be_bytes());
+            let (ring, _) = select_ring_indices_v3(&set, real, 16, &entropy).unwrap();
+            assert_eq!(ring.len(), 16);
+            with_oldest += u32::from(ring.contains(&0));
+            real_is_oldest += u32::from(ring.iter().all(|index| *index >= real));
+        }
+        (with_oldest, real_is_oldest)
+    }
+
+    #[test]
+    fn v3_does_not_put_the_oldest_output_in_most_small_set_rings() {
+        // Clamping put it in nearly every ring of a 1,000-output set. Now it
+        // is an ordinary old output: 15 draws, bucket 9 half-covered.
+        let (with_oldest, _) = v3_tail_counts(1_000, 500, 2_000);
+        assert!(with_oldest < 100, "{with_oldest} of 2000");
+        assert!(with_oldest > 0, "the oldest output must stay reachable");
+    }
+
+    #[test]
+    fn v3_real_spends_past_65534_outputs_still_have_older_decoys() {
+        // Before the fix both counts were 1000 of 1000 by construction.
+        for (outputs, max_exposed) in [(100_000usize, 700), (200_000, 700)] {
+            let real = outputs - 1 - 70_000;
+            let (_, exposed) = v3_tail_counts(outputs, real, 1_000);
+            assert!(exposed < max_exposed, "n={outputs}: {exposed} of 1000");
+        }
+    }
+
+    #[test]
+    fn v3_reaches_the_whole_range_of_a_large_set() {
+        let set = Synthetic(200_000);
+        let mut draw = Draw::with_domain(DECOY_DOMAIN_V3, &[4u8; 32]);
+        let ages: Vec<usize> = (0..20_000)
+            .filter_map(|_| draw_age_offset_v3(&mut draw, set.len()))
+            .collect();
+        assert!(ages.iter().all(|age| *age < set.len()));
+        // Bucket 15 holds 7.8% of the mass, spread evenly to the oldest.
+        for (from, to) in [(65_535, 110_000), (110_000, 155_000), (155_000, 200_000)] {
+            let hits = ages.iter().filter(|a| (from..to).contains(*a)).count();
+            assert!((250..600).contains(&hits), "{from}..{to}: {hits}");
+        }
+    }
+
+    #[test]
+    fn v3_a_set_just_into_the_last_bucket_does_not_overload_its_oldest_outputs() {
+        // The last bucket starts at age 32,767. Fitting it to a set of 32,768
+        // would give output 0 the bucket's entire 7.8% on every draw.
+        let (with_oldest, _) = v3_tail_counts(32_768, 16_000, 2_000);
+        assert!(with_oldest < 20, "{with_oldest} of 2000");
+    }
+
+    #[test]
+    fn v3_fills_the_ring_for_every_small_set_and_refuses_duplicate_keys() {
+        for outputs in 16..80 {
+            for real in [0, outputs / 2, outputs - 1] {
+                let (ring, position) =
+                    select_ring_indices_v3(&Synthetic(outputs), real, 16, &[8u8; 32]).unwrap();
+                assert_eq!(ring[position], real);
+            }
+        }
+        // Fifteen distinct keys cannot make a ring of sixteen. This must
+        // return, not search forever.
+        let keys = (0..40u8).map(|i| vec![i % 15; 32]).collect();
+        assert!(matches!(
+            select_ring_v3(&InMemoryOutputSet::from_keys(keys), 0, 16, &[1u8; 32]),
+            Err(PrivatePaymentError::OutputSetTooSmall { got: 15, need: 16 })
+        ));
     }
 }

@@ -3784,3 +3784,11 @@ Design only: the Linux ZIP's journeys (identity, contacts, messages, test credit
 ## First-contact requests (D-0792)
 
 Design only: strangers will reach the recipient-controlled inbox policy through a sealed `ContactRequest` addressed to a rotated request key (never a one-time prekey), with the policy state made durable. Not built; passes stay unbuilt, welcome desks are not wired, and requests are not anonymous. See [`design/first-contact-requests.md`](design/first-contact-requests.md).
+
+## Repairs and the worlds rule book (D-0793, proposal)
+
+**Built:** the V3 decoy sampler redraws instead of clamping and reaches the oldest output; the vouching trust walk is lazy, so standing no longer flips when one person joins; `mini-social::worlds`, the rules of a small community (doors, per-world names, knocks, mutual contact, leaving, sponsored invitations, the breadth decision rule); `mini-econ-sim share`, a comparison of the adopted equal share with a proposed one; and a Tails `check` that asks Tor real questions and reports a 510.
+
+**Edited but never compiled:** outgoing delivery in `mini-app-service` is off unless `MININET_ALLOW_DIRECT_DIAL=1` (deliveries stay queued), with a notice in `mini-desktop`. The workspace as a whole was not built or tested with these changes; the other Rust changes were tested file by file against stand-ins.
+
+**Not built or not verified:** nothing uses worlds yet (no screen, storage, synchronisation or signature check); no Tor path for delivery, and the desktop's own peer sync still connects directly; nothing run on real Tails, and the example onion-grater profile is untested; no waiting time before a vote counts (a Founder decision, see [`design/worlds-and-first-90-days.md`](design/worlds-and-first-90-days.md)); the decoy curve's unit is unconfirmed. Sybil resistance is still unsolved. Unaudited.

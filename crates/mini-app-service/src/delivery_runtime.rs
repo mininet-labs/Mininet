@@ -16,6 +16,8 @@ use std::{
     time::Duration,
 };
 const MAGIC: &[u8; 8] = b"MINIDR01";
+/// What an explicit attempt reports while direct dialling is off.
+const DIRECT_DIAL_OFF: &str = "direct dialling is off, nothing was sent and the operation stays queued: a direct connection shows the peer your IP address together with your identity; set MININET_ALLOW_DIRECT_DIAL=1 to allow it";
 fn bad(text: &str) -> ServiceError {
     ServiceError::new(ErrorCode::BadRequest, text)
 }
@@ -172,6 +174,11 @@ impl<V: IdentityVault> Core<V> {
         ) {
             return Ok(delivery_view(&current));
         }
+        // Before the attempt is journalled, so a refusal leaves the operation
+        // exactly as it was: queued, no attempt counted, no retry delay added.
+        if !self.direct_dial {
+            return Err(bad(DIRECT_DIAL_OFF));
+        }
         let record = self.outbox.begin_attempt(id, now_ms)?;
         self.emit(ServiceEventKind::DeliveryChanged(delivery_view(&record)));
         let identity = self.identity.as_ref().expect("checked unlocked identity");
@@ -306,7 +313,8 @@ impl<V: IdentityVault> Core<V> {
             }
             Ok(())
         })();
-        if let Some(id) = due {
+        // Without the direct-dial opt-in, due operations simply stay queued.
+        if let Some(id) = due.filter(|_| self.direct_dial) {
             self.attempt_delivery(&id, crate::now_ms())?;
         }
         incoming

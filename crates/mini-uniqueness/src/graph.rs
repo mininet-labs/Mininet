@@ -178,26 +178,45 @@ impl VouchQuota {
     }
 }
 
-/// A reasonable default iteration count for a graph of `node_count` nodes,
-/// following SybilRank's O(log n) guidance. Callers may always supply their
-/// own — this is a starting point, not a frozen parameter.
+/// A reasonable default iteration count for a graph of `node_count` nodes:
+/// twice `ceil(log2(node_count))`, computed on integers.
+///
+/// SybilRank's guidance is O(log n) steps. The factor of two is there because
+/// [`trust_scores`] is a lazy walk: only half the mass moves per step, so it
+/// needs about twice as many steps to reach as far. In the adversarial
+/// measurements this count reaches the same honest roots as the earlier
+/// non-lazy walk did in `ceil(log2 n)` steps, and gives a Sybil cluster no more
+/// than that walk gave it. Fewer steps would give a cluster somewhat less and
+/// leave some honest roots at the edge of the graph below full strength.
+/// Callers may always supply their own; this is a starting point, not a frozen
+/// parameter.
 pub fn recommended_iterations(node_count: usize) -> u32 {
     if node_count < 2 {
         return 1;
     }
-    (node_count as f64).log2().ceil() as u32
+    let ceil_log2 = usize::BITS - (node_count - 1).leading_zeros();
+    2 * ceil_log2
 }
 
 /// Propagate trust outward from `seeds` for `iterations` rounds, returning
 /// every reached node's accumulated trust mass. Nodes with no path to any
 /// seed within `iterations` hops score zero.
 ///
-/// Each round, every node's current trust splits evenly across its edges and
-/// flows to its neighbors (integer division truncates, which only ever
-/// under-counts — never fabricates trust). Seed nodes are not re-injected
-/// each round (this is a bounded power iteration, not a random walk with
-/// restart): after few rounds, distance from the trusted seed set dominates
-/// the score, which is exactly the property that discounts Sybil clusters.
+/// Each round, a node keeps half of its trust and splits the other half evenly
+/// across its edges. Whatever does not divide evenly also stays with the node,
+/// so the total is exactly [`TRUST_SCALE`] per distinct seed after every round:
+/// trust is neither fabricated nor lost. A seed with no vouches keeps its own.
+///
+/// Keeping half (a *lazy* walk) is what makes the result stable. When a node
+/// passed everything on, a graph with two sides — organisers on one, the
+/// members they vouch for on the other — swung its whole mass from side to side
+/// each round. Whether members had full standing then depended on the parity of
+/// `iterations`, and one person joining could take it from everyone else.
+///
+/// Seed nodes are not re-injected each round (this is a bounded power
+/// iteration, not a random walk with restart): after few rounds, distance from
+/// the trusted seed set dominates the score, which is exactly the property that
+/// discounts Sybil clusters.
 pub fn trust_scores(graph: &VouchGraph, seeds: &[Did], iterations: u32) -> HashMap<Did, u64> {
     let mut trust: HashMap<Did, u64> = HashMap::new();
     for seed in seeds {
@@ -208,10 +227,8 @@ pub fn trust_scores(graph: &VouchGraph, seeds: &[Did], iterations: u32) -> HashM
         let mut next: HashMap<Did, u64> = HashMap::new();
         for (node, mass) in &trust {
             let degree = graph.degree(node) as u64;
-            if degree == 0 || *mass == 0 {
-                continue;
-            }
-            let share = mass / degree;
+            let share = (mass / 2).checked_div(degree).unwrap_or(0);
+            *next.entry(node.clone()).or_insert(0) += mass - share * degree;
             if share == 0 {
                 continue;
             }
@@ -302,16 +319,13 @@ mod tests {
         graph.add_verdict(&verdict(&b, &c));
 
         let scores = trust_scores(&graph, std::slice::from_ref(&seed), 2);
-        // Round 1: all of seed's mass (degree 1) flows entirely to b, so
-        // `trust` after round 1 is `{b: TRUST_SCALE}` (mass fully moves each
-        // round, it does not accumulate at the sender — see trust_scores'
-        // docs on why this is a bounded power iteration, not a restart walk).
-        // Round 2: b (degree 2: seed and c) splits that mass evenly between
-        // its two neighbors, so b itself ends this round with zero, while
-        // seed and c each receive half.
-        assert_eq!(scores.get(&b).copied().unwrap_or(0), 0);
-        assert_eq!(scores.get(&seed).copied().unwrap_or(0), TRUST_SCALE / 2);
-        assert_eq!(scores.get(&c).copied().unwrap_or(0), TRUST_SCALE / 2);
+        // Round 1: the seed (degree 1) keeps half and gives half to b.
+        // Round 2: the seed keeps 1/4 and gives b 1/4; b (degree 2) keeps 1/4
+        // and gives the seed and c 1/8 each.
+        let of = |node: &Did| scores.get(node).copied().unwrap_or(0);
+        assert_eq!(of(&seed), TRUST_SCALE * 3 / 8);
+        assert_eq!(of(&b), TRUST_SCALE / 2);
+        assert_eq!(of(&c), TRUST_SCALE / 8);
     }
 
     #[test]
@@ -364,5 +378,72 @@ mod tests {
         assert_eq!(recommended_iterations(0), 1);
         assert_eq!(recommended_iterations(1), 1);
         assert!(recommended_iterations(1000) > recommended_iterations(10));
+        // Integer ceil(log2 n), doubled, exact at and around powers of two.
+        for (nodes, steps) in [(2, 2), (3, 4), (4, 4), (5, 6), (32, 10), (33, 12)] {
+            assert_eq!(recommended_iterations(nodes), steps, "{nodes} nodes");
+        }
+    }
+
+    /// The first four people are organisers who each vouch for every other
+    /// person and not for each other. The first one is the only anchor.
+    fn organiser_cell(all: &[Did]) -> VouchGraph {
+        let mut graph = VouchGraph::new();
+        for organiser in &all[..4] {
+            for member in &all[4..] {
+                graph.add_verdict(&verdict(organiser, member));
+            }
+        }
+        graph
+    }
+
+    #[test]
+    fn standing_stays_calm_while_a_group_grows() {
+        // With a walk that passed everything on, 29 of 32 people reached the
+        // full-standing strength (40) and only 4 of 33 did.
+        let everyone: Vec<Did> = (1..=70).map(did).collect();
+        for people in 8..=everyone.len() {
+            let all = &everyone[..people];
+            let graph = organiser_cell(all);
+            let steps = recommended_iterations(graph.node_count());
+            for iterations in [steps, steps + 1] {
+                let trust = trust_scores(&graph, &all[..1], iterations);
+                let strengths = vouch_strengths(&graph, &trust, 3, 75);
+                let full = all.iter().filter(|p| strengths[*p] >= 40).count();
+                assert_eq!(full, people, "{people} people, {iterations} steps");
+            }
+        }
+    }
+
+    #[test]
+    fn trust_is_conserved_exactly_every_round() {
+        let all: Vec<Did> = (1..=23).map(did).collect();
+        let graph = organiser_cell(&all);
+        let unvouched_seed = did(200);
+        let seeds = [all[0].clone(), all[9].clone(), unvouched_seed.clone()];
+        for iterations in 0..40 {
+            let trust = trust_scores(&graph, &seeds, iterations);
+            assert_eq!(trust.values().sum::<u64>(), 3 * TRUST_SCALE);
+            assert_eq!(trust[&unvouched_seed], TRUST_SCALE);
+        }
+    }
+
+    #[test]
+    fn an_isolated_sybil_cluster_gets_nothing_however_long_the_walk() {
+        let all: Vec<Did> = (1..=20).map(did).collect();
+        let mut graph = organiser_cell(&all);
+        let sybils: Vec<Did> = (100..160).map(did).collect();
+        for (i, a) in sybils.iter().enumerate() {
+            for b in &sybils[i + 1..] {
+                graph.add_verdict(&verdict(a, b));
+            }
+        }
+        for iterations in [1, recommended_iterations(graph.node_count()), 500] {
+            let trust = trust_scores(&graph, &all[..1], iterations);
+            let strengths = vouch_strengths(&graph, &trust, 3, 75);
+            for sybil in &sybils {
+                assert_eq!(trust.get(sybil).copied().unwrap_or(0), 0);
+                assert_eq!(strengths.get(sybil).copied().unwrap_or(0), 0);
+            }
+        }
     }
 }

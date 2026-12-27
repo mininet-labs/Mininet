@@ -327,6 +327,7 @@ impl PublicDeliveryPanel {
         if !self.notice.is_empty() {
             ui.label(&self.notice);
         }
+        ui.label("Outgoing delivery connects directly, which shows the peer your IP address together with your identity. It is off unless the app was started with MININET_ALLOW_DIRECT_DIAL=1; until then deliveries stay queued. There is no Tor path here.");
         let mut command = None;
         let busy = self.has_pending();
         ui.add_enabled_ui(client.is_some()&&!busy,|ui|{

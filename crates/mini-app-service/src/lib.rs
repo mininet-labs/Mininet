@@ -147,6 +147,9 @@ pub struct Core<V: IdentityVault> {
     outbox: outbox::Outbox,
     peers: delivery_peers::PeerBook,
     delivery_policy: delivery_runtime::Policy,
+    /// Whether this process may open outgoing TCP connections to peers. Off
+    /// unless the host opts in; see [`Core::allow_direct_dial`].
+    direct_dial: bool,
     delivery_listener: Option<std::net::TcpListener>,
     /// Escalating-work meter shared by every incoming delivery connection.
     delivery_admission: std::sync::Arc<std::sync::Mutex<mini_transport_security::AdmissionMeter>>,
@@ -224,6 +227,7 @@ impl<V: IdentityVault> Core<V> {
             outbox,
             peers,
             delivery_policy,
+            direct_dial: false,
             delivery_listener: None,
             delivery_admission: mini_transport_security::new_admission_meter(),
             arrival_meter: mini_ticket::action_fee::ArrivalMeter::new(),
@@ -240,6 +244,20 @@ impl<V: IdentityVault> Core<V> {
     /// evidence store, in which no ballot counts.
     pub fn set_standing_dir(&mut self, dir: PathBuf) {
         self.standing_dir = dir;
+    }
+
+    /// Allow outgoing delivery to connect straight to a peer's IP address for
+    /// the lifetime of this process. Off by default and never persisted.
+    ///
+    /// Such a connection authenticates with the owner's identity root, so the
+    /// peer (and anyone it tells) learns which IP address that identity uses,
+    /// and the network in between sees both addresses. There is no Tor or relay
+    /// path here to use instead: while this is off, deliveries stay queued. The
+    /// owner's networking grant and the per-peer authorization are still
+    /// required on top. An expected-peer listener is a separate owner choice
+    /// and is not affected.
+    pub fn allow_direct_dial(&mut self) {
+        self.direct_dial = true;
     }
 
     /// A denial-only handle for the host's bounded IPC reader. It conveys no
@@ -3158,6 +3176,20 @@ mod tests {
         sender
             .handle(Command::SetDeliveryEnabled { enabled: true })
             .unwrap();
+        // The networking grant alone does not permit a direct connection: an
+        // explicit attempt says why, a scheduling turn skips it, and either way
+        // the operation is still queued with no attempt counted.
+        let refused = sender
+            .handle(Command::AttemptDelivery {
+                operation_id: "send:once".into(),
+            })
+            .unwrap_err();
+        assert!(refused.message.contains("MININET_ALLOW_DIRECT_DIAL"));
+        sender.poll_delivery().unwrap();
+        let waiting = sender.outbox.get("send:once").unwrap().unwrap();
+        assert_eq!(waiting.state, outbox::DeliveryState::Queued);
+        assert_eq!((waiting.attempts, waiting.last_failure), (0, None));
+        sender.allow_direct_dial();
         let failed = sender.attempt_delivery("send:once", now_ms()).unwrap();
         assert_eq!(failed.state, mini_app_protocol::DeliveryState::RetryWaiting);
         let exact_bytes = sender
@@ -3173,6 +3205,9 @@ mod tests {
         assert_eq!(sender.outbox.get("send:once").unwrap().unwrap().attempts, 1);
         assert!(sender.delivery_listener.is_none());
         sender.handle(Command::UnlockIdentity).unwrap();
+        // The opt-in belongs to one process; a restart starts without it.
+        assert!(!sender.direct_dial);
+        sender.allow_direct_dial();
         recipient
             .handle(Command::SetDeliveryEnabled { enabled: true })
             .unwrap();
@@ -3277,6 +3312,7 @@ mod tests {
             peer_id: "peer".into(),
         })
         .unwrap();
+        core.allow_direct_dial();
         let attempt = core.attempt_delivery("send:1", now_ms()).unwrap();
         assert_eq!(
             attempt.last_failure,
