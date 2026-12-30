@@ -27935,3 +27935,21 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** the same scheduled check also reports advisories against `wasmtime` (RUSTSEC-2026-0691 and -0692 and related), reachable only through `mini-build-runner-wasmtime`; they are handled separately. NIST ACVP vectors for ML-DSA-65 would be a stronger compatibility anchor and are not added here.
 
 **Supersedes:** None.
+
+### D-0796 — Renew exception DEP-EX-0001 (`clear_on_drop`, RUSTSEC-2026-0283) to 2027-03-30  ·  *Accepted; Founder direction in chat*
+
+**Date:** 2026-12-30 · **Refs:** D-0522, D-0036, D-0040, D-0047, `governance/exceptions.yml`, `deny.toml`, RUSTSEC-2026-0283.
+
+**Decision:** DEP-EX-0001 is renewed for 90 days, from its lapsed date of 2026-12-13 to 2027-03-30. Scope, owner and mitigation are unchanged. The Founder approved the renewal in chat on 2026-12-30.
+
+**Reason:** The exception lapsed and the required `governance-baseline` check has failed on every proposal since. The facts were checked again before renewing: `clear_on_drop` 0.2.5 is still in `Cargo.lock`, only through the vendored `bulletproofs` 5.0.0 used by `mini-value`, and the advisory still lists no patched version. It reports an unmaintained crate, not a known vulnerability.
+
+**Constitutional impact:** None. No `docs/INVARIANTS.md` row changes, and D-0037/D-0047 (external audit before real value) stand.
+
+**Implementation status:** Done. One date and one decision reference change in `governance/exceptions.yml`.
+
+**Failure point:** Renewing again and again would turn a bounded exception into a permanent one. The exception was also out of date for 17 days before it was renewed.
+
+**Required follow-up:** Before 2027-03-30, assess replacing `clear_on_drop` with `zeroize` inside the vendored `bulletproofs`, which this repository already patches, so that the exception can be closed instead of renewed.
+
+**Supersedes:** The expiry date set in D-0522. Its reasoning stands.

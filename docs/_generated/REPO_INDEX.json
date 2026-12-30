@@ -2239,7 +2239,7 @@
       ],
       "lines": 557,
       "path": "README.md",
-      "sha256": "473ae6082233f4cf3de11bacb2ab309b2ac244fa5ac20e0a09789cf0cb103e11",
+      "sha256": "68a5b495e7421f19c6e67cd01236b86cd739982b01f6c156dfc935fe8cf1c398",
       "symbols": [],
       "title": "Mininet"
     },
@@ -146329,7 +146329,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1981679,
+      "bytes": 1983234,
       "group": "docs",
       "headings": [
         {
@@ -146743,8 +146743,8 @@
         "shipped",
         "track",
         "beta",
-        "android",
         "direction",
+        "android",
         "slice",
         "gate",
         "audited",
@@ -146759,9 +146759,9 @@
         "first",
         "signed"
       ],
-      "lines": 27938,
+      "lines": 27956,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "c460847dc87355c539edb623a0b06107e6ca2a071ffe38691be51acbb916798d",
+      "sha256": "19e06f08a6bea593256bc4d92184c3e7fc793fef6f29a660ae64f946a743933d",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -173263,7 +173263,7 @@
       ],
       "lines": 43,
       "path": "governance/exceptions.yml",
-      "sha256": "ac607b0e537fc6b96f2fd2da083be609416cd0519e6f54e20225161b704fcd58",
+      "sha256": "02ce82cbe3ea0391f4889585da068c2268b7cd079bdcb691f8f36b77ceb759e4",
       "symbols": [],
       "title": "Example (illustrative only -- every value here is a placeholder, and the"
     },
