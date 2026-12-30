@@ -27917,3 +27917,21 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** Implement in `mini-journey` and the journey service (the kind, the request key and its rotation, the persisted policy store, the operations and the page), add table rows for any new crate, then instrument the welcome-desk staffing assumption (D-0781) in the same runtime.
 
 **Supersedes:** None.
+
+### D-0793 — Bump `fips204` 0.4.6 to 0.5.2 for RUSTSEC-2026-0682 and RUSTSEC-2026-0707, with a compatibility regression test  ·  *Accepted; built*
+
+**Date:** 2026-12-30 · **Refs:** D-0036 (composition of reviewed primitives), D-0047, `deny.toml`, RUSTSEC-2026-0682, RUSTSEC-2026-0707.
+
+**Decision:** (1) `mini-crypto` takes `fips204` 0.5 (resolved to 0.5.2, the fixed version both advisories name) in both its dependency and dev-dependency entries; no source change was needed and no `deny.toml` ignore is added. RUSTSEC-2026-0682 is a possible 32-bit overflow in ML-DSA verification with no known triggering input; RUSTSEC-2026-0707 is compiler-introduced branches on secret coefficients on some targets. (2) A permanent compatibility test, `crates/mini-crypto/tests/ml_dsa_65_compat.rs`, verifies three public keys, messages and signatures produced by `fips204` 0.4.6 through `mini-crypto`'s public API, and checks that a tampered message, a tampered signature and a different case's key are still refused. (3) Both directions were also checked once outside the tree with two scratch programs pinned to each version: a signature made by 0.4.6 verifies under 0.5.2 and the reverse, and a tampered message fails in both.
+
+**Reason:** the Windows client, the Linux journey service and every crate that signs or verifies ML-DSA-65 links `fips204` through `mini-crypto`, and the scheduled dependency check on main began failing when the advisories were published.
+
+**Constitutional impact:** the no-inventing-cryptography rule (the change swaps one release of an externally maintained FIPS 204 implementation for a fixed one and adds no construction); P1 and Directive 16 (no dependency edge changes); the honesty rules (the vectors are compatibility vectors from the previous release, not NIST ACVP vectors, and are not an audit of ML-DSA); D-0037/D-0047 (no value path changes).
+
+**Implementation status:** Built. The lockfile changes only `fips204` (and drops its `sha2 0.10.9` dependency). `mini-crypto` and eight crates that use ML-DSA (did-mini, mini-objects, mini-pq-anchor, mini-bridge, mini-custody, mini-attest, mini-private-index, mini-relay) pass their suites, fmt and clippy are clean.
+
+**Failure point:** a future `fips204` release that changes key or signature encodings would pass a fresh round-trip test and still strand stored objects; the old-version vectors are what catch that. The side-channel advisory is fixed upstream, but constant-time behaviour of the compiled code on a given target is not verified here.
+
+**Required follow-up:** the same scheduled check also reports advisories against `wasmtime` (RUSTSEC-2026-0691 and -0692 and related), reachable only through `mini-build-runner-wasmtime`; they are handled separately. NIST ACVP vectors for ML-DSA-65 would be a stronger compatibility anchor and are not added here.
+
+**Supersedes:** None.
