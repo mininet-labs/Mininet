@@ -94,6 +94,11 @@ mininet-setup.exe --status     # version, digest, rollback target, paths
 `--verify` exits non-zero when the installation does not match its manifest,
 so it works in a script. It lists every problem it found, not just the first.
 
+`mininet-desktop.exe --check` goes further than matching files: it runs the
+installed client in a temporary folder, creates an identity, publishes a post,
+restarts, and reads it back, with no network. If the window itself cannot open,
+the reason is written to `%LOCALAPPDATA%\Mininet\startup-error.txt` and shown.
+
 The client's **Diagnostics** page runs the real identity, storage, social,
 media, messaging, sync, governance, erasure-coding and storage-proof code on
 your machine and shows what happened. Roughly a third of those checks confirm

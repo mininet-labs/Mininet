@@ -27971,3 +27971,21 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** Newer majors (52.x) need Rust 1.98, above the pinned 1.95.0, and remain a separate decision.
 
 **Supersedes:** The version pin in D-0572. Its reasoning stands.
+
+### D-0798 — Windows beta: the installed client must prove that it runs (`--check`), programs carry the Visual C++ runtime, and a failed window says why; the journey service stays out of the Windows package  ·  *Accepted for implementation; unaudited*
+
+**Date:** 2026-12-30 · **Refs:** D-0520, D-0523, D-0788, D-0789, D-0790, `crates/mini-desktop/src/install_check.rs`, `packaging/windows/`.
+
+**Decision:** (1) `mininet-desktop --check` runs the installed client through its real sibling application core in a new temporary home: create an identity in the platform vault, publish a profile and a post, restart the core, confirm the identity returns locked, unlock, and read the post back. No network, never the owner's home. CI runs it on the client it has just installed on Windows. `--check-window` draws a few frames and closes; CI reports it but does not require it. (2) Release builds for `*-msvc` targets link the C runtime statically, and both packaging scripts refuse to pack a program that names `vcruntime*.dll` or `msvcp*.dll`. (3) The desktop is marked as a windowed program, so no console opens beside it; because that would hide the reason when the window cannot open, the reason is written to `startup-error.txt` in the data home and opened in the system Notepad. (4) The browser journey service (D-0790) is **not** added to the Windows package. The desktop already has contacts and private conversations, and the service would give a tester a second identity root whose seed is plaintext unless a passphrase is set, beside the first one held by DPAPI. Joining the two needs its own decision.
+
+**Reason:** CI installed the client and compared its files but never started it. A program can match its manifest and still not run on a clean PC: the C runtime dependency is invisible on any machine that has build tools.
+
+**Constitutional impact:** Directive 14 (one identity path, fewer moving parts). No Tier-F row, dependency edge or cryptography changes; the voice/value wall is untouched. The checks start no networking and install nothing.
+
+**Implementation status:** Built. A MinGW build of the real client passes all 11 steps and opens its window under Wine 9, and reports a missing core as a failure; the window check also passes on Linux under Xvfb. The MSVC build, the static runtime and real DPAPI are exercised only by the `windows-client` CI job. Not run on a physical Windows PC.
+
+**Failure point:** Wine is not Windows. The client still needs OpenGL 2.0, so it cannot open on many virtual machines or remote sessions; it now says so but has no software fallback. A static runtime gets security fixes only when Mininet is rebuilt. Builds remain unsigned, and CI artifacts need a GitHub login and expire after 14 days.
+
+**Required follow-up:** A run on real Windows 10 and 11 PCs, including one without the Visual C++ runtime; a lasting download location; code signing; a renderer that works without OpenGL 2.0; one identity shared by the desktop and the sealed-message journeys.
+
+**Supersedes:** None. Applies D-0788's rule that a Windows surface for the journeys needs its own decision.

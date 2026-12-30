@@ -1,26 +1,44 @@
 # Mininet desktop beta — setup and test guide
 
-For testers of the Windows client on the `claude/connected-desktop-beta`
-line (D-0523–D-0528). Everything below was exercised on Windows 11; other
-platforms are not part of this beta. Nothing here moves money and nothing
+For testers of the Windows client built from `main` (D-0523–D-0528, D-0798).
+The steps were exercised on Windows 11 when they were written; newer builds
+are checked by CI on Windows Server, not by hand. Other platforms are not part
+of this beta. Nothing here moves money and nothing
 here is anonymous: read "What this beta is not" before inviting anyone.
 
 ## 1. Get the client
 
-**Option A — the built installer (recommended).** Every CI run on the branch
-uploads a signed-by-manifest installer as a workflow artifact named
-`mininet-windows-client-<commit>` (files: `mininet-setup-<version>-x86_64-pc-windows-msvc.exe`,
-`Mininet-<version>.msi`, `*.manifest.txt`, `SHA256SUMS.txt`). Download it from
-the **Actions → ci → windows-packaging-pipeline** run for the commit you are
-testing, check `SHA256SUMS.txt`, run `mininet-setup.exe` and follow the wizard.
-The installer re-verifies its own manifest and refuses downgrades.
+**Option A — the built installer (recommended).** On GitHub open **Actions →
+ci**, pick the newest run on `main` whose **windows-client** job is green, and
+download `mininet-windows-client-<commit>` from **Artifacts** at the bottom of
+the run page. You must be signed in to GitHub, and artifacts are deleted after
+14 days. Unzip it, then:
+
+1. Compare the installer with `SHA256SUMS.txt`:
+   `Get-FileHash .\mininet-setup-*.exe`.
+2. Run `mininet-setup-<version>-x86_64-pc-windows-msvc.exe`. **It is not
+   code-signed**, so Windows shows "Windows protected your PC"; choose **More
+   info → Run anyway** only if the hash matched.
+3. Follow the wizard. It needs no administrator rights, checks every file
+   against its manifest, and refuses downgrades.
+4. Check that the installation works. This uses a temporary folder and no
+   network, and never touches your identity:
+
+```powershell
+$app = (Get-ChildItem "$env:LOCALAPPDATA\Programs\Mininet\versions" -Recurse -Filter mininet-desktop.exe | Sort-Object LastWriteTime)[-1].FullName
+& $app --check | Out-Host
+```
+
+Every line should say `ok`, ending in `PASS`. If the app's window does not
+open, a text file with the reason opens instead
+(`%LOCALAPPDATA%\Mininet\startup-error.txt`); send us that.
 
 **Option B — build from source.**
 
 ```powershell
 git clone https://github.com/mininet-labs/Mininet.git
 cd Mininet
-git switch claude/connected-desktop-beta
+cargo build --release -p mini-app-service
 cargo run --release -p mini-desktop
 ```
 
@@ -228,6 +246,7 @@ ceiling); each exchange agrees `min(provider ask, receiver ceiling)`.
 
 Please report each item as pass/fail with the two `Activity` texts:
 
+0. `mininet-desktop.exe --check` (section 1): paste its output.
 1. Two machines on **different networks** (one with UPnP or a port-forward):
    session connects, posts and profiles cross both ways, tickets appear.
 2. **Restart both apps**: with launch policies on, hosting/session resume;
