@@ -346,7 +346,7 @@ impl ShelfBook {
         Ok(())
     }
     /// Open a lease and return the escrow it locks. It must be opened before its
-    /// first day: anyone who knows a day's beacon while still choosing the terms
+    /// first day, and before the beacon of that or any later day: anyone who knows a day's beacon while still choosing the terms
     /// can pick terms that win, or that lose.
     pub fn open(&mut self, signed: &SignedLease, today: u32) -> Result<u64> {
         let id = signed.verify()?;
@@ -354,7 +354,8 @@ impl ShelfBook {
         if l.network != self.network {
             return Err(ShelfError::WrongNetwork);
         }
-        if today >= l.first_day || self.beacons.contains_key(&l.first_day) {
+        let known = self.beacons.range(l.first_day..).next().is_some();
+        if today >= l.first_day || known {
             return Err(ShelfError::BadDay);
         }
         if self.leases.contains_key(&id) {

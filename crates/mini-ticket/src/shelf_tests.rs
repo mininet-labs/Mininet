@@ -338,3 +338,17 @@ fn ten_pieces_need_this_many_homes() {
         assert_eq!(shards_needed(1, up, 0.999), Some(copies));
     }
 }
+
+#[test]
+fn a_later_beacon_published_early_also_blocks_opening() {
+    // The first day is still secret, but day 12 is not: an owner could already
+    // pick terms that win or lose that day.
+    let (l, _) = made(BLOCK_BYTES, 100, 1000);
+    let mut b = ShelfBook::new(NET);
+    b.publish_beacon(12, beacon(12)).unwrap();
+    assert_eq!(b.open(&l, 5), Err(ShelfError::BadDay));
+    // A beacon from before the lease reveals nothing about it.
+    let mut b = ShelfBook::new(NET);
+    b.publish_beacon(9, beacon(9)).unwrap();
+    assert!(b.open(&l, 9).is_ok());
+}

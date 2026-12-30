@@ -3,7 +3,7 @@
     "crates": 111,
     "files": 1587,
     "headings": 4826,
-    "rust_symbols": 21007
+    "rust_symbols": 21008
   },
   "crates": {
     "askama_derive": {
@@ -129023,7 +129023,7 @@
       "title": "pub mod action_fee;"
     },
     {
-      "bytes": 15806,
+      "bytes": 15892,
       "group": "crate:mini-ticket",
       "headings": [],
       "keywords": [
@@ -129052,9 +129052,9 @@
         "new",
         "root"
       ],
-      "lines": 448,
+      "lines": 449,
       "path": "crates/mini-ticket/src/shelf.rs",
-      "sha256": "0a1ded6c915ec27402e11e43d223dcad9d8300fc687c0d9f4ec1a78a742b2fc1",
+      "sha256": "25bbc22fad5571e89c8dc9a1926a144f1c31b3206736c73420a1ea66ac345e6a",
       "symbols": [
         {
           "kind": "const",
@@ -129258,44 +129258,44 @@
         },
         {
           "kind": "fn",
-          "line": 375,
+          "line": 376,
           "name": "is_open"
         },
         {
           "kind": "fn",
-          "line": 379,
+          "line": 380,
           "name": "escrow"
         },
         {
           "kind": "fn",
-          "line": 382,
+          "line": 383,
           "name": "paid"
         },
         {
           "kind": "fn",
-          "line": 385,
+          "line": 386,
           "name": "redeem"
         },
         {
           "kind": "fn",
-          "line": 408,
+          "line": 409,
           "name": "close"
         },
         {
           "kind": "fn",
-          "line": 425,
+          "line": 426,
           "name": "shards_needed"
         },
         {
           "kind": "mod",
-          "line": 447,
+          "line": 448,
           "name": "tests"
         }
       ],
       "title": "use crate::ticks::{hash, lottery_reserve, Hash};"
     },
     {
-      "bytes": 10619,
+      "bytes": 11182,
       "group": "crate:mini-ticket",
       "headings": [],
       "keywords": [
@@ -129324,9 +129324,9 @@
         "new",
         "root"
       ],
-      "lines": 341,
+      "lines": 355,
       "path": "crates/mini-ticket/src/shelf_tests.rs",
-      "sha256": "4c114926ffc5aba8a3f3f6713c9fe1573805ee3d944f2537f2238762769fe20f",
+      "sha256": "a863423c21061441681d4f947c2c13a1bb8816965b2f692321ff80ee94378fa0",
       "symbols": [
         {
           "kind": "const",
@@ -129457,6 +129457,11 @@
           "kind": "fn",
           "line": 328,
           "name": "ten_pieces_need_this_many_homes"
+        },
+        {
+          "kind": "fn",
+          "line": 343,
+          "name": "a_later_beacon_published_early_also_blocks_opening"
         }
       ],
       "title": "use super::*;"
@@ -147617,7 +147622,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1986370,
+      "bytes": 1986388,
       "group": "docs",
       "headings": [
         {
@@ -148049,7 +148054,7 @@
       ],
       "lines": 27938,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "0b7504aa790141a7968879f86dd3cb6b46f03bda404bffc4a2e2b199c37cf9a2",
+      "sha256": "95156cbd158a70411cda38b5dc4c638327bb68271aee49af00df9a7391c81de4",
       "symbols": [],
       "title": "Decision Log"
     },
