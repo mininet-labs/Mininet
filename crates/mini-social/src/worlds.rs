@@ -45,8 +45,9 @@ pub const QUARTER_MS: u64 = 90 * DAY_MS;
 pub const INVITE_AFTER_MS: u64 = 90 * DAY_MS;
 /// Invitations one member may issue per quarter.
 pub const INVITES_PER_QUARTER: usize = 2;
-/// Knocks one member may accept per quarter. Without a bound, one careless or
-/// bought member could let in any number of names.
+/// Knocks one member may accept per quarter. The budget alone is not a bound:
+/// everyone let in would bring a budget of their own, at once. So only founders
+/// may accept knocks from the start, and others from [`INVITE_AFTER_MS`].
 pub const ADMISSIONS_PER_QUARTER: usize = 10;
 /// For how long after joining a sponsor answers for the person they brought in,
 /// and for how long the sponsor may bring in nobody if that person is removed.
@@ -168,7 +169,7 @@ pub enum WorldError {
     TooManyKnocks,
     /// No such knock is waiting.
     NoSuchKnock,
-    /// Not a member for long enough to invite; possible from this time.
+    /// Not a member for long enough to bring people in; possible from this time.
     InviteTooEarly(u64),
     /// The quarter's budget is used up; possible again from this time.
     BudgetSpent(u64),
@@ -196,7 +197,7 @@ impl core::fmt::Display for WorldError {
             Self::RemovedUntil(at) => write!(f, "removed from this world until {at}"),
             Self::TooManyKnocks => write!(f, "too many people are knocking; try later"),
             Self::NoSuchKnock => write!(f, "no such knock is waiting"),
-            Self::InviteTooEarly(at) => write!(f, "inviting is possible from {at}"),
+            Self::InviteTooEarly(at) => write!(f, "bringing people in is possible from {at}"),
             Self::BudgetSpent(at) => write!(f, "budget for this quarter is used up until {at}"),
             Self::SponsorPaused(at) => write!(f, "cannot bring anyone in until {at}"),
             Self::AlreadyInvited => write!(f, "already invited"),
@@ -224,7 +225,8 @@ pub struct NewWorld {
     pub size_limit: u32,
     /// Branch names, `1..=`[`MAX_BRANCHES`], all different.
     pub branches: Vec<String>,
-    /// People who are members from the start. They have no extra rights.
+    /// People who are members from the start. Their one extra right is to accept
+    /// knocks without the waiting time.
     pub founders: Vec<(MemberName, BranchId)>,
 }
 
@@ -326,6 +328,9 @@ pub struct OwnRecords {
 struct Member {
     branch: BranchId,
     joined_at_ms: u64,
+    /// Here since the world was created, without leaving. Kept apart from
+    /// `sponsor`, which is forgotten when the sponsor leaves.
+    founder: bool,
     quiet: bool,
     sponsor: Option<MemberName>,
     /// Times of this quarter's invitations, at most [`INVITES_PER_QUARTER`].
@@ -346,6 +351,7 @@ impl Member {
         Member {
             branch,
             joined_at_ms: now_ms,
+            founder: false,
             quiet: false,
             sponsor,
             invites: Vec::new(),
@@ -355,6 +361,15 @@ impl Member {
             offers: BTreeMap::new(),
             closed: Vec::new(),
         }
+    }
+
+    fn been_here_long_enough(&self, now_ms: u64) -> Outcome<()> {
+        if now_ms.saturating_sub(self.joined_at_ms) < INVITE_AFTER_MS {
+            return Err(WorldError::InviteTooEarly(
+                self.joined_at_ms.saturating_add(INVITE_AFTER_MS),
+            ));
+        }
+        Ok(())
     }
 
     fn may_sponsor(&self, now_ms: u64) -> Outcome<()> {
@@ -434,9 +449,10 @@ fn push_bounded<T>(list: &mut Vec<T>, item: T, max: usize) {
 }
 
 impl World {
-    /// Start a world. Founders are ordinary members: the same waiting time
-    /// before inviting applies to them, so an [`Door::Invited`] or
-    /// [`Door::Hidden`] world cannot grow in its first 90 days beyond them.
+    /// Start a world. Founders are ordinary members with one exception: they may
+    /// accept knocks from the start, or nobody could. The waiting time before
+    /// inviting applies to them too, so an [`Door::Invited`] or [`Door::Hidden`]
+    /// world cannot grow in its first 90 days beyond them.
     pub fn create(new: NewWorld, now_ms: u64) -> Outcome<World> {
         valid_text(&new.name, MAX_COMMUNITY_NAME_BYTES, false)?;
         valid_text(&new.charter, MAX_COMMUNITY_CHARTER_BYTES, true)?;
@@ -468,7 +484,8 @@ impl World {
             removed: Vec::new(),
         };
         for (name, branch) in new.founders {
-            world.admit(name, branch, None, now_ms)?;
+            world.admit(name.clone(), branch, None, now_ms)?;
+            world.member_mut(&name)?.founder = true;
         }
         Ok(world)
     }
@@ -645,6 +662,7 @@ impl World {
     }
 
     /// Let someone who knocked in. The accepting member becomes their sponsor.
+    /// Anyone but a founder must have been a member for [`INVITE_AFTER_MS`].
     pub fn accept_knock(
         &mut self,
         member: &MemberName,
@@ -656,6 +674,9 @@ impl World {
             return Err(WorldError::DoorClosed);
         }
         sponsor.may_sponsor(now_ms)?;
+        if !sponsor.founder {
+            sponsor.been_here_long_enough(now_ms)?;
+        }
         let mut admissions = sponsor.admissions.clone();
         let branch = self
             .knocks
@@ -697,11 +718,7 @@ impl World {
     ) -> Outcome<()> {
         let member = self.member(sponsor)?;
         member.may_sponsor(now_ms)?;
-        if now_ms.saturating_sub(member.joined_at_ms) < INVITE_AFTER_MS {
-            return Err(WorldError::InviteTooEarly(
-                member.joined_at_ms.saturating_add(INVITE_AFTER_MS),
-            ));
-        }
+        member.been_here_long_enough(now_ms)?;
         if self.is_member(invitee) {
             return Err(WorldError::AlreadyAMember);
         }
@@ -1224,6 +1241,49 @@ mod tests {
     }
 
     // ---- Invitations and sponsors ----
+
+    #[test]
+    fn people_just_let_in_cannot_let_in_others_so_one_member_cannot_flood_a_world() {
+        // Everyone let in immediately tries to let in as many as they can.
+        let mut w = world(Door::Knock, &[5]);
+        let (mut next, mut queue, mut at) = (100u32, vec![name(0)], 0);
+        while at < queue.len() && w.member_count() < 500 {
+            let host = queue[at].clone();
+            at += 1;
+            for _ in 0..ADMISSIONS_PER_QUARTER {
+                w.knock(knock(next), T0).unwrap();
+                if w.accept_knock(&host, &name(next), T0).is_ok() {
+                    queue.push(name(next));
+                } else {
+                    w.decline_knock(&name(0), &name(next), T0).unwrap();
+                }
+                next += 1;
+            }
+        }
+        assert_eq!(w.member_count(), 5 + ADMISSIONS_PER_QUARTER);
+    }
+
+    #[test]
+    fn the_wait_to_let_people_in_cannot_be_dodged_by_leaving() {
+        let mut w = world(Door::Knock, &[5]);
+        w.knock(knock(50), T0).unwrap();
+        w.accept_knock(&name(0), &name(50), T0).unwrap();
+        w.knock(knock(51), T0).unwrap();
+        let early = Err(WorldError::InviteTooEarly(T0 + INVITE_AFTER_MS));
+        assert_eq!(w.accept_knock(&name(50), &name(51), T0), early);
+        // The sponsor leaving clears who brought them in, not the wait.
+        w.leave(&name(0)).unwrap();
+        assert_eq!(w.accept_knock(&name(50), &name(51), T0), early);
+        // A founder who left and came back is a newcomer, with a fresh wait.
+        w.knock(knock(0), T0).unwrap();
+        w.accept_knock(&name(1), &name(0), T0).unwrap();
+        assert_eq!(w.accept_knock(&name(0), &name(51), T0), early);
+        // After the wait, it works.
+        let later = T0 + INVITE_AFTER_MS;
+        assert_eq!(w.accept_knock(&name(50), &name(51), later - 1), early);
+        w.knock(knock(52), later).unwrap();
+        w.accept_knock(&name(50), &name(52), later).unwrap();
+    }
 
     #[test]
     fn inviting_needs_ninety_days_and_allows_two_per_quarter() {

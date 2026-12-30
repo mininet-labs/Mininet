@@ -3,7 +3,7 @@
     "crates": 111,
     "files": 1585,
     "headings": 4845,
-    "rust_symbols": 20921
+    "rust_symbols": 20924
   },
   "crates": {
     "askama_derive": {
@@ -119735,7 +119735,7 @@
       "title": "use did_mini::{Controller, Did};"
     },
     {
-      "bytes": 59812,
+      "bytes": 62575,
       "group": "crate:mini-social",
       "headings": [],
       "keywords": [
@@ -119750,23 +119750,23 @@
         "name",
         "how",
         "per",
-        "names",
         "may",
         "u64",
         "door",
         "knock",
         "branches",
         "what",
+        "names",
+        "knocks",
         "long",
         "rule",
-        "knocks",
         "they",
         "controller",
-        "breadth_min_members"
+        "invite_after_ms"
       ],
-      "lines": 1589,
+      "lines": 1649,
       "path": "crates/mini-social/src/worlds.rs",
-      "sha256": "d497d9d41ab4afa0aa24732a881fe2d4d978791221c37152b7654d00b86f96b2",
+      "sha256": "3500d4045a1c4af9c0705cf876f488514c13c581c1a8861160f7b6cbab800915",
       "symbols": [
         {
           "kind": "const",
@@ -119790,557 +119790,572 @@
         },
         {
           "kind": "const",
-          "line": 50,
+          "line": 51,
           "name": "ADMISSIONS_PER_QUARTER"
         },
         {
           "kind": "const",
-          "line": 53,
+          "line": 54,
           "name": "SPONSOR_ANSWERS_MS"
         },
         {
           "kind": "const",
-          "line": 55,
+          "line": 56,
           "name": "REQUEST_LIFETIME_MS"
         },
         {
           "kind": "const",
-          "line": 57,
+          "line": 58,
           "name": "REMOVED_FOR_MS"
         },
         {
           "kind": "const",
-          "line": 59,
+          "line": 60,
           "name": "BREADTH_MIN_MEMBERS"
         },
         {
           "kind": "const",
-          "line": 62,
+          "line": 63,
           "name": "MAX_WORLD_MEMBERS"
         },
         {
           "kind": "const",
-          "line": 64,
+          "line": 65,
           "name": "MAX_BRANCHES"
         },
         {
           "kind": "const",
-          "line": 66,
+          "line": 67,
           "name": "MAX_WAITING_KNOCKS"
         },
         {
           "kind": "const",
-          "line": 68,
+          "line": 69,
           "name": "MAX_KNOCK_BYTES"
         },
         {
           "kind": "const",
-          "line": 70,
+          "line": 71,
           "name": "MAX_OPEN_OFFERS"
         },
         {
           "kind": "const",
-          "line": 72,
+          "line": 73,
           "name": "MAX_CLOSED_CONTACTS"
         },
         {
           "kind": "const",
-          "line": 74,
+          "line": 75,
           "name": "MAX_REMEMBERED_NAMES"
         },
         {
           "kind": "const",
-          "line": 78,
+          "line": 79,
           "name": "WORLD_CONTEXT_PREFIX"
         },
         {
           "kind": "struct",
-          "line": 82,
+          "line": 83,
           "name": "WorldId"
         },
         {
           "kind": "fn",
-          "line": 91,
+          "line": 92,
           "name": "derive_world_identity"
         },
         {
           "kind": "struct",
-          "line": 101,
+          "line": 102,
           "name": "MemberName"
         },
         {
           "kind": "impl",
-          "line": 103,
+          "line": 104,
           "name": "MemberName"
         },
         {
           "kind": "fn",
-          "line": 105,
+          "line": 106,
           "name": "from_world_identity"
         },
         {
           "kind": "fn",
-          "line": 110,
+          "line": 111,
           "name": "as_str"
         },
         {
           "kind": "enum",
-          "line": 117,
+          "line": 118,
           "name": "Door"
         },
         {
           "kind": "impl",
-          "line": 128,
+          "line": 129,
           "name": "Door"
         },
         {
           "kind": "fn",
-          "line": 131,
+          "line": 132,
           "name": "public_mode"
         },
         {
           "kind": "struct",
-          "line": 142,
+          "line": 143,
           "name": "BranchId"
         },
         {
           "kind": "enum",
-          "line": 147,
+          "line": 148,
           "name": "WorldError"
         },
         {
           "kind": "impl",
-          "line": 185,
+          "line": 186,
           "name": "core::fmt::Display"
         },
         {
           "kind": "fn",
-          "line": 186,
+          "line": 187,
           "name": "fmt"
         },
         {
           "kind": "impl",
-          "line": 208,
+          "line": 209,
           "name": "std::error::Error"
         },
         {
           "kind": "type",
-          "line": 210,
+          "line": 211,
           "name": "Outcome"
         },
         {
           "kind": "struct",
-          "line": 214,
+          "line": 215,
           "name": "NewWorld"
         },
         {
           "kind": "struct",
-          "line": 233,
+          "line": 235,
           "name": "Knock"
         },
         {
           "kind": "enum",
-          "line": 244,
+          "line": 246,
           "name": "ContactState"
         },
         {
           "kind": "enum",
-          "line": 253,
+          "line": 255,
           "name": "Question"
         },
         {
           "kind": "struct",
-          "line": 267,
+          "line": 269,
           "name": "BreadthCount"
         },
         {
           "kind": "impl",
-          "line": 280,
+          "line": 282,
           "name": "BreadthCount"
         },
         {
           "kind": "fn",
-          "line": 283,
+          "line": 285,
           "name": "passed"
         },
         {
           "kind": "struct",
-          "line": 291,
+          "line": 293,
           "name": "Decision"
         },
         {
           "kind": "struct",
-          "line": 302,
+          "line": 304,
           "name": "OwnRecords"
         },
         {
           "kind": "struct",
-          "line": 326,
+          "line": 328,
           "name": "Member"
         },
         {
           "kind": "impl",
-          "line": 344,
+          "line": 349,
           "name": "Member"
         },
         {
           "kind": "fn",
-          "line": 345,
+          "line": 350,
           "name": "new"
         },
         {
           "kind": "fn",
-          "line": 360,
+          "line": 366,
+          "name": "been_here_long_enough"
+        },
+        {
+          "kind": "fn",
+          "line": 375,
           "name": "may_sponsor"
         },
         {
           "kind": "struct",
-          "line": 369,
+          "line": 384,
           "name": "WaitingKnock"
         },
         {
           "kind": "struct",
-          "line": 376,
+          "line": 391,
           "name": "Invitation"
         },
         {
           "kind": "struct",
-          "line": 383,
+          "line": 398,
           "name": "World"
         },
         {
           "kind": "fn",
-          "line": 400,
+          "line": 415,
           "name": "live"
         },
         {
           "kind": "fn",
-          "line": 406,
+          "line": 421,
           "name": "valid_text"
         },
         {
           "kind": "fn",
-          "line": 418,
+          "line": 433,
           "name": "spend"
         },
         {
           "kind": "fn",
-          "line": 429,
+          "line": 444,
           "name": "push_bounded"
         },
         {
           "kind": "impl",
-          "line": 436,
+          "line": 451,
           "name": "World"
         },
         {
           "kind": "fn",
-          "line": 440,
+          "line": 456,
           "name": "create"
         },
         {
           "kind": "fn",
-          "line": 477,
+          "line": 494,
           "name": "id"
         },
         {
           "kind": "fn",
-          "line": 482,
+          "line": 499,
           "name": "name"
         },
         {
           "kind": "fn",
-          "line": 487,
+          "line": 504,
           "name": "charter"
         },
         {
           "kind": "fn",
-          "line": 492,
+          "line": 509,
           "name": "door"
         },
         {
           "kind": "fn",
-          "line": 497,
+          "line": 514,
           "name": "branches"
         },
         {
           "kind": "fn",
-          "line": 502,
+          "line": 519,
           "name": "member_count"
         },
         {
           "kind": "fn",
-          "line": 507,
+          "line": 524,
           "name": "is_member"
         },
         {
           "kind": "fn",
-          "line": 512,
+          "line": 529,
           "name": "sponsor_of"
         },
         {
           "kind": "fn",
-          "line": 521,
+          "line": 538,
           "name": "member"
         },
         {
           "kind": "fn",
-          "line": 525,
+          "line": 542,
           "name": "member_mut"
         },
         {
           "kind": "fn",
-          "line": 529,
+          "line": 546,
           "name": "check_branch"
         },
         {
           "kind": "fn",
-          "line": 537,
+          "line": 554,
           "name": "removed_until"
         },
         {
           "kind": "fn",
-          "line": 544,
+          "line": 561,
           "name": "admit"
         },
         {
           "kind": "fn",
-          "line": 572,
+          "line": 589,
           "name": "enter"
         },
         {
           "kind": "fn",
-          "line": 594,
+          "line": 611,
           "name": "knock"
         },
         {
           "kind": "fn",
-          "line": 633,
+          "line": 650,
           "name": "waiting_knocks"
         },
         {
           "kind": "fn",
-          "line": 648,
+          "line": 666,
           "name": "accept_knock"
         },
         {
           "kind": "fn",
-          "line": 673,
+          "line": 694,
           "name": "decline_knock"
         },
         {
           "kind": "fn",
-          "line": 692,
+          "line": 713,
           "name": "invite"
         },
         {
           "kind": "fn",
-          "line": 737,
+          "line": 754,
           "name": "offer_contact"
         },
         {
           "kind": "fn",
-          "line": 772,
+          "line": 789,
           "name": "offers_to"
         },
         {
           "kind": "fn",
-          "line": 792,
+          "line": 809,
           "name": "contacts_of"
         },
         {
           "kind": "fn",
-          "line": 801,
+          "line": 818,
           "name": "set_quiet"
         },
         {
           "kind": "fn",
-          "line": 809,
+          "line": 826,
           "name": "close_contact"
         },
         {
           "kind": "fn",
-          "line": 836,
+          "line": 853,
           "name": "leave"
         },
         {
           "kind": "fn",
-          "line": 872,
+          "line": 889,
           "name": "count"
         },
         {
           "kind": "fn",
-          "line": 903,
+          "line": 920,
           "name": "decide"
         },
         {
           "kind": "fn",
-          "line": 946,
+          "line": 963,
           "name": "remove"
         },
         {
           "kind": "mod",
-          "line": 965,
+          "line": 982,
           "name": "tests"
         },
         {
           "kind": "const",
-          "line": 968,
+          "line": 985,
           "name": "T0"
         },
         {
           "kind": "fn",
-          "line": 970,
+          "line": 987,
           "name": "name"
         },
         {
           "kind": "fn",
-          "line": 975,
+          "line": 992,
           "name": "world"
         },
         {
           "kind": "fn",
-          "line": 997,
+          "line": 1014,
           "name": "knock"
         },
         {
           "kind": "fn",
-          "line": 1005,
+          "line": 1022,
           "name": "votes"
         },
         {
           "kind": "fn",
-          "line": 1017,
+          "line": 1034,
           "name": "one_root_has_a_stable_name_per_world_and_unrelated_names_across_worlds"
         },
         {
           "kind": "fn",
-          "line": 1037,
+          "line": 1054,
           "name": "a_world_with_bad_text_or_limits_is_refused"
         },
         {
           "kind": "fn",
-          "line": 1095,
+          "line": 1112,
           "name": "only_open_and_knock_worlds_may_be_advertised"
         },
         {
           "kind": "fn",
-          "line": 1108,
+          "line": 1125,
           "name": "each_door_opens_only_its_own_way"
         },
         {
           "kind": "fn",
-          "line": 1122,
+          "line": 1139,
           "name": "a_full_world_admits_nobody_until_someone_leaves"
         },
         {
           "kind": "fn",
-          "line": 1141,
+          "line": 1158,
           "name": "a_knock_waits_once_and_acceptance_makes_a_sponsor"
         },
         {
           "kind": "fn",
-          "line": 1165,
+          "line": 1182,
           "name": "someone_turned_away_or_removed_cannot_tell_from_the_answers"
         },
         {
           "kind": "fn",
-          "line": 1194,
+          "line": 1211,
           "name": "knock_messages_are_short_and_plain"
         },
         {
           "kind": "fn",
-          "line": 1210,
+          "line": 1227,
           "name": "one_member_can_let_in_only_so_many_per_quarter"
         },
         {
           "kind": "fn",
-          "line": 1229,
+          "line": 1246,
+          "name": "people_just_let_in_cannot_let_in_others_so_one_member_cannot_flood_a_world"
+        },
+        {
+          "kind": "fn",
+          "line": 1267,
+          "name": "the_wait_to_let_people_in_cannot_be_dodged_by_leaving"
+        },
+        {
+          "kind": "fn",
+          "line": 1289,
           "name": "inviting_needs_ninety_days_and_allows_two_per_quarter"
         },
         {
           "kind": "fn",
-          "line": 1270,
+          "line": 1330,
           "name": "a_sponsor_answers_for_whom_they_brought_in"
         },
         {
           "kind": "fn",
-          "line": 1302,
+          "line": 1362,
           "name": "a_person_leaving_by_choice_costs_the_sponsor_nothing"
         },
         {
           "kind": "fn",
-          "line": 1314,
+          "line": 1374,
           "name": "contact_needs_both_sides"
         },
         {
           "kind": "fn",
-          "line": 1337,
+          "line": 1397,
           "name": "an_expired_offer_does_not_connect"
         },
         {
           "kind": "fn",
-          "line": 1349,
+          "line": 1409,
           "name": "open_offers_are_bounded"
         },
         {
           "kind": "fn",
-          "line": 1366,
+          "line": 1426,
           "name": "a_quiet_member_is_shown_no_offers_and_the_sender_cannot_tell"
         },
         {
           "kind": "fn",
-          "line": 1381,
+          "line": 1441,
           "name": "closing_takes_one_side_and_stays_closed_even_if_the_other_leaves_and_returns"
         },
         {
           "kind": "fn",
-          "line": 1400,
+          "line": 1460,
           "name": "leaving_returns_the_members_own_records_and_the_world_forgets_them"
         },
         {
           "kind": "fn",
-          "line": 1434,
+          "line": 1494,
           "name": "nothing_can_stop_a_member_from_leaving"
         },
         {
           "kind": "fn",
-          "line": 1453,
+          "line": 1513,
           "name": "a_thousand_fakes_in_one_branch_do_not_pass_the_breadth_rule"
         },
         {
           "kind": "fn",
-          "line": 1484,
+          "line": 1544,
           "name": "documented_limit_fakes_spread_over_most_branches_do_pass"
         },
         {
           "kind": "fn",
-          "line": 1498,
+          "line": 1558,
           "name": "documented_limit_with_one_counted_branch_the_rule_is_a_plain_majority"
         },
         {
           "kind": "fn",
-          "line": 1509,
+          "line": 1569,
           "name": "both_halves_of_the_rule_are_needed_and_ties_fail"
         },
         {
           "kind": "fn",
-          "line": 1527,
+          "line": 1587,
           "name": "only_members_count_and_branches_of_five_are_the_smallest_counted"
         },
         {
           "kind": "fn",
-          "line": 1535,
+          "line": 1595,
           "name": "a_question_is_checked_before_the_votes_and_applied_only_if_it_passed"
         },
         {
           "kind": "fn",
-          "line": 1566,
+          "line": 1626,
           "name": "a_clock_that_goes_backwards_or_overflows_grants_nothing"
         },
         {
           "kind": "fn",
-          "line": 1581,
+          "line": 1641,
           "name": "remembered_names_are_bounded_and_forget_the_oldest_first"
         }
       ],
@@ -147066,7 +147081,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1984416,
+      "bytes": 1984631,
       "group": "docs",
       "headings": [
         {
@@ -147498,7 +147513,7 @@
       ],
       "lines": 27938,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "eee505d783cdc32d12246027a34f1a7bf3c788672232b5a4b74548edfdd9a472",
+      "sha256": "be7d9e7f7249fb7323c7a1065104d5bcbf8d62acd4cd7baf84d154e1823a43b1",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -161123,7 +161138,7 @@
       "title": "Windows whole-workspace integration"
     },
     {
-      "bytes": 6994,
+      "bytes": 7114,
       "group": "docs",
       "headings": [
         {
@@ -161172,11 +161187,11 @@
         "per",
         "days",
         "world",
+        "people",
         "you",
         "what",
         "rule",
         "share",
-        "people",
         "first",
         "pilot",
         "name",
@@ -161195,7 +161210,7 @@
       ],
       "lines": 126,
       "path": "docs/design/worlds-and-first-90-days.md",
-      "sha256": "310d552081de3054539fbb6b6e65cdfdd75b316ec6bbc132a2d66626c85a08b7",
+      "sha256": "1a53987824fb5254f2eed49fc507bbc805f0cc4f2d896be5aa6385ac1f904f1b",
       "symbols": [],
       "title": "Worlds, and the first 90 days"
     },

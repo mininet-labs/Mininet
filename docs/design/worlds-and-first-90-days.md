@@ -20,7 +20,7 @@ invited or hidden world may not.
 | Contact | Both sides must offer. One side is enough to end it. |
 | Quiet | You stay a member and are shown no new contact offers. Others cannot see that you are quiet. |
 | Leave | Always works, at once. No rule or vote can refuse it. You get your own records back. |
-| Inviting | Two per quarter, from 90 days after joining. If someone you brought in is removed within 180 days, you bring in nobody for 180 days. Accepting a knock counts as bringing someone in, at most ten per quarter. |
+| Inviting | Two per quarter, from 90 days after joining. If someone you brought in is removed within 180 days, you bring in nobody for 180 days. Accepting a knock counts as bringing someone in, at most ten per quarter; founders may do it from the start, everyone else from 90 days after joining. |
 | Deciding | One equal vote per name. A decision needs more yes than no among those who voted, **and** the same in more than half of the branches that have at least five members. |
 
 ### Where the decision rule ends
@@ -59,7 +59,7 @@ a person who writes the same way, or tells others.
 In world terms: one world with five branches of about twenty. The people are
 entered at the start, so nobody needs an invitation. Because inviting starts
 after 90 days, the pilot is over before anyone can invite, and later arrivals
-come by knocking.
+come by knocking, let in by the people entered at the start.
 
 The software cannot check anyone's age and must not claim to. The groups know
 their own members, so each group confirms adulthood itself. Including minors
