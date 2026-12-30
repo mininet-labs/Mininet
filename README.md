@@ -167,6 +167,8 @@ so, everywhere, on purpose.
   alone may redeem it; a host/creator ledger in micro-MINI and a typed
   redemption request. Evidence, not money: unsettled until the audited
   settlement layer admits it. Leaf crate, no value or governance edge.
+  Also holds the uncalled, unaudited `ticks` and `shelf` payment prototypes
+  (proposed D-0795, test credit only)
 - `mini-standing` (D-0640): beta **identity-root standing** — a durable store
   of signed mutual vouches (`mini vouch ...`, `mini standing ...`) and a
   conservative standing function over `mini-uniqueness`, read by the app
@@ -491,7 +493,7 @@ to people who will never meet them:
 2. [`docs/INVARIANTS.md`](docs/INVARIANTS.md) — *what can never be broken*,
    each row traced Directive → Invariant → Source → enforcing code + test.
 3. [`docs/DECISION_LOG.md`](docs/DECISION_LOG.md) — *why each choice was made,
-   and when it was superseded* (append-only; main sequence `D-0001`–`D-0792`
+   and when it was superseded* (append-only; main sequence `D-0001`–`D-0795`
    (`D-0513`–`D-0516`: adopting external Gate #28 DTN/satellite and Gate #98
    Wi-Fi bearer design-report architectures on engineering merit (new
    `mini-dtn` crate scaffold, `mini-settlement::PaymentClaimV2`

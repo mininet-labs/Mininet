@@ -1,9 +1,9 @@
 {
   "counts": {
     "crates": 111,
-    "files": 1581,
-    "headings": 4823,
-    "rust_symbols": 20768
+    "files": 1587,
+    "headings": 4826,
+    "rust_symbols": 21007
   },
   "crates": {
     "askama_derive": {
@@ -2162,7 +2162,7 @@
       "title": "Creative Commons Legal Code"
     },
     {
-      "bytes": 35699,
+      "bytes": 35813,
       "group": "root",
       "headings": [
         {
@@ -2187,27 +2187,27 @@
         },
         {
           "level": 2,
-          "line": 402,
+          "line": 404,
           "text": "The road to release"
         },
         {
           "level": 2,
-          "line": 444,
+          "line": 446,
           "text": "Start here"
         },
         {
           "level": 2,
-          "line": 456,
+          "line": 458,
           "text": "Beta testing and contributing"
         },
         {
           "level": 2,
-          "line": 480,
+          "line": 482,
           "text": "The canonical documents"
         },
         {
           "level": 2,
-          "line": 553,
+          "line": 555,
           "text": "License"
         }
       ],
@@ -2237,9 +2237,9 @@
         "verified",
         "did"
       ],
-      "lines": 557,
+      "lines": 559,
       "path": "README.md",
-      "sha256": "51e672db2e5af0df96a0c52f4871cb4712491117e00149098b269c6dcb9542ca",
+      "sha256": "026836c43738cd9e7123aac5f0a9c4a4d5cbb57c1bcce1b19e7929cca2c7f9f0",
       "symbols": [],
       "title": "Mininet"
     },
@@ -63701,49 +63701,348 @@
       "title": "[package]"
     },
     {
-      "bytes": 704,
+      "bytes": 1279,
       "group": "crate:mini-econ-sim",
       "headings": [
         {
           "level": 1,
           "line": 1,
           "text": "mini-econ-sim"
+        },
+        {
+          "level": 2,
+          "line": 21,
+          "text": "`coin`: a \"what if\", not adopted (D-0795)"
         }
       ],
       "keywords": [
         "mini-econ-sim",
         "run",
-        "csv",
+        "coin",
+        "adopted",
+        "text",
         "share",
+        "price",
+        "what",
+        "d-0795",
+        "d-0074",
+        "cargo",
+        "csv",
+        "per",
+        "identity",
+        "proposal",
+        "every",
         "deterministic",
         "cohort",
         "simulator",
-        "d-0074",
         "issuance",
         "envelope",
-        "text",
-        "cargo",
         "economy-200y",
         "built-in",
-        "covers",
-        "years",
-        "emits",
-        "integer",
-        "library",
-        "exposes",
-        "scenario",
-        "inputs",
-        "population",
-        "growth"
+        "covers"
       ],
-      "lines": 20,
+      "lines": 34,
       "path": "crates/mini-econ-sim/README.md",
-      "sha256": "452d55d860495a7339c87f683f4e40d0b99be40aff4dc25bc31e4e64e192c604",
+      "sha256": "0753e1637918f30a7adb5434c8928c43ad6240d4122eb2708ae255cc8c46fcc2",
       "symbols": [],
       "title": "mini-econ-sim"
     },
     {
-      "bytes": 5749,
+      "bytes": 4045,
+      "group": "crate:mini-econ-sim",
+      "headings": [],
+      "keywords": [
+        "f64",
+        "self",
+        "rng",
+        "hosts",
+        "homes",
+        "farm",
+        "vec",
+        "town",
+        "rows",
+        "act",
+        "deliver",
+        "fame",
+        "cap",
+        "net",
+        "iter",
+        "spend",
+        "keep",
+        "day",
+        "println",
+        "host",
+        "supply",
+        "view",
+        "powf",
+        "exp"
+      ],
+      "lines": 117,
+      "path": "crates/mini-econ-sim/examples/home_internet.rs",
+      "sha256": "d7afdbfd63bfb3f66440739e496ab979f3f8740f7e8748ddfa59965ce45b7e89",
+      "symbols": [
+        {
+          "kind": "struct",
+          "line": 7,
+          "name": "Rng"
+        },
+        {
+          "kind": "impl",
+          "line": 8,
+          "name": "Rng"
+        },
+        {
+          "kind": "fn",
+          "line": 9,
+          "name": "f"
+        },
+        {
+          "kind": "fn",
+          "line": 16,
+          "name": "n"
+        },
+        {
+          "kind": "fn",
+          "line": 20,
+          "name": "town"
+        },
+        {
+          "kind": "const",
+          "line": 21,
+          "name": "N"
+        },
+        {
+          "kind": "fn",
+          "line": 75,
+          "name": "main"
+        }
+      ],
+      "title": "struct Rng(u64);"
+    },
+    {
+      "bytes": 13985,
+      "group": "crate:mini-econ-sim",
+      "headings": [],
+      "keywords": [
+        "action",
+        "self",
+        "price",
+        "one",
+        "u128",
+        "share",
+        "who",
+        "u64",
+        "hash",
+        "root",
+        "coins",
+        "day",
+        "decide",
+        "days",
+        "u32",
+        "created",
+        "rent",
+        "base",
+        "what",
+        "here",
+        "per",
+        "identity",
+        "never",
+        "does"
+      ],
+      "lines": 390,
+      "path": "crates/mini-econ-sim/src/coin.rs",
+      "sha256": "47ba665bb7e5e1b49cc9b0549a2db0f8ea0e557d30e26950452f901bf0f44b00",
+      "symbols": [
+        {
+          "kind": "type",
+          "line": 25,
+          "name": "Hash"
+        },
+        {
+          "kind": "const",
+          "line": 29,
+          "name": "DAY_SHARE"
+        },
+        {
+          "kind": "const",
+          "line": 32,
+          "name": "RENT_GB_MONTH"
+        },
+        {
+          "kind": "const",
+          "line": 33,
+          "name": "GB"
+        },
+        {
+          "kind": "enum",
+          "line": 36,
+          "name": "Action"
+        },
+        {
+          "kind": "const",
+          "line": 51,
+          "name": "ALL"
+        },
+        {
+          "kind": "impl",
+          "line": 63,
+          "name": "Action"
+        },
+        {
+          "kind": "fn",
+          "line": 65,
+          "name": "base"
+        },
+        {
+          "kind": "fn",
+          "line": 77,
+          "name": "never_blocked"
+        },
+        {
+          "kind": "fn",
+          "line": 82,
+          "name": "price"
+        },
+        {
+          "kind": "enum",
+          "line": 92,
+          "name": "CoinError"
+        },
+        {
+          "kind": "struct",
+          "line": 106,
+          "name": "Footprint"
+        },
+        {
+          "kind": "struct",
+          "line": 113,
+          "name": "Coins"
+        },
+        {
+          "kind": "impl",
+          "line": 124,
+          "name": "Coins"
+        },
+        {
+          "kind": "fn",
+          "line": 125,
+          "name": "created"
+        },
+        {
+          "kind": "fn",
+          "line": 128,
+          "name": "balance"
+        },
+        {
+          "kind": "fn",
+          "line": 131,
+          "name": "owed"
+        },
+        {
+          "kind": "fn",
+          "line": 134,
+          "name": "total"
+        },
+        {
+          "kind": "fn",
+          "line": 139,
+          "name": "start_day"
+        },
+        {
+          "kind": "fn",
+          "line": 147,
+          "name": "accept_root"
+        },
+        {
+          "kind": "fn",
+          "line": 152,
+          "name": "daily_share"
+        },
+        {
+          "kind": "fn",
+          "line": 168,
+          "name": "act"
+        },
+        {
+          "kind": "mod",
+          "line": 205,
+          "name": "tests"
+        },
+        {
+          "kind": "const",
+          "line": 207,
+          "name": "WORDS"
+        },
+        {
+          "kind": "fn",
+          "line": 212,
+          "name": "p"
+        },
+        {
+          "kind": "fn",
+          "line": 215,
+          "name": "with_roots"
+        },
+        {
+          "kind": "fn",
+          "line": 222,
+          "name": "nothing_is_free_and_nothing_depends_on_who_asks"
+        },
+        {
+          "kind": "fn",
+          "line": 229,
+          "name": "there_are_no_coins_before_the_first_share"
+        },
+        {
+          "kind": "fn",
+          "line": 238,
+          "name": "a_share_is_equal_and_once_a_day"
+        },
+        {
+          "kind": "fn",
+          "line": 250,
+          "name": "a_root_nobody_accepted_gets_no_share_and_cannot_borrow"
+        },
+        {
+          "kind": "fn",
+          "line": 260,
+          "name": "a_year_of_random_life_creates_only_shares"
+        },
+        {
+          "kind": "fn",
+          "line": 296,
+          "name": "an_empty_wallet_can_still_vote_leave_and_report_but_not_post"
+        },
+        {
+          "kind": "fn",
+          "line": 308,
+          "name": "the_whole_price_reaches_the_carriers"
+        },
+        {
+          "kind": "fn",
+          "line": 324,
+          "name": "rent_grows_with_size_copies_and_time"
+        },
+        {
+          "kind": "fn",
+          "line": 337,
+          "name": "an_ordinary_day_costs_a_quarter_of_a_percent"
+        },
+        {
+          "kind": "fn",
+          "line": 357,
+          "name": "a_second_account_as_carrier_makes_every_action_free"
+        },
+        {
+          "kind": "fn",
+          "line": 371,
+          "name": "a_vote_can_be_used_as_a_loan_and_then_voting_does_block"
+        }
+      ],
+      "title": "type Hash = [u8; 32];"
+    },
+    {
+      "bytes": 5764,
       "group": "crate:mini-econ-sim",
       "headings": [],
       "keywords": [
@@ -63772,52 +64071,57 @@
         "policy",
         "sybil_balance"
       ],
-      "lines": 172,
+      "lines": 174,
       "path": "crates/mini-econ-sim/src/lib.rs",
-      "sha256": "c8862e461a5647dca384a60a6d007ef35424ac11924f8a72e2becdcbc417e3b7",
+      "sha256": "7a2c5d9c9c0f0216ef1f97b98e755daef6f6980bfa900242faee40bbbd849a8f",
       "symbols": [
         {
+          "kind": "mod",
+          "line": 9,
+          "name": "coin"
+        },
+        {
           "kind": "enum",
-          "line": 12,
+          "line": 14,
           "name": "Actor"
         },
         {
           "kind": "struct",
-          "line": 26,
+          "line": 28,
           "name": "Scenario"
         },
         {
           "kind": "struct",
-          "line": 39,
+          "line": 41,
           "name": "Snapshot"
         },
         {
           "kind": "enum",
-          "line": 52,
+          "line": 54,
           "name": "SimulationError"
         },
         {
           "kind": "fn",
-          "line": 57,
+          "line": 59,
           "name": "run"
         },
         {
           "kind": "fn",
-          "line": 142,
+          "line": 144,
           "name": "validate"
         },
         {
           "kind": "fn",
-          "line": 156,
+          "line": 158,
           "name": "mul_ppm"
         },
         {
           "kind": "fn",
-          "line": 163,
+          "line": 165,
           "name": "ratio_ppm"
         }
       ],
-      "title": "use mini_economy::{Amount, IssuancePolicy, MILLION};"
+      "title": "pub mod coin;"
     },
     {
       "bytes": 1145,
@@ -80633,7 +80937,7 @@
       "title": "use std::collections::HashMap;"
     },
     {
-      "bytes": 11920,
+      "bytes": 11919,
       "group": "crate:mini-journey-service",
       "headings": [],
       "keywords": [
@@ -80664,7 +80968,7 @@
       ],
       "lines": 341,
       "path": "crates/mini-journey-service/src/inspect.rs",
-      "sha256": "881516ad421bb17af8e017e51e5782c38b465261bd533c4bd57a7cc873e41a8d",
+      "sha256": "a17c5e9d8d703ef94e9f24bd45711136f18137e058335508e03bc074eed8ed8f",
       "symbols": [
         {
           "kind": "const",
@@ -128023,7 +128327,7 @@
       "title": "use std::net::{TcpListener, TcpStream};"
     },
     {
-      "bytes": 984,
+      "bytes": 1120,
       "group": "crate:mini-ticket",
       "headings": [
         {
@@ -128040,12 +128344,23 @@
           "level": 1,
           "line": 19,
           "text": "Only the price convention (micro-MINI per MB) and its Tier-0 quote."
+        },
+        {
+          "level": 1,
+          "line": 22,
+          "text": "Hashing and signatures for the D-0795 prototype modules (`ticks`, `shelf`)."
+        },
+        {
+          "level": 1,
+          "line": 23,
+          "text": "Already linked through did-mini; no value or governance code comes with it."
         }
       ],
       "keywords": [
         "path",
         "workspace",
         "true",
+        "did-mini",
         "service",
         "mini-ticket",
         "leaf",
@@ -128065,12 +128380,11 @@
         "micro-mini",
         "per",
         "its",
-        "tier-0",
-        "quote"
+        "tier-0"
       ],
       "lines": 25,
       "path": "crates/mini-ticket/Cargo.toml",
-      "sha256": "da5ca4a0f6874934538e3d016a8095a681154d1ca22689154709caee9d1d4135",
+      "sha256": "ae40b7243e45d3f9870f39710cad0cf7ff7e82a0327e1fb8e3a83da00262d899",
       "symbols": [],
       "title": "LEAF: no mini-value / mini-bounty / mini-treasury, no mini-forge / mini-chain,"
     },
@@ -128297,7 +128611,7 @@
       "title": "use std::collections::{BTreeMap, HashMap, VecDeque};"
     },
     {
-      "bytes": 46856,
+      "bytes": 46886,
       "group": "crate:mini-ticket",
       "headings": [],
       "keywords": [
@@ -128323,12 +128637,12 @@
         "store",
         "usize",
         "redemption",
-        "self",
-        "str"
+        "str",
+        "rate"
       ],
-      "lines": 1258,
+      "lines": 1260,
       "path": "crates/mini-ticket/src/lib.rs",
-      "sha256": "4a0371b1026d1a9f604ca6f530884e376430ddc2c058d2810d4208b3a8002566",
+      "sha256": "23514643f836b32076665e456a52e5147dc35968873224b7f167fb4acdb7e8a9",
       "symbols": [
         {
           "kind": "mod",
@@ -128336,367 +128650,1485 @@
           "name": "action_fee"
         },
         {
+          "kind": "mod",
+          "line": 33,
+          "name": "shelf"
+        },
+        {
+          "kind": "mod",
+          "line": 34,
+          "name": "ticks"
+        },
+        {
           "kind": "const",
-          "line": 42,
+          "line": 44,
           "name": "TICKET_TYPE"
         },
         {
           "kind": "const",
-          "line": 43,
+          "line": 45,
           "name": "REDEMPTION_TYPE"
         },
         {
           "kind": "const",
-          "line": 46,
+          "line": 48,
           "name": "TICKET_VERSION"
         },
         {
           "kind": "const",
-          "line": 47,
+          "line": 49,
           "name": "TICKET_VERSION_V1"
         },
         {
           "kind": "const",
-          "line": 48,
+          "line": 50,
           "name": "REDEMPTION_VERSION"
         },
         {
           "kind": "const",
-          "line": 50,
+          "line": 52,
           "name": "MAX_TICKET_MANIFESTS"
         },
         {
           "kind": "const",
-          "line": 53,
+          "line": 55,
           "name": "MAX_TICKET_SERVED"
         },
         {
           "kind": "const",
-          "line": 58,
+          "line": 60,
           "name": "CREATOR_FLOOR_BPS"
         },
         {
           "kind": "const",
-          "line": 60,
+          "line": 62,
           "name": "MAX_REDEMPTION_TICKETS"
         },
         {
           "kind": "const",
-          "line": 61,
+          "line": 63,
           "name": "MAX_DID_BYTES"
         },
         {
           "kind": "enum",
-          "line": 64,
+          "line": 66,
           "name": "TicketError"
         },
         {
           "kind": "impl",
-          "line": 78,
+          "line": 80,
           "name": "std::fmt::Display"
         },
         {
           "kind": "fn",
-          "line": 79,
+          "line": 81,
           "name": "fmt"
         },
         {
           "kind": "impl",
-          "line": 100,
+          "line": 102,
           "name": "std::error::Error"
         },
         {
           "kind": "type",
-          "line": 102,
+          "line": 104,
           "name": "Result"
         },
         {
           "kind": "enum",
-          "line": 106,
+          "line": 108,
           "name": "Service"
         },
         {
           "kind": "impl",
-          "line": 113,
+          "line": 115,
           "name": "Service"
         },
         {
           "kind": "fn",
-          "line": 114,
+          "line": 116,
           "name": "code"
         },
         {
           "kind": "fn",
-          "line": 121,
+          "line": 123,
           "name": "from_code"
         },
         {
           "kind": "fn",
-          "line": 129,
+          "line": 131,
           "name": "label"
         },
         {
           "kind": "struct",
-          "line": 140,
+          "line": 142,
           "name": "CompletedMedia"
         },
         {
           "kind": "struct",
-          "line": 148,
+          "line": 150,
           "name": "ServedObject"
         },
         {
           "kind": "struct",
-          "line": 155,
+          "line": 157,
           "name": "TicketFields"
         },
         {
           "kind": "struct",
-          "line": 178,
+          "line": 180,
           "name": "ServiceTicket"
         },
         {
           "kind": "fn",
-          "line": 186,
+          "line": 188,
           "name": "put_u64"
         },
         {
           "kind": "fn",
-          "line": 190,
+          "line": 192,
           "name": "put_u32"
         },
         {
           "kind": "fn",
-          "line": 194,
+          "line": 196,
           "name": "put_str"
         },
         {
           "kind": "struct",
-          "line": 199,
+          "line": 201,
           "name": "Reader"
         },
         {
           "kind": "impl",
-          "line": 204,
+          "line": 206,
           "name": "Reader<'a>"
         },
         {
           "kind": "fn",
-          "line": 205,
+          "line": 207,
           "name": "take"
         },
         {
           "kind": "fn",
-          "line": 215,
+          "line": 217,
           "name": "u8"
         },
         {
           "kind": "fn",
-          "line": 219,
+          "line": 221,
           "name": "u32"
         },
         {
           "kind": "fn",
-          "line": 224,
+          "line": 226,
           "name": "u64"
         },
         {
           "kind": "fn",
-          "line": 231,
+          "line": 233,
           "name": "bytes32"
         },
         {
           "kind": "fn",
-          "line": 238,
+          "line": 240,
           "name": "str"
         },
         {
           "kind": "fn",
-          "line": 246,
+          "line": 248,
           "name": "done"
         },
         {
           "kind": "fn",
-          "line": 255,
+          "line": 257,
           "name": "encode_ticket"
         },
         {
           "kind": "fn",
-          "line": 300,
+          "line": 302,
           "name": "issue_ticket"
         },
         {
           "kind": "fn",
-          "line": 322,
+          "line": 324,
           "name": "read_ticket"
         },
         {
           "kind": "struct",
-          "line": 426,
+          "line": 428,
           "name": "Rate"
         },
         {
           "kind": "impl",
-          "line": 434,
+          "line": 436,
           "name": "Default"
         },
         {
           "kind": "fn",
-          "line": 435,
+          "line": 437,
           "name": "default"
         },
         {
           "kind": "impl",
-          "line": 443,
+          "line": 445,
           "name": "Rate"
         },
         {
           "kind": "fn",
-          "line": 444,
+          "line": 446,
           "name": "validate"
         },
         {
           "kind": "fn",
-          "line": 453,
+          "line": 455,
           "name": "price"
         },
         {
           "kind": "fn",
-          "line": 459,
+          "line": 461,
           "name": "agree"
         },
         {
           "kind": "fn",
-          "line": 465,
+          "line": 467,
           "name": "price_at"
         },
         {
           "kind": "struct",
-          "line": 481,
+          "line": 483,
           "name": "TicketSplit"
         },
         {
           "kind": "fn",
-          "line": 499,
+          "line": 501,
           "name": "split_ticket"
         },
         {
           "kind": "struct",
-          "line": 551,
+          "line": 553,
           "name": "LedgerEntry"
         },
         {
           "kind": "struct",
-          "line": 562,
+          "line": 564,
           "name": "Ledger"
         },
         {
           "kind": "impl",
-          "line": 594,
+          "line": 596,
           "name": "Ledger"
         },
         {
           "kind": "fn",
-          "line": 596,
+          "line": 598,
           "name": "collect"
         },
         {
           "kind": "struct",
-          "line": 691,
+          "line": 693,
           "name": "RedemptionRequest"
         },
         {
           "kind": "fn",
-          "line": 707,
+          "line": 709,
           "name": "build_redemption"
         },
         {
           "kind": "fn",
-          "line": 759,
+          "line": 761,
           "name": "read_redemption"
         },
         {
           "kind": "fn",
-          "line": 806,
+          "line": 808,
           "name": "verify_redemption"
         },
         {
           "kind": "struct",
-          "line": 843,
+          "line": 845,
           "name": "RedemptionSplit"
         },
         {
           "kind": "fn",
-          "line": 849,
+          "line": 851,
           "name": "settle_split"
         },
         {
           "kind": "mod",
-          "line": 874,
+          "line": 876,
           "name": "tests"
         },
         {
           "kind": "fn",
-          "line": 880,
+          "line": 882,
           "name": "person"
         },
         {
           "kind": "fn",
-          "line": 896,
+          "line": 898,
           "name": "fields"
         },
         {
           "kind": "fn",
-          "line": 912,
+          "line": 914,
           "name": "ticket_round_trips_and_rejects_tampering"
         },
         {
           "kind": "fn",
-          "line": 943,
+          "line": 945,
           "name": "post_by"
         },
         {
           "kind": "fn",
-          "line": 960,
+          "line": 962,
           "name": "v2_ticket_signs_the_split_and_attributes_every_received_object"
         },
         {
           "kind": "fn",
-          "line": 1000,
+          "line": 1002,
           "name": "settlement_uses_the_tickets_signed_share_not_the_requests"
         },
         {
           "kind": "fn",
-          "line": 1039,
+          "line": 1041,
           "name": "a_signed_share_below_the_floor_is_raised_to_it"
         },
         {
           "kind": "fn",
-          "line": 1064,
+          "line": 1066,
           "name": "a_receiver_never_owes_themselves_for_their_own_content"
         },
         {
           "kind": "fn",
-          "line": 1084,
+          "line": 1086,
           "name": "v2_attribution_must_be_consistent"
         },
         {
           "kind": "fn",
-          "line": 1124,
+          "line": 1126,
           "name": "ledger_credits_host_and_creator_and_dedups"
         },
         {
           "kind": "fn",
-          "line": 1211,
+          "line": 1213,
           "name": "ledger_prices_from_the_ticket_not_the_device"
         },
         {
           "kind": "fn",
-          "line": 1242,
+          "line": 1244,
           "name": "rate_prices_through_the_shared_convention"
         }
       ],
       "title": "pub mod action_fee;"
+    },
+    {
+      "bytes": 15806,
+      "group": "crate:mini-ticket",
+      "headings": [],
+      "keywords": [
+        "hash",
+        "self",
+        "rows",
+        "shard",
+        "blocks",
+        "one",
+        "block",
+        "lease",
+        "holder",
+        "vec",
+        "u32",
+        "std",
+        "len",
+        "fmt",
+        "result",
+        "its",
+        "shelferror",
+        "every",
+        "block_bytes",
+        "error",
+        "leaf",
+        "node",
+        "new",
+        "root"
+      ],
+      "lines": 448,
+      "path": "crates/mini-ticket/src/shelf.rs",
+      "sha256": "0a1ded6c915ec27402e11e43d223dcad9d8300fc687c0d9f4ec1a78a742b2fc1",
+      "symbols": [
+        {
+          "kind": "const",
+          "line": 39,
+          "name": "BLOCK_BYTES"
+        },
+        {
+          "kind": "const",
+          "line": 41,
+          "name": "CLAIM_DAYS"
+        },
+        {
+          "kind": "enum",
+          "line": 44,
+          "name": "ShelfError"
+        },
+        {
+          "kind": "impl",
+          "line": 59,
+          "name": "std::fmt::Display"
+        },
+        {
+          "kind": "fn",
+          "line": 60,
+          "name": "fmt"
+        },
+        {
+          "kind": "impl",
+          "line": 64,
+          "name": "std::error::Error"
+        },
+        {
+          "kind": "type",
+          "line": 65,
+          "name": "Result"
+        },
+        {
+          "kind": "fn",
+          "line": 67,
+          "name": "leaf"
+        },
+        {
+          "kind": "fn",
+          "line": 70,
+          "name": "node"
+        },
+        {
+          "kind": "fn",
+          "line": 77,
+          "name": "seal"
+        },
+        {
+          "kind": "struct",
+          "line": 84,
+          "name": "Shard"
+        },
+        {
+          "kind": "impl",
+          "line": 88,
+          "name": "Shard"
+        },
+        {
+          "kind": "fn",
+          "line": 89,
+          "name": "new"
+        },
+        {
+          "kind": "fn",
+          "line": 109,
+          "name": "root"
+        },
+        {
+          "kind": "fn",
+          "line": 112,
+          "name": "blocks"
+        },
+        {
+          "kind": "fn",
+          "line": 115,
+          "name": "path"
+        },
+        {
+          "kind": "fn",
+          "line": 124,
+          "name": "root_from"
+        },
+        {
+          "kind": "struct",
+          "line": 144,
+          "name": "Lease"
+        },
+        {
+          "kind": "impl",
+          "line": 158,
+          "name": "Lease"
+        },
+        {
+          "kind": "fn",
+          "line": 159,
+          "name": "id"
+        },
+        {
+          "kind": "fn",
+          "line": 176,
+          "name": "check"
+        },
+        {
+          "kind": "fn",
+          "line": 193,
+          "name": "escrow"
+        },
+        {
+          "kind": "fn",
+          "line": 196,
+          "name": "covers"
+        },
+        {
+          "kind": "fn",
+          "line": 199,
+          "name": "asked_block"
+        },
+        {
+          "kind": "fn",
+          "line": 204,
+          "name": "wins"
+        },
+        {
+          "kind": "struct",
+          "line": 215,
+          "name": "SignedLease"
+        },
+        {
+          "kind": "fn",
+          "line": 222,
+          "name": "sign_lease"
+        },
+        {
+          "kind": "impl",
+          "line": 236,
+          "name": "SignedLease"
+        },
+        {
+          "kind": "fn",
+          "line": 237,
+          "name": "verify"
+        },
+        {
+          "kind": "fn",
+          "line": 252,
+          "name": "accept"
+        },
+        {
+          "kind": "fn",
+          "line": 269,
+          "name": "play"
+        },
+        {
+          "kind": "struct",
+          "line": 286,
+          "name": "Win"
+        },
+        {
+          "kind": "impl",
+          "line": 292,
+          "name": "Win"
+        },
+        {
+          "kind": "fn",
+          "line": 293,
+          "name": "verify"
+        },
+        {
+          "kind": "struct",
+          "line": 314,
+          "name": "OpenLease"
+        },
+        {
+          "kind": "struct",
+          "line": 325,
+          "name": "ShelfBook"
+        },
+        {
+          "kind": "impl",
+          "line": 331,
+          "name": "ShelfBook"
+        },
+        {
+          "kind": "fn",
+          "line": 332,
+          "name": "new"
+        },
+        {
+          "kind": "fn",
+          "line": 341,
+          "name": "publish_beacon"
+        },
+        {
+          "kind": "fn",
+          "line": 351,
+          "name": "open"
+        },
+        {
+          "kind": "fn",
+          "line": 375,
+          "name": "is_open"
+        },
+        {
+          "kind": "fn",
+          "line": 379,
+          "name": "escrow"
+        },
+        {
+          "kind": "fn",
+          "line": 382,
+          "name": "paid"
+        },
+        {
+          "kind": "fn",
+          "line": 385,
+          "name": "redeem"
+        },
+        {
+          "kind": "fn",
+          "line": 408,
+          "name": "close"
+        },
+        {
+          "kind": "fn",
+          "line": 425,
+          "name": "shards_needed"
+        },
+        {
+          "kind": "mod",
+          "line": 447,
+          "name": "tests"
+        }
+      ],
+      "title": "use crate::ticks::{hash, lottery_reserve, Hash};"
+    },
+    {
+      "bytes": 10619,
+      "group": "crate:mini-ticket",
+      "headings": [],
+      "keywords": [
+        "beacon",
+        "assert_eq",
+        "day",
+        "lease",
+        "clone",
+        "made",
+        "blocks",
+        "block_bytes",
+        "verify",
+        "unwrap",
+        "assert",
+        "err",
+        "shelferror",
+        "first_win",
+        "hash",
+        "usize",
+        "shard",
+        "escrow",
+        "net",
+        "key",
+        "data",
+        "prize",
+        "new",
+        "root"
+      ],
+      "lines": 341,
+      "path": "crates/mini-ticket/src/shelf_tests.rs",
+      "sha256": "4c114926ffc5aba8a3f3f6713c9fe1573805ee3d944f2537f2238762769fe20f",
+      "symbols": [
+        {
+          "kind": "const",
+          "line": 3,
+          "name": "NET"
+        },
+        {
+          "kind": "fn",
+          "line": 4,
+          "name": "key"
+        },
+        {
+          "kind": "fn",
+          "line": 7,
+          "name": "h"
+        },
+        {
+          "kind": "fn",
+          "line": 10,
+          "name": "beacon"
+        },
+        {
+          "kind": "fn",
+          "line": 13,
+          "name": "data"
+        },
+        {
+          "kind": "fn",
+          "line": 16,
+          "name": "made"
+        },
+        {
+          "kind": "fn",
+          "line": 33,
+          "name": "first_win"
+        },
+        {
+          "kind": "fn",
+          "line": 38,
+          "name": "every_block_of_every_shape_proves_itself_and_only_itself"
+        },
+        {
+          "kind": "fn",
+          "line": 55,
+          "name": "a_full_holder_earns_the_rent_on_average"
+        },
+        {
+          "kind": "fn",
+          "line": 63,
+          "name": "dropping_half_the_shard_halves_the_income"
+        },
+        {
+          "kind": "fn",
+          "line": 82,
+          "name": "opened"
+        },
+        {
+          "kind": "fn",
+          "line": 91,
+          "name": "a_win_is_paid_once_and_only_in_time"
+        },
+        {
+          "kind": "fn",
+          "line": 106,
+          "name": "another_day_another_beacon_or_another_block_is_refused"
+        },
+        {
+          "kind": "fn",
+          "line": 122,
+          "name": "changing_any_signed_term_is_refused"
+        },
+        {
+          "kind": "fn",
+          "line": 144,
+          "name": "senseless_leases_are_refused"
+        },
+        {
+          "kind": "fn",
+          "line": 173,
+          "name": "shard_planning_matches_hand_arithmetic"
+        },
+        {
+          "kind": "fn",
+          "line": 182,
+          "name": "a_holder_is_paid_every_win_of_a_long_lease"
+        },
+        {
+          "kind": "fn",
+          "line": 199,
+          "name": "a_lease_nobody_funded_pays_nothing"
+        },
+        {
+          "kind": "fn",
+          "line": 207,
+          "name": "terms_cannot_be_chosen_after_the_randomness_is_known"
+        },
+        {
+          "kind": "fn",
+          "line": 223,
+          "name": "a_false_block_count_is_caught_before_anything_is_stored"
+        },
+        {
+          "kind": "fn",
+          "line": 262,
+          "name": "the_largest_numbers_do_not_overflow"
+        },
+        {
+          "kind": "fn",
+          "line": 270,
+          "name": "a_post_quantum_key_is_refused_instead_of_panicking"
+        },
+        {
+          "kind": "fn",
+          "line": 279,
+          "name": "a_lease_signature_is_not_an_opening_signature"
+        },
+        {
+          "kind": "fn",
+          "line": 306,
+          "name": "one_copy_earns_on_every_lease_of_the_same_shard"
+        },
+        {
+          "kind": "fn",
+          "line": 319,
+          "name": "planning_a_very_large_file_does_not_round_failure_away"
+        },
+        {
+          "kind": "fn",
+          "line": 328,
+          "name": "ten_pieces_need_this_many_homes"
+        }
+      ],
+      "title": "use super::*;"
+    },
+    {
+      "bytes": 26970,
+      "group": "crate:mini-ticket",
+      "headings": [],
+      "keywords": [
+        "one",
+        "purse",
+        "hash",
+        "std",
+        "viewer",
+        "seeder",
+        "slot",
+        "price",
+        "tick",
+        "fmt",
+        "buf",
+        "tickerror",
+        "result",
+        "session",
+        "paid",
+        "u64",
+        "self",
+        "error",
+        "ledger",
+        "chain",
+        "cannot",
+        "who",
+        "already",
+        "extend_from_slice"
+      ],
+      "lines": 751,
+      "path": "crates/mini-ticket/src/ticks.rs",
+      "sha256": "acffd423fecece99f4f7f2e55b8fc390338e36a554bd8b17fea65332fdfad754",
+      "symbols": [
+        {
+          "kind": "type",
+          "line": 41,
+          "name": "Hash"
+        },
+        {
+          "kind": "const",
+          "line": 44,
+          "name": "TICK_BYTES"
+        },
+        {
+          "kind": "const",
+          "line": 46,
+          "name": "MAX_TICKS"
+        },
+        {
+          "kind": "const",
+          "line": 48,
+          "name": "FREE_TEXT_BYTES"
+        },
+        {
+          "kind": "enum",
+          "line": 51,
+          "name": "TickError"
+        },
+        {
+          "kind": "impl",
+          "line": 75,
+          "name": "std::fmt::Display"
+        },
+        {
+          "kind": "fn",
+          "line": 76,
+          "name": "fmt"
+        },
+        {
+          "kind": "impl",
+          "line": 80,
+          "name": "std::error::Error"
+        },
+        {
+          "kind": "type",
+          "line": 81,
+          "name": "Result"
+        },
+        {
+          "kind": "fn",
+          "line": 94,
+          "name": "link"
+        },
+        {
+          "kind": "enum",
+          "line": 102,
+          "name": "Kind"
+        },
+        {
+          "kind": "struct",
+          "line": 112,
+          "name": "Price"
+        },
+        {
+          "kind": "impl",
+          "line": 116,
+          "name": "Price"
+        },
+        {
+          "kind": "fn",
+          "line": 117,
+          "name": "total"
+        },
+        {
+          "kind": "fn",
+          "line": 122,
+          "name": "for_ticks"
+        },
+        {
+          "kind": "fn",
+          "line": 136,
+          "name": "price_per_tick"
+        },
+        {
+          "kind": "struct",
+          "line": 149,
+          "name": "Allowance"
+        },
+        {
+          "kind": "enum",
+          "line": 156,
+          "name": "Ask"
+        },
+        {
+          "kind": "impl",
+          "line": 161,
+          "name": "Allowance"
+        },
+        {
+          "kind": "fn",
+          "line": 162,
+          "name": "check"
+        },
+        {
+          "kind": "struct",
+          "line": 181,
+          "name": "Opening"
+        },
+        {
+          "kind": "impl",
+          "line": 200,
+          "name": "Opening"
+        },
+        {
+          "kind": "fn",
+          "line": 201,
+          "name": "check"
+        },
+        {
+          "kind": "fn",
+          "line": 210,
+          "name": "session"
+        },
+        {
+          "kind": "fn",
+          "line": 230,
+          "name": "wins"
+        },
+        {
+          "kind": "struct",
+          "line": 239,
+          "name": "SignedOpening"
+        },
+        {
+          "kind": "impl",
+          "line": 244,
+          "name": "SignedOpening"
+        },
+        {
+          "kind": "fn",
+          "line": 245,
+          "name": "verify"
+        },
+        {
+          "kind": "fn",
+          "line": 258,
+          "name": "purse_id"
+        },
+        {
+          "kind": "fn",
+          "line": 263,
+          "name": "sign_opening"
+        },
+        {
+          "kind": "struct",
+          "line": 279,
+          "name": "Viewer"
+        },
+        {
+          "kind": "impl",
+          "line": 284,
+          "name": "Viewer"
+        },
+        {
+          "kind": "fn",
+          "line": 286,
+          "name": "open"
+        },
+        {
+          "kind": "fn",
+          "line": 302,
+          "name": "pay"
+        },
+        {
+          "kind": "fn",
+          "line": 307,
+          "name": "paid"
+        },
+        {
+          "kind": "struct",
+          "line": 317,
+          "name": "SeederSecret"
+        },
+        {
+          "kind": "impl",
+          "line": 318,
+          "name": "SeederSecret"
+        },
+        {
+          "kind": "fn",
+          "line": 319,
+          "name": "from_random"
+        },
+        {
+          "kind": "fn",
+          "line": 322,
+          "name": "commit"
+        },
+        {
+          "kind": "struct",
+          "line": 329,
+          "name": "SeederTerms"
+        },
+        {
+          "kind": "struct",
+          "line": 338,
+          "name": "Seeder"
+        },
+        {
+          "kind": "impl",
+          "line": 346,
+          "name": "Seeder"
+        },
+        {
+          "kind": "fn",
+          "line": 349,
+          "name": "accept"
+        },
+        {
+          "kind": "fn",
+          "line": 380,
+          "name": "receive"
+        },
+        {
+          "kind": "fn",
+          "line": 393,
+          "name": "chunks_owed"
+        },
+        {
+          "kind": "fn",
+          "line": 398,
+          "name": "close"
+        },
+        {
+          "kind": "struct",
+          "line": 415,
+          "name": "Claim"
+        },
+        {
+          "kind": "impl",
+          "line": 421,
+          "name": "Claim"
+        },
+        {
+          "kind": "fn",
+          "line": 423,
+          "name": "verify"
+        },
+        {
+          "kind": "struct",
+          "line": 451,
+          "name": "SlotFraud"
+        },
+        {
+          "kind": "impl",
+          "line": 455,
+          "name": "SlotFraud"
+        },
+        {
+          "kind": "fn",
+          "line": 456,
+          "name": "verify"
+        },
+        {
+          "kind": "fn",
+          "line": 479,
+          "name": "lottery_reserve"
+        },
+        {
+          "kind": "struct",
+          "line": 492,
+          "name": "PurseTerms"
+        },
+        {
+          "kind": "impl",
+          "line": 507,
+          "name": "PurseTerms"
+        },
+        {
+          "kind": "fn",
+          "line": 509,
+          "name": "escrow"
+        },
+        {
+          "kind": "fn",
+          "line": 516,
+          "name": "deposit"
+        },
+        {
+          "kind": "fn",
+          "line": 519,
+          "name": "check"
+        },
+        {
+          "kind": "fn",
+          "line": 530,
+          "name": "allow"
+        },
+        {
+          "kind": "struct",
+          "line": 539,
+          "name": "UsedSlot"
+        },
+        {
+          "kind": "struct",
+          "line": 545,
+          "name": "Purse"
+        },
+        {
+          "kind": "struct",
+          "line": 556,
+          "name": "Paid"
+        },
+        {
+          "kind": "struct",
+          "line": 566,
+          "name": "PurseBook"
+        },
+        {
+          "kind": "const",
+          "line": 573,
+          "name": "CLAIM_GRACE"
+        },
+        {
+          "kind": "const",
+          "line": 577,
+          "name": "REPORTER_PART"
+        },
+        {
+          "kind": "impl",
+          "line": 579,
+          "name": "PurseBook"
+        },
+        {
+          "kind": "fn",
+          "line": 580,
+          "name": "new"
+        },
+        {
+          "kind": "fn",
+          "line": 590,
+          "name": "fund"
+        },
+        {
+          "kind": "fn",
+          "line": 610,
+          "name": "funds"
+        },
+        {
+          "kind": "fn",
+          "line": 613,
+          "name": "paid"
+        },
+        {
+          "kind": "fn",
+          "line": 617,
+          "name": "forfeited"
+        },
+        {
+          "kind": "fn",
+          "line": 620,
+          "name": "pay"
+        },
+        {
+          "kind": "fn",
+          "line": 623,
+          "name": "purse"
+        },
+        {
+          "kind": "fn",
+          "line": 637,
+          "name": "covers"
+        },
+        {
+          "kind": "fn",
+          "line": 661,
+          "name": "redeem"
+        },
+        {
+          "kind": "fn",
+          "line": 713,
+          "name": "punish"
+        },
+        {
+          "kind": "fn",
+          "line": 731,
+          "name": "close"
+        },
+        {
+          "kind": "mod",
+          "line": 750,
+          "name": "tests"
+        }
+      ],
+      "title": "use mini_crypto::keys::{Signature, SigningKey, VerifyingKey};"
+    },
+    {
+      "bytes": 20580,
+      "group": "crate:mini-ticket",
+      "headings": [],
+      "keywords": [
+        "unwrap",
+        "assert_eq",
+        "price",
+        "prize",
+        "u64",
+        "slot",
+        "ticks",
+        "receive",
+        "pay",
+        "err",
+        "tickerror",
+        "setup",
+        "purse",
+        "run",
+        "hash",
+        "u32",
+        "net",
+        "slot_reserve",
+        "verify",
+        "key",
+        "secret",
+        "clone",
+        "max",
+        "check"
+      ],
+      "lines": 630,
+      "path": "crates/mini-ticket/src/ticks_tests.rs",
+      "sha256": "57371c004a00784e1dca251f5cdfe9c5cefdc37c1860e2b90ca9331eb6225e95",
+      "symbols": [
+        {
+          "kind": "fn",
+          "line": 3,
+          "name": "key"
+        },
+        {
+          "kind": "fn",
+          "line": 6,
+          "name": "h"
+        },
+        {
+          "kind": "const",
+          "line": 10,
+          "name": "NET"
+        },
+        {
+          "kind": "const",
+          "line": 11,
+          "name": "PRICE"
+        },
+        {
+          "kind": "fn",
+          "line": 13,
+          "name": "setup"
+        },
+        {
+          "kind": "fn",
+          "line": 16,
+          "name": "setup_at"
+        },
+        {
+          "kind": "fn",
+          "line": 36,
+          "name": "asks"
+        },
+        {
+          "kind": "fn",
+          "line": 44,
+          "name": "terms"
+        },
+        {
+          "kind": "fn",
+          "line": 56,
+          "name": "purse"
+        },
+        {
+          "kind": "fn",
+          "line": 59,
+          "name": "book"
+        },
+        {
+          "kind": "fn",
+          "line": 64,
+          "name": "run"
+        },
+        {
+          "kind": "fn",
+          "line": 74,
+          "name": "words_are_free_whatever_is_asked"
+        },
+        {
+          "kind": "fn",
+          "line": 86,
+          "name": "the_allowance_plays_asks_or_stops"
+        },
+        {
+          "kind": "fn",
+          "line": 98,
+          "name": "a_claim_counts_exactly_the_wins_the_seeder_saw"
+        },
+        {
+          "kind": "fn",
+          "line": 104,
+          "name": "when_price_equals_prize_every_tick_wins"
+        },
+        {
+          "kind": "fn",
+          "line": 109,
+          "name": "the_average_payout_is_the_price"
+        },
+        {
+          "kind": "fn",
+          "line": 115,
+          "name": "a_skipped_repeated_or_invented_tick_is_refused"
+        },
+        {
+          "kind": "fn",
+          "line": 126,
+          "name": "the_chain_runs_out"
+        },
+        {
+          "kind": "fn",
+          "line": 135,
+          "name": "changing_any_signed_term_breaks_the_claim"
+        },
+        {
+          "kind": "fn",
+          "line": 158,
+          "name": "a_seeder_cannot_claim_unpaid_ticks_or_swap_its_secret"
+        },
+        {
+          "kind": "fn",
+          "line": 172,
+          "name": "author_and_seeder_are_paid_together_in_the_signed_split"
+        },
+        {
+          "kind": "fn",
+          "line": 187,
+          "name": "a_claim_is_paid_once"
+        },
+        {
+          "kind": "fn",
+          "line": 194,
+          "name": "using_a_slot_twice_is_provable_and_costs_the_bond_once"
+        },
+        {
+          "kind": "fn",
+          "line": 220,
+          "name": "a_slot_never_pays_more_than_its_reserve_and_says_what_it_left_out"
+        },
+        {
+          "kind": "fn",
+          "line": 230,
+          "name": "a_seeder_refuses_a_purse_that_does_not_cover_the_session"
+        },
+        {
+          "kind": "fn",
+          "line": 259,
+          "name": "a_seeder_refuses_a_lower_price_another_payee_or_a_foreign_secret"
+        },
+        {
+          "kind": "fn",
+          "line": 290,
+          "name": "senseless_terms_are_refused"
+        },
+        {
+          "kind": "fn",
+          "line": 326,
+          "name": "every_slot_can_pay_at_once"
+        },
+        {
+          "kind": "fn",
+          "line": 347,
+          "name": "an_owner_who_plays_both_sides_cannot_empty_another_sellers_slot"
+        },
+        {
+          "kind": "fn",
+          "line": 370,
+          "name": "a_shortened_copy_of_a_claim_takes_nothing_from_the_real_one"
+        },
+        {
+          "kind": "fn",
+          "line": 389,
+          "name": "a_cheat_that_reports_itself_still_loses_nine_tenths"
+        },
+        {
+          "kind": "fn",
+          "line": 405,
+          "name": "claims_have_a_beginning_and_an_end_and_the_rest_comes_back"
+        },
+        {
+          "kind": "fn",
+          "line": 421,
+          "name": "a_claim_for_another_network_is_refused"
+        },
+        {
+          "kind": "fn",
+          "line": 429,
+          "name": "the_largest_numbers_do_not_overflow"
+        },
+        {
+          "kind": "fn",
+          "line": 502,
+          "name": "the_reserve_is_enough_and_its_size_is_stated"
+        },
+        {
+          "kind": "fn",
+          "line": 513,
+          "name": "a_tiny_author_price_is_rounded_up_to_one_unit_a_chunk"
+        },
+        {
+          "kind": "fn",
+          "line": 521,
+          "name": "a_post_quantum_or_foreign_key_is_refused_instead_of_panicking"
+        },
+        {
+          "kind": "fn",
+          "line": 544,
+          "name": "a_weak_key_cannot_sign_for_everyone"
+        },
+        {
+          "kind": "fn",
+          "line": 569,
+          "name": "a_film_survives_a_seeder_that_sends_rubbish_and_one_that_vanishes"
+        },
+        {
+          "kind": "const",
+          "line": 570,
+          "name": "CHUNKS"
+        },
+        {
+          "kind": "fn",
+          "line": 606,
+          "name": "quitting_after_a_win_or_after_a_losing_streak_earns_nothing_extra"
+        }
+      ],
+      "title": "use super::*;"
     },
     {
       "bytes": 481,
@@ -146185,7 +147617,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1978806,
+      "bytes": 1986370,
       "group": "docs",
       "headings": [
         {
@@ -146603,8 +148035,8 @@
         "direction",
         "slice",
         "gate",
-        "audited",
         "unaudited",
+        "audited",
         "local",
         "claim",
         "review",
@@ -146615,9 +148047,9 @@
         "first",
         "signed"
       ],
-      "lines": 27920,
+      "lines": 27938,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "849b3ed74d52038f6eec4598a88ffab175ae5573ebcfa4da68e12d0a891c33c6",
+      "sha256": "0b7504aa790141a7968879f86dd3cb6b46f03bda404bffc4a2e2b199c37cf9a2",
       "symbols": [],
       "title": "Decision Log"
     },
@@ -148030,7 +149462,7 @@
       "title": "Mininet social network product contract"
     },
     {
-      "bytes": 268417,
+      "bytes": 269152,
       "group": "docs",
       "headings": [
         {
@@ -148175,187 +149607,187 @@
         },
         {
           "level": 2,
-          "line": 3340,
+          "line": 3351,
           "text": "Shorts, Watch and in-app playback \u2014 2026-09-15 (D-0525)"
         },
         {
           "level": 2,
-          "line": 3347,
+          "line": 3358,
           "text": "Limits closed \u2014 2026-09-15 (D-0526)"
         },
         {
           "level": 2,
-          "line": 3356,
+          "line": 3367,
           "text": "Search my peers \u2014 2026-09-15 (D-0527, D-0528)"
         },
         {
           "level": 2,
-          "line": 3364,
+          "line": 3375,
           "text": "Abuse handling: `mini-safety` \u2014 2026-09-21 (D-0533, issue #76)"
         },
         {
           "level": 3,
-          "line": 3383,
+          "line": 3394,
           "text": "Owner-controlled seed runtime (draft branch)"
         },
         {
           "level": 3,
-          "line": 3432,
+          "line": 3443,
           "text": "Resident desktop reviewed local edits (draft)"
         },
         {
           "level": 3,
-          "line": 3456,
+          "line": 3467,
           "text": "Native source snapshot review (draft)"
         },
         {
           "level": 2,
-          "line": 3479,
+          "line": 3490,
           "text": "Proposed integrated runtime delivery slice"
         },
         {
           "level": 3,
-          "line": 3497,
+          "line": 3508,
           "text": "`mini-anon` Tor provider (D-0568)"
         },
         {
           "level": 3,
-          "line": 3509,
+          "line": 3520,
           "text": "`mini-anon` local browser adapter (D-0569)"
         },
         {
           "level": 3,
-          "line": 3520,
+          "line": 3531,
           "text": "`mini-anon` node wiring (D-0570)"
         },
         {
           "level": 3,
-          "line": 3539,
+          "line": 3550,
           "text": "Beta-only diagnostics (D-0579)"
         },
         {
           "level": 3,
-          "line": 3543,
+          "line": 3554,
           "text": "Beta identity-root standing: vouch store, `mini vouch`, real vote standing (D-0640)"
         },
         {
           "level": 3,
-          "line": 3547,
+          "line": 3558,
           "text": "`mini-anon-node` on the system Tor \u2014 Tails / Linux beta kit (D-0578)"
         },
         {
           "level": 3,
-          "line": 3551,
+          "line": 3562,
           "text": "`mini-anon` beta operations (D-0571; PR #448, merged)"
         },
         {
           "level": 2,
-          "line": 3629,
+          "line": 3640,
           "text": "Anonymous transport for the `mini` CLI (D-0700)"
         },
         {
           "level": 2,
-          "line": 3643,
+          "line": 3654,
           "text": "Anonymous encrypted swarm, first slice (D-0720)"
         },
         {
           "level": 2,
-          "line": 3658,
+          "line": 3669,
           "text": "Pilot milestone 1: convergence suite, inbox policy experiment, journey and crypto inventory (D-0760, D-0761, D-0762)"
         },
         {
           "level": 2,
-          "line": 3677,
+          "line": 3688,
           "text": "Pilot milestone 2: process tests, blocklist command, admission analysis (D-0763, D-0764, D-0765)"
         },
         {
           "level": 2,
-          "line": 3688,
+          "line": 3699,
           "text": "R9 close-out: assurance gate and false-attestation consequence (D-0740)"
         },
         {
           "level": 2,
-          "line": 3704,
+          "line": 3715,
           "text": "Moderation economics for first contact (D-0777)"
         },
         {
           "level": 2,
-          "line": 3709,
+          "line": 3720,
           "text": "Hybrid X25519 + ML-KEM-768 bearer handshake (D-0775)"
         },
         {
           "level": 2,
-          "line": 3714,
+          "line": 3725,
           "text": "Mint authorization (D-0772)"
         },
         {
           "level": 2,
-          "line": 3717,
+          "line": 3728,
           "text": "Founder directives of 2026-12-09 and the approvals record (D-0770, D-0771)"
         },
         {
           "level": 2,
-          "line": 3721,
+          "line": 3732,
           "text": "Seed encryption, catch-up outcome, blocklist wiring, credit and journey designs (D-0778)"
         },
         {
           "level": 2,
-          "line": 3728,
+          "line": 3739,
           "text": "Signed checkpoints and a weak-subjectivity window (D-0779)"
         },
         {
           "level": 2,
-          "line": 3734,
+          "line": 3745,
           "text": "Persisted identity generations, sealed contact grants and private messages (D-0780)"
         },
         {
           "level": 2,
-          "line": 3739,
+          "line": 3750,
           "text": "Credit journal key custody and a design correction (D-0782)"
         },
         {
           "level": 2,
-          "line": 3743,
+          "line": 3754,
           "text": "First contact for isolated low-end senders: a fair comparison and welcome desks (D-0781)"
         },
         {
           "level": 2,
-          "line": 3747,
+          "line": 3758,
           "text": "Credit journal rotation and restore gate (D-0784)"
         },
         {
           "level": 2,
-          "line": 3750,
+          "line": 3761,
           "text": "Three-home acceptance harness (D-0783)"
         },
         {
           "level": 2,
-          "line": 3756,
+          "line": 3767,
           "text": "Credit delivery over the sealed carrier (Layer B, D-0787)"
         },
         {
           "level": 2,
-          "line": 3762,
+          "line": 3773,
           "text": "`mini-journey` library extracted from `mini-cli` (D-0789)"
         },
         {
           "level": 2,
-          "line": 3767,
+          "line": 3778,
           "text": "Beta UI boundary and capability matrix (D-0788)"
         },
         {
           "level": 2,
-          "line": 3771,
+          "line": 3782,
           "text": "The local journey service (D-0790)"
         },
         {
           "level": 2,
-          "line": 3777,
+          "line": 3788,
           "text": "The credit inspector (D-0791)"
         },
         {
           "level": 2,
-          "line": 3784,
+          "line": 3795,
           "text": "First-contact requests (D-0792)"
         }
       ],
@@ -148385,9 +149817,9 @@
         "head",
         "implementation"
       ],
-      "lines": 3787,
+      "lines": 3798,
       "path": "docs/STATUS.md",
-      "sha256": "5043e5d07a87e56823d03e789bdef96f3b97e9662516e1976efc462f9d80d8eb",
+      "sha256": "68281aeb7ec3dbf7cad068e51e3af510514a459e768195c25462a3890541544a",
       "symbols": [],
       "title": "Implementation status"
     },

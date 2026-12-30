@@ -30,6 +30,8 @@
 #![forbid(unsafe_code)]
 
 pub mod action_fee;
+pub mod shelf;
+pub mod ticks;
 
 use did_mini::{Controller, Did};
 use mini_media::read_manifest;
