@@ -2239,7 +2239,7 @@
       ],
       "lines": 557,
       "path": "README.md",
-      "sha256": "9c169470891b0bd3977b14206a1e2422fcf9f4ed67f7fcdee889ebdf7015d100",
+      "sha256": "473ae6082233f4cf3de11bacb2ab309b2ac244fa5ac20e0a09789cf0cb103e11",
       "symbols": [],
       "title": "Mininet"
     },
@@ -146329,7 +146329,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1981569,
+      "bytes": 1981679,
       "group": "docs",
       "headings": [
         {
@@ -146761,7 +146761,7 @@
       ],
       "lines": 27938,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "4dda902709b87771c8857a07f66f4994140632092e7ca91348edb08d894b387e",
+      "sha256": "c460847dc87355c539edb623a0b06107e6ca2a071ffe38691be51acbb916798d",
       "symbols": [],
       "title": "Decision Log"
     },

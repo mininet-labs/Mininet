@@ -27918,7 +27918,7 @@ retirement; fuzz targets; a multiprocess partition test.
 
 **Supersedes:** None.
 
-### D-0793 — Bump `fips204` 0.4.6 to 0.5.2 for RUSTSEC-2026-0682 and RUSTSEC-2026-0707, with a compatibility regression test  ·  *Accepted; built*
+### D-0794 — Bump `fips204` 0.4.6 to 0.5.2 for RUSTSEC-2026-0682 and RUSTSEC-2026-0707, with a compatibility regression test  ·  *Accepted; built*
 
 **Date:** 2026-12-30 · **Refs:** D-0036 (composition of reviewed primitives), D-0047, `deny.toml`, RUSTSEC-2026-0682, RUSTSEC-2026-0707.
 
