@@ -57090,7 +57090,7 @@
       "title": "use mini_app_protocol::{"
     },
     {
-      "bytes": 29285,
+      "bytes": 29298,
       "group": "crate:mini-desktop",
       "headings": [],
       "keywords": [
@@ -57121,7 +57121,7 @@
       ],
       "lines": 772,
       "path": "crates/mini-desktop/src/attach.rs",
-      "sha256": "47ad8860d4374f263a2a77af3941809c6c7a4b00acc1e39346f0d45978ed4349",
+      "sha256": "fbe53f352f5f3d6312fe5e0b769eb30036dc7b63754102c7e95c55852a210203",
       "symbols": [
         {
           "kind": "const",

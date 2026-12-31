@@ -659,7 +659,7 @@ mod tests {
         file.extend_from_slice(b"skip");
         file.extend_from_slice(&mp4_box(b"udta", b"+51.5-000.1/"));
         assert!(blank_mp4_metadata(&mut file.clone()).is_err());
-        assert!(prepare_bytes("clip.mp4".into(), file)
+        assert!(prepare_video("clip.mp4".into(), file, "video/mp4")
             .err()
             .unwrap()
             .contains("location"));
