@@ -477,6 +477,12 @@ pub const COVERAGE: &[(&str, Coverage)] = &[
         },
     ),
     (
+        "mini-windows-media",
+        Coverage::Gap {
+            reason: "needs the video codecs of a real Windows; covered by the desktop client's own tests there",
+        },
+    ),
+    (
         "mini-windows-vault",
         Coverage::Exercised { area: "identity" },
     ),

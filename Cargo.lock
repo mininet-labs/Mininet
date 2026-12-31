@@ -3090,6 +3090,7 @@ dependencies = [
  "mini-sync",
  "mini-ticket",
  "mini-transport-security",
+ "mini-windows-media",
  "mini-windows-setup",
  "mini-windows-vault",
  "mp4",
@@ -3840,6 +3841,13 @@ name = "mini-web-types"
 version = "0.0.1"
 dependencies = [
  "mini-crypto",
+]
+
+[[package]]
+name = "mini-windows-media"
+version = "0.0.1"
+dependencies = [
+ "windows 0.62.2",
 ]
 
 [[package]]

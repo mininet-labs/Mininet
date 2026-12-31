@@ -25,10 +25,7 @@ impl Prepared {
 }
 pub(crate) fn prepare(path: &str) -> Result<Prepared, String> {
     // The shared preparation turns phone photos upright and scales them first.
-    let ready = crate::attach::prepare(std::path::Path::new(path))?;
-    if ready.is_video() {
-        return Err("Choose a photo rather than a video.".into());
-    }
+    let ready = crate::attach::prepare(std::path::Path::new(path), None)?;
     prepare_bytes(path, &ready.bytes)
 }
 fn prepare_bytes(path: &str, bytes: &[u8]) -> Result<Prepared, String> {

@@ -158,7 +158,7 @@ Proof of done: Queries disclose only owner-authorized data; sources verifiable a
 
 Make existing core capabilities usable without silently replacing user sovereignty with hosted convenience.
 
-Primary crates: `mini-ffi`, `mini-desktop`, `mini-windows-vault`, `mini-setup`, `mini-windows-setup`, `mini-messaging`, `mini-social`, `mini-safety`, `mini-keystone`
+Primary crates: `mini-ffi`, `mini-desktop`, `mini-windows-vault`, `mini-windows-media`, `mini-setup`, `mini-windows-setup`, `mini-messaging`, `mini-social`, `mini-safety`, `mini-keystone`
 
 Next commitment: Complete physical Android keystone and multi-hop acceptance ([#335](https://github.com/mininet-labs/Mininet/issues/335)), Windows/desktop onboarding, secure vault/recovery, Forge and wallet surfaces ([#336](https://github.com/mininet-labs/Mininet/issues/336)/#337).
 
@@ -357,7 +357,7 @@ Exactly 87 current Cargo workspace crates. All entries below are exclusive prima
 | T05 · Value, Economics & Custody | mini-value, mini-private-payment, mini-reward, mini-treasury, mini-custody, mini-bridge, mini-airdrop, mini-airdrop-treasury, mini-economy, mini-econ-sim, mini-resource-pricing, mini-bounty, mini-contribution, mini-engagement |
 | T06 · Objects, Storage & Media Reliability | mini-objects, mini-store, mini-crdt, mini-storage, mini-erasure, mini-porep, mini-storage-fraud, mini-provider, mini-replication-policy, mini-media |
 | T07 · Discovery, Search & Web/Data Services | mini-query, mini-lexical-index, mini-ranker, mini-private-index, mini-search-federation, mini-search-federation-net, mini-intake-types, mini-web-types, mini-intake, mini-intake-social, mini-web-extract, mini-crawler, mini-crawler-fetch, mini-extract-protocol, mini-extract-host, mini-app-protocol, mini-app-service |
-| T08 · Client, Mobile & Human Experience | mini-ffi, mini-desktop, mini-windows-vault, mini-setup, mini-windows-setup, mini-messaging, mini-social, mini-safety, mini-keystone |
+| T08 · Client, Mobile & Human Experience | mini-ffi, mini-desktop, mini-windows-vault, mini-windows-media, mini-setup, mini-windows-setup, mini-messaging, mini-social, mini-safety, mini-keystone |
 | T09 · Native Forge & Developer Workflow | mini-forge, mini-cli, mini-provenance, mini-pipeline, mini-pipeline-protocol, mini-build-runner-wasmtime |
 | T10 · Release, Platform Operations & Verification | mini-installer, mini-update, mini-durable, mini-selftest, mini-value-selftest |
 

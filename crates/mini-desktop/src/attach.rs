@@ -7,13 +7,17 @@
 //! as GPS position behind. Videos keep their pictures and sound untouched,
 //! but the MP4 boxes that hold descriptive metadata are blanked.
 //!
+//! A video the player cannot show is converted by Windows' own codecs
+//! (`mini-windows-media`) before it is attached.
+//!
 //! Limits, stated plainly: HEIC/AVIF photos are refused with an explanation,
 //! animations are kept as they are except for their tags, and blanking MP4 metadata boxes
 //! does not remove anything visible or audible in the recording itself.
 
 use eframe::egui;
 use image::{DynamicImage, ImageDecoder, ImageFormat};
-use std::io::Cursor;
+use mini_windows_media::{Failure, Progress};
+use std::io::{Cursor, Read};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -52,7 +56,7 @@ pub(crate) enum Picked {
 }
 
 const PHOTOS: &[&str] = &["jpg", "jpeg", "png", "gif", "webp"];
-const VIDEOS: &[&str] = &["mp4", "m4v", "mov"];
+const VIDEOS: &[&str] = &["mp4", "m4v", "mov", "mkv", "webm", "avi"];
 
 /// Open the system's own file dialog. Blocks, so call it from a worker.
 #[cfg(windows)]
@@ -212,33 +216,122 @@ fn sniff(bytes: &[u8]) -> Sniffed {
     }
 }
 
-/// Read, check and prepare one file. Runs on a worker thread.
-pub(crate) fn prepare(path: &Path) -> Result<Attachment, String> {
+/// Read, check and prepare one file. Runs on a worker thread. Without a
+/// `progress`, only photos are accepted.
+pub(crate) fn prepare(path: &Path, progress: Option<&Progress>) -> Result<Attachment, String> {
     let name = path
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let metadata =
-        std::fs::metadata(path).map_err(|error| format!("Could not open {name}: {error}"))?;
+    let unreadable = |error: std::io::Error| format!("Could not open {name}: {error}");
+    let metadata = std::fs::metadata(path).map_err(unreadable)?;
     if !metadata.is_file() {
         return Err("Choose a photo or video file, not a folder.".into());
     }
-    if metadata.len() > MAX_VIDEO_BYTES {
-        return Err(format!(
-            "{name} is {}. Posts can carry up to {}; add larger files in Library and share them from there.",
-            crate::library::human_size(metadata.len()),
-            crate::library::human_size(MAX_VIDEO_BYTES)
-        ));
+    let mut head = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|file| file.take(64).read_to_end(&mut head))
+        .map_err(unreadable)?;
+    let video = match sniff(&head) {
+        Sniffed::Mp4 => Some("video/mp4"),
+        Sniffed::QuickTime => Some("video/quicktime"),
+        Sniffed::OtherVideo => Some(""),
+        _ => None,
+    };
+    match (video, progress) {
+        (Some(_), None) => Err("Choose a photo rather than a video.".into()),
+        (Some(content_type), Some(progress)) => {
+            prepare_video_file(name, path, content_type, metadata.len(), progress)
+        }
+        (None, _) if metadata.len() > MAX_PHOTO_SOURCE => Err(format!(
+            "{name} is {}, which is too large for a photo. You can share any file from Library.",
+            crate::library::human_size(metadata.len())
+        )),
+        (None, _) => {
+            let bytes = std::fs::read(path).map_err(unreadable)?;
+            prepare_bytes(name, bytes)
+        }
     }
-    let bytes = std::fs::read(path).map_err(|error| format!("Could not read {name}: {error}"))?;
-    prepare_bytes(name, bytes)
+}
+
+const NO_CODEC: &str = "This PC has no codec for this recording, so it can't be converted. For iPhones and many newer phones, that is \"HEVC Video Extensions\" from the Microsoft Store.";
+
+/// Why a video that cannot be converted is not attached as it is either.
+fn refusal(name: &str, size: u64, plays_elsewhere: bool, reason: &Failure) -> String {
+    if *reason == Failure::MissingCodec {
+        format!("{NO_CODEC} You can share the file from Library.")
+    } else if plays_elsewhere && size > MAX_VIDEO_BYTES {
+        format!(
+            "{name} is {} and could not be made smaller. You can share it from Library.",
+            crate::library::human_size(size)
+        )
+    } else {
+        format!("Mininet can't play {name}. Use an MP4 video, or share the file from Library.")
+    }
+}
+
+/// Keep a video that already plays; otherwise let Windows convert it; if
+/// that is impossible too, say what will happen before it is posted.
+fn prepare_video_file(
+    name: String,
+    path: &Path,
+    content_type: &'static str,
+    size: u64,
+    progress: &Progress,
+) -> Result<Attachment, String> {
+    let mut only_sound_is_wrong = false;
+    let original = if !content_type.is_empty() && size <= MAX_VIDEO_BYTES {
+        let bytes =
+            std::fs::read(path).map_err(|error| format!("Could not open {name}: {error}"))?;
+        if crate::video::playable(&bytes).is_ok() && !crate::video::is_sideways(&bytes) {
+            only_sound_is_wrong = crate::video::sound_is_unplayable(&bytes);
+            if !only_sound_is_wrong {
+                return prepare_video(name, bytes, content_type);
+            }
+        }
+        Some(bytes)
+    } else {
+        None
+    };
+    let reason = match mini_windows_media::to_playable(path, progress) {
+        // Nothing gained: the original still has its sound for other apps.
+        Ok(converted) if converted.sound_lost && only_sound_is_wrong => {
+            Failure::Other("the sound has no decoder here".into())
+        }
+        Ok(converted) => match crate::video::playable(&converted.bytes) {
+            Ok(()) => {
+                let mut ready = prepare_video(name, converted.bytes, "video/mp4")?;
+                if converted.sound_lost {
+                    ready.warning = Some("The sound in this video could not be converted.".into());
+                }
+                return Ok(ready);
+            }
+            Err(error) => Failure::Other(error),
+        },
+        Err(Failure::Cancelled) => return Err(String::new()),
+        Err(Failure::TooLong) => {
+            return Err(format!(
+                "{name} is longer than {} minutes. Trim it, or share the whole file from Library.",
+                mini_windows_media::MAX_MINUTES
+            ))
+        }
+        Err(reason) => reason,
+    };
+    let Some(bytes) = original else {
+        return Err(refusal(&name, size, !content_type.is_empty(), &reason));
+    };
+    let mut ready = prepare_video(name, bytes, content_type)?;
+    if only_sound_is_wrong {
+        ready.warning = Some("This video will play without sound in Mininet. People can save it and watch it with sound in another app.".into());
+    } else if ready.warning.is_none() {
+        ready.warning = Some("This video may appear sideways.".into());
+    } else if reason == Failure::MissingCodec {
+        ready.warning = Some(format!("{NO_CODEC} It won't play in Mininet, but people can save it and watch it in another app."));
+    }
+    Ok(ready)
 }
 
 fn prepare_bytes(name: String, bytes: Vec<u8>) -> Result<Attachment, String> {
-    // The file may have grown between the size check and the read.
-    if bytes.len() as u64 > MAX_VIDEO_BYTES {
-        return Err(format!("{name} is too large to post."));
-    }
     match sniff(&bytes) {
         Sniffed::Still(format) => prepare_photo(name, &bytes, format),
         Sniffed::Animation(content_type) => {
@@ -263,15 +356,10 @@ fn prepare_bytes(name: String, bytes: Vec<u8>) -> Result<Attachment, String> {
                 texture: None,
             })
         }
-        Sniffed::Mp4 => prepare_video(name, bytes, "video/mp4"),
-        Sniffed::QuickTime => prepare_video(name, bytes, "video/quicktime"),
         Sniffed::Heic => Err(format!(
             "{name} is in the HEIC format, which Mininet can't open yet. Save it as a JPEG and try again."
         )),
-        Sniffed::OtherVideo => Err(format!(
-            "Mininet can't play {name} yet. Use an MP4 video, or share the file from Library."
-        )),
-        Sniffed::Unknown => Err(format!(
+        Sniffed::Mp4 | Sniffed::QuickTime | Sniffed::OtherVideo | Sniffed::Unknown => Err(format!(
             "{name} is not a photo or video Mininet recognises. You can share any file from Library."
         )),
     }
@@ -286,12 +374,6 @@ fn preview(image: &DynamicImage) -> egui::ColorImage {
 }
 
 fn prepare_photo(name: String, bytes: &[u8], format: ImageFormat) -> Result<Attachment, String> {
-    if bytes.len() as u64 > MAX_PHOTO_SOURCE {
-        return Err(format!(
-            "{name} is too large. Photos can be up to {}.",
-            crate::library::human_size(MAX_PHOTO_SOURCE)
-        ));
-    }
     let damaged = |_| {
         format!("{name} could not be opened. It may be damaged or far larger than a normal photo.")
     };
@@ -519,7 +601,6 @@ mod tests {
     fn unsupported_files_are_refused_in_plain_words() {
         let refuse = |bytes: &[u8]| prepare_bytes("file".into(), bytes.to_vec()).err().unwrap();
         assert!(refuse(b"\0\0\0\x18ftypheic\0\0\0\0").contains("HEIC"));
-        assert!(refuse(&[0x1A, 0x45, 0xDF, 0xA3, 0, 0]).contains("MP4"));
         assert!(refuse(b"just some text").contains("Library"));
         assert!(refuse(b"").contains("Library"));
         assert!(refuse(&[0xFF, 0xD8, 0xFF, 0xE0, 0, 0]).contains("damaged"));
@@ -600,7 +681,7 @@ mod tests {
         file.extend_from_slice(b"skip");
         file.extend_from_slice(&mp4_box(b"udta", b"+51.5-000.1/"));
         assert!(blank_mp4_metadata(&mut file.clone()).is_err());
-        assert!(prepare_bytes("clip.mp4".into(), file)
+        assert!(prepare_video("clip.mp4".into(), file, "video/mp4")
             .err()
             .unwrap()
             .contains("location"));
@@ -613,17 +694,24 @@ mod tests {
         }
     }
 
-    /// Tiny generated test patterns with a tone (see `testdata/README.md`).
-    const WITH_LOCATION: &[u8] = include_bytes!("../testdata/clip-location.mp4");
-    const QUICKTIME: &[u8] = include_bytes!("../testdata/clip-location.mov");
-    const WITH_B_FRAMES: &[u8] = include_bytes!("../testdata/clip-bframes.mp4");
+    /// Tiny generated clips; see `testdata/README.md`.
+    fn clip(name: &str) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("testdata")
+            .join(name)
+    }
+
+    fn attach(name: &str) -> Attachment {
+        prepare(&clip(name), Some(&Progress::default())).unwrap()
+    }
 
     #[test]
-    fn real_clip_loses_its_location_and_still_plays() {
-        assert!(contains(WITH_LOCATION, b"+51.5"));
-        let ready = prepare_bytes("clip.mov".into(), WITH_LOCATION.to_vec()).unwrap();
+    fn playable_clip_is_kept_as_it_is_without_its_location() {
+        let source = std::fs::read(clip("clip-location.mp4")).unwrap();
+        assert!(contains(&source, b"+51.5"));
+        let ready = attach("clip-location.mp4");
         assert!(!contains(&ready.bytes, b"+51.5"));
-        assert_eq!(ready.bytes.len(), WITH_LOCATION.len());
+        assert_eq!(ready.bytes.len(), source.len());
         assert_eq!(ready.content_type, "video/mp4");
         assert_eq!(ready.warning, None);
         assert!(ready.preview.is_some());
@@ -631,26 +719,112 @@ mod tests {
         assert!(crate::player::container_audio_opens(&ready.bytes));
     }
 
-    /// The MP4 reader cannot open QuickTime sound descriptions, so a phone's
-    /// MOV is posted with a warning; its location must still be gone.
     #[test]
-    fn quicktime_clip_loses_its_location_and_carries_a_warning() {
-        assert!(contains(QUICKTIME, b"+51.5"));
-        let ready = prepare_bytes("IMG_1.MOV".into(), QUICKTIME.to_vec()).unwrap();
-        assert_eq!(ready.content_type, "video/quicktime");
-        assert!(!contains(&ready.bytes, b"+51.5"));
-        assert!(ready.warning.is_some());
+    fn a_video_is_refused_where_only_a_photo_makes_sense() {
+        assert!(prepare(&clip("clip-location.mp4"), None)
+            .err()
+            .unwrap()
+            .contains("photo"));
+    }
+
+    /// Without a converter the file is still attached, with a warning.
+    #[cfg(not(windows))]
+    #[test]
+    fn clips_the_player_cannot_show_carry_a_warning() {
+        for name in [
+            "clip-bframes.mp4",
+            "clip-location.mov",
+            "clip-sideways.mp4",
+            "clip-10bit.mp4",
+        ] {
+            let ready = attach(name);
+            assert!(ready.warning.is_some(), "{name}");
+            assert!(!contains(&ready.bytes, b"+51.5"), "{name}");
+        }
+    }
+
+    /// The picture alone plays, so only the sound decides here. Whether
+    /// Windows can decode AC-3 varies.
+    #[test]
+    fn a_video_with_unplayable_sound_is_converted_or_says_so() {
+        for (name, unplayable) in [("clip-ac3.mp4", true), ("clip-location.mp4", false)] {
+            let bytes = std::fs::read(clip(name)).unwrap();
+            assert!(crate::video::playable(&bytes).is_ok());
+            assert_eq!(crate::video::sound_is_unplayable(&bytes), unplayable);
+        }
+        let ready = attach("clip-ac3.mp4");
+        assert!(crate::video::playable(&ready.bytes).is_ok());
+        assert_eq!(
+            crate::video::sound_is_unplayable(&ready.bytes),
+            ready
+                .warning
+                .is_some_and(|warning| warning.contains("without sound"))
+        );
+    }
+
+    /// The real thing, through the codecs of the Windows this runs on.
+    #[cfg(windows)]
+    #[test]
+    fn phone_clips_are_converted_to_something_the_player_shows() {
+        for name in ["clip-bframes.mp4", "clip-location.mov"] {
+            let direct = mini_windows_media::to_playable(&clip(name), &Progress::default());
+            assert!(direct.is_ok(), "{name}: {:?}", direct.err());
+            let ready = attach(name);
+            assert_eq!(ready.warning, None, "{name}");
+            assert_eq!(ready.content_type, "video/mp4");
+            assert!(!contains(&ready.bytes, b"+51.5"), "{name}");
+            assert!(ready.preview.is_some(), "{name}");
+            assert!(crate::player::container_audio_opens(&ready.bytes), "{name}");
+        }
+        // Shown upright, the white block is at the top right.
+        let ready = attach("clip-sideways.mp4");
+        assert_eq!(ready.warning, None);
+        assert!(!crate::video::is_sideways(&ready.bytes));
+        let frame = crate::video::poster(&ready.bytes, 128).unwrap();
+        assert_eq!((frame.width, frame.height), (96, 128));
+        let light = |x: usize, y: usize| frame.rgb[(y * frame.width + x) * 3] > 128;
+        assert!(light(76, 20) && !light(20, 20) && !light(20, 100) && !light(76, 100));
+    }
+
+    /// HEVC and 10-bit decoders are optional in Windows, so both outcomes are
+    /// right as long as the person is told.
+    #[cfg(windows)]
+    #[test]
+    fn optional_codecs_convert_or_the_person_is_told() {
+        for name in ["clip-hevc.mp4", "clip-10bit.mp4"] {
+            let ready = attach(name);
+            let playable = crate::video::playable(&ready.bytes).is_ok();
+            assert_eq!(
+                playable,
+                ready.warning.is_none(),
+                "{name}: {:?}",
+                ready.warning
+            );
+        }
     }
 
     #[test]
-    fn clip_the_player_cannot_show_carries_a_warning_and_a_preview() {
-        let ready = prepare_bytes("clip.mp4".into(), WITH_B_FRAMES.to_vec()).unwrap();
-        assert!(ready.warning.is_some());
-        assert!(ready.preview.is_some());
-        // Only the decoder itself notices that this one is 10-bit.
-        let deep = include_bytes!("../testdata/clip-10bit.mp4").to_vec();
-        let ready = prepare_bytes("clip.mp4".into(), deep).unwrap();
-        assert!(ready.warning.is_some());
+    fn a_refused_video_also_names_the_missing_codec() {
+        for (size, plays_elsewhere) in [(MAX_VIDEO_BYTES + 1, true), (1, false)] {
+            let told = refusal("clip", size, plays_elsewhere, &Failure::MissingCodec);
+            assert!(told.contains("HEVC Video Extensions"), "{told}");
+            let told = refusal(
+                "clip",
+                size,
+                plays_elsewhere,
+                &Failure::Other(String::new()),
+            );
+            assert!(!told.contains("HEVC") && told.contains("Library"), "{told}");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_cancelled_conversion_attaches_nothing_and_says_nothing() {
+        let progress = Progress::default();
+        progress.cancel();
+        let result = prepare(&clip("clip-bframes.mp4"), Some(&progress));
+        assert_eq!(result.err().as_deref(), Some(""));
     }
 
     #[test]

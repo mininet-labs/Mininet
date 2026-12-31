@@ -149,12 +149,11 @@ have crossed.
 - Music (MP3/FLAC/Ogg/WAV/AAC-in-MP4): **Play**, **Play next**, **Play all**
   in Library; now-playing bar with seek, pause, volume, skip.
 - GIF/WebP: loops in Shorts and Watch.
-- Video: **H.264 in MP4/M4V/MOV without B-frames** plays in-process with
-  AAC. A file **with B-frames** (common for phone recordings and x264
-  defaults), and most iPhone MOV files, show a warning before you post and
-  do not play in the app yet — re-encode with
-  `ffmpeg -i in.mp4 -c:v libx264 -bf 0 -c:a aac out.mp4`, or save a
-  copy to watch. H.265/VP9/AV1/WebM/MKV do not decode in-app.
+- Video: H.264 in MP4 plays in the app. When you attach a phone video in
+  another format (MOV, HEVC, 4K, sideways), Mininet converts it first and
+  shows the progress; up to 10 minutes long. HEVC needs Windows' "HEVC Video
+  Extensions"; if it is missing, the app says so. Files added through Library
+  are never converted.
 
 ## 7. Find things (Media catalog, channels)
 

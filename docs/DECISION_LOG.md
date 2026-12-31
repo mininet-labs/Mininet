@@ -28025,3 +28025,21 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** Convert unsupported video on import; HEIC; several photos in one post (needs a post-format decision); paste from the clipboard; plain wording on the remaining screens, Connections first.
 
 **Supersedes:** The explicit-checkbox and re-lock-after-sign-up behaviour of the desktop client for the actions named above.
+
+### D-0801 — `mini-windows-media`: convert phone video on import with the codecs Windows ships  ·  *Accepted for implementation; Founder direction in chat; unaudited*
+
+**Date:** 2026-12-31 · **Refs:** D-0526, D-0800, `crates/mini-windows-media`, `crates/mini-desktop/src/attach.rs`.
+
+**Decision:** The in-app player decodes H.264 without B-frames in MP4. A video outside that is converted when it is attached, on Windows, through Media Foundation: decode, scale to at most 1280 px and 30 pictures a second, turn upright, encode as H.264 Baseline with AAC at about 3 Mbit/s, at most ten minutes. A video that already plays is kept byte for byte apart from the blanked metadata. The client checks every result with its own player before attaching it. The code is its own crate because it needs `unsafe` and `mini-desktop` forbids it.
+
+**Reason:** Phones record HEVC, B-frames, MOV, 4K and sideways pictures, so without this most real videos could be posted but not watched. Converting once at the author's side means every reader, on any platform, plays the result with the decoder already present, and the file is smaller to replicate. Using the codecs of the operating system adds no bundled codec, no download and no patent-licensed code to the installer.
+
+**Constitutional impact:** None. Local processing only; no network, identity or value code. P1 untouched. One crate added; `windows` 0.62 was already in the tree through audio output.
+
+**Implementation status:** Built. Picture geometry is unit-tested everywhere; conversion of B-frame, MOV and sideways clips passes through real Media Foundation in the `windows-client` CI job. Not tried with recordings from real phones.
+
+**Failure point:** Codec parsing of hostile files happens in Windows' code inside the client process; only files the person chose are opened, never files from peers. HEVC depends on an optional Windows component; when it is missing the person is told which one. HDR is cut to 8 bits without tone mapping and can look flat. Conversion loses quality and runs on the CPU. A crash can leave one temporary file behind.
+
+**Required follow-up:** Real phone recordings on a physical PC; HDR tone mapping; conversion on Linux; HEIC photos.
+
+**Supersedes:** The "video that cannot play is only warned about" part of D-0800, on Windows.

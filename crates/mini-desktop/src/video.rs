@@ -254,6 +254,35 @@ pub fn playable(bytes: &[u8]) -> Result<(), String> {
     poster(bytes, 16).map(|_| ())
 }
 
+/// Whether the file carries a "turn me" tag, which the player ignores.
+pub fn is_sideways(bytes: &[u8]) -> bool {
+    Mp4Reader::read_header(Cursor::new(bytes), bytes.len() as u64).is_ok_and(|reader| {
+        reader.tracks().values().any(|track| {
+            let matrix = &track.trak.tkhd.matrix;
+            track.track_type().ok() == Some(TrackType::Video) && (matrix.b != 0 || matrix.a < 0)
+        })
+    })
+}
+
+/// Whether the file has sound that the in-app player cannot play.
+pub fn sound_is_unplayable(bytes: &[u8]) -> bool {
+    let Ok(reader) = Mp4Reader::read_header(Cursor::new(bytes), bytes.len() as u64) else {
+        return false;
+    };
+    let mut sound = reader
+        .tracks()
+        .values()
+        .filter(|track| track.track_type().ok() == Some(TrackType::Audio))
+        .peekable();
+    if sound.peek().is_none() {
+        return false;
+    }
+    #[cfg(windows)]
+    return !crate::player::container_audio_opens(bytes);
+    #[cfg(not(windows))]
+    return !sound.any(|track| track.trak.mdia.minf.stbl.stsd.mp4a.is_some());
+}
+
 /// Decode only the first picture of an H.264 MP4 as an RGB poster. The
 /// first sample is a keyframe, so this works for files whose later
 /// B-frames the decoder cannot handle.

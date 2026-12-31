@@ -83,6 +83,7 @@ members = [
     "crates/mini-app-protocol",
     "crates/mini-app-service",
     "crates/mini-desktop",
+    "crates/mini-windows-media",
     "crates/mini-windows-vault",
     "crates/mini-windows-setup",
     "crates/mini-setup",
