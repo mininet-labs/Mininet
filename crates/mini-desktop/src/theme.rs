@@ -15,7 +15,7 @@ pub const CARD_HOVER: Color32 = Color32::from_rgb(24, 27, 32);
 pub const BORDER: Color32 = Color32::from_rgb(47, 51, 54);
 pub const ACCENT: Color32 = Color32::from_rgb(29, 155, 240);
 pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(231, 233, 234);
-pub const TEXT_SECONDARY: Color32 = Color32::from_rgb(113, 118, 123);
+pub const TEXT_SECONDARY: Color32 = Color32::from_rgb(139, 145, 151);
 pub const ONLINE_GREEN: Color32 = Color32::from_rgb(0, 186, 124);
 pub const LIKE_PINK: Color32 = Color32::from_rgb(249, 24, 128);
 pub const WARN_AMBER: Color32 = Color32::from_rgb(255, 173, 31);
@@ -33,7 +33,7 @@ const AVATAR_PALETTE: [Color32; 8] = [
 
 /// A deterministic color from a small curated palette, keyed by a stable
 /// string (the DID when available) so one person always paints the same.
-fn avatar_color(seed: &str) -> Color32 {
+pub fn avatar_color(seed: &str) -> Color32 {
     let hash: u32 = seed.bytes().fold(5381u32, |h, b| {
         h.wrapping_mul(33).wrapping_add(u32::from(b))
     });
@@ -118,6 +118,130 @@ pub fn icon_action(ui: &mut egui::Ui, glyph: &str, label: &str, hover_color: Col
         );
     }
     response.clicked()
+}
+
+/// A thin line across the column.
+pub fn divider(ui: &mut egui::Ui) {
+    let (rect, _) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), egui::Sense::hover());
+    ui.painter().rect_filled(rect, 0.0, BORDER);
+}
+
+fn row(
+    ui: &mut egui::Ui,
+    selected: bool,
+    label: &str,
+    height: f32,
+) -> (egui::Rect, egui::Response) {
+    let (rect, response) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), height),
+        egui::Sense::click(),
+    );
+    if selected || response.hovered() {
+        ui.painter()
+            .rect_filled(rect, 10.0, if selected { CARD_HOVER } else { CARD });
+    }
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, label)
+    });
+    (
+        rect,
+        response
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(label),
+    )
+}
+
+/// One line of text cut to the width it has.
+fn row_text(ui: &egui::Ui, at: egui::Pos2, width: f32, label: &str, color: Color32) {
+    let mut job = egui::text::LayoutJob::simple_singleline(
+        label.to_owned(),
+        egui::FontId::proportional(15.0),
+        color,
+    );
+    job.wrap = egui::text::TextWrapping::truncate_at_width(width.max(0.0));
+    let galley = ui.painter().layout_job(job);
+    let top = at - egui::vec2(0.0, galley.size().y / 2.0);
+    ui.painter().galley(top, galley, color);
+}
+
+/// A navigation entry: picture, then text when there is room for it.
+pub fn nav_row(ui: &mut egui::Ui, selected: bool, glyph: &str, label: &str, badge: usize) -> bool {
+    let (rect, response) = row(ui, selected, label, 42.0);
+    let color = if selected {
+        TEXT_PRIMARY
+    } else {
+        Color32::from_rgb(190, 194, 198)
+    };
+    ui.painter().text(
+        egui::pos2(rect.left() + 24.0, rect.center().y),
+        egui::Align2::CENTER_CENTER,
+        glyph,
+        egui::FontId::proportional(19.0),
+        if selected { ACCENT } else { color },
+    );
+    let text = egui::pos2(rect.left() + 48.0, rect.center().y);
+    if rect.width() > 90.0 {
+        row_text(ui, text, rect.right() - text.x - 34.0, label, color);
+    }
+    if badge > 0 {
+        let at = if rect.width() > 90.0 {
+            egui::pos2(rect.right() - 18.0, rect.center().y)
+        } else {
+            egui::pos2(rect.left() + 38.0, rect.top() + 12.0)
+        };
+        ui.painter().circle_filled(at, 10.0, ACCENT);
+        ui.painter().text(
+            at,
+            egui::Align2::CENTER_CENTER,
+            badge.min(99),
+            egui::FontId::proportional(11.0),
+            Color32::WHITE,
+        );
+    }
+    response.clicked()
+}
+
+/// A person or community in a list; the whole line opens it.
+pub fn nav_avatar_row(ui: &mut egui::Ui, selected: bool, name: &str, seed: &str) -> bool {
+    let (rect, response) = row(ui, selected, name, 40.0);
+    let at = egui::pos2(rect.left() + 22.0, rect.center().y);
+    ui.painter().circle_filled(at, 13.0, avatar_color(seed));
+    let initial = name.chars().find(|c| c.is_alphanumeric()).unwrap_or('?');
+    ui.painter().text(
+        at,
+        egui::Align2::CENTER_CENTER,
+        initial.to_uppercase(),
+        egui::FontId::proportional(12.5),
+        Color32::WHITE,
+    );
+    let text = egui::pos2(rect.left() + 44.0, rect.center().y);
+    row_text(ui, text, rect.right() - text.x - 8.0, name, TEXT_PRIMARY);
+    response.clicked()
+}
+
+/// A bare arrow for voting.
+pub fn vote_button(ui: &mut egui::Ui, glyph: &str, label: &str, hover_color: Color32) -> bool {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(32.0, 26.0), egui::Sense::click());
+    let color = if response.hovered() {
+        ui.painter()
+            .rect_filled(rect, 8.0, hover_color.linear_multiply(0.15));
+        hover_color
+    } else {
+        TEXT_SECONDARY
+    };
+    ui.painter().text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        glyph,
+        egui::FontId::proportional(17.0),
+        color,
+    );
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+    response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(label)
+        .clicked()
 }
 
 /// The filled, rounded primary action ("Post", "Start session").
@@ -215,6 +339,7 @@ pub fn apply(ctx: &egui::Context) {
 const USED_GLYPHS: &[&str] = &[
     "🏠", "🔍", "🎬", "✉", "👥", "🏢", "✏", "🔗", "🖥", "🔒", "🔓", "⬆", "💬", "♥", "🔄", "🌐", "•",
     "🖼", "⚠", "ℹ", "📋", "▶", "■", "✔", "✖", "🔇", "◀", "💰", "♫", "↺", "▶▶", "⬇", "💳", "💡",
+    "👤", "⏸", "📊",
 ];
 
 #[cfg(test)]

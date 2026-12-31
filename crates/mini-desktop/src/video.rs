@@ -59,6 +59,8 @@ pub struct VideoPlayer {
     texture: Option<egui::TextureHandle>,
     pub shown_pts: Duration,
     started: Instant,
+    /// Where the picture was held, while paused.
+    paused_at: Option<Duration>,
     pub ended: bool,
     pub error: Option<String>,
     pub media: mini_objects::ObjectId,
@@ -385,6 +387,7 @@ impl VideoPlayer {
             texture: None,
             shown_pts: Duration::ZERO,
             started: Instant::now(),
+            paused_at: None,
             ended: false,
             error: None,
             media,
@@ -399,7 +402,10 @@ impl VideoPlayer {
         ctx: &egui::Context,
         clock: Option<Duration>,
     ) -> Option<&egui::TextureHandle> {
-        let clock = clock.unwrap_or_else(|| self.started.elapsed());
+        let clock = self
+            .paused_at
+            .or(clock)
+            .unwrap_or_else(|| self.started.elapsed());
         let mut latest: Option<Frame> = None;
         loop {
             let candidate = match self.pending.take() {
@@ -448,6 +454,22 @@ impl VideoPlayer {
 
     pub fn restart_clock(&mut self) {
         self.started = Instant::now();
+        self.paused_at = None;
+    }
+
+    pub fn is_paused(&self) -> bool {
+        self.paused_at.is_some()
+    }
+
+    /// Hold the picture, or carry on from where it was held.
+    pub fn toggle(&mut self) {
+        self.paused_at = match self.paused_at.take() {
+            Some(at) => {
+                self.started = Instant::now().checked_sub(at).unwrap_or_else(Instant::now);
+                None
+            }
+            None => Some(self.shown_pts),
+        };
     }
 }
 
