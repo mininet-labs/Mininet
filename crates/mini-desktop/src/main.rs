@@ -4961,6 +4961,15 @@ No tracking. No forced updates.",
                 return texture.clone();
             }
         }
+        // A request is made once and its result kept, so ask only when every
+        // chunk is here; a poster for a half-received file would never come.
+        if !self.thumb_requested.contains(&key)
+            && !self
+                .media_info(media)
+                .is_some_and(|(_, _, complete)| complete)
+        {
+            return None;
+        }
         if self.thumb_requested.insert(key.clone()) {
             if self.thumb_tx.is_none() {
                 let (tx, rx) = mpsc::channel::<(String, String)>();
@@ -9040,7 +9049,12 @@ No tracking. No forced updates.",
                     self.notice =
                         "A different photo was chosen meanwhile. Choose your photo again.".into()
                 }
-                Err(error) => self.notice = error,
+                Err(error) => {
+                    // A photo that cannot be used must not block saving the
+                    // rest of the profile.
+                    self.profile_photo_path.clear();
+                    self.notice = error;
+                }
             }
         }
     }
@@ -9203,8 +9217,14 @@ No tracking. No forced updates.",
                 theme::muted(ui, "or drop one on this window. It is made smaller, and camera details such as location are removed.");
             });
             if self.profile_photo_rx.is_some() { ui.spinner(); ui.label("Preparing your photo…"); }
+            let mut discard = false;
             if let Some(photo) = self.prepared_profile_photo.as_mut().filter(|photo| photo.source_path == self.profile_photo_path.trim()) {
                 photo.show(ui);
+                discard = ui.add(theme::secondary_button("Don't use this photo")).clicked();
+            }
+            if discard {
+                self.profile_photo_path.clear();
+                self.prepared_profile_photo = None;
             }
             if self.profile_avatar.is_some() {
                 ui.checkbox(

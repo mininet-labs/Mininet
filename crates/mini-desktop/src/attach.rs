@@ -18,6 +18,7 @@ use eframe::egui;
 use image::{DynamicImage, ImageDecoder, ImageFormat};
 use mini_windows_media::{Failure, Progress};
 use std::io::{Cursor, Read};
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -410,7 +411,9 @@ fn prepare_video(
     mut bytes: Vec<u8>,
     content_type: &'static str,
 ) -> Result<Attachment, String> {
-    blank_mp4_metadata(&mut bytes);
+    // Location that might still be there is a reason not to post at all.
+    blank_mp4_metadata(&mut bytes)
+        .map_err(|()| format!("{name} looks damaged, so its hidden details (such as location) can't be removed. Export it again and retry."))?;
     let warning = crate::video::playable(&bytes).err().map(|_| {
         "This video uses a format Mininet can't play yet. People can still save it and watch it in another app.".to_string()
     });
@@ -431,47 +434,46 @@ fn prepare_video(
 /// Turn every descriptive-metadata box into zeroed free space without moving
 /// a byte, so sample offsets stay valid. Phones keep GPS position in
 /// `moov/udta` or `moov/meta`; editors add XMP in a top-level `uuid`.
-fn blank_mp4_metadata(bytes: &mut [u8]) {
-    let end = bytes.len();
-    for (kind, start, stop) in boxes(bytes, 0, end) {
-        match &kind {
-            b"udta" | b"meta" | b"uuid" => blank(bytes, start, stop),
-            b"moov" => {
-                for (kind, start, stop) in boxes(bytes, start, stop) {
-                    match &kind {
-                        b"udta" | b"meta" | b"uuid" => blank(bytes, start, stop),
-                        b"trak" => {
-                            for (kind, start, stop) in boxes(bytes, start, stop) {
-                                if matches!(&kind, b"udta" | b"meta" | b"uuid") {
-                                    blank(bytes, start, stop);
-                                }
-                            }
-                        }
-                        _ => {}
-                    }
-                }
+fn blank_mp4_metadata(bytes: &mut [u8]) -> Result<(), ()> {
+    let whole = 0..bytes.len();
+    blank_inside(bytes, whole, 0)
+}
+
+/// Depth 0 is the file, 1 is `moov`, 2 is `trak`; nothing deeper holds tags.
+fn blank_inside(bytes: &mut [u8], within: Range<usize>, depth: u8) -> Result<(), ()> {
+    for found in boxes(bytes, within)? {
+        match &found.kind {
+            b"udta" | b"meta" | b"uuid" => {
+                // The size field, 32 or 64 bits, stays as it is.
+                bytes[found.kind_at..found.kind_at + 4].copy_from_slice(b"free");
+                bytes[found.body].fill(0);
             }
+            b"moov" if depth == 0 => blank_inside(bytes, found.body, 1)?,
+            b"trak" if depth == 1 => blank_inside(bytes, found.body, 2)?,
             _ => {}
         }
     }
+    Ok(())
 }
 
-/// `start` is the first byte after the box header, so the type field always
-/// sits in the header just before it; `boxes` only yields 8-byte headers.
-fn blank(bytes: &mut [u8], start: usize, stop: usize) {
-    bytes[start - 4..start].copy_from_slice(b"free");
-    bytes[start..stop].fill(0);
+struct Mp4Box {
+    kind: [u8; 4],
+    kind_at: usize,
+    body: Range<usize>,
 }
 
-/// Child boxes in `bytes[from..to]` as (type, body start, body end). Stops at
-/// anything malformed. 64-bit sizes are skipped over, not returned: only
-/// `mdat` uses them in practice.
-fn boxes(bytes: &[u8], from: usize, to: usize) -> Vec<([u8; 4], usize, usize)> {
+/// Every box directly inside a range, or an error if one does not fit in it:
+/// anything after such a box could not be checked. Fewer than eight trailing
+/// bytes, or zeros, are padding.
+fn boxes(bytes: &[u8], within: Range<usize>) -> Result<Vec<Mp4Box>, ()> {
     let mut found = Vec::new();
-    let mut at = from;
+    let mut at = within.start;
+    let to = within.end;
     while at + 8 <= to {
+        if bytes[at..to].iter().all(|byte| *byte == 0) {
+            break;
+        }
         let word = |i: usize| <[u8; 4]>::try_from(&bytes[i..i + 4]).expect("four bytes");
-        let kind = word(at + 4);
         let (size, header) = match u32::from_be_bytes(word(at)) {
             0 => ((to - at) as u64, 8),
             1 if at + 16 <= to => (
@@ -482,15 +484,17 @@ fn boxes(bytes: &[u8], from: usize, to: usize) -> Vec<([u8; 4], usize, usize)> {
             size => (u64::from(size), 8),
         };
         if size < header || size > (to - at) as u64 {
-            break;
+            return Err(());
         }
         let stop = at + size as usize;
-        if header == 8 {
-            found.push((kind, at + 8, stop));
-        }
+        found.push(Mp4Box {
+            kind: word(at + 4),
+            kind_at: at + 4,
+            body: at + header as usize..stop,
+        });
         at = stop;
     }
-    found
+    Ok(found)
 }
 
 #[cfg(test)]
@@ -610,15 +614,61 @@ mod tests {
         big_mdat.extend_from_slice(b"PICTURES");
         let mut file = [mp4_box(b"ftyp", b"isom"), big_mdat, moov].concat();
         let before = file.clone();
-        blank_mp4_metadata(&mut file);
+        blank_mp4_metadata(&mut file).unwrap();
         assert_eq!(file.len(), before.len());
         assert!(!contains(&file, b"+51.5"));
         for kept in [&b"PICTURES"[..], b"header", b"track", b"tkhd"] {
             assert!(contains(&file, kept));
         }
-        // Malformed sizes never panic or loop.
-        for bad in [&[0, 0, 0, 3, b'm', b'o', b'o', b'v'][..], &[255; 9], &[]] {
-            blank_mp4_metadata(&mut bad.to_vec());
+    }
+
+    /// The same box with a 64-bit size field.
+    fn wide_box(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+        let mut out = 1u32.to_be_bytes().to_vec();
+        out.extend_from_slice(kind);
+        out.extend_from_slice(&((body.len() + 16) as u64).to_be_bytes());
+        out.extend_from_slice(body);
+        out
+    }
+
+    #[test]
+    fn location_in_boxes_with_wide_sizes_is_blanked_too() {
+        let place = wide_box(b"udta", b"+51.5-000.1/");
+        let trak = wide_box(
+            b"trak",
+            &[mp4_box(b"tkhd", b"track"), place.clone()].concat(),
+        );
+        let mut file = [
+            mp4_box(b"ftyp", b"isom"),
+            wide_box(b"moov", &[trak, place.clone()].concat()),
+            wide_box(b"uuid", b"+51.5-000.1/"),
+        ]
+        .concat();
+        let length = file.len();
+        blank_mp4_metadata(&mut file).unwrap();
+        assert_eq!(file.len(), length);
+        assert!(!contains(&file, b"+51.5"));
+        assert!(contains(&file, b"track"));
+    }
+
+    #[test]
+    fn a_video_whose_metadata_cannot_be_checked_is_refused() {
+        // Something after a box with a false size could hold a location.
+        let mut file = mp4_box(b"ftyp", b"isom");
+        file.extend_from_slice(&[0xFF, 0xFF, 0xFF, 0xFF]);
+        file.extend_from_slice(b"skip");
+        file.extend_from_slice(&mp4_box(b"udta", b"+51.5-000.1/"));
+        assert!(blank_mp4_metadata(&mut file.clone()).is_err());
+        assert!(prepare_bytes("clip.mp4".into(), file)
+            .err()
+            .unwrap()
+            .contains("location"));
+        for bad in [&[0, 0, 0, 3, b'm', b'o', b'o', b'v'][..], &[255; 9]] {
+            assert!(blank_mp4_metadata(&mut bad.to_vec()).is_err());
+        }
+        // Padding is not damage.
+        for fine in [&[][..], &[0; 40], &[1, 2, 3]] {
+            assert!(blank_mp4_metadata(&mut fine.to_vec()).is_ok());
         }
     }
 

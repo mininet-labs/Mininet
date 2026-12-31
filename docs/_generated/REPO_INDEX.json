@@ -3,7 +3,7 @@
     "crates": 112,
     "files": 1589,
     "headings": 4844,
-    "rust_symbols": 20890
+    "rust_symbols": 20894
   },
   "crates": {
     "askama_derive": {
@@ -57090,7 +57090,7 @@
       "title": "use mini_app_protocol::{"
     },
     {
-      "bytes": 27484,
+      "bytes": 29285,
       "group": "crate:mini-desktop",
       "headings": [],
       "keywords": [
@@ -57104,9 +57104,9 @@
         "videos",
         "zenity",
         "path",
+        "std",
         "save",
         "kdialog",
-        "std",
         "str",
         "filter",
         "safe_file_name",
@@ -57119,208 +57119,228 @@
         "command",
         "arg"
       ],
-      "lines": 722,
+      "lines": 772,
       "path": "crates/mini-desktop/src/attach.rs",
-      "sha256": "507151eeb0cc2a94cb2595923c2dbf9b9168087eeea27353475f12648125ce27",
+      "sha256": "47ad8860d4374f263a2a77af3941809c6c7a4b00acc1e39346f0d45978ed4349",
       "symbols": [
         {
           "kind": "const",
-          "line": 25,
+          "line": 26,
           "name": "PHOTO_EDGE"
         },
         {
           "kind": "const",
-          "line": 27,
+          "line": 28,
           "name": "MAX_SOURCE_EDGE"
         },
         {
           "kind": "const",
-          "line": 28,
+          "line": 29,
           "name": "MAX_DECODE_ALLOCATION"
         },
         {
           "kind": "const",
-          "line": 29,
+          "line": 30,
           "name": "MAX_PHOTO_SOURCE"
         },
         {
           "kind": "const",
-          "line": 33,
+          "line": 34,
           "name": "MAX_VIDEO_BYTES"
         },
         {
           "kind": "const",
-          "line": 34,
+          "line": 35,
           "name": "PREVIEW_EDGE"
         },
         {
           "kind": "const",
-          "line": 57,
+          "line": 58,
           "name": "PHOTOS"
         },
         {
           "kind": "const",
-          "line": 58,
+          "line": 59,
           "name": "VIDEOS"
         },
         {
           "kind": "fn",
-          "line": 129,
+          "line": 130,
           "name": "safe_file_name"
         },
         {
           "kind": "impl",
-          "line": 162,
+          "line": 163,
           "name": "Attachment"
         },
         {
           "kind": "fn",
-          "line": 163,
+          "line": 164,
           "name": "is_video"
         },
         {
           "kind": "fn",
-          "line": 167,
+          "line": 168,
           "name": "texture"
         },
         {
           "kind": "enum",
-          "line": 177,
+          "line": 178,
           "name": "Sniffed"
         },
         {
           "kind": "fn",
-          "line": 187,
+          "line": 188,
           "name": "sniff"
         },
         {
           "kind": "fn",
-          "line": 258,
+          "line": 259,
           "name": "prepare_video_file"
         },
         {
           "kind": "fn",
-          "line": 314,
+          "line": 315,
           "name": "prepare_bytes"
         },
         {
           "kind": "fn",
-          "line": 345,
+          "line": 346,
           "name": "preview"
         },
         {
           "kind": "fn",
-          "line": 353,
+          "line": 354,
           "name": "prepare_photo"
         },
         {
           "kind": "fn",
-          "line": 408,
+          "line": 409,
           "name": "prepare_video"
         },
         {
           "kind": "fn",
-          "line": 434,
+          "line": 437,
           "name": "blank_mp4_metadata"
         },
         {
           "kind": "fn",
-          "line": 461,
-          "name": "blank"
+          "line": 443,
+          "name": "blank_inside"
+        },
+        {
+          "kind": "struct",
+          "line": 459,
+          "name": "Mp4Box"
         },
         {
           "kind": "fn",
-          "line": 469,
+          "line": 468,
           "name": "boxes"
         },
         {
           "kind": "mod",
-          "line": 497,
+          "line": 501,
           "name": "tests"
         },
         {
           "kind": "fn",
-          "line": 500,
+          "line": 504,
           "name": "encode"
         },
         {
           "kind": "fn",
-          "line": 508,
+          "line": 512,
           "name": "phone_jpeg"
         },
         {
           "kind": "fn",
-          "line": 529,
+          "line": 533,
           "name": "contains"
         },
         {
           "kind": "fn",
-          "line": 534,
+          "line": 538,
           "name": "phone_photo_is_upright_smaller_and_carries_no_camera_metadata"
         },
         {
           "kind": "fn",
-          "line": 547,
+          "line": 551,
           "name": "content_decides_the_type_and_transparency_survives"
         },
         {
           "kind": "fn",
-          "line": 575,
+          "line": 579,
           "name": "unsupported_files_are_refused_in_plain_words"
         },
         {
           "kind": "fn",
-          "line": 583,
+          "line": 587,
           "name": "mp4_box"
         },
         {
           "kind": "fn",
-          "line": 591,
+          "line": 595,
           "name": "mp4_location_is_blanked_in_place_and_media_is_untouched"
         },
         {
           "kind": "fn",
           "line": 626,
+          "name": "wide_box"
+        },
+        {
+          "kind": "fn",
+          "line": 635,
+          "name": "location_in_boxes_with_wide_sizes_is_blanked_too"
+        },
+        {
+          "kind": "fn",
+          "line": 655,
+          "name": "a_video_whose_metadata_cannot_be_checked_is_refused"
+        },
+        {
+          "kind": "fn",
+          "line": 676,
           "name": "clip"
         },
         {
           "kind": "fn",
-          "line": 632,
+          "line": 682,
           "name": "attach"
         },
         {
           "kind": "fn",
-          "line": 637,
+          "line": 687,
           "name": "playable_clip_is_kept_as_it_is_without_its_location"
         },
         {
           "kind": "fn",
-          "line": 651,
+          "line": 701,
           "name": "a_video_is_refused_where_only_a_photo_makes_sense"
         },
         {
           "kind": "fn",
-          "line": 661,
+          "line": 711,
           "name": "clips_the_player_cannot_show_carry_a_warning"
         },
         {
           "kind": "fn",
-          "line": 672,
+          "line": 722,
           "name": "phone_clips_are_converted_to_something_the_player_shows"
         },
         {
           "kind": "fn",
-          "line": 697,
+          "line": 747,
           "name": "hevc_is_converted_or_the_missing_codec_is_named"
         },
         {
           "kind": "fn",
-          "line": 706,
+          "line": 756,
           "name": "a_cancelled_conversion_attaches_nothing_and_says_nothing"
         },
         {
           "kind": "fn",
-          "line": 714,
+          "line": 764,
           "name": "suggested_save_names_cannot_leave_the_chosen_folder"
         }
       ],
@@ -58356,7 +58376,7 @@
       "title": "use did_mini::{Controller, Did};"
     },
     {
-      "bytes": 468511,
+      "bytes": 469358,
       "group": "crate:mini-desktop",
       "headings": [],
       "keywords": [
@@ -58385,9 +58405,9 @@
         "unlockidentity",
         "lockidentity"
       ],
-      "lines": 11176,
+      "lines": 11196,
       "path": "crates/mini-desktop/src/main.rs",
-      "sha256": "44b0716875629e888f73d998c64ee8cfb4784cbe41612b4936e3ab88edf5b058",
+      "sha256": "9a11c087a4b388237a020a5684507919ca6a85db1664cefb7db1f08ac5bff4fb",
       "symbols": [
         {
           "kind": "mod",
