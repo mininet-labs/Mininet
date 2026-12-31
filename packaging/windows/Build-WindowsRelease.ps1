@@ -97,8 +97,19 @@ try {
     New-Item -ItemType Directory -Force -Path (Join-Path $stageDir 'docs') | Out-Null
 
     Write-Host '-- building client, application core, cli, and setup'
-    & cargo build --release --target $Target -p mini-desktop -p mini-app-service -p mini-cli -p mini-setup -p mini-value-selftest
-    if ($LASTEXITCODE -ne 0) { throw "cargo build failed with exit code $LASTEXITCODE" }
+    # Link the Visual C++ runtime in. Otherwise every program needs
+    # VCRUNTIME140.dll and MSVCP140.dll, which a clean Windows does not have,
+    # and the client dies on first launch with a missing-DLL box.
+    $originalRustFlags = $env:RUSTFLAGS
+    if ($Target -like '*-msvc') {
+        $env:RUSTFLAGS = "$originalRustFlags -C target-feature=+crt-static".Trim()
+    }
+    try {
+        & cargo build --release --target $Target -p mini-desktop -p mini-app-service -p mini-cli -p mini-setup -p mini-value-selftest
+        if ($LASTEXITCODE -ne 0) { throw "cargo build failed with exit code $LASTEXITCODE" }
+    } finally {
+        $env:RUSTFLAGS = $originalRustFlags
+    }
 
     Write-Host '-- staging package files'
     Copy-Item (Join-Path $binDir 'mininet-desktop.exe') (Join-Path $stageDir 'mininet-desktop.exe')
@@ -121,6 +132,15 @@ try {
     Copy-Item 'LICENSE' (Join-Path $stageDir 'docs\LICENSE.txt')
     Copy-Item 'docs\guides\windows-install-guide.md' (Join-Path $stageDir 'docs\INSTALL.txt')
 
+    # A build machine has the runtime installed, so nothing but this look at
+    # the files themselves would notice the dependency coming back.
+    foreach ($program in Get-ChildItem -LiteralPath $stageDir -Filter '*.exe') {
+        $text = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($program.FullName))
+        if ($text -match '(?i)(vcruntime|msvcp)\d+(_\d+)?\.dll') {
+            throw "$($program.Name) needs $($Matches[0]), which a clean Windows does not have"
+        }
+    }
+
     Write-Host '-- packing the container'
     & cargo run --release -q -p mini-cli -- windows pack `
         --source $stageDir `
@@ -141,11 +161,15 @@ try {
         Write-Host '-- rebuilding setup with the package embedded'
         $containerAbs = [System.IO.Path]::GetFullPath($container)
         $env:MININET_SETUP_PAYLOAD = $containerAbs
+        if ($Target -like '*-msvc') {
+            $env:RUSTFLAGS = "$originalRustFlags -C target-feature=+crt-static".Trim()
+        }
         try {
             & cargo build --release --target $Target -p mini-setup
             if ($LASTEXITCODE -ne 0) { throw "embedding build failed with exit code $LASTEXITCODE" }
         } finally {
             Remove-Item Env:\MININET_SETUP_PAYLOAD -ErrorAction SilentlyContinue
+            $env:RUSTFLAGS = $originalRustFlags
         }
         Copy-Item (Join-Path $binDir 'mininet-setup.exe') $setupOut -Force
         Write-Host "   $setupOut"
