@@ -508,7 +508,8 @@ enum AfterUnlock {
     /// Finish "Create account" once the identity exists and is unlocked.
     Account,
     Composer,
-    Comment(Box<(CoreAction, AppCommand)>),
+    /// One signed act the person already asked for by name.
+    Signed(Box<(CoreAction, AppCommand)>),
 }
 
 /// Slow local file work done off the window's thread, one at a time.
@@ -2410,7 +2411,7 @@ impl MininetApp {
                 match after_unlock {
                     Some(AfterUnlock::Account) => self.create_account(),
                     Some(AfterUnlock::Composer) => self.submit_composer(),
-                    Some(AfterUnlock::Comment(queued)) => {
+                    Some(AfterUnlock::Signed(queued)) => {
                         let (action, command) = *queued;
                         self.start_core_action(action, command)
                     }
@@ -3975,10 +3976,15 @@ impl MininetApp {
             parent_id: parent,
             text: text.into(),
         };
+        self.sign(action, command);
+    }
+
+    /// Sign what the pressed button named, unlocking first when needed.
+    fn sign(&mut self, action: CoreAction, command: AppCommand) {
         if self.core_unlocked() {
             self.start_core_action(action, command);
         } else {
-            self.unlock_then(AfterUnlock::Comment(Box::new((action, command))));
+            self.unlock_then(AfterUnlock::Signed(Box::new((action, command))));
         }
     }
 
@@ -4113,7 +4119,7 @@ impl MininetApp {
         let target = target.as_str().to_string();
         let operation_id =
             social_toggle_request_id(&mut self.like_operation, "like", &target, active);
-        self.start_core_action(
+        self.sign(
             CoreAction::SetLike {
                 target: target.clone(),
                 active,
@@ -4134,7 +4140,7 @@ impl MininetApp {
         let target = target.as_str().to_string();
         let operation_id =
             social_toggle_request_id(&mut self.downvote_operation, "downvote", &target, active);
-        self.start_core_action(
+        self.sign(
             CoreAction::SetDownvote {
                 target: target.clone(),
                 active,
@@ -4170,7 +4176,7 @@ impl MininetApp {
             }
         };
         let operation_id = follow_request_id(&mut self.follow_operation, &target, following);
-        self.start_core_action(
+        self.sign(
             CoreAction::SetFollow {
                 target: target.clone(),
                 following,
@@ -4927,6 +4933,7 @@ impl MininetApp {
             .filter(|card| card.did == did_text)
             .count();
         theme::card_frame().show(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 match avatar
                     .as_ref()
@@ -4951,14 +4958,16 @@ impl MininetApp {
                     theme::muted(
                         ui,
                         &format!(
-                            "{} media · {} post(s) on this device",
+                            "{} with media · {} in total on this device",
                             media.len(),
                             post_count
                         ),
                     );
                     ui.horizontal(|ui| {
                         if own {
-                            theme::pill_badge(ui, "YOUR CHANNEL", theme::ACCENT);
+                            if ui.add(theme::secondary_button("✏  Edit profile")).clicked() {
+                                self.view = View::Creator;
+                            }
                         } else if follows {
                             theme::pill_badge(ui, "FOLLOWING", theme::ONLINE_GREEN);
                             if ui.add(theme::secondary_button("Unfollow")).clicked() {
@@ -4974,7 +4983,7 @@ impl MininetApp {
                             }
                             self.view = View::Inbox;
                         }
-                        if ui.add(theme::secondary_button("Copy DID")).clicked() {
+                        if ui.add(theme::secondary_button("Copy ID")).clicked() {
                             ui.ctx().copy_text(did_text.clone());
                         }
                     });
@@ -7787,7 +7796,7 @@ impl MininetApp {
             &community,
             joined,
         );
-        self.start_core_action(
+        self.sign(
             CoreAction::SetMembership {
                 community: community.clone(),
                 joined,
@@ -7845,7 +7854,7 @@ impl MininetApp {
         if ui
             .add_enabled(
                 self.app_action.is_none(),
-                theme::primary_button("Create open community"),
+                theme::primary_button(&self.signing_label("Create community")),
             )
             .clicked()
         {
@@ -7856,7 +7865,7 @@ impl MininetApp {
                 let charter = self.community_charter.trim().to_string();
                 let operation_id =
                     community_request_id(&mut self.community_operation, &name, &charter);
-                self.start_core_action(
+                self.sign(
                     CoreAction::PublishCommunity {
                         name: name.clone(),
                         charter: charter.clone(),
