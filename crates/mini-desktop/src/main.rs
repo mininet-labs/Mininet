@@ -5,6 +5,8 @@
 //! owner-started hosting window; both can be re-enabled on launch only by a
 //! persisted, default-off choice the owner makes in Connections.
 
+// A windowed program: without this Windows opens a console beside the client.
+#![cfg_attr(windows, windows_subsystem = "windows")]
 #![forbid(unsafe_code)]
 
 mod app_service;
@@ -13,6 +15,7 @@ mod catalog;
 mod connectivity;
 mod conversation_state;
 mod discussion;
+mod install_check;
 mod library;
 mod media_share;
 mod mute_list;
@@ -1168,16 +1171,19 @@ impl Workspace {
     }
 }
 
-fn data_root() -> PathBuf {
-    let home = std::env::var_os("MININET_HOME")
+fn data_home() -> PathBuf {
+    std::env::var_os("MININET_HOME")
         .map(PathBuf::from)
         .or_else(|| {
             std::env::var_os("LOCALAPPDATA")
                 .map(PathBuf::from)
                 .map(|root| root.join("Mininet"))
         })
-        .unwrap_or_else(|| PathBuf::from("Mininet"));
-    home.join("objects")
+        .unwrap_or_else(|| PathBuf::from("Mininet"))
+}
+
+fn data_root() -> PathBuf {
+    data_home().join("objects")
 }
 
 fn settings_path() -> PathBuf {
@@ -9757,7 +9763,26 @@ fn thumbnail_for(root: &std::path::Path, id: &str, content_type: &str) -> Option
     }
 }
 
-fn main() -> eframe::Result {
+/// `--check-window`: draw a few real frames in a temporary home, then close.
+struct WindowCheck {
+    app: MininetApp,
+    frames: u32,
+    drawn: Arc<AtomicBool>,
+}
+
+impl eframe::App for WindowCheck {
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        self.app.update(ctx, frame);
+        self.frames += 1;
+        if self.frames >= 5 {
+            self.drawn.store(true, Ordering::Release);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+        ctx.request_repaint();
+    }
+}
+
+fn open_window(check: Option<Arc<AtomicBool>>) -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Mininet")
@@ -9768,8 +9793,55 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "Mininet",
         options,
-        Box::new(|_cc| Ok(Box::new(MininetApp::default()))),
+        Box::new(|_cc| {
+            let app = MininetApp::default();
+            Ok(match check {
+                Some(drawn) => Box::new(WindowCheck {
+                    app,
+                    frames: 0,
+                    drawn,
+                }),
+                None => Box::new(app),
+            })
+        }),
     )
+}
+
+fn check_window() -> Result<(), String> {
+    let _home = install_check::TemporaryHome::enter()?;
+    let drawn = Arc::new(AtomicBool::new(false));
+    open_window(Some(drawn.clone())).map_err(|error| error.to_string())?;
+    drawn
+        .load(Ordering::Acquire)
+        .then_some(())
+        .ok_or_else(|| "it closed before drawing".into())
+}
+
+fn main() -> std::process::ExitCode {
+    use std::io::Write;
+    let passed = match std::env::args().nth(1).as_deref() {
+        Some("--check") => install_check::run(&mut std::io::stdout()),
+        Some("--check-window") => {
+            let result = check_window();
+            let _ = match &result {
+                Ok(()) => writeln!(std::io::stdout(), "PASS  the window opened and drew"),
+                Err(error) => writeln!(std::io::stdout(), "FAIL  the window: {error}"),
+            };
+            result.is_ok()
+        }
+        _ => match open_window(None) {
+            Ok(()) => true,
+            Err(error) => {
+                install_check::report_window_failure(&data_home(), &error.to_string());
+                false
+            }
+        },
+    };
+    if passed {
+        std::process::ExitCode::SUCCESS
+    } else {
+        std::process::ExitCode::FAILURE
+    }
 }
 
 #[cfg(test)]

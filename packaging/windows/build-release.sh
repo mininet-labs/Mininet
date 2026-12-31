@@ -90,6 +90,13 @@ else
     EXE_SUFFIX=".exe"
 fi
 
+# Link the Visual C++ runtime in: a clean Windows has no VCRUNTIME140.dll or
+# MSVCP140.dll, and without them the client cannot start at all.
+BUILD_RUSTFLAGS=${RUSTFLAGS:-}
+case "$HOST_BUILD:$TARGET" in
+    0:*-msvc) BUILD_RUSTFLAGS="$BUILD_RUSTFLAGS -C target-feature=+crt-static" ;;
+esac
+
 if [ -z "$OUT_DIR" ]; then
     OUT_DIR="dist/windows"
 fi
@@ -115,7 +122,7 @@ mkdir -p "$STAGE_DIR/docs"
 
 echo "-- building client, application core, cli, and setup"
 # shellcheck disable=SC2086
-cargo build --release $TARGET_ARGS \
+RUSTFLAGS="$BUILD_RUSTFLAGS" cargo build --release $TARGET_ARGS \
     -p mini-desktop -p mini-app-service -p mini-cli -p mini-setup -p mini-value-selftest
 
 echo "-- staging package files"
@@ -144,6 +151,12 @@ cp LICENSE "$STAGE_DIR/docs/LICENSE.txt"
 # package it came from. The distributable setup executable built below is the
 # same code with the payload embedded.
 
+if grep -aliE '(vcruntime|msvcp)[0-9]+(_[0-9]+)?\.dll' "$STAGE_DIR"/*.exe; then
+    echo "build-release.sh: the programs above need the Visual C++ runtime," >&2
+    echo "  which a clean Windows does not have" >&2
+    exit 1
+fi
+
 echo "-- packing the container"
 cargo run --release -q -p mini-cli -- windows pack \
     --source "$STAGE_DIR" \
@@ -163,7 +176,7 @@ if [ "$SKIP_EMBED" -eq 0 ]; then
     # A fresh build with the payload variable set; build.rs reruns because it
     # declares rerun-if-env-changed for exactly this variable.
     # shellcheck disable=SC2086
-    MININET_SETUP_PAYLOAD="$CONTAINER_ABS" \
+    MININET_SETUP_PAYLOAD="$CONTAINER_ABS" RUSTFLAGS="$BUILD_RUSTFLAGS" \
         cargo build --release $TARGET_ARGS -p mini-setup
     cp "$BIN_DIR/mininet-setup$EXE_SUFFIX" "$SETUP_OUT"
     echo "   $SETUP_OUT"

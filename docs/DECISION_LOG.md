@@ -27970,3 +27970,57 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** Before 2027-03-30, assess replacing `clear_on_drop` with `zeroize` inside the vendored `bulletproofs`, which this repository already patches, so that the exception can be closed instead of renewed.
 
 **Supersedes:** The expiry date set in D-0522. Its reasoning stands.
+
+### D-0797 — Reviewed advisory patch bump: wasmtime 48.0.11 to 48.0.12 (RUSTSEC-2026-0691, -0692, -0693)  ·  *Accepted (security advisory remediation); not audited*
+
+**Date:** 2026-12-30 · **Refs:** D-0069, D-0572, D-0794, RUSTSEC-2026-0691, RUSTSEC-2026-0692, RUSTSEC-2026-0693.
+
+**Decision:** `mini-build-runner-wasmtime` moves its exact pins on `wasmtime` and `wasmtime-wasi` from `=48.0.11` to `=48.0.12`. `Cargo.lock` moves only the 29 packages of the Wasmtime, Cranelift and Pulley family, each by one patch release. This is the reviewed bump D-0069 requires, inside the same 48.x line, with no source change. No advisory ignore was added.
+
+**Reason:** `dependency-deny` fails on `main` because 48.0.11 is covered by all three advisories: a guest can abort the host through nested entry on an async fiber (0691), Winch table operations can corrupt host memory (0692), and garbage collection on another thread can miss stack roots (0693). 48.0.12 is the first patched 48.x release. The runner does not build the Winch or GC features and links WASI synchronously, but it does build the `async` feature; whether 0691 was reachable was not established.
+
+**Constitutional impact:** Directive 14; preserves the D-0069 isolation boundary. No Tier-F row, dependency edge or cryptography changes.
+
+**Implementation status:** Built. The 12-point adversarial suite, which drives the real compiled runner, passes on 48.0.12, as do the runner's unit tests and `mini-cli`'s end-to-end release test. `cargo deny check` reports advisories, bans, licenses and sources all ok together with D-0794.
+
+**Failure point:** A patched version does not prove there are no further Wasmtime defects. The runner remains unaudited, and `native-tool` steps remain unsandboxed.
+
+**Required follow-up:** Newer majors (52.x) need Rust 1.98, above the pinned 1.95.0, and remain a separate decision.
+
+**Supersedes:** The version pin in D-0572. Its reasoning stands.
+
+### D-0798 — Windows beta: the installed client must prove that it runs (`--check`), programs carry the Visual C++ runtime, and a failed window says why; the journey service stays out of the Windows package  ·  *Accepted for implementation; unaudited*
+
+**Date:** 2026-12-30 · **Refs:** D-0520, D-0523, D-0788, D-0789, D-0790, `crates/mini-desktop/src/install_check.rs`, `packaging/windows/`.
+
+**Decision:** (1) `mininet-desktop --check` runs the installed client through its real sibling application core in a new temporary home: create an identity in the platform vault, publish a profile and a post, restart the core, confirm the identity returns locked, unlock, and read the post back. No network, never the owner's home. CI runs it on the client it has just installed on Windows. `--check-window` draws a few frames and closes; CI reports it but does not require it. (2) Release builds for `*-msvc` targets link the C runtime statically, and both packaging scripts refuse to pack a program that names `vcruntime*.dll` or `msvcp*.dll`. (3) The desktop is marked as a windowed program, so no console opens beside it; because that would hide the reason when the window cannot open, the reason is written to `startup-error.txt` in the data home and opened in the system Notepad. (4) The browser journey service (D-0790) is **not** added to the Windows package. The desktop already has contacts and private conversations, and the service would give a tester a second identity root whose seed is plaintext unless a passphrase is set, beside the first one held by DPAPI. Joining the two needs its own decision.
+
+**Reason:** CI installed the client and compared its files but never started it. A program can match its manifest and still not run on a clean PC: the C runtime dependency is invisible on any machine that has build tools.
+
+**Constitutional impact:** Directive 14 (one identity path, fewer moving parts). No Tier-F row, dependency edge or cryptography changes; the voice/value wall is untouched. The checks start no networking and install nothing.
+
+**Implementation status:** Built. A MinGW build of the real client passes all 11 steps and opens its window under Wine 9, and reports a missing core as a failure; the window check also passes on Linux under Xvfb. The MSVC build, the static runtime and real DPAPI are exercised only by the `windows-client` CI job. Not run on a physical Windows PC.
+
+**Failure point:** Wine is not Windows. The client still needs OpenGL 2.0, so it cannot open on many virtual machines or remote sessions; it now says so but has no software fallback. A static runtime gets security fixes only when Mininet is rebuilt. Builds remain unsigned, and CI artifacts need a GitHub login and expire after 14 days.
+
+**Required follow-up:** A run on real Windows 10 and 11 PCs, including one without the Visual C++ runtime; a lasting download location; code signing; a renderer that works without OpenGL 2.0; one identity shared by the desktop and the sealed-message journeys.
+
+**Supersedes:** None. Applies D-0788's rule that a Windows surface for the journeys needs its own decision.
+
+### D-0799 — Publish the tested Windows beta installer as a public GitHub pre-release, by a hand-started workflow that only moves bytes  ·  *Accepted for implementation; Founder direction in chat; unaudited*
+
+**Date:** 2026-12-31 · **Refs:** D-0520, D-0798, D-0037/D-0047, `.github/workflows/windows-prerelease.yml`.
+
+**Decision:** The Founder directed on 2026-12-31 that the Windows installer be published as a public pre-release. `windows-prerelease.yml` does it: started by hand from `main` with the number of a `ci` run, it requires that run to be a push to `main` that finished with every job successful, `check` and `windows-client` among them, downloads that run's artifact, checks every published file against `SHA256SUMS.txt`, and creates a release marked as a pre-release and never as "latest".
+
+**Reason:** CI artifacts need a GitHub login and expire after 14 days, which testers cannot rely on. Publishing the artifact itself, not a rebuild, means testers get exactly the bytes CI installed and ran.
+
+**Constitutional impact:** Directive 16 and P1 untouched. This is **not** a governed Mininet release: it carries no `mini-forge` release attestation, no quorum and no transparency-log entry, and must not be described as one. No client fetches or installs it by itself (U1). It is the first workflow with `contents: write`; it checks out nothing and runs no repository code.
+
+**Implementation status:** Built. The workflow cannot run until it is on `main`, so its first run is its first real test.
+
+**Failure point:** The installer is unsigned and the hash sits on the same page as the file, so it detects a bad download, not a compromised account. Anyone who can start workflows here can publish a tested build of `main`.
+
+**Required follow-up:** Code signing; `mini-forge` attestations for Windows builds; removing beta releases that are found to be harmful.
+
+**Supersedes:** None.
