@@ -27994,7 +27994,7 @@ retirement; fuzz targets; a multiprocess partition test.
 
 **Date:** 2026-12-31 · **Refs:** D-0520, D-0798, D-0037/D-0047, `.github/workflows/windows-prerelease.yml`.
 
-**Decision:** The Founder directed on 2026-12-31 that the Windows installer be published as a public pre-release. `windows-prerelease.yml` does it: started by hand from `main` with the number of a `ci` run, it requires that run to be a push to `main` whose `check` and `windows-client` jobs succeeded, downloads that run's artifact, checks every published file against `SHA256SUMS.txt`, and creates a release marked as a pre-release and never as "latest".
+**Decision:** The Founder directed on 2026-12-31 that the Windows installer be published as a public pre-release. `windows-prerelease.yml` does it: started by hand from `main` with the number of a `ci` run, it requires that run to be a push to `main` that finished with every job successful, `check` and `windows-client` among them, downloads that run's artifact, checks every published file against `SHA256SUMS.txt`, and creates a release marked as a pre-release and never as "latest".
 
 **Reason:** CI artifacts need a GitHub login and expire after 14 days, which testers cannot rely on. Publishing the artifact itself, not a rebuild, means testers get exactly the bytes CI installed and ran.
 

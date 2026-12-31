@@ -41,6 +41,10 @@ jobs:
             .path == ".github/workflows/ci.yml" and .event == "push"
             and .head_branch == "main" and .head_repository.full_name == $repo
           ' <<<"$run" >/dev/null || { echo 'not a ci run for a push to main' >&2; exit 1; }
+          # Every job, the dependency scans included, not only the two below.
+          jq -e '.status == "completed" and .conclusion == "success"' <<<"$run" >/dev/null \
+            || { echo 'that run has not finished successfully' >&2; exit 1; }
+          # A skipped job does not fail a run, so these two are also named.
           for job in check windows-client; do
             gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
               | jq -e --arg job "$job" 'any(.jobs[]; .name == $job and .conclusion == "success")' \

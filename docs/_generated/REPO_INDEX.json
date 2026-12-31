@@ -1666,7 +1666,7 @@
       "title": "SPEC-11's verified-reproducible release check (roadmap #69, frozen"
     },
     {
-      "bytes": 4464,
+      "bytes": 4789,
       "group": "ci",
       "headings": [
         {
@@ -1702,9 +1702,11 @@
         "windows",
         "files",
         "main",
+        "job",
         "txt",
         "name",
         "gh_repo",
+        "echo",
         "check",
         "sha",
         "publish",
@@ -1712,18 +1714,16 @@
         "runs",
         "may",
         "write",
-        "echo",
-        "job",
+        "exit",
         "notes",
         "beta",
         "tested",
         "actions",
-        "build",
-        "exit"
+        "build"
       ],
-      "lines": 95,
+      "lines": 99,
       "path": ".github/workflows/windows-prerelease.yml",
-      "sha256": "99807d1d69d3d2601b65cdd2bbdc8f5d4e5dc9191de2fde074da6792bda1bad6",
+      "sha256": "83b17c80c49136a005b0bb23fda775c529253ab6d9abbba7ce34884782d8edb7",
       "symbols": [],
       "title": "Publish the Windows beta installer that a ci run on `main` already built,"
     },
@@ -146548,7 +146548,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1990163,
+      "bytes": 1990194,
       "group": "docs",
       "headings": [
         {
@@ -146980,7 +146980,7 @@
       ],
       "lines": 28010,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "79fd8005227cecb05c65acf461d31e1bda49ff38eb5637abdb5032f4e5514d5c",
+      "sha256": "0ab1e2ca13c968ef2af474110bf043fed79e9d82c0a07b480ada92072a41ada1",
       "symbols": [],
       "title": "Decision Log"
     },
