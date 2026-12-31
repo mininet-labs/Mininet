@@ -391,6 +391,12 @@ impl AudioPlayer {
     }
 }
 
+/// Whether the sound track of an MP4 opens, without needing a speaker.
+#[cfg(all(test, windows))]
+pub(crate) fn container_audio_opens(bytes: &[u8]) -> bool {
+    ContainerAudio::open(bytes.to_vec()).is_ok()
+}
+
 /// A decoded animation: frames as textures with their delays.
 pub struct Animation {
     frames: Vec<(egui::TextureHandle, Duration)>,

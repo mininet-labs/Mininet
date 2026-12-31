@@ -58,14 +58,14 @@ $env:MININET_HOME="$env:LOCALAPPDATA\Mininet\profiles\alice"; .\mininet-desktop.
 
 ## 2. First launch: identity and public account
 
-1. **Create local root.** A signing root protected by the Windows user vault
-   (DPAPI). Nothing is uploaded; there is no account server.
-2. **Create your public account**: display name, optional bio; confirm the
-   signing checkbox. You can add a photo, location, age and custom fields
-   later in **Creator studio**.
-3. You land on **Home**. Top bar: connection state pill (Offline right now),
-   **Unlock identity** (needed to sign posts; follows, likes, replies and
-   library uploads unlock just-in-time and re-lock), **Privacy**.
+1. Type your name and press **Create account**. That is all: the signing
+   identity is created on this PC, protected by your Windows sign-in (DPAPI),
+   and your public profile is saved. There is no account server, and an
+   account on a lost or reset PC cannot be recovered.
+2. You land on **Home**, ready to post. After a restart the identity is
+   locked again; buttons then read **Unlock and post** or **Unlock and
+   reply** and do both in one press. Add a photo and other details in
+   **Creator studio**.
 
 Nothing has touched the network yet. The app never starts networking on
 launch unless you enable that yourself in Connections (step 4).
@@ -117,8 +117,14 @@ have crossed.
 
 ## 5. Post, read, react
 
-- **Home → What is happening? → confirm → Post.** It shares on the next
-  exchange (≤30 s in a session). The other side sees **Home (1 new)** in the
+- **Home → What is happening? → Post.** It shares on the next exchange
+  (≤30 s in a session).
+- **Photo or video** opens the normal Windows file window; you can also drop
+  a file on Home. You see it before you post it. Photos (JPEG, PNG, WebP,
+  GIF) are turned upright, scaled to 2048 px, and lose camera details such as
+  GPS position; location tags inside MP4/MOV files are blanked. HEIC photos
+  are not supported yet. One photo or video per post.
+- Posting works offline. The other side sees **Home (1 new)** in the
   rail.
 - **Following** shows you + people you follow; **Everyone** shows all
   received posts. **Explore** searches the last 50 received posts.
@@ -129,16 +135,15 @@ have crossed.
 
 ## 6. Files, movies and music (Library)
 
-1. **Library → Add a file or movie**: type a path or **drop a file onto the
-   window**; name and type are guessed; confirm; **Add to library**. Files up
-   to 256 MiB are one manifest; larger ones (to 64 GiB) become a collection of
-   parts. Progress shows chunks present / total.
+1. **Library → Choose a file**, or drop one on the window; change the name if
+   you like, then **Add to library**. Files can be up to 64 GiB. Progress
+   shows chunks present / total.
 2. **Share as post** with a caption. The first caption line is the title
    people search for; the rest is the description.
 3. The other side sees it in **Media** (grid with posters), **Shorts**, and
    **Watch**. Seeding: everything complete on a hosting machine is served;
    a machine holding some parts seeds those parts.
-4. **Export to disk** writes a complete file chunk by chunk.
+4. **Save a copy** writes a complete file wherever you choose.
 
 **Playback:**
 - Music (MP3/FLAC/Ogg/WAV/AAC-in-MP4): **Play**, **Play next**, **Play all**
@@ -146,9 +151,10 @@ have crossed.
 - GIF/WebP: loops in Shorts and Watch.
 - Video: **H.264 in MP4/M4V/MOV without B-frames** plays in-process with
   AAC. A file **with B-frames** (common for phone recordings and x264
-  defaults) shows an explanation instead — re-encode with
-  `ffmpeg -i in.mp4 -c:v libx264 -bf 0 -c:a aac out.mp4`, or export to
-  watch. H.265/VP9/AV1/WebM/MKV do not decode in-app.
+  defaults), and most iPhone MOV files, show a warning before you post and
+  do not play in the app yet — re-encode with
+  `ffmpeg -i in.mp4 -c:v libx264 -bf 0 -c:a aac out.mp4`, or save a
+  copy to watch. H.265/VP9/AV1/WebM/MKV do not decode in-app.
 
 ## 7. Find things (Media catalog, channels)
 

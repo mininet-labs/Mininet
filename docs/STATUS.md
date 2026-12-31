@@ -3321,6 +3321,12 @@ the CH1 handshake selects public sync or one private route on one socket
 
 Verified: crate tests including a real-TCP host/session exchange, and two
 live instances on one Windows machine exchanging a post and a follow.
+
+Since D-0800 the client signs up on one screen, and posts a photo or video
+chosen in the system file window (or dropped on Home) with one button, after
+showing it. Photo metadata and MP4/MOV location tags are removed first. Not
+done: converting phone videos the in-app player cannot show (B-frames, HEVC,
+QuickTime sound), HEIC photos, several photos per post, clipboard paste.
 Not verified: two machines behind different NATs. Still missing: relay,
 rendezvous, NAT traversal, endpoint advertisements, durable outbox,
 whole-exchange deadlines, indexed timelines, video playback, maps, dating

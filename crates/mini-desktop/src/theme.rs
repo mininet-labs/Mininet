@@ -93,6 +93,11 @@ pub fn pill_badge(ui: &mut egui::Ui, text: &str, color: Color32) {
         });
 }
 
+/// Placeholder text, dimmer than anything the person typed.
+pub fn hint(text: &str) -> egui::RichText {
+    egui::RichText::new(text).color(TEXT_SECONDARY)
+}
+
 /// A borderless, pill-hover glyph+label action (reply, like, …).
 pub fn icon_action(ui: &mut egui::Ui, glyph: &str, label: &str, hover_color: Color32) -> bool {
     let response = ui.add(
@@ -209,7 +214,7 @@ pub fn apply(ctx: &egui::Context) {
 #[cfg(test)]
 const USED_GLYPHS: &[&str] = &[
     "🏠", "🔍", "🎬", "✉", "👥", "🏢", "✏", "🔗", "🖥", "🔒", "🔓", "⬆", "💬", "♥", "🔄", "🌐", "•",
-    "🖼", "⚠", "ℹ", "📋", "▶", "■", "✔", "✖", "🔇", "◀", "💰", "♫", "↺", "▶▶", "⬇",
+    "🖼", "⚠", "ℹ", "📋", "▶", "■", "✔", "✖", "🔇", "◀", "💰", "♫", "↺", "▶▶", "⬇", "💳", "💡",
 ];
 
 #[cfg(test)]
