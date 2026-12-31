@@ -301,6 +301,19 @@ jobs:
           & $setup --status --json
           & $setup --verify --json
           if ($LASTEXITCODE -ne 0) { throw 'the installation did not verify' }
+          # Files that match a manifest can still fail to run. Use the client
+          # that was just installed the way a tester does: identity in the real
+          # DPAPI vault, a profile, a post, and all of it again after a restart
+          # (D-0798). It is a windowed program, so wait for it explicitly.
+          $client = (Get-ChildItem "$env:LOCALAPPDATA\Programs\Mininet\versions" -Recurse -Filter mininet-desktop.exe)[0].FullName
+          $p = Start-Process $client -ArgumentList '--check' -Wait -PassThru -RedirectStandardOutput dist/ci/check.txt
+          Get-Content dist/ci/check.txt
+          if ($p.ExitCode -ne 0) { throw 'the installed client does not work' }
+          # Reported, not required: hosted runners have no graphics driver, and
+          # the client needs OpenGL 2.0.
+          $p = Start-Process $client -ArgumentList '--check-window' -PassThru -RedirectStandardOutput dist/ci/window.txt
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Host 'the window check did not finish' }
+          Get-Content dist/ci/window.txt
           if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Mininet.lnk")) {
             throw 'the Start Menu entry was not created'
           }
@@ -459,6 +472,13 @@ jobs:
         run: |
           set -eu
           test -f dist/ci/stage/mininet-app-service.exe
+          # The packaged client must find and talk to the packaged core. There
+          # is no DPAPI here, so creating an identity is where it has to stop;
+          # the windows-client job runs the whole check.
+          out=$(dist/ci/stage/mininet-desktop.exe --check || true)
+          echo "$out"
+          echo "$out" | grep -q '^ok    a new home has no identity'
+          echo "$out" | grep -q '^FAIL  create an identity in the platform vault: Windows DPAPI is unavailable'
 
       # The packaged tree must carry the value-check binary, or every installed
       # copy silently skips the checks the Diagnostics page advertises. Run it

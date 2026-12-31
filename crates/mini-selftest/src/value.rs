@@ -137,7 +137,12 @@ fn spawn() -> Result<Vec<Check>, String> {
         if !candidate.is_absolute() || !candidate.is_file() {
             continue;
         }
-        match std::process::Command::new(&candidate).output() {
+        let mut command = std::process::Command::new(&candidate);
+        // The desktop client is a windowed program, so a console child would
+        // otherwise flash a console window (CREATE_NO_WINDOW).
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
+        match command.output() {
             Ok(output) => {
                 let text = String::from_utf8_lossy(&output.stdout);
                 return parse(&text);
