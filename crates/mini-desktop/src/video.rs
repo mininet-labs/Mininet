@@ -230,7 +230,7 @@ fn decode_thread(bytes: Vec<u8>, tx: SyncSender<Event>, stop: Arc<AtomicBool>) {
 }
 
 /// Whether the in-app player can show this file, using the same rules as
-/// [`decode_thread`], without decoding it.
+/// [`decode_thread`] and decoding only the first picture.
 pub fn playable(bytes: &[u8]) -> Result<(), String> {
     let size = bytes.len() as u64;
     let reader = Mp4Reader::read_header(Cursor::new(bytes), size)
@@ -250,7 +250,8 @@ pub fn playable(bytes: &[u8]) -> Result<(), String> {
     if usize::from(track.width().max(track.height())) > MAX_EDGE {
         return Err(format!("larger than {MAX_EDGE} px"));
     }
-    Ok(())
+    // Some H.264, such as 10-bit, only fails in the decoder itself.
+    poster(bytes, 16).map(|_| ())
 }
 
 /// Whether the file carries a "turn me" tag, which the player ignores.

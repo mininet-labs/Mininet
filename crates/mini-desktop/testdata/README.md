@@ -10,4 +10,5 @@ ffmpeg $F -c:v libx264 -crf 40 -bf 2 -pix_fmt yuv420p -c:a aac -b:a 16k clip-bfr
 ffmpeg -f lavfi -i "color=black:s=128x96:r=10:d=1,drawbox=0:0:64:48:white:fill" -c:v libx264 -crf 30 -pix_fmt yuv420p up.mp4
 ffmpeg -display_rotation:v:0 -90 -i up.mp4 -c copy clip-sideways.mp4
 ffmpeg -f lavfi -i testsrc2=s=128x96:r=10:d=1 -c:v libx265 -tag:v hvc1 -pix_fmt yuv420p10le clip-hevc.mp4
+ffmpeg -f lavfi -i testsrc2=s=128x96:r=10:d=1 -c:v libx264 -bf 0 -pix_fmt yuv420p10le clip-10bit.mp4
 ```

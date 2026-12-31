@@ -254,6 +254,22 @@ pub(crate) fn prepare(path: &Path, progress: Option<&Progress>) -> Result<Attach
     }
 }
 
+const NO_CODEC: &str = "This PC has no codec for this recording, so it can't be converted. For iPhones and many newer phones, that is \"HEVC Video Extensions\" from the Microsoft Store.";
+
+/// Why a video that cannot be converted is not attached as it is either.
+fn refusal(name: &str, size: u64, plays_elsewhere: bool, reason: &Failure) -> String {
+    if *reason == Failure::MissingCodec {
+        format!("{NO_CODEC} You can share the file from Library.")
+    } else if plays_elsewhere && size > MAX_VIDEO_BYTES {
+        format!(
+            "{name} is {} and could not be made smaller. You can share it from Library.",
+            crate::library::human_size(size)
+        )
+    } else {
+        format!("Mininet can't play {name}. Use an MP4 video, or share the file from Library.")
+    }
+}
+
 /// Keep a video that already plays; otherwise let Windows convert it; if
 /// that is impossible too, say what will happen before it is posted.
 fn prepare_video_file(
@@ -294,20 +310,13 @@ fn prepare_video_file(
         Err(reason) => reason,
     };
     let Some(bytes) = original else {
-        return Err(if size > MAX_VIDEO_BYTES {
-            format!(
-                "{name} is {} and could not be made smaller. You can share it from Library.",
-                crate::library::human_size(size)
-            )
-        } else {
-            format!("Mininet can't play {name}. Use an MP4 video, or share the file from Library.")
-        });
+        return Err(refusal(&name, size, !content_type.is_empty(), &reason));
     };
     let mut ready = prepare_video(name, bytes, content_type)?;
     if ready.warning.is_none() {
         ready.warning = Some("This video may appear sideways.".into());
     } else if reason == Failure::MissingCodec {
-        ready.warning = Some("This PC is missing the video codec this recording needs (often \"HEVC Video Extensions\" from the Microsoft Store), so it can't be converted. It won't play in Mininet, but people can save it and watch it in another app.".into());
+        ready.warning = Some(format!("{NO_CODEC} It won't play in Mininet, but people can save it and watch it in another app."));
     }
     Ok(ready)
 }
@@ -709,7 +718,12 @@ mod tests {
     #[cfg(not(windows))]
     #[test]
     fn clips_the_player_cannot_show_carry_a_warning() {
-        for name in ["clip-bframes.mp4", "clip-location.mov", "clip-sideways.mp4"] {
+        for name in [
+            "clip-bframes.mp4",
+            "clip-location.mov",
+            "clip-sideways.mp4",
+            "clip-10bit.mp4",
+        ] {
             let ready = attach(name);
             assert!(ready.warning.is_some(), "{name}");
             assert!(!contains(&ready.bytes, b"+51.5"), "{name}");
@@ -740,15 +754,36 @@ mod tests {
         assert!(light(76, 20) && !light(20, 20) && !light(20, 100) && !light(76, 100));
     }
 
-    /// HEVC support is an optional Windows component, so both outcomes are
+    /// HEVC and 10-bit decoders are optional in Windows, so both outcomes are
     /// right as long as the person is told.
     #[cfg(windows)]
     #[test]
-    fn hevc_is_converted_or_the_missing_codec_is_named() {
-        let ready = attach("clip-hevc.mp4");
-        let playable = crate::video::playable(&ready.bytes).is_ok();
-        eprintln!("HEVC converted here: {playable}");
-        assert_eq!(playable, ready.warning.is_none(), "{:?}", ready.warning);
+    fn optional_codecs_convert_or_the_person_is_told() {
+        for name in ["clip-hevc.mp4", "clip-10bit.mp4"] {
+            let ready = attach(name);
+            let playable = crate::video::playable(&ready.bytes).is_ok();
+            assert_eq!(
+                playable,
+                ready.warning.is_none(),
+                "{name}: {:?}",
+                ready.warning
+            );
+        }
+    }
+
+    #[test]
+    fn a_refused_video_also_names_the_missing_codec() {
+        for (size, plays_elsewhere) in [(MAX_VIDEO_BYTES + 1, true), (1, false)] {
+            let told = refusal("clip", size, plays_elsewhere, &Failure::MissingCodec);
+            assert!(told.contains("HEVC Video Extensions"), "{told}");
+            let told = refusal(
+                "clip",
+                size,
+                plays_elsewhere,
+                &Failure::Other(String::new()),
+            );
+            assert!(!told.contains("HEVC") && told.contains("Library"), "{told}");
+        }
     }
 
     #[cfg(windows)]
