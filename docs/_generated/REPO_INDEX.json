@@ -113962,7 +113962,7 @@
       "title": "use crate::{Check, Outcome, Report};"
     },
     {
-      "bytes": 27303,
+      "bytes": 27494,
       "group": "crate:mini-selftest",
       "headings": [],
       "keywords": [
@@ -113991,9 +113991,9 @@
         "means",
         "run"
       ],
-      "lines": 727,
+      "lines": 733,
       "path": "crates/mini-selftest/src/coverage.rs",
-      "sha256": "93132f71810c883b45c70fcfece4d536870dec7788e2fcaab5d09d670824f335",
+      "sha256": "970aa2c63887e1c0faf5f7385acf0a73d9c9fbeca18a537ffafb087d3ba3310c",
       "symbols": [
         {
           "kind": "enum",
@@ -114032,17 +114032,17 @@
         },
         {
           "kind": "fn",
-          "line": 696,
+          "line": 702,
           "name": "runnable_count"
         },
         {
           "kind": "fn",
-          "line": 704,
+          "line": 710,
           "name": "gaps"
         },
         {
           "kind": "fn",
-          "line": 715,
+          "line": 721,
           "name": "summary"
         }
       ],
@@ -147210,7 +147210,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1995514,
+      "bytes": 1995511,
       "group": "docs",
       "headings": [
         {
@@ -147642,7 +147642,7 @@
       ],
       "lines": 28046,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "dc002dbea10bceffbaac8760d8564c5bc96d37cdb82e1b57eff3e841b5de4328",
+      "sha256": "9cb675d8cea204e7a3b999f14bc3c741d35d98fda7ecd694537eb6a586dc5cce",
       "symbols": [],
       "title": "Decision Log"
     },

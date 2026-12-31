@@ -28036,7 +28036,7 @@ retirement; fuzz targets; a multiprocess partition test.
 
 **Constitutional impact:** None. Local processing only; no network, identity or value code. P1 untouched. One crate added; `windows` 0.62 was already in the tree through audio output.
 
-**Implementation status:** Built. Picture geometry is unit-tested everywhere; conversion of B-frame, MOV and sideways clips is tested through real Media Foundation in the `windows-client` CI job. Not tried with recordings from real phones.
+**Implementation status:** Built. Picture geometry is unit-tested everywhere; conversion of B-frame, MOV and sideways clips passes through real Media Foundation in the `windows-client` CI job. Not tried with recordings from real phones.
 
 **Failure point:** Codec parsing of hostile files happens in Windows' code inside the client process; only files the person chose are opened, never files from peers. HEVC depends on an optional Windows component; when it is missing the person is told which one. HDR is cut to 8 bits without tone mapping and can look flat. Conversion loses quality and runs on the CPU. A crash can leave one temporary file behind.
 
