@@ -1,0 +1,94 @@
+name: windows-prerelease
+
+# Publish the Windows beta installer that a ci run on `main` already built,
+# installed and checked, as a public GitHub pre-release (D-0799).
+#
+# Started by hand only, naming the run. It builds nothing and runs no code from
+# the repository: it moves tested bytes from an artifact to a release page.
+# It is the only workflow here that may write, and it may only write contents.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Number of the ci run on main whose installer to publish"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: windows-prerelease
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      # Through the environment, never pasted into the script text.
+      RUN_ID: ${{ inputs.run_id }}
+    steps:
+      - name: The run must be a tested build of main
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo 'run_id must be a number' >&2; exit 1; }
+          run=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID")
+          jq -e --arg repo "$GH_REPO" '
+            .path == ".github/workflows/ci.yml" and .event == "push"
+            and .head_branch == "main" and .head_repository.full_name == $repo
+          ' <<<"$run" >/dev/null || { echo 'not a ci run for a push to main' >&2; exit 1; }
+          for job in check windows-client; do
+            gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
+              | jq -e --arg job "$job" 'any(.jobs[]; .name == $job and .conclusion == "success")' \
+              >/dev/null || { echo "$job did not succeed in that run" >&2; exit 1; }
+          done
+          echo "SHA=$(jq -r .head_sha <<<"$run")" >> "$GITHUB_ENV"
+
+      - name: Download the installer and check its digests
+        run: |
+          set -euo pipefail
+          gh run download "$RUN_ID" --name "mininet-windows-client-$SHA" --dir files
+          cd files
+          # Written on Windows, so the lines end in CRLF.
+          tr -d '\r' < SHA256SUMS.txt > ../sums.txt
+          for file in mininet-setup-*.exe Mininet-*.msi *.manifest.txt; do
+            grep -qF "  $file" ../sums.txt || { echo "$file has no recorded digest" >&2; exit 1; }
+          done
+          sha256sum --check --strict --ignore-missing ../sums.txt
+
+      - name: Publish the pre-release
+        run: |
+          set -euo pipefail
+          short=${SHA:0:8}
+          setup=$(basename files/mininet-setup-*.exe)
+          digest=$(sha256sum "files/$setup" | cut -d' ' -f1)
+          cat > notes.md <<NOTES
+          Beta build of the Mininet Windows client, from commit $SHA. For testing only.
+
+          ## Install
+
+          1. Download **$setup** below.
+          2. In PowerShell, run \`Get-FileHash .\\$setup\`. It must show this (upper or lower case does not matter):
+             \`$digest\`
+          3. Run the installer. **It is not code-signed, so Windows shows "Windows protected your PC".** Choose *More info*, then *Run anyway*, only if the hash matched.
+          4. Follow the [tester guide](https://github.com/$GH_REPO/blob/$SHA/docs/BETA_TESTING.md), which also shows how to check the installation with \`--check\`.
+
+          ## Before you use it
+
+          - **Not audited.** Do not use it for anything that must stay secret.
+          - **Not anonymous.** People you connect to can see your IP address.
+          - **No real money.** Balances and credits are test values.
+          - **Your identity exists only on this PC.** Deleting it cannot be undone.
+          - It needs OpenGL 2.0, so it may not open on a virtual machine or over Remote Desktop.
+          - An automated check installed and ran this build on Windows Server, but could not test its window. It has not been tested by hand on a physical PC.
+
+          The hash shows that your download matches this page. It does not prove who built it; the build came from [this run](https://github.com/$GH_REPO/actions/runs/$RUN_ID).
+          NOTES
+          sed -i 's/^          //' notes.md
+          gh release create "windows-beta-$short" --target "$SHA" --prerelease --latest=false \
+            --title "Mininet Windows beta ($short)" --notes-file notes.md \
+            files/mininet-setup-*.exe files/Mininet-*.msi files/*.manifest.txt files/SHA256SUMS.txt

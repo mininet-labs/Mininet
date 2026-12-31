@@ -1,8 +1,8 @@
 {
   "counts": {
     "crates": 111,
-    "files": 1584,
-    "headings": 4834,
+    "files": 1585,
+    "headings": 4839,
     "rust_symbols": 20795
   },
   "crates": {
@@ -1666,6 +1666,68 @@
       "title": "SPEC-11's verified-reproducible release check (roadmap #69, frozen"
     },
     {
+      "bytes": 4421,
+      "group": "ci",
+      "headings": [
+        {
+          "level": 1,
+          "line": 3,
+          "text": "Publish the Windows beta installer that a ci run on `main` already built,"
+        },
+        {
+          "level": 1,
+          "line": 4,
+          "text": "installed and checked, as a public GitHub pre-release (D-0799)."
+        },
+        {
+          "level": 1,
+          "line": 6,
+          "text": "Started by hand only, naming the run. It builds nothing and runs no code from"
+        },
+        {
+          "level": 1,
+          "line": 7,
+          "text": "the repository: it moves tested bytes from an artifact to a release page."
+        },
+        {
+          "level": 1,
+          "line": 8,
+          "text": "It is the only workflow here that may write, and it may only write contents."
+        }
+      ],
+      "keywords": [
+        "run",
+        "github",
+        "run_id",
+        "windows",
+        "files",
+        "main",
+        "txt",
+        "name",
+        "gh_repo",
+        "check",
+        "sha",
+        "publish",
+        "installer",
+        "runs",
+        "may",
+        "write",
+        "echo",
+        "job",
+        "notes",
+        "beta",
+        "tested",
+        "actions",
+        "build",
+        "exit"
+      ],
+      "lines": 95,
+      "path": ".github/workflows/windows-prerelease.yml",
+      "sha256": "f0dea5870536bfe8286a8d49f0a031d4c3b8f0857cb38e1f089b78c695766bc2",
+      "symbols": [],
+      "title": "Publish the Windows beta installer that a ci run on `main` already built,"
+    },
+    {
       "bytes": 7879,
       "group": "root",
       "headings": [
@@ -2239,7 +2301,7 @@
       ],
       "lines": 557,
       "path": "README.md",
-      "sha256": "38acb8785639af468d1249fd68d14d6ab764b2ead71e20fe5e401d3747ff6513",
+      "sha256": "b5796d881a94926c3cc4dd124dc67d271822751a604f9623b796b2e67c46b1e7",
       "symbols": [],
       "title": "Mininet"
     },
@@ -146087,7 +146149,7 @@
       "title": "Open Beta status"
     },
     {
-      "bytes": 15221,
+      "bytes": 15386,
       "group": "docs",
       "headings": [
         {
@@ -146102,62 +146164,62 @@
         },
         {
           "level": 2,
-          "line": 56,
+          "line": 59,
           "text": "2. First launch: identity and public account"
         },
         {
           "level": 2,
-          "line": 70,
+          "line": 73,
           "text": "3. Windows Firewall"
         },
         {
           "level": 2,
-          "line": 76,
+          "line": 79,
           "text": "4. Connect two machines"
         },
         {
           "level": 2,
-          "line": 115,
+          "line": 118,
           "text": "5. Post, read, react"
         },
         {
           "level": 2,
-          "line": 127,
+          "line": 130,
           "text": "6. Files, movies and music (Library)"
         },
         {
           "level": 2,
-          "line": 150,
+          "line": 153,
           "text": "7. Find things (Media catalog, channels)"
         },
         {
           "level": 2,
-          "line": 167,
+          "line": 170,
           "text": "7a. Search your own notes (`mini search`, command line only)"
         },
         {
           "level": 2,
-          "line": 200,
+          "line": 203,
           "text": "8. Private messages"
         },
         {
           "level": 2,
-          "line": 211,
+          "line": 214,
           "text": "9. Communities (Reddit-style)"
         },
         {
           "level": 2,
-          "line": 234,
+          "line": 237,
           "text": "10. Earnings (service tickets)"
         },
         {
           "level": 2,
-          "line": 245,
+          "line": 248,
           "text": "11. What to test and report"
         },
         {
           "level": 2,
-          "line": 276,
+          "line": 279,
           "text": "12. What this beta is not"
         }
       ],
@@ -146166,30 +146228,30 @@
         "windows",
         "your",
         "host",
+        "beta",
+        "identity",
+        "nothing",
+        "exe",
+        "build",
         "run",
         "you",
         "connections",
         "router",
-        "beta",
-        "identity",
-        "nothing",
         "address",
         "first",
         "account",
-        "what",
+        "github",
         "open",
-        "exe",
         "app",
         "localappdata",
-        "build",
         "start",
         "connection",
         "both",
         "card"
       ],
-      "lines": 292,
+      "lines": 295,
       "path": "docs/BETA_TESTING.md",
-      "sha256": "43a1a48f2f542d1c1384731d2f2a323f3d5f8782db71322a097b1c582c8aa397",
+      "sha256": "09b5c4919d2c923edf749edf193e7774574d5eaff2d08dc6923c59626e3f8508",
       "symbols": [],
       "title": "Mininet desktop beta \u2014 setup and test guide"
     },
@@ -146476,7 +146538,7 @@
       "title": "Contributor task brief"
     },
     {
-      "bytes": 1988293,
+      "bytes": 1990163,
       "group": "docs",
       "headings": [
         {
@@ -146893,9 +146955,9 @@
         "direction",
         "android",
         "slice",
+        "unaudited",
         "audited",
         "gate",
-        "unaudited",
         "local",
         "claim",
         "review",
@@ -146906,9 +146968,9 @@
         "first",
         "signed"
       ],
-      "lines": 27992,
+      "lines": 28010,
       "path": "docs/DECISION_LOG.md",
-      "sha256": "a6b9c43509f9eddc8eacd375954c2394259ba9742e4c7259b1b33cf2001a878f",
+      "sha256": "79fd8005227cecb05c65acf461d31e1bda49ff38eb5637abdb5032f4e5514d5c",
       "symbols": [],
       "title": "Decision Log"
     },
