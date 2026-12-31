@@ -279,17 +279,25 @@ fn prepare_video_file(
     size: u64,
     progress: &Progress,
 ) -> Result<Attachment, String> {
+    let mut only_sound_is_wrong = false;
     let original = if !content_type.is_empty() && size <= MAX_VIDEO_BYTES {
         let bytes =
             std::fs::read(path).map_err(|error| format!("Could not open {name}: {error}"))?;
         if crate::video::playable(&bytes).is_ok() && !crate::video::is_sideways(&bytes) {
-            return prepare_video(name, bytes, content_type);
+            only_sound_is_wrong = crate::video::sound_is_unplayable(&bytes);
+            if !only_sound_is_wrong {
+                return prepare_video(name, bytes, content_type);
+            }
         }
         Some(bytes)
     } else {
         None
     };
     let reason = match mini_windows_media::to_playable(path, progress) {
+        // Nothing gained: the original still has its sound for other apps.
+        Ok(converted) if converted.sound_lost && only_sound_is_wrong => {
+            Failure::Other("the sound has no decoder here".into())
+        }
         Ok(converted) => match crate::video::playable(&converted.bytes) {
             Ok(()) => {
                 let mut ready = prepare_video(name, converted.bytes, "video/mp4")?;
@@ -313,7 +321,9 @@ fn prepare_video_file(
         return Err(refusal(&name, size, !content_type.is_empty(), &reason));
     };
     let mut ready = prepare_video(name, bytes, content_type)?;
-    if ready.warning.is_none() {
+    if only_sound_is_wrong {
+        ready.warning = Some("This video will play without sound in Mininet. People can save it and watch it with sound in another app.".into());
+    } else if ready.warning.is_none() {
         ready.warning = Some("This video may appear sideways.".into());
     } else if reason == Failure::MissingCodec {
         ready.warning = Some(format!("{NO_CODEC} It won't play in Mininet, but people can save it and watch it in another app."));
@@ -728,6 +738,25 @@ mod tests {
             assert!(ready.warning.is_some(), "{name}");
             assert!(!contains(&ready.bytes, b"+51.5"), "{name}");
         }
+    }
+
+    /// The picture alone plays, so only the sound decides here. Whether
+    /// Windows can decode AC-3 varies.
+    #[test]
+    fn a_video_with_unplayable_sound_is_converted_or_says_so() {
+        for (name, unplayable) in [("clip-ac3.mp4", true), ("clip-location.mp4", false)] {
+            let bytes = std::fs::read(clip(name)).unwrap();
+            assert!(crate::video::playable(&bytes).is_ok());
+            assert_eq!(crate::video::sound_is_unplayable(&bytes), unplayable);
+        }
+        let ready = attach("clip-ac3.mp4");
+        assert!(crate::video::playable(&ready.bytes).is_ok());
+        assert_eq!(
+            crate::video::sound_is_unplayable(&ready.bytes),
+            ready
+                .warning
+                .is_some_and(|warning| warning.contains("without sound"))
+        );
     }
 
     /// The real thing, through the codecs of the Windows this runs on.

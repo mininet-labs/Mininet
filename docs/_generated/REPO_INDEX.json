@@ -3,7 +3,7 @@
     "crates": 112,
     "files": 1589,
     "headings": 4844,
-    "rust_symbols": 20897
+    "rust_symbols": 20899
   },
   "crates": {
     "askama_derive": {
@@ -57090,7 +57090,7 @@
       "title": "use mini_app_protocol::{"
     },
     {
-      "bytes": 30451,
+      "bytes": 31848,
       "group": "crate:mini-desktop",
       "headings": [],
       "keywords": [
@@ -57119,9 +57119,9 @@
         "command",
         "arg"
       ],
-      "lines": 807,
+      "lines": 836,
       "path": "crates/mini-desktop/src/attach.rs",
-      "sha256": "2ce539525ae0e39b1d894fd6a8c6802046d1eb106845f42def06e2117057088f",
+      "sha256": "5a250dfbf1c24a1bb81cd081716f15bc42ea5956d7d8cea0163e6d8652711b5a",
       "symbols": [
         {
           "kind": "const",
@@ -57210,152 +57210,157 @@
         },
         {
           "kind": "fn",
-          "line": 324,
+          "line": 334,
           "name": "prepare_bytes"
         },
         {
           "kind": "fn",
-          "line": 355,
+          "line": 365,
           "name": "preview"
         },
         {
           "kind": "fn",
-          "line": 363,
+          "line": 373,
           "name": "prepare_photo"
         },
         {
           "kind": "fn",
-          "line": 418,
+          "line": 428,
           "name": "prepare_video"
         },
         {
           "kind": "fn",
-          "line": 446,
+          "line": 456,
           "name": "blank_mp4_metadata"
         },
         {
           "kind": "fn",
-          "line": 452,
+          "line": 462,
           "name": "blank_inside"
         },
         {
           "kind": "struct",
-          "line": 468,
+          "line": 478,
           "name": "Mp4Box"
         },
         {
           "kind": "fn",
-          "line": 477,
+          "line": 487,
           "name": "boxes"
         },
         {
           "kind": "mod",
-          "line": 510,
+          "line": 520,
           "name": "tests"
         },
         {
           "kind": "fn",
-          "line": 513,
+          "line": 523,
           "name": "encode"
         },
         {
           "kind": "fn",
-          "line": 521,
+          "line": 531,
           "name": "phone_jpeg"
         },
         {
           "kind": "fn",
-          "line": 542,
+          "line": 552,
           "name": "contains"
         },
         {
           "kind": "fn",
-          "line": 547,
+          "line": 557,
           "name": "phone_photo_is_upright_smaller_and_carries_no_camera_metadata"
         },
         {
           "kind": "fn",
-          "line": 560,
+          "line": 570,
           "name": "content_decides_the_type_and_transparency_survives"
         },
         {
           "kind": "fn",
-          "line": 588,
+          "line": 598,
           "name": "unsupported_files_are_refused_in_plain_words"
         },
         {
           "kind": "fn",
-          "line": 596,
+          "line": 606,
           "name": "mp4_box"
         },
         {
           "kind": "fn",
-          "line": 604,
+          "line": 614,
           "name": "mp4_location_is_blanked_in_place_and_media_is_untouched"
         },
         {
           "kind": "fn",
-          "line": 635,
+          "line": 645,
           "name": "wide_box"
         },
         {
           "kind": "fn",
-          "line": 644,
+          "line": 654,
           "name": "location_in_boxes_with_wide_sizes_is_blanked_too"
         },
         {
           "kind": "fn",
-          "line": 664,
+          "line": 674,
           "name": "a_video_whose_metadata_cannot_be_checked_is_refused"
         },
         {
           "kind": "fn",
-          "line": 685,
+          "line": 695,
           "name": "clip"
         },
         {
           "kind": "fn",
-          "line": 691,
+          "line": 701,
           "name": "attach"
         },
         {
           "kind": "fn",
-          "line": 696,
+          "line": 706,
           "name": "playable_clip_is_kept_as_it_is_without_its_location"
         },
         {
           "kind": "fn",
-          "line": 710,
+          "line": 720,
           "name": "a_video_is_refused_where_only_a_photo_makes_sense"
         },
         {
           "kind": "fn",
-          "line": 720,
+          "line": 730,
           "name": "clips_the_player_cannot_show_carry_a_warning"
         },
         {
           "kind": "fn",
-          "line": 736,
+          "line": 746,
+          "name": "a_video_with_unplayable_sound_is_converted_or_says_so"
+        },
+        {
+          "kind": "fn",
+          "line": 765,
           "name": "phone_clips_are_converted_to_something_the_player_shows"
         },
         {
           "kind": "fn",
-          "line": 761,
+          "line": 790,
           "name": "optional_codecs_convert_or_the_person_is_told"
         },
         {
           "kind": "fn",
-          "line": 775,
+          "line": 804,
           "name": "a_refused_video_also_names_the_missing_codec"
         },
         {
           "kind": "fn",
-          "line": 791,
+          "line": 820,
           "name": "a_cancelled_conversion_attaches_nothing_and_says_nothing"
         },
         {
           "kind": "fn",
-          "line": 799,
+          "line": 828,
           "name": "suggested_save_names_cannot_leave_the_chosen_folder"
         }
       ],
@@ -60408,7 +60413,7 @@
       "title": "use crate::{"
     },
     {
-      "bytes": 19291,
+      "bytes": 19280,
       "group": "crate:mini-desktop",
       "headings": [],
       "keywords": [
@@ -60439,7 +60444,7 @@
       ],
       "lines": 593,
       "path": "crates/mini-desktop/src/player.rs",
-      "sha256": "f6d69516013023cb456ff99519b5948bd93125cc553fb1b961f2edff3f8a55fb",
+      "sha256": "c29b8de5c930bb220d8c3d68dae015d890e577514b562d1d6a5b0a5d9412c912",
       "symbols": [
         {
           "kind": "const",
@@ -62355,7 +62360,7 @@
       "title": "use did_mini::Did;"
     },
     {
-      "bytes": 18856,
+      "bytes": 19496,
       "group": "crate:mini-desktop",
       "headings": [],
       "keywords": [
@@ -62384,9 +62389,9 @@
         "height",
         "option"
       ],
-      "lines": 516,
+      "lines": 535,
       "path": "crates/mini-desktop/src/video.rs",
-      "sha256": "9d268b4e2b111eddedd1f16b443e3feaa1009532061eca919c60cf19deb4e15e",
+      "sha256": "ae115b17b4b82a3de7cd19f7569080162ef9078f36976f916f2721cfa8b45e07",
       "symbols": [
         {
           "kind": "const",
@@ -62455,52 +62460,57 @@
         },
         {
           "kind": "fn",
-          "line": 270,
+          "line": 268,
+          "name": "sound_is_unplayable"
+        },
+        {
+          "kind": "fn",
+          "line": 289,
           "name": "poster"
         },
         {
           "kind": "impl",
-          "line": 347,
+          "line": 366,
           "name": "VideoPlayer"
         },
         {
           "kind": "fn",
-          "line": 350,
+          "line": 369,
           "name": "start"
         },
         {
           "kind": "fn",
-          "line": 378,
+          "line": 397,
           "name": "frame_at"
         },
         {
           "kind": "fn",
-          "line": 430,
+          "line": 449,
           "name": "restart_clock"
         },
         {
           "kind": "mod",
-          "line": 436,
+          "line": 455,
           "name": "tests"
         },
         {
           "kind": "fn",
-          "line": 440,
+          "line": 459,
           "name": "avcc_samples_become_annex_b"
         },
         {
           "kind": "fn",
-          "line": 452,
+          "line": 471,
           "name": "garbage_is_reported_not_panicked"
         },
         {
           "kind": "mod",
-          "line": 479,
+          "line": 498,
           "name": "clip_tests"
         },
         {
           "kind": "fn",
-          "line": 485,
+          "line": 504,
           "name": "local_clip_decodes_frames"
         }
       ],
@@ -62574,7 +62584,7 @@
       "title": "use mini_app_protocol::{PublicWallDraft, WallVisibility};"
     },
     {
-      "bytes": 936,
+      "bytes": 1085,
       "group": "crate:mini-desktop",
       "headings": [
         {
@@ -62586,16 +62596,17 @@
       "keywords": [
         "ffmpeg",
         "mp4",
-        "pix_fmt",
         "lavfi",
+        "pix_fmt",
         "libx264",
         "crf",
         "yuv420p",
         "testsrc2",
+        "sine",
         "aac",
         "x96",
         "clips",
-        "sine",
+        "x48",
         "metadata",
         "location",
         "clip-location",
@@ -62606,12 +62617,11 @@
         "patterns",
         "tone",
         "recorded",
-        "material",
-        "x48"
+        "material"
       ],
-      "lines": 15,
+      "lines": 16,
       "path": "crates/mini-desktop/testdata/README.md",
-      "sha256": "9dff7afedd4ad64d6397603949ff3871e1150364a864bdb6793a1097673379c9",
+      "sha256": "8a86355c02b0808786b5244c77e4764c3b72cb56b071a037b07203406f10adf0",
       "symbols": [],
       "title": "Test clips"
     },
