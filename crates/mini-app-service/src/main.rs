@@ -33,6 +33,12 @@ fn standing_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("standing"))
 }
 
+/// Whether the owner allowed outgoing delivery to connect straight to a peer's
+/// IP address. Only the exact value `1` allows it.
+fn direct_dial_allowed(value: Option<std::ffi::OsString>) -> bool {
+    value.is_some_and(|value| value == "1")
+}
+
 fn interrupts_delivery(command: &Command) -> bool {
     matches!(
         command,
@@ -71,6 +77,9 @@ fn forward_input(
 fn run_stdio() -> Result<(), String> {
     let mut core = Core::open(data_root()).map_err(|error| error.message)?;
     core.set_standing_dir(standing_dir());
+    if direct_dial_allowed(std::env::var_os("MININET_ALLOW_DIRECT_DIAL")) {
+        core.allow_direct_dial();
+    }
     // Input decoding has one bounded handoff slot. The authority thread owns
     // identity and storage and performs bounded idle scheduling; no key is
     // copied into a renderer or independent networking worker.
@@ -211,6 +220,15 @@ mod tests {
         assert!(interrupt.is_stopped());
         drop(stop);
         assert!(!interrupt.is_stopped());
+    }
+
+    #[test]
+    fn direct_dialling_needs_the_exact_opt_in() {
+        assert!(direct_dial_allowed(Some("1".into())));
+        assert!(!direct_dial_allowed(None));
+        for value in ["", "0", "true", "yes", " 1", "11"] {
+            assert!(!direct_dial_allowed(Some(value.into())), "{value:?}");
+        }
     }
 
     #[test]

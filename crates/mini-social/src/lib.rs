@@ -39,6 +39,7 @@ mod private_graph;
 mod spam;
 mod votes;
 mod wall;
+pub mod worlds;
 
 pub use discovery::{
     LocalProfileAnnouncer, LocalProfileScanner, NearbyProfile, PROFILE_DISCOVERY_GROUP,

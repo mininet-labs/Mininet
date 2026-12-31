@@ -82,14 +82,14 @@ head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; echo
 Assumptions to verify on your Tails version: Tor listens for SOCKS on
 `127.0.0.1:9050`, and a control port that permits creating onion services is
 reachable on `127.0.0.1:9051` (Tails ships a filtering control port for
-applications; if yours needs a cookie, set `TOR_CONTROL_COOKIE`). Tails'
+applications, see 4a; if yours needs a cookie, set `TOR_CONTROL_COOKIE`). Tails'
 firewall should block anything not routed through Tor, which is exactly why the
 node does not start its own Tor.
 
 ```
 tar xzf mininet-anon-beta-*.tar.gz && cd mininet-anon-beta-*/   # trailing slash: the directory, not the tarball
 sha256sum -c SHA256SUMS
-./run-anon-node-tails.sh check            # only probes the two loopback ports
+./run-anon-node-tails.sh check            # loopback ports, then two read-only questions to Tor
 export MININET_NETWORK_ID=<your 64 hex>
 ./run-anon-node-tails.sh run \
     --signer /path/to/signer.secret \
@@ -102,7 +102,36 @@ It also prints `persona:` and `post:` links and the path of the signed locator.
 Press **Stop node** in the page (or Ctrl-C) to stop; the control connection
 closes and Tor removes the onion service.
 
-If the launcher's `check` fails, nothing else is attempted: fix Tor first.
+If a port does not answer, `run` stops there: fix Tor first. If only the
+control-port questions fail, `run` warns and starts the node, which asks the same
+questions itself and stops if it is refused (see 4a for why the two can differ).
+
+## 4a. If the control port answers `510`
+
+We expect this on a stock Tails; nobody has tried it yet. Tails puts a filter,
+onion-grater, in front of Tor's control port. A program without a matching
+profile can connect and gets `250 OK` to `AUTHENTICATE`, but its other commands
+are refused with `510`. An open port and a successful login therefore show
+nothing, so `check` also sends the two read-only questions the node sends
+(`GETINFO version` and `GETINFO status/bootstrap-phase`). It exits with status 3
+on a `510`. It does not try `ADD_ONION`, because that changes something.
+
+Read the result with one limit in mind. onion-grater decides per **program**, and
+`check` asks as `bash`, not as `mini-anon-node`. So on Tails:
+
+- a `510` from `check` says the filter is active, not that the node is refused;
+- a pass does not say that the node will be allowed;
+- only `run` shows what the node gets. If it is refused, it reports that Tor
+  refused a query and stops. It does not fall back to anything.
+
+`onion-grater-mini-anon-node.yml.example` in this bundle (in the repository:
+`tools/linux/`) is a draft of the profile the node would need: the two questions
+above and one temporary onion service on port 80 to this machine. It is
+**untested on real Tails**, its format has not been compared with a Tails
+release, and nothing here installs it. A profile changes a security filter for
+the whole system, so read it and compare it with the profiles your Tails ships
+before you decide. Please report what you find, also if the answer is that it
+does not work.
 
 ## 4b. The `mini` CLI through the system Tor (beta, unaudited)
 
