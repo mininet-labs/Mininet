@@ -8,11 +8,14 @@ here is anonymous: read "What this beta is not" before inviting anyone.
 
 ## 1. Get the client
 
-**Option A — the built installer (recommended).** On GitHub open **Actions →
-ci**, pick the newest run on `main` whose **windows-client** job is green, and
-download `mininet-windows-client-<commit>` from **Artifacts** at the bottom of
-the run page. You must be signed in to GitHub, and artifacts are deleted after
-14 days. Unzip it, then:
+**Option A — the built installer (recommended).** Download
+`mininet-setup-<version>-x86_64-pc-windows-msvc.exe` and `SHA256SUMS.txt` from
+the newest **Mininet Windows beta** on the
+[releases page](https://github.com/mininet-labs/Mininet/releases). For a newer
+build that is not released yet, open **Actions → ci** on GitHub, pick a run on
+`main` whose **windows-client** job is green, and download
+`mininet-windows-client-<commit>` from **Artifacts** (needs a GitHub login;
+deleted after 14 days). Then:
 
 1. Compare the installer with `SHA256SUMS.txt`:
    `Get-FileHash .\mininet-setup-*.exe`.
