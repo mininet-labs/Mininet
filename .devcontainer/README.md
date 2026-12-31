@@ -16,7 +16,7 @@ cargo clippy --keep-going --all-targets --all-features -- -D warnings
 cargo test --all --all-features
 python3 tools/check_native_forge.py --release
 cargo clippy --target x86_64-pc-windows-gnu --all-targets --all-features \
-  -p mini-windows-vault -p mini-windows-setup -p mini-setup \
+  -p mini-windows-vault -p mini-windows-media -p mini-windows-setup -p mini-setup \
   -p mini-app-protocol -p mini-app-service -p mini-selftest -p mini-desktop \
   -p mini-resident -p mini-durable -- -D warnings
 ```

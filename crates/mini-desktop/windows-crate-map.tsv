@@ -65,6 +65,7 @@ mini-crawler-fetch	none	worker	Search	W3	Outbound HTTPS is explicit and sandboxe
 mini-app-protocol	direct	shared-protocol	Application boundary	W1	Zero-authority bounded wire contract shared by renderer and core service; no generic execute escape hatch
 mini-app-service	none	core-service	All local application state	W1	Exclusive per-user writer owns signing social mutation feed materialization crash recovery and bounded events
 mini-desktop	host	ui	Application shell	W0	Presentation and user intent only; migrate direct store mutation and signing authority behind mini-app-service
+mini-windows-media	direct	ui	Media	W1	Converts a chosen phone video for the in-app player with the codecs Windows ships; opens only files the person picked
 mini-windows-vault	direct	core-service	Identity	W1	DPAPI remains the Windows boundary; move signing/key use behind service IPC while keeping user ownership
 mini-windows-setup	direct	setup-tool	Setup and Updates	W0	Existing per-user verified installer path; no silent network/update behavior
 mini-setup	none	setup-tool	Setup and Updates	W0	Shipped setup executable owns install lifecycle across a process boundary

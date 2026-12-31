@@ -253,6 +253,16 @@ pub fn playable(bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether the file carries a "turn me" tag, which the player ignores.
+pub fn is_sideways(bytes: &[u8]) -> bool {
+    Mp4Reader::read_header(Cursor::new(bytes), bytes.len() as u64).is_ok_and(|reader| {
+        reader.tracks().values().any(|track| {
+            let matrix = &track.trak.tkhd.matrix;
+            track.track_type().ok() == Some(TrackType::Video) && (matrix.b != 0 || matrix.a < 0)
+        })
+    })
+}
+
 /// Decode only the first picture of an H.264 MP4 as an RGB poster. The
 /// first sample is a keyframe, so this works for files whose later
 /// B-frames the decoder cannot handle.

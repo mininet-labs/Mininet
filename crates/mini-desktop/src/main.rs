@@ -446,7 +446,7 @@ struct MininetApp {
     wall_links: String,
     wall_unlisted: bool,
     attachment: Option<attach::Attachment>,
-    attach_rx: Option<Receiver<Result<attach::Attachment, String>>>,
+    attach_rx: Option<PendingAttachment>,
     /// A file dialog to open at the end of this frame.
     dialog_request: Option<attach::Purpose>,
     dialog_rx: Option<(attach::Purpose, Receiver<attach::Picked>)>,
@@ -490,6 +490,12 @@ struct Workspace {
     sequence: u64,
     conversations: Vec<ConversationRecord>,
 }
+
+/// A file being checked or converted, and a handle to watch or stop it.
+type PendingAttachment = (
+    Arc<mini_windows_media::Progress>,
+    Receiver<Result<attach::Attachment, String>>,
+);
 
 enum AfterUnlock {
     /// Finish "Create account" once the identity exists and is unlocked.
@@ -3404,14 +3410,15 @@ impl MininetApp {
         }
         self.view = View::Home;
         let (sender, receiver) = mpsc::sync_channel(1);
-        self.attach_rx = Some(receiver);
+        let progress = Arc::new(mini_windows_media::Progress::default());
+        self.attach_rx = Some((Arc::clone(&progress), receiver));
         std::thread::spawn(move || {
-            let _ = sender.send(attach::prepare(&path));
+            let _ = sender.send(attach::prepare(&path, Some(&progress)));
         });
     }
 
     fn poll_attachment(&mut self) {
-        let Some(receiver) = self.attach_rx.as_ref() else {
+        let Some((_, receiver)) = self.attach_rx.as_ref() else {
             return;
         };
         let result = match receiver.try_recv() {
@@ -3656,11 +3663,23 @@ impl MininetApp {
                 self.attachment = None;
             }
         }
-        if self.attach_rx.is_some() {
-            ui.horizontal(|ui| {
-                ui.spinner();
-                theme::muted(ui, "Getting your file ready…");
-            });
+        if let Some((progress, _)) = self.attach_rx.as_ref() {
+            let percent = progress.percent();
+            let cancelled = ui
+                .horizontal(|ui| {
+                    ui.spinner();
+                    if percent == 0 {
+                        theme::muted(ui, "Getting your file ready…");
+                        return false;
+                    }
+                    theme::muted(ui, &format!("Converting your video… {percent}%"));
+                    ui.add(theme::secondary_button("Cancel")).clicked()
+                })
+                .inner;
+            if cancelled {
+                progress.cancel();
+                self.attach_rx = None;
+            }
         }
         ui.add_space(4.0);
         ui.horizontal(|ui| {
@@ -3669,7 +3688,7 @@ impl MininetApp {
                     !busy && self.attach_rx.is_none(),
                     theme::secondary_button("🖼  Photo or video"),
                 )
-                .on_hover_text("Choose a file, or drop one anywhere on this window")
+                .on_hover_text("Choose a file, or drop one on this window")
                 .clicked()
             {
                 self.dialog_request = Some(attach::Purpose::Post);
