@@ -29,7 +29,7 @@ getrandom = "0.2"     # OS CSPRNG for key generation
 # -65 parameter set; verify-only in this crate for now (no generation exposed
 # on SigningKey yet — see suite.rs's module docs for the phased plan this
 # composes rather than invents).
-fips204 = { version = "0.4", default-features = false, features = ["ml-dsa-65"] }
+fips204 = { version = "0.5", default-features = false, features = ["ml-dsa-65"] }
 # `rand_core::OsRng` -- the same canonical OS-backed RNG this crate's own
 # Phase 1 tests already validated real `fips204` keygen/signing against
 # (D-0095) -- now used in production by `SigningKey::generate_ml_dsa_65`/
@@ -48,4 +48,4 @@ fips203 = { version = "0.5", default-features = false, features = ["ml-kem-768"]
 # Adds fips204's OS-RNG keygen/sign convenience (`default-rng`) for this
 # crate's own round-trip tests only — dev-dependency features never reach a
 # `cargo build`/`cargo build --release` production artifact.
-fips204 = { version = "0.4", default-features = false, features = ["ml-dsa-65", "default-rng"] }
+fips204 = { version = "0.5", default-features = false, features = ["ml-dsa-65", "default-rng"] }

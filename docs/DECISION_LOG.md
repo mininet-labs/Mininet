@@ -27935,3 +27935,38 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** Founder decisions, through the lawful process, on priced actions (D-0311), author prices (D-0544) and issuance (D-0074), and on whether any price on a vote is compatible with P1; outside review of the composition before it is wired to anything (D-0037, D-0047); a bound on double-signed slots, for example registering each opening; a source for the daily beacon; an answer to self-named carriers.
 
 **Supersedes:** None.
+### D-0794 — Bump `fips204` 0.4.6 to 0.5.2 for RUSTSEC-2026-0682 and RUSTSEC-2026-0707, with a compatibility regression test  ·  *Accepted; built*
+
+**Date:** 2026-12-30 · **Refs:** D-0036 (composition of reviewed primitives), D-0047, `deny.toml`, RUSTSEC-2026-0682, RUSTSEC-2026-0707.
+
+**Decision:** (1) `mini-crypto` takes `fips204` 0.5 (resolved to 0.5.2, the fixed version both advisories name) in both its dependency and dev-dependency entries; no source change was needed and no `deny.toml` ignore is added. RUSTSEC-2026-0682 is a possible 32-bit overflow in ML-DSA verification with no known triggering input; RUSTSEC-2026-0707 is compiler-introduced branches on secret coefficients on some targets. (2) A permanent compatibility test, `crates/mini-crypto/tests/ml_dsa_65_compat.rs`, verifies three public keys, messages and signatures produced by `fips204` 0.4.6 through `mini-crypto`'s public API, and checks that a tampered message, a tampered signature and a different case's key are still refused. (3) Both directions were also checked once outside the tree with two scratch programs pinned to each version: a signature made by 0.4.6 verifies under 0.5.2 and the reverse, and a tampered message fails in both.
+
+**Reason:** the Windows client, the Linux journey service and every crate that signs or verifies ML-DSA-65 links `fips204` through `mini-crypto`, and the scheduled dependency check on main began failing when the advisories were published.
+
+**Constitutional impact:** the no-inventing-cryptography rule (the change swaps one release of an externally maintained FIPS 204 implementation for a fixed one and adds no construction); P1 and Directive 16 (no dependency edge changes); the honesty rules (the vectors are compatibility vectors from the previous release, not NIST ACVP vectors, and are not an audit of ML-DSA); D-0037/D-0047 (no value path changes).
+
+**Implementation status:** Built. The lockfile changes only `fips204` (and drops its `sha2 0.10.9` dependency). `mini-crypto` and eight crates that use ML-DSA (did-mini, mini-objects, mini-pq-anchor, mini-bridge, mini-custody, mini-attest, mini-private-index, mini-relay) pass their suites, fmt and clippy are clean.
+
+**Failure point:** a future `fips204` release that changes key or signature encodings would pass a fresh round-trip test and still strand stored objects; the old-version vectors are what catch that. The side-channel advisory is fixed upstream, but constant-time behaviour of the compiled code on a given target is not verified here.
+
+**Required follow-up:** the same scheduled check also reports advisories against `wasmtime` (RUSTSEC-2026-0691 and -0692 and related), reachable only through `mini-build-runner-wasmtime`; they are handled separately. NIST ACVP vectors for ML-DSA-65 would be a stronger compatibility anchor and are not added here.
+
+**Supersedes:** None.
+
+### D-0796 — Renew exception DEP-EX-0001 (`clear_on_drop`, RUSTSEC-2026-0283) to 2027-03-30  ·  *Accepted; Founder direction in chat*
+
+**Date:** 2026-12-30 · **Refs:** D-0522, D-0036, D-0040, D-0047, `governance/exceptions.yml`, `deny.toml`, RUSTSEC-2026-0283.
+
+**Decision:** DEP-EX-0001 is renewed for 90 days, from its lapsed date of 2026-12-13 to 2027-03-30. Scope, owner and mitigation are unchanged. The Founder approved the renewal in chat on 2026-12-30.
+
+**Reason:** The exception lapsed and the required `governance-baseline` check has failed on every proposal since. The facts were checked again before renewing: `clear_on_drop` 0.2.5 is still in `Cargo.lock`, only through the vendored `bulletproofs` 5.0.0 used by `mini-value`, and the advisory still lists no patched version. It reports an unmaintained crate, not a known vulnerability.
+
+**Constitutional impact:** None. No `docs/INVARIANTS.md` row changes, and D-0037/D-0047 (external audit before real value) stand.
+
+**Implementation status:** Done. One date and one decision reference change in `governance/exceptions.yml`.
+
+**Failure point:** Renewing again and again would turn a bounded exception into a permanent one. The exception was also out of date for 17 days before it was renewed.
+
+**Required follow-up:** Before 2027-03-30, assess replacing `clear_on_drop` with `zeroize` inside the vendored `bulletproofs`, which this repository already patches, so that the exception can be closed instead of renewed.
+
+**Supersedes:** The expiry date set in D-0522. Its reasoning stands.

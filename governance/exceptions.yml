@@ -28,8 +28,8 @@ exceptions:
       deny.toml carries the same reasoning inline. Revisit when
       bulletproofs releases a version off clear_on_drop, or if
       mini-value's Bulletproofs dependency is replaced.
-    expires: 2026-12-13
-    decision: D-0522
+    expires: 2027-03-30
+    decision: D-0796
 # Example (illustrative only -- every value here is a placeholder, and the
 # date is deliberately not a real one so no scanner can mistake this block
 # for a live exception, whether or not it strips comments first):
