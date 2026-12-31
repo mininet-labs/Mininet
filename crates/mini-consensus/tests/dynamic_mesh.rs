@@ -167,13 +167,17 @@ fn wait_until(deadline: Duration, mut done: impl FnMut() -> bool) -> bool {
 /// [`serve_while`] relays consensus messages without handing them to its own
 /// node, so a node that left a pause late has missed votes, and it can only
 /// repair itself while peers are ahead of it and still answering.
+///
+/// Gives up after as long as a slower node may take, so that a node which
+/// failed outright is reported by its own `join` instead of hanging the test.
 fn keep_running_while(
     runner: &mut NodeRunner,
     node: &mut ConsensusNode<Directory>,
     mesh: &mut DynamicMesh,
     mut keep_going: impl FnMut() -> bool,
 ) {
-    while keep_going() {
+    let end = Instant::now() + Duration::from_secs(60);
+    while keep_going() && Instant::now() < end {
         let next = node.finalized_height() + 1;
         let slice = Duration::from_millis(200);
         match runner.run(node, mesh, next, slice, &Fixture::startup_with_links(2)) {
