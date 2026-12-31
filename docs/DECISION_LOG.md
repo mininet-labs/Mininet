@@ -27953,3 +27953,21 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** Before 2027-03-30, assess replacing `clear_on_drop` with `zeroize` inside the vendored `bulletproofs`, which this repository already patches, so that the exception can be closed instead of renewed.
 
 **Supersedes:** The expiry date set in D-0522. Its reasoning stands.
+
+### D-0797 — Reviewed advisory patch bump: wasmtime 48.0.11 to 48.0.12 (RUSTSEC-2026-0691, -0692, -0693)  ·  *Accepted (security advisory remediation); not audited*
+
+**Date:** 2026-12-30 · **Refs:** D-0069, D-0572, D-0794, RUSTSEC-2026-0691, RUSTSEC-2026-0692, RUSTSEC-2026-0693.
+
+**Decision:** `mini-build-runner-wasmtime` moves its exact pins on `wasmtime` and `wasmtime-wasi` from `=48.0.11` to `=48.0.12`. `Cargo.lock` moves only the 29 packages of the Wasmtime, Cranelift and Pulley family, each by one patch release. This is the reviewed bump D-0069 requires, inside the same 48.x line, with no source change. No advisory ignore was added.
+
+**Reason:** `dependency-deny` fails on `main` because 48.0.11 is covered by all three advisories: a guest can abort the host through nested entry on an async fiber (0691), Winch table operations can corrupt host memory (0692), and garbage collection on another thread can miss stack roots (0693). 48.0.12 is the first patched 48.x release. The runner does not build the Winch or GC features and links WASI synchronously, but it does build the `async` feature; whether 0691 was reachable was not established.
+
+**Constitutional impact:** Directive 14; preserves the D-0069 isolation boundary. No Tier-F row, dependency edge or cryptography changes.
+
+**Implementation status:** Built. The 12-point adversarial suite, which drives the real compiled runner, passes on 48.0.12, as do the runner's unit tests and `mini-cli`'s end-to-end release test. `cargo deny check` reports advisories, bans, licenses and sources all ok together with D-0794.
+
+**Failure point:** A patched version does not prove there are no further Wasmtime defects. The runner remains unaudited, and `native-tool` steps remain unsandboxed.
+
+**Required follow-up:** Newer majors (52.x) need Rust 1.98, above the pinned 1.95.0, and remain a separate decision.
+
+**Supersedes:** The version pin in D-0572. Its reasoning stands.

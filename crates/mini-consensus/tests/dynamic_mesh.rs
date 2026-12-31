@@ -14,12 +14,12 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use did_mini::{Capabilities, Controller, Did, Kel};
-use mini_chain::{sign_vote, ValidatorOracle, ValidatorSet, VoteKind};
+use mini_chain::{sign_vote, BlockHeader, ValidatorOracle, ValidatorSet, VoteKind};
 use mini_consensus::mesh::{
     serve_while, Bootstrap, DynamicMesh, MeshEvent, MeshIdentity, MeshLimits, NodeRunner,
     StartupSync,
 };
-use mini_consensus::{ConsensusMessage, ConsensusNode, FinalizedBlock, NodeConfig};
+use mini_consensus::{ConsensusError, ConsensusMessage, ConsensusNode, FinalizedBlock, NodeConfig};
 use mini_execution::SettlementBlockBody;
 
 const NETWORK: [u8; 32] = mini_settlement::MININET_NETWORK_ID;
@@ -162,6 +162,41 @@ fn wait_until(deadline: Duration, mut done: impl FnMut() -> bool) -> bool {
     false
 }
 
+/// Keep a node that reached its target taking part in consensus while others
+/// are still working. Dropping its mesh instead would strand a slower node:
+/// [`serve_while`] relays consensus messages without handing them to its own
+/// node, so a node that left a pause late has missed votes, and it can only
+/// repair itself while peers are ahead of it and still answering.
+fn keep_running_while(
+    runner: &mut NodeRunner,
+    node: &mut ConsensusNode<Directory>,
+    mesh: &mut DynamicMesh,
+    mut keep_going: impl FnMut() -> bool,
+) {
+    while keep_going() {
+        let next = node.finalized_height() + 1;
+        let slice = Duration::from_millis(200);
+        match runner.run(node, mesh, next, slice, &Fixture::startup_with_links(2)) {
+            // The quorum may be gone by now; that is the caller's to decide.
+            Ok(()) | Err(ConsensusError::Stalled) => {}
+            Err(e) => panic!("a finished node failed while serving: {e:?}"),
+        }
+    }
+}
+
+/// The header (which binds the resulting state) and body a node finalized at
+/// `height`. Not the certificate: honest nodes may hold different quorums of
+/// valid votes, in a different order, for the same block.
+fn block_at(node: &ConsensusNode<Directory>, height: u64) -> (BlockHeader, SettlementBlockBody) {
+    let page = node.history_page(height - 1, 1);
+    let block = page
+        .into_iter()
+        .next()
+        .expect("the height is finalized and retained");
+    assert_eq!(block.header.height, height);
+    (block.header, block.body)
+}
+
 #[test]
 fn an_authenticated_mesh_forms_from_one_bootstrap_address_and_pex() {
     const N: usize = 4;
@@ -266,12 +301,14 @@ fn a_late_node_catches_up_before_participating_then_joins_a_round() {
     let mut listener0 = Some(listener0);
     let ready = Arc::new(AtomicUsize::new(0));
     let d_synced = Arc::new(AtomicBool::new(false));
+    let done = Arc::new(AtomicUsize::new(0));
     let mut handles = Vec::new();
     // Three validators run to height 3 without the fourth.
     for i in 0..3 {
         let fx = Arc::clone(&fx);
         let ready = Arc::clone(&ready);
         let d_synced = Arc::clone(&d_synced);
+        let done = Arc::clone(&done);
         let listener = listener0.take().filter(|_| i == 0);
         handles.push(thread::spawn(move || {
             let (listener, bootstrap) = match listener {
@@ -302,13 +339,18 @@ fn a_late_node_catches_up_before_participating_then_joins_a_round() {
                     &Fixture::startup_with_links(2),
                 )
                 .expect("all four finalize height 5");
-            (node.finalized_height(), node.commitment())
+            done.fetch_add(1, Ordering::SeqCst);
+            keep_running_while(&mut runner, &mut node, &mut mesh, || {
+                done.load(Ordering::SeqCst) < N
+            });
+            block_at(&node, 5)
         }));
     }
     let late = {
         let fx = Arc::clone(&fx);
         let ready = Arc::clone(&ready);
         let d_synced = Arc::clone(&d_synced);
+        let done = Arc::clone(&done);
         thread::spawn(move || {
             assert!(wait_until(Duration::from_secs(60), || ready
                 .load(Ordering::SeqCst)
@@ -331,19 +373,21 @@ fn a_late_node_catches_up_before_participating_then_joins_a_round() {
                     &Fixture::startup_with_links(3),
                 )
                 .expect("the caught-up node joins and finalizes height 5");
-            (caught_up_to, node.finalized_height(), node.commitment())
+            done.fetch_add(1, Ordering::SeqCst);
+            keep_running_while(&mut runner, &mut node, &mut mesh, || {
+                done.load(Ordering::SeqCst) < N
+            });
+            (caught_up_to, block_at(&node, 5))
         })
     };
-    let (caught_up_to, late_height, late_commitment) = late.join().unwrap();
+    let (caught_up_to, late_block) = late.join().unwrap();
     assert!(
         caught_up_to >= 3,
         "must have applied verified history before any round: {caught_up_to}"
     );
-    assert_eq!(late_height, 5);
     for h in handles {
-        let (height, commitment) = h.join().unwrap();
-        assert_eq!(height, 5);
-        assert_eq!(commitment, late_commitment, "late node agrees bit for bit");
+        let block = h.join().unwrap();
+        assert_eq!(block, late_block, "late node agrees bit for bit");
     }
 }
 
