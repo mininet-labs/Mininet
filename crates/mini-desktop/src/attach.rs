@@ -644,6 +644,10 @@ mod tests {
         let ready = prepare_bytes("clip.mp4".into(), WITH_B_FRAMES.to_vec()).unwrap();
         assert!(ready.warning.is_some());
         assert!(ready.preview.is_some());
+        // Only the decoder itself notices that this one is 10-bit.
+        let deep = include_bytes!("../testdata/clip-10bit.mp4").to_vec();
+        let ready = prepare_bytes("clip.mp4".into(), deep).unwrap();
+        assert!(ready.warning.is_some());
     }
 
     #[test]

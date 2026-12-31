@@ -354,6 +354,9 @@ struct MininetApp {
     /// Decoded post images keyed by manifest id; `None` records a manifest
     /// that could not be shown so it is not re-decoded every frame.
     media_textures: HashMap<String, Option<egui::TextureHandle>>,
+    /// Content type by media id, from manifests; ids are content-addressed,
+    /// so an entry never goes stale.
+    media_types: HashMap<String, String>,
     new_peer_label: String,
     new_peer_endpoint: String,
     card_input: String,
@@ -1638,6 +1641,7 @@ impl Default for MininetApp {
             timeline_error: None,
             timeline_query: String::new(),
             media_textures: HashMap::new(),
+            media_types: HashMap::new(),
             new_peer_label: String::new(),
             new_peer_endpoint: String::new(),
             card_input: String::new(),
@@ -3710,16 +3714,26 @@ impl MininetApp {
 
     /// Draw a video's first picture with a play button; true when clicked.
     fn video_poster(&mut self, ui: &mut egui::Ui, media: &mini_objects::ObjectId) -> bool {
-        // The type only matters for the first request; do not re-read the
-        // manifest on every frame.
-        let content_type = if self.thumb_requested.contains(media.as_str()) {
-            String::new()
-        } else {
-            self.workspace
-                .as_ref()
-                .and_then(|workspace| workspace.media_content_type(media).ok())
-                .unwrap_or_default()
+        // Remembered once the manifest is here, rather than read every frame.
+        let content_type = match self.media_types.get(media.as_str()) {
+            Some(known) => known.clone(),
+            None => {
+                let Some(found) = self
+                    .workspace
+                    .as_ref()
+                    .and_then(|workspace| workspace.media_content_type(media).ok())
+                else {
+                    return false;
+                };
+                self.media_types
+                    .insert(media.as_str().to_owned(), found.clone());
+                found
+            }
         };
+        // A photo has a thumbnail too, but must never get a play button.
+        if !content_type.starts_with("video/") {
+            return false;
+        }
         let Some(texture) = self.thumbnail(ui.ctx(), media, &content_type) else {
             return false;
         };
@@ -5431,6 +5445,13 @@ No tracking. No forced updates.",
     ) -> Option<egui::TextureHandle> {
         if let Some(cached) = self.media_textures.get(manifest.as_str()) {
             return cached.clone();
+        }
+        // Still arriving: nothing to remember yet, so it can appear later.
+        if !self
+            .media_info(manifest)
+            .is_some_and(|(_, _, complete)| complete)
+        {
+            return None;
         }
         let texture = self
             .workspace

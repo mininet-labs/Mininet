@@ -92,6 +92,8 @@ pub fn content_type_for(path: &Path) -> &'static str {
         Some("flac") => "audio/flac",
         Some("ogg" | "oga") => "audio/ogg",
         Some("wav") => "audio/wav",
+        Some("m4a" | "m4b") => "audio/mp4",
+        Some("aac") => "audio/aac",
         Some("png") => "image/png",
         Some("jpg" | "jpeg") => "image/jpeg",
         Some("gif") => "image/gif",
@@ -467,6 +469,7 @@ mod tests {
         assert_eq!(human_size(1536), "1.5 KB");
         assert_eq!(human_size(3 * 1024 * 1024 * 1024), "3.0 GB");
         assert_eq!(content_type_for(Path::new("x.MKV")), "video/x-matroska");
+        assert_eq!(content_type_for(Path::new("song.m4a")), "audio/mp4");
         assert_eq!(
             content_type_for(Path::new("x.bin")),
             "application/octet-stream"
