@@ -28007,3 +28007,21 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** Code signing; `mini-forge` attestations for Windows builds; removing beta releases that are found to be harmful.
 
 **Supersedes:** None.
+
+### D-0800 — Desktop client: one-screen sign-up, a real photo/video composer, and labelled buttons as the signing confirmation  ·  *Accepted for implementation; Founder direction in chat; unaudited*
+
+**Date:** 2026-12-31 · **Refs:** D-0523, D-0524, D-0526, `crates/mini-desktop/src/attach.rs`, `docs/BETA_TESTING.md`.
+
+**Decision:** After installing the first Windows beta the Founder reported that it was not usable by ordinary people, above all when adding photos and videos. (1) Sign-up is one screen: a name and **Create account**. (2) The Home composer takes a photo or video through the system file dialog or by drop, shows it, and posts it with one button. Paths and media types are no longer typed anywhere. (3) For posts, replies, discussions, communities, private messages and Library additions, pressing the button that names the act **is** the signing confirmation; the separate "I confirm this creates a signed object" box is gone. Profile details, public walls and follows by DID keep theirs. (4) When the identity is locked, the composer and reply buttons read "Unlock and …" and do both. Library additions and private messages keep their existing just-in-time unlock and re-lock. A new account stays unlocked until it is locked or the app restarts. (5) Photos are re-encoded upright at up to 2048 px, which drops EXIF; descriptive-metadata boxes in MP4/MOV files are blanked in place.
+
+**Reason:** A box ticked every time is a habit, not consent, and it taught people to click past the one place where a warning could matter. Phone photos carry the place they were taken; posts are public and replicate, so this must be removed before signing rather than after.
+
+**Constitutional impact:** No invariant changes. The renderer still holds no keys for posts: the application core signs them. Media chunks are still signed in the desktop process with a just-in-time unlock, as before; moving that into the core is unfinished work. P1 untouched: the one new dependency is `rfd` (Windows only, the system file dialog).
+
+**Implementation status:** Built and tested, including by hand on the Windows build under Wine: sign-up, photo post, video post, playback. Not yet tried on a physical PC. Drag and drop is covered only through the shared code path. Slow file work (preparing, storing, saving) runs off the window thread.
+
+**Failure point:** Dropping metadata does not hide what a picture shows or a recording says. Location kept in a separate timed-metadata track is not removed. HEIC photos are refused. Phone videos with B-frames, HEVC, or QuickTime sound descriptions can be posted but do not play in the app; the person is told before posting.
+
+**Required follow-up:** Convert unsupported video on import; HEIC; several photos in one post (needs a post-format decision); paste from the clipboard; plain wording on the remaining screens, Connections first.
+
+**Supersedes:** The explicit-checkbox and re-lock-after-sign-up behaviour of the desktop client for the actions named above.

@@ -1,0 +1,607 @@
+//! Choosing a photo or video and getting it ready to post.
+//!
+//! The person picks a file (or drops one on the window) and sees it; they
+//! never type a path or a media type. What the file *is* comes from its
+//! bytes, not from its name. Still photos are turned upright, scaled to a
+//! size peers can carry, and re-encoded, which leaves camera metadata such
+//! as GPS position behind. Videos keep their pictures and sound untouched,
+//! but the MP4 boxes that hold descriptive metadata are blanked.
+//!
+//! Limits, stated plainly: HEIC/AVIF photos are refused with an explanation,
+//! animations are passed through unchanged, and blanking MP4 metadata boxes
+//! does not remove anything visible or audible in the recording itself.
+
+use eframe::egui;
+use image::{DynamicImage, ImageDecoder, ImageFormat};
+use std::io::Cursor;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+/// Longest side of a posted photo.
+const PHOTO_EDGE: u32 = 2048;
+/// Largest side accepted from a camera before scaling.
+const MAX_SOURCE_EDGE: u32 = 16_384;
+const MAX_DECODE_ALLOCATION: u64 = 768 * 1024 * 1024;
+const MAX_PHOTO_SOURCE: u64 = 64 * 1024 * 1024;
+/// Feeds decode images up to this size, so nothing larger is posted.
+pub(crate) const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
+/// One media manifest; larger files belong in the Library.
+const MAX_VIDEO_BYTES: u64 = mini_media::COLLECTION_PART_BYTES;
+const PREVIEW_EDGE: u32 = 640;
+
+/// What a file dialog was opened for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Purpose {
+    Post,
+    ProfilePhoto,
+    Library,
+    /// Save this library item to disk under a suggested name.
+    Save {
+        id: mini_objects::ObjectId,
+        name: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Picked {
+    File(PathBuf),
+    Cancelled,
+    /// No dialog program exists here; dropping a file still works.
+    Unavailable,
+}
+
+const PHOTOS: &[&str] = &["jpg", "jpeg", "png", "gif", "webp"];
+const VIDEOS: &[&str] = &["mp4", "m4v", "mov"];
+
+/// Open the system's own file dialog. Blocks, so call it from a worker.
+#[cfg(windows)]
+pub(crate) fn open_dialog(dialog: rfd::FileDialog, purpose: &Purpose) -> Picked {
+    let both: Vec<&str> = PHOTOS.iter().chain(VIDEOS).copied().collect();
+    let chosen = match purpose {
+        Purpose::Post => dialog
+            .set_title("Choose a photo or video")
+            .add_filter("Photos and videos", &both)
+            .pick_file(),
+        Purpose::ProfilePhoto => dialog
+            .set_title("Choose a profile photo")
+            .add_filter("Photos", PHOTOS)
+            .pick_file(),
+        Purpose::Library => dialog.set_title("Choose a file").pick_file(),
+        Purpose::Save { name, .. } => dialog
+            .set_title("Save a copy")
+            .set_file_name(safe_file_name(name))
+            .save_file(),
+    };
+    chosen.map_or(Picked::Cancelled, Picked::File)
+}
+
+/// Linux desktops ship one of these dialog programs; no toolkit is linked.
+#[cfg(not(windows))]
+pub(crate) fn open_dialog(purpose: &Purpose) -> Picked {
+    let globs = |sets: &[&[&str]]| {
+        sets.iter()
+            .flat_map(|set| set.iter())
+            .map(|ext| format!("*.{ext} *.{}", ext.to_uppercase()))
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let filter = match purpose {
+        Purpose::Post => Some(globs(&[PHOTOS, VIDEOS])),
+        Purpose::ProfilePhoto => Some(globs(&[PHOTOS])),
+        _ => None,
+    };
+    let mut zenity = std::process::Command::new("zenity");
+    zenity.arg("--file-selection");
+    let mut kdialog = std::process::Command::new("kdialog");
+    if let Purpose::Save { name, .. } = purpose {
+        let name = safe_file_name(name);
+        zenity.args(["--save", "--confirm-overwrite"]);
+        zenity.arg(format!("--filename={name}"));
+        kdialog.args(["--getsavefilename", &name]);
+    } else {
+        kdialog.args(["--getopenfilename", "."]);
+    }
+    if let Some(filter) = filter {
+        zenity.arg(format!("--file-filter=Photos and videos | {filter}"));
+        kdialog.arg(filter);
+    }
+    for command in [&mut zenity, &mut kdialog] {
+        let Ok(output) = command.output() else {
+            continue;
+        };
+        let text = String::from_utf8_lossy(&output.stdout);
+        let path = text.trim_end_matches('\n');
+        return if output.status.success() && !path.is_empty() {
+            Picked::File(PathBuf::from(path))
+        } else {
+            Picked::Cancelled
+        };
+    }
+    Picked::Unavailable
+}
+
+/// A peer chose this name, so keep only its last component and drop
+/// characters a file system or dialog would interpret.
+fn safe_file_name(name: &str) -> String {
+    let last = name.rsplit(['/', '\\']).next().unwrap_or_default();
+    let clean: String = last
+        .chars()
+        .map(|c| {
+            if c.is_control() || "<>:\"|?*".contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let clean = clean.trim_matches(['.', ' ', '-']);
+    if clean.is_empty() {
+        "mininet-file".into()
+    } else {
+        clean.into()
+    }
+}
+
+/// A photo or video that is ready to post and can be shown.
+pub(crate) struct Attachment {
+    pub name: String,
+    pub content_type: &'static str,
+    pub bytes: Arc<Vec<u8>>,
+    /// Something the person should know before posting.
+    pub warning: Option<String>,
+    /// Set once the media itself is stored, so a retry never stores it twice.
+    pub media_id: Option<String>,
+    preview: Option<egui::ColorImage>,
+    texture: Option<egui::TextureHandle>,
+}
+
+impl Attachment {
+    pub fn is_video(&self) -> bool {
+        self.content_type.starts_with("video/")
+    }
+
+    pub fn texture(&mut self, ctx: &egui::Context) -> Option<egui::TextureHandle> {
+        if let Some(image) = self.preview.take() {
+            self.texture =
+                Some(ctx.load_texture("composer-attachment", image, egui::TextureOptions::LINEAR));
+        }
+        self.texture.clone()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Sniffed {
+    Still(ImageFormat),
+    Animation(&'static str),
+    Mp4,
+    QuickTime,
+    Heic,
+    OtherVideo,
+    Unknown,
+}
+
+fn sniff(bytes: &[u8]) -> Sniffed {
+    if bytes.get(4..8) == Some(b"ftyp") {
+        return match bytes.get(8..12) {
+            Some(b"heic" | b"heix" | b"hevc" | b"mif1" | b"msf1" | b"avif" | b"avis") => {
+                Sniffed::Heic
+            }
+            Some(b"qt  ") => Sniffed::QuickTime,
+            _ => Sniffed::Mp4,
+        };
+    }
+    if bytes.starts_with(&[0x1A, 0x45, 0xDF, 0xA3])
+        || (bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"AVI "))
+    {
+        return Sniffed::OtherVideo;
+    }
+    match image::guess_format(bytes) {
+        Ok(ImageFormat::Gif) => Sniffed::Animation("image/gif"),
+        Ok(ImageFormat::WebP) => {
+            let animated = image::codecs::webp::WebPDecoder::new(Cursor::new(bytes))
+                .is_ok_and(|decoder| decoder.has_animation());
+            if animated {
+                Sniffed::Animation("image/webp")
+            } else {
+                Sniffed::Still(ImageFormat::WebP)
+            }
+        }
+        Ok(format @ (ImageFormat::Jpeg | ImageFormat::Png)) => Sniffed::Still(format),
+        _ => Sniffed::Unknown,
+    }
+}
+
+/// Read, check and prepare one file. Runs on a worker thread.
+pub(crate) fn prepare(path: &Path) -> Result<Attachment, String> {
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let metadata =
+        std::fs::metadata(path).map_err(|error| format!("Could not open {name}: {error}"))?;
+    if !metadata.is_file() {
+        return Err("Choose a photo or video file, not a folder.".into());
+    }
+    if metadata.len() > MAX_VIDEO_BYTES {
+        return Err(format!(
+            "{name} is {}. Posts can carry up to {}; add larger files in Library and share them from there.",
+            crate::library::human_size(metadata.len()),
+            crate::library::human_size(MAX_VIDEO_BYTES)
+        ));
+    }
+    let bytes = std::fs::read(path).map_err(|error| format!("Could not read {name}: {error}"))?;
+    prepare_bytes(name, bytes)
+}
+
+fn prepare_bytes(name: String, bytes: Vec<u8>) -> Result<Attachment, String> {
+    // The file may have grown between the size check and the read.
+    if bytes.len() as u64 > MAX_VIDEO_BYTES {
+        return Err(format!("{name} is too large to post."));
+    }
+    match sniff(&bytes) {
+        Sniffed::Still(format) => prepare_photo(name, &bytes, format),
+        Sniffed::Animation(content_type) => {
+            if bytes.len() as u64 > MAX_IMAGE_BYTES {
+                return Err(format!(
+                    "{name} is too large. Animations can be up to {}.",
+                    crate::library::human_size(MAX_IMAGE_BYTES)
+                ));
+            }
+            let (image, _) = crate::decode_profile_image(&bytes)
+                .map_err(|_| format!("{name} could not be opened. It may be damaged."))?;
+            Ok(Attachment {
+                preview: Some(preview(&image)),
+                name,
+                content_type,
+                bytes: Arc::new(bytes),
+                warning: None,
+                media_id: None,
+                texture: None,
+            })
+        }
+        Sniffed::Mp4 => prepare_video(name, bytes, "video/mp4"),
+        Sniffed::QuickTime => prepare_video(name, bytes, "video/quicktime"),
+        Sniffed::Heic => Err(format!(
+            "{name} is in the HEIC format, which Mininet can't open yet. Save it as a JPEG and try again."
+        )),
+        Sniffed::OtherVideo => Err(format!(
+            "Mininet can't play {name} yet. Use an MP4 video, or share the file from Library."
+        )),
+        Sniffed::Unknown => Err(format!(
+            "{name} is not a photo or video Mininet recognises. You can share any file from Library."
+        )),
+    }
+}
+
+fn preview(image: &DynamicImage) -> egui::ColorImage {
+    let small = image.thumbnail(PREVIEW_EDGE, PREVIEW_EDGE).to_rgba8();
+    egui::ColorImage::from_rgba_unmultiplied(
+        [small.width() as usize, small.height() as usize],
+        small.as_raw(),
+    )
+}
+
+fn prepare_photo(name: String, bytes: &[u8], format: ImageFormat) -> Result<Attachment, String> {
+    if bytes.len() as u64 > MAX_PHOTO_SOURCE {
+        return Err(format!(
+            "{name} is too large. Photos can be up to {}.",
+            crate::library::human_size(MAX_PHOTO_SOURCE)
+        ));
+    }
+    let damaged = |_| {
+        format!("{name} could not be opened. It may be damaged or far larger than a normal photo.")
+    };
+    let mut reader = image::ImageReader::with_format(Cursor::new(bytes), format);
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(MAX_SOURCE_EDGE);
+    limits.max_image_height = Some(MAX_SOURCE_EDGE);
+    limits.max_alloc = Some(MAX_DECODE_ALLOCATION);
+    reader.limits(limits);
+    let mut decoder = reader.into_decoder().map_err(damaged)?;
+    // Phones store the sensor's orientation plus a "turn me" tag. The tag is
+    // dropped with the rest of the metadata, so apply it to the pixels.
+    let orientation = decoder
+        .orientation()
+        .unwrap_or(image::metadata::Orientation::NoTransforms);
+    let mut image = DynamicImage::from_decoder(decoder).map_err(damaged)?;
+    if image.width() > PHOTO_EDGE || image.height() > PHOTO_EDGE {
+        image = image.resize(
+            PHOTO_EDGE,
+            PHOTO_EDGE,
+            image::imageops::FilterType::CatmullRom,
+        );
+    }
+    image.apply_orientation(orientation);
+    let transparent =
+        image.color().has_alpha() && image.to_rgba8().pixels().any(|pixel| pixel[3] != 255);
+    let mut out = Vec::new();
+    let mut content_type = "image/jpeg";
+    if transparent {
+        DynamicImage::ImageRgba8(image.to_rgba8())
+            .write_to(&mut Cursor::new(&mut out), ImageFormat::Png)
+            .map_err(|error| format!("Could not prepare {name}: {error}"))?;
+        content_type = "image/png";
+    } else {
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 88)
+            .encode_image(&image.to_rgb8())
+            .map_err(|error| format!("Could not prepare {name}: {error}"))?;
+    }
+    if out.len() as u64 > MAX_IMAGE_BYTES {
+        return Err(format!(
+            "{name} is still too large after shrinking. Try saving it as a JPEG first."
+        ));
+    }
+    Ok(Attachment {
+        preview: Some(preview(&image)),
+        name,
+        content_type,
+        bytes: Arc::new(out),
+        warning: None,
+        media_id: None,
+        texture: None,
+    })
+}
+
+fn prepare_video(
+    name: String,
+    mut bytes: Vec<u8>,
+    content_type: &'static str,
+) -> Result<Attachment, String> {
+    blank_mp4_metadata(&mut bytes);
+    let warning = crate::video::playable(&bytes).err().map(|_| {
+        "This video uses a format Mininet can't play yet. People can still save it and watch it in another app.".to_string()
+    });
+    let preview = crate::video::poster(&bytes, PREVIEW_EDGE as usize)
+        .ok()
+        .map(|frame| egui::ColorImage::from_rgb([frame.width, frame.height], &frame.rgb));
+    Ok(Attachment {
+        name,
+        content_type,
+        bytes: Arc::new(bytes),
+        warning,
+        media_id: None,
+        preview,
+        texture: None,
+    })
+}
+
+/// Turn every descriptive-metadata box into zeroed free space without moving
+/// a byte, so sample offsets stay valid. Phones keep GPS position in
+/// `moov/udta` or `moov/meta`; editors add XMP in a top-level `uuid`.
+fn blank_mp4_metadata(bytes: &mut [u8]) {
+    let end = bytes.len();
+    for (kind, start, stop) in boxes(bytes, 0, end) {
+        match &kind {
+            b"udta" | b"meta" | b"uuid" => blank(bytes, start, stop),
+            b"moov" => {
+                for (kind, start, stop) in boxes(bytes, start, stop) {
+                    match &kind {
+                        b"udta" | b"meta" | b"uuid" => blank(bytes, start, stop),
+                        b"trak" => {
+                            for (kind, start, stop) in boxes(bytes, start, stop) {
+                                if matches!(&kind, b"udta" | b"meta" | b"uuid") {
+                                    blank(bytes, start, stop);
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// `start` is the first byte after the box header, so the type field always
+/// sits in the header just before it; `boxes` only yields 8-byte headers.
+fn blank(bytes: &mut [u8], start: usize, stop: usize) {
+    bytes[start - 4..start].copy_from_slice(b"free");
+    bytes[start..stop].fill(0);
+}
+
+/// Child boxes in `bytes[from..to]` as (type, body start, body end). Stops at
+/// anything malformed. 64-bit sizes are skipped over, not returned: only
+/// `mdat` uses them in practice.
+fn boxes(bytes: &[u8], from: usize, to: usize) -> Vec<([u8; 4], usize, usize)> {
+    let mut found = Vec::new();
+    let mut at = from;
+    while at + 8 <= to {
+        let word = |i: usize| <[u8; 4]>::try_from(&bytes[i..i + 4]).expect("four bytes");
+        let kind = word(at + 4);
+        let (size, header) = match u32::from_be_bytes(word(at)) {
+            0 => ((to - at) as u64, 8),
+            1 if at + 16 <= to => (
+                (u64::from(u32::from_be_bytes(word(at + 8))) << 32)
+                    | u64::from(u32::from_be_bytes(word(at + 12))),
+                16,
+            ),
+            size => (u64::from(size), 8),
+        };
+        if size < header || size > (to - at) as u64 {
+            break;
+        }
+        let stop = at + size as usize;
+        if header == 8 {
+            found.push((kind, at + 8, stop));
+        }
+        at = stop;
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn encode(image: DynamicImage, format: ImageFormat) -> Vec<u8> {
+        let mut out = Cursor::new(Vec::new());
+        image.write_to(&mut out, format).unwrap();
+        out.into_inner()
+    }
+
+    /// A JPEG whose EXIF says "rotate 90° clockwise" and carries a marker
+    /// string standing in for camera details.
+    fn phone_jpeg(width: u32, height: u32) -> Vec<u8> {
+        let plain = encode(
+            DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
+                width,
+                height,
+                image::Rgb([200, 30, 30]),
+            )),
+            ImageFormat::Jpeg,
+        );
+        let mut tiff = b"II*\0\x08\0\0\0\x01\0".to_vec();
+        tiff.extend_from_slice(&[0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0]);
+        tiff.extend_from_slice(b"GPS-SECRET");
+        let mut out = plain[..2].to_vec();
+        out.extend_from_slice(&[0xFF, 0xE1]);
+        out.extend_from_slice(&((tiff.len() + 8) as u16).to_be_bytes());
+        out.extend_from_slice(b"Exif\0\0");
+        out.extend_from_slice(&tiff);
+        out.extend_from_slice(&plain[2..]);
+        out
+    }
+
+    fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+        haystack.windows(needle.len()).any(|part| part == needle)
+    }
+
+    #[test]
+    fn phone_photo_is_upright_smaller_and_carries_no_camera_metadata() {
+        let source = phone_jpeg(4000, 3000);
+        assert!(contains(&source, b"GPS-SECRET"));
+        let ready = prepare_bytes("IMG_1.jpg".into(), source).unwrap();
+        assert_eq!(ready.content_type, "image/jpeg");
+        assert!(!contains(&ready.bytes, b"GPS-SECRET"));
+        assert!(!contains(&ready.bytes, b"Exif"));
+        let posted = image::load_from_memory(&ready.bytes).unwrap();
+        assert_eq!((posted.width(), posted.height()), (1536, 2048));
+        assert!(crate::decode_profile_image(&ready.bytes).is_ok());
+    }
+
+    #[test]
+    fn content_decides_the_type_and_transparency_survives() {
+        let clear = encode(
+            DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
+                20,
+                10,
+                image::Rgba([1, 2, 3, 0]),
+            )),
+            ImageFormat::Png,
+        );
+        let ready = prepare_bytes("wrong-name.mp4".into(), clear).unwrap();
+        assert_eq!(ready.content_type, "image/png");
+        assert!(!ready.is_video());
+        let posted = image::load_from_memory(&ready.bytes).unwrap().to_rgba8();
+        assert_eq!(posted.get_pixel(0, 0)[3], 0);
+        // An opaque screenshot becomes a compact JPEG.
+        let opaque = encode(
+            DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
+                20,
+                10,
+                image::Rgba([1, 2, 3, 255]),
+            )),
+            ImageFormat::Png,
+        );
+        let ready = prepare_bytes("shot.png".into(), opaque).unwrap();
+        assert_eq!(ready.content_type, "image/jpeg");
+    }
+
+    #[test]
+    fn unsupported_files_are_refused_in_plain_words() {
+        let refuse = |bytes: &[u8]| prepare_bytes("file".into(), bytes.to_vec()).err().unwrap();
+        assert!(refuse(b"\0\0\0\x18ftypheic\0\0\0\0").contains("HEIC"));
+        assert!(refuse(&[0x1A, 0x45, 0xDF, 0xA3, 0, 0]).contains("MP4"));
+        assert!(refuse(b"just some text").contains("Library"));
+        assert!(refuse(b"").contains("Library"));
+        assert!(refuse(&[0xFF, 0xD8, 0xFF, 0xE0, 0, 0]).contains("damaged"));
+    }
+
+    fn mp4_box(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+        let mut out = ((body.len() + 8) as u32).to_be_bytes().to_vec();
+        out.extend_from_slice(kind);
+        out.extend_from_slice(body);
+        out
+    }
+
+    #[test]
+    fn mp4_location_is_blanked_in_place_and_media_is_untouched() {
+        let place = mp4_box(b"udta", b"+51.5-000.1/");
+        let trak = mp4_box(
+            b"trak",
+            &[mp4_box(b"tkhd", b"track"), place.clone()].concat(),
+        );
+        let moov = mp4_box(
+            b"moov",
+            &[
+                mp4_box(b"mvhd", b"header"),
+                trak,
+                place.clone(),
+                mp4_box(b"meta", b"+51.5-000.1/"),
+            ]
+            .concat(),
+        );
+        let mut big_mdat = 1u32.to_be_bytes().to_vec();
+        big_mdat.extend_from_slice(b"mdat");
+        big_mdat.extend_from_slice(&24u64.to_be_bytes());
+        big_mdat.extend_from_slice(b"PICTURES");
+        let mut file = [mp4_box(b"ftyp", b"isom"), big_mdat, moov].concat();
+        let before = file.clone();
+        blank_mp4_metadata(&mut file);
+        assert_eq!(file.len(), before.len());
+        assert!(!contains(&file, b"+51.5"));
+        for kept in [&b"PICTURES"[..], b"header", b"track", b"tkhd"] {
+            assert!(contains(&file, kept));
+        }
+        // Malformed sizes never panic or loop.
+        for bad in [&[0, 0, 0, 3, b'm', b'o', b'o', b'v'][..], &[255; 9], &[]] {
+            blank_mp4_metadata(&mut bad.to_vec());
+        }
+    }
+
+    /// Tiny generated test patterns with a tone (see `testdata/README.md`).
+    const WITH_LOCATION: &[u8] = include_bytes!("../testdata/clip-location.mp4");
+    const QUICKTIME: &[u8] = include_bytes!("../testdata/clip-location.mov");
+    const WITH_B_FRAMES: &[u8] = include_bytes!("../testdata/clip-bframes.mp4");
+
+    #[test]
+    fn real_clip_loses_its_location_and_still_plays() {
+        assert!(contains(WITH_LOCATION, b"+51.5"));
+        let ready = prepare_bytes("clip.mov".into(), WITH_LOCATION.to_vec()).unwrap();
+        assert!(!contains(&ready.bytes, b"+51.5"));
+        assert_eq!(ready.bytes.len(), WITH_LOCATION.len());
+        assert_eq!(ready.content_type, "video/mp4");
+        assert_eq!(ready.warning, None);
+        assert!(ready.preview.is_some());
+        #[cfg(windows)]
+        assert!(crate::player::container_audio_opens(&ready.bytes));
+    }
+
+    /// The MP4 reader cannot open QuickTime sound descriptions, so a phone's
+    /// MOV is posted with a warning; its location must still be gone.
+    #[test]
+    fn quicktime_clip_loses_its_location_and_carries_a_warning() {
+        assert!(contains(QUICKTIME, b"+51.5"));
+        let ready = prepare_bytes("IMG_1.MOV".into(), QUICKTIME.to_vec()).unwrap();
+        assert_eq!(ready.content_type, "video/quicktime");
+        assert!(!contains(&ready.bytes, b"+51.5"));
+        assert!(ready.warning.is_some());
+    }
+
+    #[test]
+    fn clip_the_player_cannot_show_carries_a_warning_and_a_preview() {
+        let ready = prepare_bytes("clip.mp4".into(), WITH_B_FRAMES.to_vec()).unwrap();
+        assert!(ready.warning.is_some());
+        assert!(ready.preview.is_some());
+    }
+
+    #[test]
+    fn suggested_save_names_cannot_leave_the_chosen_folder() {
+        assert_eq!(safe_file_name("..\\..\\Startup\\run.exe"), "run.exe");
+        assert_eq!(safe_file_name("/etc/passwd"), "passwd");
+        assert_eq!(safe_file_name("--help"), "help");
+        assert_eq!(safe_file_name("a:b?.mp4"), "a_b_.mp4");
+        assert_eq!(safe_file_name("..."), "mininet-file");
+    }
+}

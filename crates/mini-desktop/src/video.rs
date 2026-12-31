@@ -229,6 +229,30 @@ fn decode_thread(bytes: Vec<u8>, tx: SyncSender<Event>, stop: Arc<AtomicBool>) {
     };
 }
 
+/// Whether the in-app player can show this file, using the same rules as
+/// [`decode_thread`], without decoding it.
+pub fn playable(bytes: &[u8]) -> Result<(), String> {
+    let size = bytes.len() as u64;
+    let reader = Mp4Reader::read_header(Cursor::new(bytes), size)
+        .map_err(|error| format!("not a readable MP4: {error}"))?;
+    let track = reader
+        .tracks()
+        .values()
+        .find(|track| track.track_type().ok() == Some(TrackType::Video))
+        .ok_or("the file has no video track")?;
+    let media = track.media_type().map_err(|error| error.to_string())?;
+    if media != MediaType::H264 {
+        return Err(format!("{media} video"));
+    }
+    if track.trak.mdia.minf.stbl.ctts.is_some() {
+        return Err("H.264 with B-frames".into());
+    }
+    if usize::from(track.width().max(track.height())) > MAX_EDGE {
+        return Err(format!("larger than {MAX_EDGE} px"));
+    }
+    Ok(())
+}
+
 /// Decode only the first picture of an H.264 MP4 as an RGB poster. The
 /// first sample is a keyframe, so this works for files whose later
 /// B-frames the decoder cannot handle.

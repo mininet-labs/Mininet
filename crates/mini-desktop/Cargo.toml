@@ -61,3 +61,6 @@ rodio = { version = "0.22", default-features = false, features = ["symphonia-all
 # Driven directly for MP4 audio tracks (rodio's wrapper picks the video
 # track as default in MP4 containers).
 symphonia = { version = "0.5", default-features = false, features = ["aac", "isomp4", "alac"] }
+# The system's own "choose a file" window (IFileOpenDialog). Windows-only:
+# elsewhere the desktop's zenity/kdialog program is asked instead.
+rfd = { version = "0.15", default-features = false }

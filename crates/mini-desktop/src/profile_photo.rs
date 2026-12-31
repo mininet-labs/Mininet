@@ -1,7 +1,5 @@
 //! Prepare a bounded, metadata-free avatar for explicit review before signing.
 use eframe::egui;
-use std::io::Read;
-const MAX_SOURCE_BYTES: u64 = 8 * 1024 * 1024;
 pub(crate) struct Prepared {
     pub source_path: String,
     pub bytes: Vec<u8>,
@@ -22,35 +20,16 @@ impl Prepared {
             )
         });
         ui.image((texture.id(), texture.size_vec2()));
-        ui.label(format!(
-            "This JPEG preview will be published ({} bytes). The original file is unchanged.",
-            self.bytes.len()
-        ));
+        ui.label("This is how your photo will look. Your original file is unchanged.");
     }
 }
 pub(crate) fn prepare(path: &str) -> Result<Prepared, String> {
-    let metadata =
-        std::fs::metadata(path).map_err(|error| format!("Could not inspect photo: {error}"))?;
-    if !metadata.is_file() || metadata.len() > MAX_SOURCE_BYTES {
-        return Err("Select a regular image file no larger than 8 MiB.".into());
+    // The shared preparation turns phone photos upright and scales them first.
+    let ready = crate::attach::prepare(std::path::Path::new(path))?;
+    if ready.is_video() {
+        return Err("Choose a photo rather than a video.".into());
     }
-    let file =
-        std::fs::File::open(path).map_err(|error| format!("Could not open photo: {error}"))?;
-    if !file
-        .metadata()
-        .map_err(|error| error.to_string())?
-        .is_file()
-    {
-        return Err("Select a regular image file.".into());
-    }
-    let mut bytes = Vec::new();
-    file.take(MAX_SOURCE_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|error| format!("Could not read photo: {error}"))?;
-    if bytes.len() as u64 > MAX_SOURCE_BYTES {
-        return Err("Profile photo exceeds 8 MiB.".into());
-    }
-    prepare_bytes(path, &bytes)
+    prepare_bytes(path, &ready.bytes)
 }
 fn prepare_bytes(path: &str, bytes: &[u8]) -> Result<Prepared, String> {
     let image = crate::decode_profile_image(bytes)?
@@ -133,7 +112,7 @@ mod tests {
         let path =
             std::env::temp_dir().join(format!("mininet-large-avatar-{}", std::process::id()));
         let file = std::fs::File::create(&path).unwrap();
-        file.set_len(MAX_SOURCE_BYTES + 1).unwrap();
+        file.set_len(8 * 1024 * 1024 + 1).unwrap();
         drop(file);
         assert!(prepare(path.to_str().unwrap()).is_err());
         std::fs::remove_file(path).unwrap();

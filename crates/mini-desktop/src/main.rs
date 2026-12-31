@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 mod app_service;
+mod attach;
 mod beta_wallet;
 mod catalog;
 mod connectivity;
@@ -50,9 +51,9 @@ use mini_messaging::{scan as scan_messages, send as send_message, MessageDraft};
 use mini_objects::{ObjectType, OpaqueRoute};
 use mini_selftest::{Outcome as CheckOutcome, Report as SelfTestReport};
 use mini_social::{
-    community_members, followers, following, known_profiles, publish_media_post, resolve_community,
-    resolve_profile, FeedFilter, LocalProfileAnnouncer, LocalProfileScanner, MembershipMode,
-    NearbyProfile, PublicProfileField, MAX_PROFILE_FIELDS, MAX_PROFILE_FIELD_LABEL_BYTES,
+    community_members, followers, following, known_profiles, resolve_community, resolve_profile,
+    FeedFilter, LocalProfileAnnouncer, LocalProfileScanner, MembershipMode, NearbyProfile,
+    PublicProfileField, MAX_PROFILE_FIELDS, MAX_PROFILE_FIELD_LABEL_BYTES,
     MAX_PROFILE_FIELD_VALUE_BYTES,
 };
 #[cfg(all(test, windows))]
@@ -112,7 +113,6 @@ enum CoreAction {
     CreateRoot,
     UnlockIdentity,
     LockIdentity,
-    LockAfterProfile,
     PublishProfile {
         display_name: String,
         bio: String,
@@ -128,6 +128,10 @@ enum CoreAction {
     PublishMediaPost {
         draft: media_share::Draft,
         raw_caption: String,
+    },
+    /// A photo or video post written in the Home composer.
+    PublishComposerMedia {
+        draft: media_share::Draft,
     },
     PublishWall {
         draft: mini_app_protocol::PublicWallDraft,
@@ -182,11 +186,11 @@ impl std::fmt::Debug for CoreAction {
             Self::CreateRoot => "CreateRoot",
             Self::UnlockIdentity => "UnlockIdentity",
             Self::LockIdentity => "LockIdentity",
-            Self::LockAfterProfile => "LockAfterProfile",
             Self::PublishProfile { .. } => "PublishProfile",
             Self::PublishPost { .. } => "PublishPost",
             Self::PublishComment { .. } => "PublishComment",
             Self::PublishMediaPost { .. } => "PublishMediaPost",
+            Self::PublishComposerMedia { .. } => "PublishComposerMedia",
             Self::PublishWall { .. } => "PublishWall",
             Self::PublishProfileWithPhoto { .. } => "PublishProfileWithPhoto",
             Self::PublishProfileDetails { .. } => "PublishProfileDetails",
@@ -381,11 +385,8 @@ struct MininetApp {
     library_dirty: bool,
     library_path: String,
     library_name: String,
-    library_content_type: String,
-    library_export_target: Option<mini_objects::ObjectId>,
     library_share_target: Option<mini_objects::ObjectId>,
     library_caption: String,
-    export_file_path: String,
     /// Router mapping in progress (worker) and the last result.
     router_rx: Option<Receiver<Result<connectivity::RouterMapping, String>>>,
     router_mapping: Option<connectivity::RouterMapping>,
@@ -444,9 +445,15 @@ struct MininetApp {
     wall_bio: String,
     wall_links: String,
     wall_unlisted: bool,
-    media_path: String,
-    media_content_type: String,
-    media_caption: String,
+    attachment: Option<attach::Attachment>,
+    attach_rx: Option<Receiver<Result<attach::Attachment, String>>>,
+    /// A file dialog to open at the end of this frame.
+    dialog_request: Option<attach::Purpose>,
+    dialog_rx: Option<(attach::Purpose, Receiver<attach::Picked>)>,
+    media_job: Option<(MediaJob, Receiver<Result<MediaJobDone, String>>)>,
+    /// An "Unlock and …" button was pressed; do this once unlocked.
+    after_unlock: Option<AfterUnlock>,
+    composer_media_operation: Option<(media_share::Draft, String)>,
     account_name: String,
     account_bio: String,
     signing_confirmation: bool,
@@ -482,6 +489,33 @@ struct Workspace {
     root: PathBuf,
     sequence: u64,
     conversations: Vec<ConversationRecord>,
+}
+
+enum AfterUnlock {
+    /// Finish "Create account" once the identity exists and is unlocked.
+    Account,
+    Composer,
+    Comment(Box<(CoreAction, AppCommand)>),
+}
+
+/// Slow local file work done off the window's thread, one at a time.
+enum MediaJob {
+    /// Storing the composer attachment with these exact bytes, then posting.
+    Composer(Arc<Vec<u8>>),
+    Library,
+    Save,
+}
+
+enum MediaJobDone {
+    Stored(mini_objects::ObjectId),
+    Added {
+        name: String,
+        published: library::Published,
+    },
+    Saved {
+        bytes: u64,
+        path: PathBuf,
+    },
 }
 
 struct DesktopIdentity {
@@ -764,6 +798,22 @@ impl Workspace {
         Ok(out)
     }
 
+    /// A photo linked by a post: a plain manifest, or a named Library item.
+    fn feed_image(&self, id: &mini_objects::ObjectId) -> Result<Vec<u8>, String> {
+        if !self.media_content_type(id)?.starts_with("image/") {
+            return Err("not an image".into());
+        }
+        self.media_bytes(id, attach::MAX_IMAGE_BYTES)
+    }
+
+    fn media_content_type(&self, id: &mini_objects::ObjectId) -> Result<String, String> {
+        let object = self.store.get(id).map_err(|error| error.to_string())?;
+        match read_manifest(&object) {
+            Ok(manifest) => Ok(manifest.content_type),
+            Err(_) => Ok(library::read_collection(&object)?.content_type),
+        }
+    }
+
     fn profile_image(&self, id: &mini_objects::ObjectId) -> Result<Vec<u8>, String> {
         let object = self.store.get(id).map_err(|error| error.to_string())?;
         let manifest = read_manifest(&object).map_err(|error| error.to_string())?;
@@ -773,56 +823,38 @@ impl Workspace {
         assemble(&self.store, &manifest).map_err(|error| error.to_string())
     }
 
-    fn publish_media_post(
+    /// Store a prepared photo or video as signed chunks plus a manifest. The
+    /// post that links it is signed separately by the application core.
+    fn store_media(
         &mut self,
-        path: &str,
         content_type: &str,
-        caption: &str,
-    ) -> Result<(), String> {
-        let identity = self
-            .identity
-            .as_ref()
-            .ok_or_else(|| "identity is locked".to_string())?;
-        let bytes =
-            std::fs::read(path).map_err(|error| format!("could not read media file: {error}"))?;
-        let human = self.human_did()?.clone();
-        let base_sequence = self.sequence;
-        let manifest = publish_media(
-            &mut self.store,
-            &human,
-            &identity.device,
-            content_type,
-            &bytes,
-            now_ms(),
-            base_sequence,
-        )
-        .map_err(|error| error.to_string())?;
-        self.sequence = base_sequence.saturating_add(manifest.chunks.len() as u64 + 1);
-        publish_media_post(
-            &mut self.store,
-            &human,
-            &identity.device,
-            manifest.id,
-            caption,
-            now_ms(),
-            self.sequence,
-        )
-        .map_err(|error| error.to_string())?;
-        self.sequence = self.sequence.saturating_add(1);
-        Ok(())
-    }
-
-    fn publish_media_post_confirmed(
-        &mut self,
-        path: &str,
-        content_type: &str,
-        caption: &str,
-    ) -> Result<(), String> {
+        bytes: &[u8],
+    ) -> Result<mini_objects::ObjectId, String> {
         let relock = !self.is_unlocked();
         if relock {
             self.unlock()?;
         }
-        let result = self.publish_media_post(path, content_type, caption);
+        let result = (|| {
+            let identity = self
+                .identity
+                .as_ref()
+                .ok_or_else(|| "identity is locked".to_string())?;
+            let human = self.human_did()?.clone();
+            let manifest = publish_media(
+                &mut self.store,
+                &human,
+                &identity.device,
+                content_type,
+                bytes,
+                now_ms(),
+                self.sequence,
+            )
+            .map_err(|error| error.to_string())?;
+            self.sequence = self
+                .sequence
+                .saturating_add(manifest.chunks.len() as u64 + 1);
+            Ok(manifest.id)
+        })();
         if relock {
             self.lock();
         }
@@ -1552,8 +1584,7 @@ impl Default for MininetApp {
                 format!("Mute list could not be read and is treated as empty: {error}")
             }
             (None, None) => {
-                "Application core starting. Identity is locked; no network activity has started."
-                    .to_string()
+                "Offline until you choose to connect.".to_string()
             }
         };
         Self {
@@ -1630,11 +1661,8 @@ impl Default for MininetApp {
             library_dirty: true,
             library_path: String::new(),
             library_name: String::new(),
-            library_content_type: String::new(),
-            library_export_target: None,
             library_share_target: None,
             library_caption: String::new(),
-            export_file_path: String::new(),
             router_rx: None,
             router_mapping: None,
             audio: None,
@@ -1713,9 +1741,13 @@ impl Default for MininetApp {
             wall_bio: String::new(),
             wall_links: String::new(),
             wall_unlisted: false,
-            media_path: String::new(),
-            media_content_type: "video/mp4".to_string(),
-            media_caption: String::new(),
+            attachment: None,
+            attach_rx: None,
+            dialog_request: None,
+            dialog_rx: None,
+            media_job: None,
+            after_unlock: None,
+            composer_media_operation: None,
             account_name: String::new(),
             account_bio: String::new(),
             signing_confirmation: false,
@@ -1838,8 +1870,9 @@ fn fresh_follow_endpoint(
 }
 
 impl eframe::App for MininetApp {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         self.resident.poll_edits();
+        self.open_requested_dialog(ctx, frame);
         if self.resident.edit_in_progress() {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
             if ctx.input(|i| i.viewport().close_requested()) {
@@ -1871,6 +1904,9 @@ impl eframe::App for MininetApp {
         self.poll_router();
         self.poll_session();
         self.poll_dropped_files(ctx);
+        self.poll_dialog();
+        self.poll_attachment();
+        self.poll_media_job();
         self.poll_discovery();
         self.poll_one_shot_sync();
         self.poll_selftest();
@@ -1897,6 +1933,10 @@ impl eframe::App for MininetApp {
             || self.selftest_rx.is_some()
             || self.timeline_rx.is_some()
             || self.profile_photo_rx.is_some()
+            || self.attach_rx.is_some()
+            || self.dialog_rx.is_some()
+            || self.dialog_request.is_some()
+            || self.media_job.is_some()
             || self.app_status_rx.is_some()
             || self.app_action.is_some()
             || self.app_events_rx.is_some()
@@ -2046,6 +2086,11 @@ impl MininetApp {
     fn start_core_action(&mut self, action: CoreAction, command: AppCommand) {
         if self.app_action.is_some() {
             self.notice = "The application core is finishing the previous signing action.".into();
+            return;
+        }
+        // Both sides number this author's objects; let the file finish first.
+        if self.media_job.is_some() {
+            self.notice = "One moment: a file is still being saved.".into();
             return;
         }
         let Some(client) = self.app_service.as_ref() else {
@@ -2349,19 +2394,30 @@ impl MininetApp {
     }
 
     fn finish_core_action(&mut self, action: CoreAction, result: Result<AppReply, String>) {
+        // Any other outcome, including a failed unlock, drops the queued step;
+        // the draft it came from is still on screen.
+        let after_unlock = self.after_unlock.take();
         match (action, result) {
             (CoreAction::CreateRoot, Ok(AppReply::Status(status))) => {
                 self.app_status = Some(status);
                 self.reload_workspace();
-                self.notice =
-                    "Root created locally by the application core. Publish your public account to continue."
-                        .to_string();
+                self.notice.clear();
+                if matches!(after_unlock, Some(AfterUnlock::Account)) {
+                    self.create_account();
+                }
             }
             (CoreAction::UnlockIdentity, Ok(AppReply::Status(status))) => {
                 self.app_status = Some(status);
-                self.notice =
-                    "Identity unlocked inside the application core. Review and confirm before signing."
-                        .to_string();
+                self.notice = "Identity unlocked. You can post, reply and react.".to_string();
+                match after_unlock {
+                    Some(AfterUnlock::Account) => self.create_account(),
+                    Some(AfterUnlock::Composer) => self.submit_composer(),
+                    Some(AfterUnlock::Comment(queued)) => {
+                        let (action, command) = *queued;
+                        self.start_core_action(action, command)
+                    }
+                    None => {}
+                }
             }
             (CoreAction::LockIdentity, Ok(AppReply::Status(status))) => {
                 self.app_status = Some(status);
@@ -2370,18 +2426,15 @@ impl MininetApp {
                     "Identity locked in the application core. Reading remains available; signing is disabled."
                         .to_string();
             }
-            (CoreAction::LockAfterProfile, Ok(AppReply::Status(status))) => {
-                self.app_status = Some(status);
-                self.notice = "Public account created locally and identity locked again. Add any optional public details in Creator, or open People when you are ready.".to_string();
-            }
             (CoreAction::PublishProfile { display_name, bio }, Ok(AppReply::Published(_))) => {
                 self.profile_name = display_name;
                 self.profile_bio = bio;
                 self.profile_operation = None;
                 self.signing_confirmation = false;
                 self.reload_workspace();
-                self.view = View::Creator;
-                self.start_core_action(CoreAction::LockAfterProfile, AppCommand::LockIdentity);
+                self.request_core_status();
+                self.view = View::Home;
+                self.notice = "Welcome! Your account is ready.".into();
             }
             (
                 CoreAction::PublishMediaPost { draft, raw_caption },
@@ -2406,6 +2459,23 @@ impl MininetApp {
                 self.signing_confirmation = false;
                 self.reload_workspace();
                 self.notice = "Media caption post saved through the application core. Its linked files still require media exchange; no file was uploaded by this action.".into();
+            }
+            (CoreAction::PublishComposerMedia { draft }, Ok(AppReply::Published(published)))
+                if published.kind == mini_app_protocol::ObjectKind::MediaPost =>
+            {
+                self.composer_media_operation = None;
+                if self
+                    .attachment
+                    .as_ref()
+                    .is_some_and(|media| media.media_id.as_deref() == Some(&draft.media_id))
+                {
+                    self.attachment = None;
+                }
+                if self.composer.trim() == draft.caption {
+                    self.composer.clear();
+                }
+                self.reload_workspace();
+                self.notice = self.posted_notice();
             }
             (CoreAction::PublishWall { draft }, Ok(AppReply::Published(published)))
                 if published.kind == mini_app_protocol::ObjectKind::Wall =>
@@ -2505,13 +2575,7 @@ impl MininetApp {
                 self.signing_confirmation = false;
                 self.reload_workspace();
                 self.timeline_refresh = Instant::now();
-                self.notice = if self.network_session.is_some() || self.host.is_some() {
-                    "Posted through the application core. It shares with your peers on the next exchange."
-                        .to_string()
-                } else {
-                    "Posted through the application core and saved locally. Start a session in Connections to share it."
-                        .to_string()
-                };
+                self.notice = self.posted_notice();
             }
             (
                 CoreAction::SetFollow {
@@ -2796,7 +2860,9 @@ impl MininetApp {
     fn reload_workspace(&mut self) {
         match self.workspace.as_mut() {
             Some(workspace) => {
-                if workspace.refresh().is_err() {
+                // Opened before sign-up, it does not know whose device this
+                // is yet; `refresh` alone would keep it that way.
+                if !workspace.root_created() || workspace.refresh().is_err() {
                     self.workspace = Workspace::open().ok();
                 }
             }
@@ -3184,34 +3250,491 @@ impl MininetApp {
         self.log_activity(line);
     }
 
+    /// Drops on the feed views start a post; Library and Creator take the
+    /// file for themselves. Private views ignore drops, so a file meant for a
+    /// conversation can never land in a public post.
+    fn drop_purpose(&self) -> Option<attach::Purpose> {
+        match self.view {
+            View::Home | View::Media | View::Shorts | View::Watch => Some(attach::Purpose::Post),
+            View::Library => Some(attach::Purpose::Library),
+            View::Creator => Some(attach::Purpose::ProfilePhoto),
+            _ => None,
+        }
+    }
+
     fn poll_dropped_files(&mut self, ctx: &egui::Context) {
-        if self.view == View::Library {
-            if let Some(path) = ctx.input(|input| {
+        let Some(purpose) = self.drop_purpose() else {
+            return;
+        };
+        let (hovering, dropped) = ctx.input(|input| {
+            (
+                !input.raw.hovered_files.is_empty(),
                 input
                     .raw
                     .dropped_files
                     .iter()
-                    .find_map(|file| file.path.clone())
-            }) {
-                self.library_path = path.display().to_string();
-                self.notice = "File selected. Confirm signing and press Add to library.".into();
+                    .filter_map(|file| file.path.clone())
+                    .collect::<Vec<_>>(),
+            )
+        });
+        if hovering {
+            let screen = ctx.screen_rect();
+            let painter = ctx.layer_painter(egui::LayerId::new(
+                egui::Order::Foreground,
+                egui::Id::new("drop-target"),
+            ));
+            painter.rect_filled(screen, 0.0, egui::Color32::from_black_alpha(190));
+            painter.text(
+                screen.center(),
+                egui::Align2::CENTER_CENTER,
+                match purpose {
+                    attach::Purpose::ProfilePhoto => "Drop to use as your profile photo",
+                    attach::Purpose::Library => "Drop to add to your library",
+                    _ => "Drop to add to your post",
+                },
+                egui::FontId::proportional(26.0),
+                theme::TEXT_PRIMARY,
+            );
+        }
+        let count = dropped.len();
+        if let Some(path) = dropped.into_iter().next() {
+            self.use_file(purpose, path);
+            if count > 1 {
+                self.notice = "One file at a time for now: using the first one you dropped.".into();
             }
+        }
+    }
+
+    fn use_file(&mut self, purpose: attach::Purpose, path: PathBuf) {
+        match purpose {
+            attach::Purpose::Post => self.attach_file(path),
+            attach::Purpose::ProfilePhoto => {
+                self.profile_photo_path = path.display().to_string();
+                self.profile_remove_photo = false;
+                self.prepare_profile_photo();
+            }
+            attach::Purpose::Library => {
+                self.library_name = path
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                self.library_path = path.display().to_string();
+            }
+            attach::Purpose::Save { id, .. } => {
+                self.start_media_job(MediaJob::Save, move |workspace| {
+                    let mut file = std::fs::File::create(&path)
+                        .map_err(|error| format!("Could not save the file: {error}"))?;
+                    let bytes = library::export(&workspace.store, &id, &mut file)
+                        .map_err(|error| format!("Could not save the file: {error}"))?;
+                    Ok(MediaJobDone::Saved { bytes, path })
+                });
+            }
+        }
+    }
+
+    /// Dialogs run on a worker so the window keeps drawing behind them.
+    fn open_requested_dialog(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
+        if self.dialog_rx.is_some() {
+            self.dialog_request = None;
+        }
+        let Some(purpose) = self.dialog_request.take() else {
+            return;
+        };
+        let (sender, receiver) = mpsc::sync_channel(1);
+        self.dialog_rx = Some((purpose.clone(), receiver));
+        let repaint = ctx.clone();
+        #[cfg(windows)]
+        let dialog = rfd::FileDialog::new().set_parent(frame);
+        #[cfg(not(windows))]
+        let _ = frame;
+        std::thread::spawn(move || {
+            #[cfg(windows)]
+            let picked = attach::open_dialog(dialog, &purpose);
+            #[cfg(not(windows))]
+            let picked = attach::open_dialog(&purpose);
+            let _ = sender.send(picked);
+            repaint.request_repaint();
+        });
+    }
+
+    fn poll_dialog(&mut self) {
+        let Some((_, receiver)) = self.dialog_rx.as_ref() else {
+            return;
+        };
+        let picked = match receiver.try_recv() {
+            Ok(picked) => picked,
+            Err(mpsc::TryRecvError::Empty) => return,
+            Err(mpsc::TryRecvError::Disconnected) => attach::Picked::Unavailable,
+        };
+        let Some((purpose, _)) = self.dialog_rx.take() else {
+            return;
+        };
+        match picked {
+            attach::Picked::File(path) => self.use_file(purpose, path),
+            attach::Picked::Cancelled => {}
+            attach::Picked::Unavailable => {
+                self.notice =
+                    "The file window could not open. Drop the file on this window instead.".into();
+            }
+        }
+    }
+
+    /// Open the composer with the file dialog already up.
+    fn compose_media(&mut self) {
+        self.view = View::Home;
+        self.dialog_request = Some(attach::Purpose::Post);
+    }
+
+    fn composer_busy(&self) -> bool {
+        matches!(self.after_unlock, Some(AfterUnlock::Composer))
+            || matches!(self.media_job, Some((MediaJob::Composer(_), _)))
+            || matches!(
+                self.app_action,
+                Some((
+                    CoreAction::PublishPost { .. } | CoreAction::PublishComposerMedia { .. },
+                    _
+                ))
+            )
+    }
+
+    fn attach_file(&mut self, path: PathBuf) {
+        if self.composer_busy() || self.attach_rx.is_some() {
+            self.notice = "One moment: still working on the previous file.".into();
             return;
         }
-        if self.view != View::Creator {
+        self.view = View::Home;
+        let (sender, receiver) = mpsc::sync_channel(1);
+        self.attach_rx = Some(receiver);
+        std::thread::spawn(move || {
+            let _ = sender.send(attach::prepare(&path));
+        });
+    }
+
+    fn poll_attachment(&mut self) {
+        let Some(receiver) = self.attach_rx.as_ref() else {
+            return;
+        };
+        let result = match receiver.try_recv() {
+            Ok(result) => result,
+            Err(mpsc::TryRecvError::Empty) => return,
+            Err(mpsc::TryRecvError::Disconnected) => {
+                Err("That file could not be prepared. Try another one.".into())
+            }
+        };
+        self.attach_rx = None;
+        match result {
+            Ok(attachment) => {
+                self.attachment = Some(attachment);
+                self.notice.clear();
+            }
+            Err(error) => self.notice = error,
+        }
+    }
+
+    /// Run file work against a separately opened workspace, off this thread.
+    fn start_media_job(
+        &mut self,
+        job: MediaJob,
+        work: impl FnOnce(&mut Workspace) -> Result<MediaJobDone, String> + Send + 'static,
+    ) {
+        if self.media_job.is_some() || self.app_action.is_some() {
+            self.notice = "One moment: still finishing the previous action.".into();
             return;
         }
-        if let Some(path) = ctx.input(|input| {
-            input
-                .raw
-                .dropped_files
-                .iter()
-                .find_map(|file| file.path.clone())
-        }) {
-            self.profile_photo_path = path.display().to_string();
-            self.profile_remove_photo = false;
-            self.notice = "Profile photo selected. It remains local until you review and publish the signed profile.".to_string();
+        let (sender, receiver) = mpsc::sync_channel(1);
+        self.media_job = Some((job, receiver));
+        std::thread::spawn(move || {
+            let result = Workspace::open().and_then(|mut workspace| work(&mut workspace));
+            let _ = sender.send(result);
+        });
+    }
+
+    fn poll_media_job(&mut self) {
+        let Some((_, receiver)) = self.media_job.as_ref() else {
+            return;
+        };
+        let result = match receiver.try_recv() {
+            Ok(result) => result,
+            Err(mpsc::TryRecvError::Empty) => return,
+            Err(mpsc::TryRecvError::Disconnected) => {
+                Err("Saving stopped unexpectedly. Try again.".into())
+            }
+        };
+        let Some((job, _)) = self.media_job.take() else {
+            return;
+        };
+        match (job, result) {
+            (MediaJob::Composer(bytes), Ok(MediaJobDone::Stored(id))) => {
+                self.reload_workspace();
+                if let Some(attachment) = self
+                    .attachment
+                    .as_mut()
+                    .filter(|attachment| Arc::ptr_eq(&attachment.bytes, &bytes))
+                {
+                    attachment.media_id = Some(id.as_str().to_owned());
+                    self.submit_composer();
+                }
+            }
+            (_, Ok(MediaJobDone::Added { name, published })) => {
+                self.library_path.clear();
+                self.library_name.clear();
+                self.reload_workspace();
+                self.notice = format!(
+                    "Added {name} ({}). {}",
+                    library::human_size(published.bytes),
+                    if self.host.as_ref().is_some_and(|host| host.listening) {
+                        "People can download it now."
+                    } else {
+                        "Go online in Connections so people can download it."
+                    }
+                );
+            }
+            (_, Ok(MediaJobDone::Saved { bytes, path })) => {
+                self.notice = format!(
+                    "Saved {} to {}.",
+                    library::human_size(bytes),
+                    path.display()
+                );
+            }
+            (_, Ok(MediaJobDone::Stored(_))) => {}
+            (_, Err(error)) => self.notice = error,
         }
+    }
+
+    fn add_library_file(&mut self) {
+        let path = PathBuf::from(&self.library_path);
+        let name = self.library_name.trim().to_string();
+        if name.is_empty() {
+            self.notice = "Give the file a name first.".into();
+            return;
+        }
+        self.start_media_job(MediaJob::Library, move |workspace| {
+            let published =
+                workspace.publish_file(&path, &name, library::content_type_for(&path))?;
+            Ok(MediaJobDone::Added { name, published })
+        });
+    }
+
+    fn posted_notice(&self) -> String {
+        if self.network_session.is_some() || self.host.is_some() {
+            "Posted. People you're connected to will get it shortly.".into()
+        } else {
+            "Posted on this PC. Go online in Connections to share it.".into()
+        }
+    }
+
+    /// Only for buttons whose label says "Unlock and …".
+    fn unlock_then(&mut self, next: AfterUnlock) {
+        self.start_core_action(CoreAction::UnlockIdentity, AppCommand::UnlockIdentity);
+        if matches!(self.app_action, Some((CoreAction::UnlockIdentity, _))) {
+            self.after_unlock = Some(next);
+        }
+    }
+
+    fn signing_label(&self, action: &str) -> String {
+        if self.core_unlocked() {
+            action.to_string()
+        } else {
+            format!("Unlock and {}", action.to_lowercase())
+        }
+    }
+
+    /// Everything the Post button does, in order: unlock if needed, store the
+    /// attached file, then have the application core sign the post. Each step
+    /// calls back here when it finishes, so a failure leaves the draft intact.
+    fn submit_composer(&mut self) {
+        let text = self.composer.trim().to_string();
+        if text.is_empty() && self.attachment.is_none() {
+            self.notice = "Write something or add a photo first.".into();
+            return;
+        }
+        if text.len() > mini_app_protocol::MAX_POST_BYTES {
+            self.notice = "That post is too long. Shorten it a little.".into();
+            return;
+        }
+        if !self.core_unlocked() {
+            self.unlock_then(AfterUnlock::Composer);
+            return;
+        }
+        let Some(attachment) = self.attachment.as_ref() else {
+            let operation_id = self.post_operation_id(&text);
+            self.start_core_action(
+                CoreAction::PublishPost { text: text.clone() },
+                AppCommand::PublishPost { operation_id, text },
+            );
+            return;
+        };
+        let Some(media_id) = attachment.media_id.clone() else {
+            let bytes = Arc::clone(&attachment.bytes);
+            let content_type = attachment.content_type;
+            self.start_media_job(MediaJob::Composer(Arc::clone(&bytes)), move |workspace| {
+                workspace
+                    .store_media(content_type, &bytes)
+                    .map(MediaJobDone::Stored)
+                    .map_err(|error| format!("Could not save your file: {error}"))
+            });
+            return;
+        };
+        let draft = media_share::Draft {
+            media_id,
+            caption: text,
+        };
+        let operation_id = media_share::request_id(&mut self.composer_media_operation, &draft);
+        self.start_core_action(
+            CoreAction::PublishComposerMedia {
+                draft: draft.clone(),
+            },
+            AppCommand::PublishMediaPost {
+                operation_id,
+                media_id: draft.media_id,
+                caption: draft.caption,
+            },
+        );
+    }
+
+    fn composer_body(&mut self, ui: &mut egui::Ui) {
+        let busy = self.composer_busy();
+        ui.add_enabled(
+            !busy,
+            egui::TextEdit::multiline(&mut self.composer)
+                .hint_text(theme::hint(if self.attachment.is_some() {
+                    "Add a caption"
+                } else {
+                    "What is happening?"
+                }))
+                .frame(false)
+                .desired_rows(2)
+                .desired_width(f32::INFINITY),
+        );
+        if let Some(attachment) = self.attachment.as_mut() {
+            let texture = attachment.texture(ui.ctx());
+            let mut remove = false;
+            match texture {
+                Some(texture) => {
+                    let size = texture.size_vec2();
+                    let scale = (ui.available_width().min(520.0) / size.x)
+                        .min(360.0 / size.y)
+                        .min(1.0);
+                    let response =
+                        ui.add(egui::Image::new((texture.id(), size * scale)).corner_radius(12.0));
+                    if attachment.is_video() {
+                        play_badge(ui, response.rect);
+                    }
+                    let corner = egui::Rect::from_min_size(
+                        response.rect.right_top() + egui::vec2(-38.0, 8.0),
+                        egui::vec2(30.0, 30.0),
+                    );
+                    // A separate child, so the overlay does not move the
+                    // layout cursor back up onto the picture.
+                    let mut overlay = ui.new_child(egui::UiBuilder::new().max_rect(corner));
+                    remove = !busy
+                        && overlay
+                            .add_sized(
+                                corner.size(),
+                                egui::Button::new(
+                                    egui::RichText::new("✖").color(egui::Color32::WHITE),
+                                )
+                                .fill(egui::Color32::from_black_alpha(190))
+                                .corner_radius(15.0),
+                            )
+                            .on_hover_text("Remove")
+                            .clicked();
+                }
+                None => {
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new(format!("🎬  {}", attachment.name)).strong());
+                        remove = ui
+                            .add_enabled(!busy, theme::secondary_button("Remove"))
+                            .clicked();
+                    });
+                }
+            }
+            if let Some(warning) = attachment.warning.as_ref() {
+                ui.colored_label(theme::WARN_AMBER, warning);
+            }
+            if remove {
+                self.attachment = None;
+            }
+        }
+        if self.attach_rx.is_some() {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                theme::muted(ui, "Getting your file ready…");
+            });
+        }
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(
+                    !busy && self.attach_rx.is_none(),
+                    theme::secondary_button("🖼  Photo or video"),
+                )
+                .on_hover_text("Choose a file, or drop one anywhere on this window")
+                .clicked()
+            {
+                self.dialog_request = Some(attach::Purpose::Post);
+            }
+            if ui.add(theme::secondary_button("🏢  Community")).clicked() {
+                self.view = View::Communities;
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let has_content = self.attachment.is_some() || !self.composer.trim().is_empty();
+                let ready = has_content
+                    && !busy
+                    && self.core_available()
+                    && self.app_status.is_some()
+                    && self.app_action.is_none()
+                    && self.media_job.is_none()
+                    && self.attach_rx.is_none();
+                let label = self.signing_label("Post");
+                if ui
+                    .add_enabled(ready, theme::primary_button(&label))
+                    .on_hover_text("Posts are public and signed as you.")
+                    .clicked()
+                {
+                    self.submit_composer();
+                }
+                if busy {
+                    ui.spinner();
+                    theme::muted(ui, "Posting…");
+                }
+            });
+        });
+    }
+
+    fn has_poster(&self, media: &mini_objects::ObjectId) -> bool {
+        self.thumbnails
+            .get(media.as_str())
+            .is_some_and(Option::is_some)
+    }
+
+    /// Draw a video's first picture with a play button; true when clicked.
+    fn video_poster(&mut self, ui: &mut egui::Ui, media: &mini_objects::ObjectId) -> bool {
+        // The type only matters for the first request; do not re-read the
+        // manifest on every frame.
+        let content_type = if self.thumb_requested.contains(media.as_str()) {
+            String::new()
+        } else {
+            self.workspace
+                .as_ref()
+                .and_then(|workspace| workspace.media_content_type(media).ok())
+                .unwrap_or_default()
+        };
+        let Some(texture) = self.thumbnail(ui.ctx(), media, &content_type) else {
+            return false;
+        };
+        let size = texture.size_vec2();
+        let scale =
+            (ui.available_width().min(520.0) / size.x.max(1.0)).min(480.0 / size.y.max(1.0));
+        let response = ui
+            .add(
+                egui::Image::new((texture.id(), size * scale))
+                    .corner_radius(12.0)
+                    .sense(egui::Sense::click()),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        play_badge(ui, response.rect);
+        response.clicked()
     }
 
     fn poll_discovery(&mut self) {
@@ -3488,17 +4011,17 @@ impl MininetApp {
                 self.nav_button(ui, View::Creator, "✏", "Creator studio");
                 self.nav_button(ui, View::Connections, "🔗", "Connections");
                 self.nav_button(ui, View::Library, "📋", "Library");
-                self.nav_button(ui, View::Earnings, "💰", "Earnings");
-                self.nav_button(ui, View::SeedNetwork, "◈", "Seed network");
-                self.nav_button(ui, View::BetaWallet, "Ⓑ", "BETA wallet");
-                self.nav_button(ui, View::ResidentAI, "✦", "Resident AI");
-                self.nav_button(ui, View::System, "🖥", "System & storage");
-                ui.add_space(12.0);
-                ui.separator();
-                ui.add_space(8.0);
                 self.nav_button(ui, View::Privacy, "🔒", "Privacy & safety");
-                self.nav_button(ui, View::Diagnostics, "ℹ", "Diagnostics");
-                self.nav_button(ui, View::Updates, "⬆", "Version & install");
+                ui.add_space(6.0);
+                egui::CollapsingHeader::new("More").show(ui, |ui| {
+                    self.nav_button(ui, View::Earnings, "💰", "Earnings");
+                    self.nav_button(ui, View::BetaWallet, "💳", "Test wallet");
+                    self.nav_button(ui, View::SeedNetwork, "🌐", "Seed network");
+                    self.nav_button(ui, View::ResidentAI, "💡", "Resident AI");
+                    self.nav_button(ui, View::System, "🖥", "System & storage");
+                    self.nav_button(ui, View::Diagnostics, "ℹ", "Diagnostics");
+                    self.nav_button(ui, View::Updates, "⬆", "Version & install");
+                });
                 ui.add_space(14.0);
                 if ui
                     .add_sized([ui.available_width(), 40.0], theme::primary_button("Post"))
@@ -3549,7 +4072,7 @@ No tracking. No forced updates.",
             .show(ctx, |ui| {
                 let search = ui.add(
                     egui::TextEdit::singleline(&mut self.timeline_query)
-                        .hint_text("🔍  Search Mininet")
+                        .hint_text(theme::hint("🔍  Search Mininet"))
                         .desired_width(f32::INFINITY),
                 );
                 if search.changed() && !self.timeline_query.trim().is_empty() {
@@ -3732,18 +4255,21 @@ No tracking. No forced updates.",
         }
         let parent = parent.as_str().to_string();
         let operation_id = comment_request_id(&mut self.comment_operation, &parent, text);
-        self.start_core_action(
-            CoreAction::PublishComment {
-                parent: parent.clone(),
-                text: text.into(),
-                draft,
-            },
-            AppCommand::PublishComment {
-                operation_id,
-                parent_id: parent,
-                text: text.into(),
-            },
-        );
+        let action = CoreAction::PublishComment {
+            parent: parent.clone(),
+            text: text.into(),
+            draft,
+        };
+        let command = AppCommand::PublishComment {
+            operation_id,
+            parent_id: parent,
+            text: text.into(),
+        };
+        if self.core_unlocked() {
+            self.start_core_action(action, command);
+        } else {
+            self.unlock_then(AfterUnlock::Comment(Box::new((action, command))));
+        }
     }
 
     /// Send a validated BETA wallet request to the application core. The panel
@@ -4192,7 +4718,7 @@ No tracking. No forced updates.",
         ui.add_sized(
             [ui.available_width(), 40.0],
             egui::TextEdit::singleline(&mut self.timeline_query)
-                .hint_text("🔍  Search posts, people or a DID"),
+                .hint_text(theme::hint("🔍  Search posts, people or a DID")),
         );
         theme::muted(
             ui,
@@ -4445,7 +4971,7 @@ No tracking. No forced updates.",
     fn media_timeline(&mut self, ui: &mut egui::Ui) {
         ui.add(
             egui::TextEdit::singleline(&mut self.catalog_query)
-                .hint_text("🔍  Search videos, music, images, people…")
+                .hint_text(theme::hint("🔍  Search videos, music, images, people…"))
                 .desired_width(f32::INFINITY),
         );
         ui.horizontal_wrapped(|ui| {
@@ -4900,10 +5426,10 @@ No tracking. No forced updates.",
         let texture = self
             .workspace
             .as_ref()
-            .and_then(|workspace| workspace.profile_image(manifest).ok())
+            .and_then(|workspace| workspace.feed_image(manifest).ok())
             .and_then(|bytes| decode_profile_image(&bytes).ok())
             .map(|(image, _)| {
-                let image = image.thumbnail(640, 640);
+                let image = image.thumbnail(1040, 1040);
                 let rgba = image.to_rgba8();
                 let size = [rgba.width() as usize, rgba.height() as usize];
                 let color = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
@@ -5173,6 +5699,18 @@ No tracking. No forced updates.",
                                         .corner_radius(12.0),
                                 );
                             }
+                            None if self.video_poster(ui, manifest) => {
+                                if self.media_info(manifest).is_some_and(|(_, _, done)| done) {
+                                    self.start_video(
+                                        manifest,
+                                        card.body.clone(),
+                                        card.author.clone(),
+                                    );
+                                }
+                                self.watch_target = Some(card.id.clone());
+                                self.view = View::Watch;
+                            }
+                            None if self.has_poster(manifest) => {}
                             None => {
                                 let description = self.media_description(manifest);
                                 theme::card_frame().show(ui, |ui| {
@@ -5472,51 +6010,7 @@ No tracking. No forced updates.",
                 ui.add_space(8.0);
                 ui.vertical(|ui| {
                     ui.set_width(ui.available_width());
-                    ui.add(
-                        egui::TextEdit::multiline(&mut self.composer)
-                            .hint_text("What is happening?")
-                            .frame(false)
-                            .desired_rows(2)
-                            .desired_width(f32::INFINITY),
-                    );
-                    ui.checkbox(
-                        &mut self.signing_confirmation,
-                        "I confirm this creates a signed Mininet object",
-                    );
-                    ui.horizontal(|ui| {
-                        if ui.add(theme::secondary_button("🖼  Media")).clicked() {
-                            self.view = View::Creator;
-                        }
-                        if ui.add(theme::secondary_button("🏢  Community")).clicked() {
-                            self.view = View::Communities;
-                        }
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let can_post = self.core_unlocked() && self.app_action.is_none();
-                            if ui
-                                .add_enabled(can_post, theme::primary_button("Post"))
-                                .on_disabled_hover_text(if self.core_available() {
-                                    "Unlock your identity in the application core to sign a post."
-                                } else {
-                                    "Application core unavailable; signing is disabled."
-                                })
-                                .clicked()
-                            {
-                                let text = self.composer.trim().to_string();
-                                if text.is_empty() {
-                                    self.notice =
-                                        "Nothing published: write something first.".to_string();
-                                } else if !self.signing_confirmation {
-                                    self.notice = "Confirm signing before publishing.".to_string();
-                                } else {
-                                    let operation_id = self.post_operation_id(&text);
-                                    self.start_core_action(
-                                        CoreAction::PublishPost { text: text.clone() },
-                                        AppCommand::PublishPost { operation_id, text },
-                                    );
-                                }
-                            }
-                        });
-                    });
+                    self.composer_body(ui);
                 });
             });
         });
@@ -5531,30 +6025,27 @@ No tracking. No forced updates.",
                         .desired_width(f32::INFINITY)
                         .desired_rows(2),
                 );
-                if let Some(notice) = self.action_fee_notice(mini_ticket::action_fee::ActionKind::Comment) {
+                if let Some(notice) =
+                    self.action_fee_notice(mini_ticket::action_fee::ActionKind::Comment)
+                {
                     ui.colored_label(theme::WARN_AMBER, notice);
                 }
-                ui.checkbox(
-                    &mut self.signing_confirmation,
-                    "I confirm this creates a signed reply",
-                );
                 ui.horizontal(|ui| {
-                    if ui.add(theme::primary_button("Reply")).clicked() {
+                    if ui
+                        .add(theme::primary_button(&self.signing_label("Reply")))
+                        .clicked()
+                    {
                         let text = self.reply_text.trim().to_string();
-                        if !self.signing_confirmation { self.notice = "Confirm signing before publishing.".into(); }
-                        else {
-                            let draft = CommentDraft::Reply { parent: target.as_str().into(), raw_text: self.reply_text.clone() };
-                            self.publish_comment_via_core(&target, &text, draft);
-                        }
+                        let draft = CommentDraft::Reply {
+                            parent: target.as_str().into(),
+                            raw_text: self.reply_text.clone(),
+                        };
+                        self.publish_comment_via_core(&target, &text, draft);
                     }
                     if ui.add(theme::secondary_button("Cancel")).clicked() {
                         self.reply_target = None;
                     }
                 });
-                theme::muted(
-                    ui,
-                    "Replies are still on the legacy W1 migration path; root/profile/plain-post signing already uses the application core.",
-                );
             });
             ui.add_space(6.0);
         }
@@ -5739,7 +6230,7 @@ No tracking. No forced updates.",
                     ui.label("Reachable host");
                     ui.add(
                         egui::TextEdit::singleline(&mut self.card_host)
-                            .hint_text("public IP, hostname, or LAN address")
+                            .hint_text(theme::hint("public IP, hostname, or LAN address"))
                             .desired_width(240.0),
                     );
                     if ui
@@ -5826,7 +6317,7 @@ No tracking. No forced updates.",
             ui.label(egui::RichText::new("Add from a connection card").strong());
             ui.add(
                 egui::TextEdit::multiline(&mut self.card_input)
-                    .hint_text("mininet-peer-v1;endpoint=…;did=…;name=…")
+                    .hint_text(theme::hint("mininet-peer-v1;endpoint=…;did=…;name=…"))
                     .desired_rows(2)
                     .desired_width(f32::INFINITY),
             );
@@ -5855,12 +6346,12 @@ No tracking. No forced updates.",
             ui.horizontal(|ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut self.new_peer_label)
-                        .hint_text("Name")
+                        .hint_text(theme::hint("Name"))
                         .desired_width(140.0),
                 );
                 ui.add(
                     egui::TextEdit::singleline(&mut self.new_peer_endpoint)
-                        .hint_text("peer.example:46000 or [IPv6]:46000")
+                        .hint_text(theme::hint("peer.example:46000 or [IPv6]:46000"))
                         .desired_width(240.0),
                 );
                 if ui.add(theme::secondary_button("Save peer")).clicked() {
@@ -5998,6 +6489,84 @@ No tracking. No forced updates.",
         theme::muted(ui, "A blocked domain or unavailable peer does not delete local data. Export, peer transfer, and alternate peers remain separate paths.");
     }
 
+    /// One screen, one button. Creating the identity, unlocking it and
+    /// publishing the profile are steps of the same request.
+    fn account_form(&mut self, ui: &mut egui::Ui) {
+        theme::card_frame().show(ui, |ui| {
+            let busy = self.app_action.is_some();
+            ui.heading("Create your account");
+            theme::muted(ui, "No email, phone number or password needed.");
+            ui.add_space(10.0);
+            ui.label("Your name");
+            let name = ui.add_enabled(
+                !busy,
+                egui::TextEdit::singleline(&mut self.account_name)
+                    .hint_text(theme::hint("What people will see"))
+                    .margin(egui::vec2(12.0, 8.0))
+                    .desired_width(f32::INFINITY),
+            );
+            ui.add_space(6.0);
+            ui.label("About you (optional)");
+            ui.add_enabled(
+                !busy,
+                egui::TextEdit::singleline(&mut self.account_bio)
+                    .margin(egui::vec2(12.0, 8.0))
+                    .desired_width(f32::INFINITY),
+            );
+            ui.add_space(10.0);
+            let entered =
+                name.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
+            let ready = !busy && !self.account_name.trim().is_empty();
+            ui.horizontal(|ui| {
+                let clicked = ui
+                    .add_enabled(ready, theme::primary_button("Create account"))
+                    .clicked();
+                if ready && (clicked || entered) {
+                    self.create_account();
+                }
+                if busy {
+                    ui.spinner();
+                }
+            });
+            ui.add_space(8.0);
+            theme::muted(
+                ui,
+                "Your name and anything you write about yourself are public. Your account lives only on this PC: if the PC is lost or reset, the account can't be recovered.",
+            );
+        });
+    }
+
+    fn create_account(&mut self) {
+        let Some(status) = self.app_status.as_ref() else {
+            return;
+        };
+        let (action, command) = if !status.root_created {
+            (CoreAction::CreateRoot, AppCommand::CreateRoot)
+        } else if !status.identity_unlocked {
+            (CoreAction::UnlockIdentity, AppCommand::UnlockIdentity)
+        } else {
+            let display_name = self.account_name.trim().to_string();
+            let bio = self.account_bio.trim().to_string();
+            let operation_id = self.profile_operation_id(&display_name, &bio);
+            self.start_core_action(
+                CoreAction::PublishProfile {
+                    display_name: display_name.clone(),
+                    bio: bio.clone(),
+                },
+                AppCommand::PublishProfile {
+                    operation_id,
+                    display_name,
+                    bio,
+                },
+            );
+            return;
+        };
+        self.start_core_action(action, command);
+        if self.app_action.is_some() {
+            self.after_unlock = Some(AfterUnlock::Account);
+        }
+    }
+
     fn onboarding(&mut self, ctx: &egui::Context) {
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(theme::BG).inner_margin(egui::Margin::same(24)))
@@ -6006,7 +6575,7 @@ No tracking. No forced updates.",
                     ui.add_space(54.0);
                     ui.heading("MININET");
                     ui.label(
-                        egui::RichText::new("Your identity. Your objects. Your transport choices.")
+                        egui::RichText::new("Your people. Your world. Your internet.")
                             .color(egui::Color32::LIGHT_GRAY),
                     );
                     ui.add_space(22.0);
@@ -6016,106 +6585,16 @@ No tracking. No forced updates.",
                         |ui| {
                             if !self.core_available() {
                                 theme::card_frame().show(ui, |ui| {
-                                    ui.heading("Application core unavailable");
+                                    ui.heading("Mininet could not start fully");
                                     ui.colored_label(
                                         theme::WARN_AMBER,
-                                        "Identity creation and signing are disabled rather than falling back to renderer-owned keys.",
+                                        "Part of the app is missing, so you can't create an account yet.",
                                     );
-                                    ui.label("Install or build mininet-app-service beside mininet-desktop, then use Retry application core above.");
+                                    ui.label("Close Mininet, run the installer again, then reopen it. (The missing file is mininet-app-service.)");
                                 });
                             } else if let Some(status) = self.app_status.clone() {
-                                if !status.root_created {
-                                    theme::card_frame().show(ui, |ui| {
-                                        ui.heading("1. Create your Mininet root");
-                                        ui.label("The per-user application core creates the signing root and delegated device under the Windows user vault. The renderer never receives seed material.");
-                                        ui.label("No network session, crawler, relay, wallet, Forge task, or update starts as part of this action.");
-                                        if ui
-                                            .add_enabled(
-                                                self.app_action.is_none(),
-                                                theme::primary_button("Create local root"),
-                                            )
-                                            .clicked()
-                                        {
-                                            self.start_core_action(
-                                                CoreAction::CreateRoot,
-                                                AppCommand::CreateRoot,
-                                            );
-                                        }
-                                    });
-                                } else if status.profile.is_none() {
-                                    theme::card_frame().show(ui, |ui| {
-                                        ui.heading("2. Create your public account");
-                                        ui.label("Start with a display name and optional bio. Additional public profile fields remain owner-selected and can be edited later in Creator.");
-                                        if let Some(did) = status.human_did.as_deref() {
-                                            theme::muted(ui, &format!("Identity anchor: {}", short_did(did)));
-                                        }
-                                        ui.add_space(8.0);
-                                        ui.label("Display name");
-                                        ui.text_edit_singleline(&mut self.account_name);
-                                        ui.label("Bio");
-                                        ui.add_sized(
-                                            [ui.available_width(), 90.0],
-                                            egui::TextEdit::multiline(&mut self.account_bio),
-                                        );
-                                        if !status.identity_unlocked {
-                                            ui.colored_label(
-                                                theme::WARN_AMBER,
-                                                "Identity is locked in the application core. Unlock it before publishing.",
-                                            );
-                                            if ui
-                                                .add_enabled(
-                                                    self.app_action.is_none(),
-                                                    theme::secondary_button("🔓  Unlock identity"),
-                                                )
-                                                .clicked()
-                                            {
-                                                self.start_core_action(
-                                                    CoreAction::UnlockIdentity,
-                                                    AppCommand::UnlockIdentity,
-                                                );
-                                            }
-                                        }
-                                        ui.checkbox(
-                                            &mut self.signing_confirmation,
-                                            "I confirm this creates my signed public profile",
-                                        );
-                                        if ui
-                                            .add_enabled(
-                                                status.identity_unlocked
-                                                    && self.app_action.is_none(),
-                                                theme::primary_button(
-                                                    "Publish public account locally",
-                                                ),
-                                            )
-                                            .clicked()
-                                        {
-                                            let display_name =
-                                                self.account_name.trim().to_string();
-                                            let bio = self.account_bio.trim().to_string();
-                                            if display_name.is_empty() {
-                                                self.notice =
-                                                    "Choose a display name first.".to_string();
-                                            } else if !self.signing_confirmation {
-                                                self.notice =
-                                                    "Confirm signing before publishing the account."
-                                                        .to_string();
-                                            } else {
-                                                let operation_id =
-                                                    self.profile_operation_id(&display_name, &bio);
-                                                self.start_core_action(
-                                                    CoreAction::PublishProfile {
-                                                        display_name: display_name.clone(),
-                                                        bio: bio.clone(),
-                                                    },
-                                                    AppCommand::PublishProfile {
-                                                        operation_id,
-                                                        display_name,
-                                                        bio,
-                                                    },
-                                                );
-                                            }
-                                        }
-                                    });
+                                if status.profile.is_none() {
+                                    self.account_form(ui);
                                 } else {
                                     self.view = View::Home;
                                     self.reload_workspace();
@@ -6124,12 +6603,8 @@ No tracking. No forced updates.",
                                 theme::card_frame().show(ui, |ui| {
                                     ui.horizontal(|ui| {
                                         ui.spinner();
-                                        ui.label("Starting the per-user application core…");
+                                        ui.label("Starting…");
                                     });
-                                    theme::muted(
-                                        ui,
-                                        "The renderer is waiting for bounded status before enabling identity actions.",
-                                    );
                                 });
                             }
                             ui.add_space(14.0);
@@ -6295,7 +6770,7 @@ No tracking. No forced updates.",
                 ui.add_sized(
                     [ui.available_width(), 72.0],
                     egui::TextEdit::multiline(&mut self.import_conversation_invite)
-                        .hint_text("mini-invite-v1.…"),
+                        .hint_text(theme::hint("mini-invite-v1.…")),
                 );
                 if ui.button("Import into protected vault").clicked() {
                     let label = self.import_conversation_label.trim().to_string();
@@ -6402,18 +6877,12 @@ No tracking. No forced updates.",
             }
             ui.add_sized(
                 [ui.available_width(), 64.0],
-                egui::TextEdit::multiline(&mut self.message_text).hint_text("Write a private message"),
-            );
-            ui.checkbox(
-                &mut self.signing_confirmation,
-                "I confirm this creates a signed encrypted message",
+                egui::TextEdit::multiline(&mut self.message_text).hint_text(theme::hint("Write a private message")),
             );
             if ui.add(theme::primary_button("Send")).clicked() {
                 let body = self.message_text.trim().to_string();
                 self.notice = if body.is_empty() {
                     "Write a message first.".to_string()
-                } else if !self.signing_confirmation {
-                    "Confirm signing before sending.".to_string()
                 } else if let Some(workspace) = self.workspace.as_mut() {
                     match workspace.send_private_message_confirmed(selected, &body) {
                         Ok(()) => {
@@ -6506,7 +6975,7 @@ No tracking. No forced updates.",
             ui.add_sized(
                 [ui.available_width(), 34.0],
                 egui::TextEdit::singleline(&mut self.people_search)
-                    .hint_text("Search locally by display name or did:mini identifier"),
+                    .hint_text(theme::hint("Search locally by display name or did:mini identifier")),
             );
             ui.label("Names are searchable labels and are not unique. The DID remains the identity anchor.");
             if ui
@@ -6702,80 +7171,43 @@ No tracking. No forced updates.",
             theme::section_title(ui, "Add a file or movie");
             theme::muted(
                 ui,
-                "Any file becomes signed, content-addressed 1 MiB chunks. Up to 256 MiB is one manifest; larger files (up to 64 GiB) become an ordered collection of manifests. Peers that hold any part seed that part; downloads resume chunk by chunk.",
+                "Choose any file, or drop one on this window. Files can be up to 64 GB. People you connect with can download it from you.",
             );
+            ui.add_space(4.0);
+            if !self.library_path.is_empty() {
+                ui.horizontal(|ui| {
+                    ui.label("Name");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.library_name).desired_width(320.0),
+                    );
+                });
+            }
             ui.horizontal(|ui| {
-                ui.label("Path");
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.library_path)
-                        .hint_text("C:\\Videos\\movie.mp4 (or drop a file on this window)")
-                        .desired_width(f32::INFINITY),
-                );
-            });
-            ui.horizontal(|ui| {
-                ui.label("Name");
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.library_name)
-                        .hint_text("Shown to peers")
-                        .desired_width(240.0),
-                );
-                ui.label("Type");
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.library_content_type)
-                        .hint_text("guessed from the extension")
-                        .desired_width(160.0),
-                );
-            });
-            ui.checkbox(
-                &mut self.signing_confirmation,
-                "I confirm this creates signed objects that peers may replicate",
-            );
-            ui.horizontal(|ui| {
-                if ui.add(theme::primary_button("Add to library")).clicked() {
-                    let path = std::path::PathBuf::from(self.library_path.trim());
-                    let name = if self.library_name.trim().is_empty() {
-                        path.file_name()
-                            .and_then(|name| name.to_str())
-                            .unwrap_or("file")
-                            .to_string()
-                    } else {
-                        self.library_name.trim().to_string()
-                    };
-                    let content_type = if self.library_content_type.trim().is_empty() {
-                        library::content_type_for(&path).to_string()
-                    } else {
-                        self.library_content_type.trim().to_string()
-                    };
-                    self.notice = if self.library_path.trim().is_empty() {
-                        "Enter a file path first.".into()
-                    } else if !self.signing_confirmation {
-                        "Confirm signing before adding.".into()
-                    } else {
-                        match self.workspace.as_mut() {
-                            Some(workspace) => match workspace.publish_file(&path, &name, &content_type) {
-                                Ok(published) => {
-                                    self.signing_confirmation = false;
-                                    self.library_dirty = true;
-                                    self.library_path.clear();
-                                    self.library_name.clear();
-                                    self.library_content_type.clear();
-                                    format!(
-                                        "Added {name}: {} in {} part(s), {} objects. {}",
-                                        library::human_size(published.bytes),
-                                        published.parts,
-                                        published.objects,
-                                        if hosting {
-                                            "Peers can fetch it now."
-                                        } else {
-                                            "Start hosting or a session to seed it."
-                                        }
-                                    )
-                                }
-                                Err(error) => format!("Could not add file: {error}"),
-                            },
-                            None => "Local workspace unavailable.".into(),
-                        }
-                    };
+                let idle = self.media_job.is_none() && self.app_action.is_none();
+                if self.library_path.is_empty() {
+                    if ui
+                        .add_enabled(idle, theme::primary_button("Choose a file"))
+                        .clicked()
+                    {
+                        self.dialog_request = Some(attach::Purpose::Library);
+                    }
+                } else {
+                    if ui
+                        .add_enabled(idle, theme::primary_button("Add to library"))
+                        .clicked()
+                    {
+                        self.add_library_file();
+                    }
+                    if ui
+                        .add_enabled(idle, theme::secondary_button("Cancel"))
+                        .clicked()
+                    {
+                        self.library_path.clear();
+                        self.library_name.clear();
+                    }
+                }
+                if self.media_job.is_some() {
+                    ui.spinner();
                 }
                 if ui.add(theme::secondary_button("🔄  Refresh")).clicked() {
                     self.library_dirty = true;
@@ -6890,17 +7322,17 @@ No tracking. No forced updates.",
                             );
                             ui.horizontal_wrapped(|ui| {
                                 if item.complete() {
-                                    if ui.add(theme::secondary_button("Export to disk")).clicked() {
-                                        self.library_export_target = Some(item.id.clone());
-                                        if self.export_file_path.trim().is_empty() {
-                                            self.export_file_path = std::env::var_os("USERPROFILE")
-                                                .map(std::path::PathBuf::from)
-                                                .unwrap_or_default()
-                                                .join("Downloads")
-                                                .join(&item.name)
-                                                .display()
-                                                .to_string();
-                                        }
+                                    if ui
+                                        .add_enabled(
+                                            self.media_job.is_none(),
+                                            theme::secondary_button("Save a copy"),
+                                        )
+                                        .clicked()
+                                    {
+                                        self.dialog_request = Some(attach::Purpose::Save {
+                                            id: item.id.clone(),
+                                            name: item.name.clone(),
+                                        });
                                     }
                                     if ui.add(theme::secondary_button("Share as post")).clicked() {
                                         self.library_share_target = Some(item.id.clone());
@@ -6913,57 +7345,16 @@ No tracking. No forced updates.",
                                     ui.ctx().copy_text(item.id.as_str().to_owned());
                                 }
                             });
-                            if self.library_export_target.as_ref() == Some(&item.id) {
-                                ui.horizontal(|ui| {
-                                    ui.add(
-                                        egui::TextEdit::singleline(&mut self.export_file_path)
-                                            .desired_width(f32::INFINITY),
-                                    );
-                                });
-                                ui.horizontal(|ui| {
-                                    if ui.add(theme::primary_button("Write file")).clicked() {
-                                        let target = std::path::PathBuf::from(self.export_file_path.trim());
-                                        self.notice = match self.workspace.as_ref() {
-                                            Some(workspace) => match std::fs::File::create(&target) {
-                                                Ok(mut file) => {
-                                                    match library::export(&workspace.store, &item.id, &mut file) {
-                                                        Ok(bytes) => {
-                                                            self.library_export_target = None;
-                                                            format!(
-                                                                "Wrote {} to {}.",
-                                                                library::human_size(bytes),
-                                                                target.display()
-                                                            )
-                                                        }
-                                                        Err(error) => format!("Export failed: {error}"),
-                                                    }
-                                                }
-                                                Err(error) => format!("Could not create file: {error}"),
-                                            },
-                                            None => "Local workspace unavailable.".into(),
-                                        };
-                                    }
-                                    if ui.add(theme::secondary_button("Cancel")).clicked() {
-                                        self.library_export_target = None;
-                                    }
-                                });
-                            }
                             if self.library_share_target.as_ref() == Some(&item.id) {
                                 ui.add(
                                     egui::TextEdit::multiline(&mut self.library_caption)
-                                        .hint_text("Caption")
+                                        .hint_text(theme::hint("Caption"))
                                         .desired_rows(2)
                                         .desired_width(f32::INFINITY),
                                 );
-                                ui.checkbox(
-                                    &mut self.signing_confirmation,
-                                    "I confirm this creates a signed post",
-                                );
                                 ui.horizontal(|ui| {
                                     if ui.add(theme::primary_button("Post")).clicked() {
-                                        if !self.signing_confirmation {
-                                            self.notice = "Confirm signing before posting.".into();
-                                        } else if self.app_action.is_some() {
+                                        if self.app_action.is_some() {
                                             self.notice = "Finish the pending signed action before sharing media.".into();
                                         } else {
                                             let draft = media_share::Draft { media_id: item.id.as_str().into(), caption: self.library_caption.trim().into() };
@@ -7426,7 +7817,7 @@ No tracking. No forced updates.",
                 });
             }
             player::Playback::Video => {
-                self.video_stage(ui, media, max, &label, author, &content_type, complete);
+                self.video_stage(ui, media, max, &label, author, complete);
             }
             player::Playback::VideoUnsupported => {
                 theme::card_frame().show(ui, |ui| {
@@ -7436,11 +7827,10 @@ No tracking. No forced updates.",
                     theme::muted(ui, &format!("{content_type} · {}", if complete { "complete on this device" } else { "still arriving from peers" }));
                     ui.colored_label(
                         theme::WARN_AMBER,
-                        "This container does not decode in-app: Mininet plays H.264 video in MP4/M4V/MOV in-process, and will not embed a browser or launch another program for other formats. Export it from your Library to watch.",
+                        "This container does not decode in-app: Mininet plays H.264 video in MP4/M4V/MOV in-process, and will not embed a browser or launch another program for other formats. Save a copy from your Library to watch it.",
                     );
                     if complete && ui.add(theme::secondary_button("Open in Library")).clicked() {
                         self.view = View::Library;
-                        self.library_export_target = Some(media.clone());
                     }
                 });
             }
@@ -7482,7 +7872,6 @@ No tracking. No forced updates.",
         max: egui::Vec2,
         label: &str,
         author: &str,
-        content_type: &str,
         complete: bool,
     ) {
         let active = self
@@ -7490,18 +7879,15 @@ No tracking. No forced updates.",
             .as_ref()
             .is_some_and(|video| &video.media == media);
         if !active {
-            theme::card_frame().show(ui, |ui| {
-                ui.set_width(max.x.min(ui.available_width()));
-                ui.label(egui::RichText::new("🎬").size(48.0));
-                ui.label(egui::RichText::new(label).strong().size(16.0));
-                theme::muted(ui, &format!("{content_type} · {author}"));
-                if !complete {
-                    theme::muted(ui, "Still arriving from peers.");
-                } else if ui.add(theme::primary_button("▶  Play")).clicked() {
-                    self.start_video(media, label.to_owned(), author.to_owned());
-                }
-                theme::muted(ui, "Decodes H.264 with AAC audio in-process. H.265/VP9/AV1 show an explanation instead.");
-            });
+            if self.video_poster(ui, media) && complete {
+                self.start_video(media, label.to_owned(), author.to_owned());
+            }
+            if !complete {
+                theme::muted(ui, "This video is still arriving.");
+            } else if !self.has_poster(media) && ui.add(theme::primary_button("▶  Play")).clicked()
+            {
+                self.start_video(media, label.to_owned(), author.to_owned());
+            }
             return;
         }
         // Audio for this file is the clock when it is playing.
@@ -7532,7 +7918,7 @@ No tracking. No forced updates.",
             None if error.is_none() => {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    theme::muted(ui, "decoding…");
+                    theme::muted(ui, "Loading…");
                 });
             }
             None => {}
@@ -7540,8 +7926,9 @@ No tracking. No forced updates.",
         if let Some(error) = error {
             ui.colored_label(
                 theme::WARN_AMBER,
-                format!("Cannot play in-app: {error}. Export it from your Library to watch."),
-            );
+                "Mininet can't play this kind of video yet. Save a copy from your Library to watch it in another app.",
+            )
+            .on_hover_text(error);
         }
         ui.horizontal_wrapped(|ui| {
             if let Some(probe) = probe {
@@ -7849,6 +8236,9 @@ No tracking. No forced updates.",
             theme::card_frame().show(ui, |ui| {
                 ui.heading("Nothing to watch yet");
                 theme::muted(ui, "Media posts from your network play here, with comments below and more to watch on the side.");
+                if ui.add(theme::primary_button("Post a photo or video")).clicked() {
+                    self.compose_media();
+                }
                 if ui.add(theme::primary_button("Open Library")).clicked() {
                     self.view = View::Library;
                 }
@@ -7881,7 +8271,7 @@ No tracking. No forced updates.",
             theme::card_frame().show(ui, |ui| {
                 ui.add(
                     egui::TextEdit::multiline(&mut self.reply_text)
-                        .hint_text("Add a comment")
+                        .hint_text(theme::hint("Add a comment"))
                         .desired_rows(2)
                         .desired_width(f32::INFINITY),
                 );
@@ -7890,22 +8280,17 @@ No tracking. No forced updates.",
                 {
                     ui.colored_label(theme::WARN_AMBER, notice);
                 }
-                ui.checkbox(
-                    &mut self.signing_confirmation,
-                    "I confirm this creates a signed reply",
-                );
                 ui.horizontal(|ui| {
-                    if ui.add(theme::primary_button("Comment")).clicked() {
+                    if ui
+                        .add(theme::primary_button(&self.signing_label("Comment")))
+                        .clicked()
+                    {
                         let text = self.reply_text.trim().to_string();
-                        if !self.signing_confirmation {
-                            self.notice = "Confirm signing before commenting.".into();
-                        } else {
-                            let draft = CommentDraft::Reply {
-                                parent: card.id.as_str().into(),
-                                raw_text: self.reply_text.clone(),
-                            };
-                            self.publish_comment_via_core(&card.id, &text, draft);
-                        }
+                        let draft = CommentDraft::Reply {
+                            parent: card.id.as_str().into(),
+                            raw_text: self.reply_text.clone(),
+                        };
+                        self.publish_comment_via_core(&card.id, &text, draft);
                     }
                     if ui.add(theme::secondary_button("Cancel")).clicked() {
                         self.reply_target = None;
@@ -8044,17 +8429,13 @@ No tracking. No forced updates.",
             theme::section_title(ui, "Create a community");
             ui.add(
                 egui::TextEdit::singleline(&mut self.community_name)
-                    .hint_text("Name")
+                    .hint_text(theme::hint("Name"))
                     .desired_width(f32::INFINITY),
             );
             ui.add_sized(
                 [ui.available_width(), 48.0],
                 egui::TextEdit::multiline(&mut self.community_charter)
-                    .hint_text("Charter and norms"),
-            );
-            ui.checkbox(
-                &mut self.signing_confirmation,
-                "I confirm this creates a signed community object",
+                    .hint_text(theme::hint("Charter and norms")),
             );
             theme::muted(
                 ui,
@@ -8069,8 +8450,6 @@ No tracking. No forced updates.",
             {
                 if self.community_name.trim().is_empty() {
                     self.notice = "A community name is required.".into();
-                } else if !self.signing_confirmation {
-                    self.notice = "Confirm signing before publishing.".into();
                 } else {
                     let name = self.community_name.trim().to_string();
                     let charter = self.community_charter.trim().to_string();
@@ -8356,31 +8735,30 @@ No tracking. No forced updates.",
             theme::section_title(ui, "Start a discussion");
             ui.add(
                 egui::TextEdit::singleline(&mut self.discussion_title)
-                    .hint_text("Title")
+                    .hint_text(theme::hint("Title"))
                     .desired_width(f32::INFINITY),
             );
             ui.add(
                 egui::TextEdit::multiline(&mut self.discussion_body)
-                    .hint_text("Say more (optional)")
+                    .hint_text(theme::hint("Say more (optional)"))
                     .desired_rows(3)
                     .desired_width(f32::INFINITY),
-            );
-            ui.checkbox(
-                &mut self.signing_confirmation,
-                "I confirm this creates a signed discussion object",
             );
             if let Some(notice) =
                 self.action_fee_notice(mini_ticket::action_fee::ActionKind::Comment)
             {
                 ui.colored_label(theme::WARN_AMBER, notice);
             }
-            if ui.add(theme::primary_button("Post discussion")).clicked() {
+            if ui
+                .add(theme::primary_button(
+                    &self.signing_label("Post discussion"),
+                ))
+                .clicked()
+            {
                 let title = self.discussion_title.trim();
                 let body = self.discussion_body.trim();
                 if title.is_empty() {
                     self.notice = "Give the discussion a title.".into();
-                } else if !self.signing_confirmation {
-                    self.notice = "Confirm signing before posting.".into();
                 } else {
                     let text = if body.is_empty() {
                         title.into()
@@ -8558,7 +8936,7 @@ No tracking. No forced updates.",
                 if self.discussion_reply_target.as_ref() == Some(&node.id) {
                     ui.add(
                         egui::TextEdit::multiline(&mut self.discussion_reply_text)
-                            .hint_text("Write a reply")
+                            .hint_text(theme::hint("Write a reply"))
                             .desired_rows(2)
                             .desired_width(f32::INFINITY),
                     );
@@ -8567,22 +8945,17 @@ No tracking. No forced updates.",
                     {
                         ui.colored_label(theme::WARN_AMBER, notice);
                     }
-                    ui.checkbox(
-                        &mut self.signing_confirmation,
-                        "I confirm this creates a signed reply",
-                    );
                     ui.horizontal(|ui| {
-                        if ui.add(theme::primary_button("Reply")).clicked() {
+                        if ui
+                            .add(theme::primary_button(&self.signing_label("Reply")))
+                            .clicked()
+                        {
                             let text = self.discussion_reply_text.trim().to_string();
-                            if !self.signing_confirmation {
-                                self.notice = "Confirm signing before replying.".into();
-                            } else {
-                                let draft = CommentDraft::DiscussionReply {
-                                    parent: node.id.as_str().into(),
-                                    raw_text: self.discussion_reply_text.clone(),
-                                };
-                                self.publish_comment_via_core(&node.id, &text, draft);
-                            }
+                            let draft = CommentDraft::DiscussionReply {
+                                parent: node.id.as_str().into(),
+                                raw_text: self.discussion_reply_text.clone(),
+                            };
+                            self.publish_comment_via_core(&node.id, &text, draft);
                         }
                         if ui.add(theme::secondary_button("Cancel")).clicked() {
                             self.discussion_reply_target = None;
@@ -8633,7 +9006,7 @@ No tracking. No forced updates.",
                     Ok(result) => Some(result),
                     Err(mpsc::TryRecvError::Empty) => None,
                     Err(mpsc::TryRecvError::Disconnected) => Some(Err(
-                        "Photo preparation stopped. Prepare the photo again.".into(),
+                        "Photo preparation stopped. Choose the photo again.".into(),
                     )),
                 });
         if let Some(result) = result {
@@ -8642,11 +9015,12 @@ No tracking. No forced updates.",
                 Ok(photo) if photo.source_path == self.profile_photo_path.trim() => {
                     self.prepared_profile_photo = Some(photo);
                     self.signing_confirmation = false;
-                    self.notice = "Photo prepared locally. Review the preview and public fields, then confirm signing.".into();
+                    self.notice = "Photo ready. Save your profile to publish it.".into();
                 }
-                Ok(_) => self.notice =
-                    "Photo selection changed while preparing it. Prepare the current photo again."
-                        .into(),
+                Ok(_) => {
+                    self.notice =
+                        "A different photo was chosen meanwhile. Choose your photo again.".into()
+                }
                 Err(error) => self.notice = error,
             }
         }
@@ -8685,7 +9059,7 @@ No tracking. No forced updates.",
             .filter(|photo| photo.source_path == editor.photo_path.trim())
             .map(|photo| photo.bytes.clone())
         else {
-            self.notice = "Prepare and review the selected photo before signing.".into();
+            self.notice = "Your photo is still being prepared. Try again in a moment.".into();
             return;
         };
         let mut draft = match editor.details(Some("pending-reviewed-avatar")) {
@@ -8790,13 +9164,13 @@ No tracking. No forced updates.",
             ui.add_sized(
                 [ui.available_width(), 32.0],
                 egui::TextEdit::singleline(&mut self.profile_name)
-                    .hint_text("The name people can search for"),
+                    .hint_text(theme::hint("The name people can search for")),
             );
             ui.label("Bio (optional)");
             ui.add_sized(
                 [ui.available_width(), 64.0],
                 egui::TextEdit::multiline(&mut self.profile_bio)
-                    .hint_text("A short introduction, interests, or what you make"),
+                    .hint_text(theme::hint("A short introduction, interests, or what you make")),
             );
             ui.separator();
             ui.label(egui::RichText::new("Profile photo (optional)").strong());
@@ -8804,17 +9178,14 @@ No tracking. No forced updates.",
                 ui.label("A profile photo is currently published.");
             }
             ui.horizontal_wrapped(|ui| {
-                ui.label("Drop an image onto this window or paste its local path:");
-                ui.text_edit_singleline(&mut self.profile_photo_path);
+                if ui.add_enabled(self.profile_photo_rx.is_none(), theme::secondary_button("🖼  Choose photo")).clicked() {
+                    self.dialog_request = Some(attach::Purpose::ProfilePhoto);
+                }
+                theme::muted(ui, "or drop one on this window. It is made smaller, and camera details such as location are removed.");
             });
-            ui.label("PNG, JPEG, WebP, or GIF source up to 8 MiB / 4096×4096. Prepare a JPEG avatar up to 256×256; transparency uses white and file metadata is removed. The original is unchanged.");
-            if ui.add_enabled(self.profile_photo_rx.is_none(), egui::Button::new("Prepare photo preview")).clicked() {
-                self.prepare_profile_photo();
-            }
-            if self.profile_photo_rx.is_some() { ui.spinner(); ui.label("Preparing a bounded local preview…"); }
+            if self.profile_photo_rx.is_some() { ui.spinner(); ui.label("Preparing your photo…"); }
             if let Some(photo) = self.prepared_profile_photo.as_mut().filter(|photo| photo.source_path == self.profile_photo_path.trim()) {
                 photo.show(ui);
-                ui.label("Only this reviewed preview will be published. Prepare again to use later changes to the file.");
             }
             if self.profile_avatar.is_some() {
                 ui.checkbox(
@@ -8831,7 +9202,7 @@ No tracking. No forced updates.",
                 ui.add_sized(
                     [ui.available_width(), 32.0],
                     egui::TextEdit::singleline(&mut self.profile_location)
-                        .hint_text("For example: Manchester, UK (avoid a precise address)"),
+                        .hint_text(theme::hint("For example: Manchester, UK (avoid a precise address)")),
                 );
                 ui.label("Tip: a city or region is usually safer than a home or live location.");
             }
@@ -8839,7 +9210,7 @@ No tracking. No forced updates.",
             if self.profile_share_age {
                 ui.add_sized(
                     [140.0, 32.0],
-                    egui::TextEdit::singleline(&mut self.profile_age).hint_text("Age"),
+                    egui::TextEdit::singleline(&mut self.profile_age).hint_text(theme::hint("Age")),
                 );
             }
             ui.separator();
@@ -8848,7 +9219,7 @@ No tracking. No forced updates.",
             ui.add_sized(
                 [ui.available_width(), 96.0],
                 egui::TextEdit::multiline(&mut self.profile_custom_fields)
-                    .hint_text("Pronouns: they/them\nWebsite: https://example.org\nLanguages: English, Slovene"),
+                    .hint_text(theme::hint("Pronouns: they/them\nWebsite: https://example.org\nLanguages: English, Slovene")),
             );
             ui.checkbox(
                 &mut self.signing_confirmation,
@@ -8926,7 +9297,7 @@ No tracking. No forced updates.",
                 ui.add_sized(
                     [ui.available_width(), 30.0],
                     egui::TextEdit::singleline(&mut self.follow_target)
-                        .hint_text("did:mini:..."),
+                        .hint_text(theme::hint("did:mini:...")),
                 );
             });
             if !target_valid {
@@ -8981,36 +9352,9 @@ No tracking. No forced updates.",
             ui.heading("Your creator page");
             ui.label("Profile + pinned collections + progressive media");
             ui.separator();
-            ui.label(egui::RichText::new("Publish local media").strong());
-            ui.text_edit_singleline(&mut self.media_path);
-            ui.text_edit_singleline(&mut self.media_content_type);
-            ui.text_edit_singleline(&mut self.media_caption);
-            ui.checkbox(
-                &mut self.signing_confirmation,
-                "I confirm this action will create a signed media post",
-            );
-            if ui.button("Publish media locally").clicked() {
-                self.notice = if self.media_path.trim().is_empty() {
-                    "Choose a local file path first.".to_string()
-                } else if !self.signing_confirmation {
-                    "Confirm signing before publishing media.".to_string()
-                } else if let Some(workspace) = self.workspace.as_mut() {
-                    match workspace.publish_media_post_confirmed(
-                        self.media_path.trim(),
-                        self.media_content_type.trim(),
-                        self.media_caption.trim(),
-                    ) {
-                        Ok(()) => {
-                            self.signing_confirmation = false;
-                            "Media chunks and linked post written locally. No upload occurred.".to_string()
-                        }
-                        Err(error) => format!("Could not publish media: {error}"),
-                    }
-                } else {
-                    "Local workspace unavailable.".to_string()
-                };
+            if ui.add(theme::primary_button("Post a photo or video")).clicked() {
+                self.compose_media();
             }
-            ui.label("The path is read locally; no file picker, browser, uploader, or remote preview is used.");
             ui.separator();
             ui.label("Collections and analytics are derived from the same local objects; no third-party dashboard is required.");
         });
@@ -9761,6 +10105,22 @@ fn thumbnail_for(root: &std::path::Path, id: &str, content_type: &str) -> Option
         }
         _ => None,
     }
+}
+
+/// The usual "this is a video" circle and triangle over a still picture.
+fn play_badge(ui: &egui::Ui, rect: egui::Rect) {
+    let center = rect.center();
+    ui.painter()
+        .circle_filled(center, 28.0, egui::Color32::from_black_alpha(170));
+    ui.painter().add(egui::Shape::convex_polygon(
+        vec![
+            center + egui::vec2(-8.0, -13.0),
+            center + egui::vec2(-8.0, 13.0),
+            center + egui::vec2(14.0, 0.0),
+        ],
+        egui::Color32::WHITE,
+        egui::Stroke::NONE,
+    ));
 }
 
 /// `--check-window`: draw a few real frames in a temporary home, then close.
