@@ -3337,6 +3337,17 @@ exports chunk by chunk; Earnings shows the ledger and rate. Verified over
 real TCP and live with two instances. Not built: settlement or payout,
 ticket pruning, agreed rates, streaming playback.
 
+**Prototype, proposed only (D-0795, 2026-12-30):** `mini_ticket::ticks`
+(pay-per-chunk hash chain with lottery draws) and `mini_ticket::shelf` (a
+storage-rent lottery) are unit-tested library code with **no caller, no wire
+encoding, no ledger and no user interface**. `mini_econ_sim::coin` simulates a
+price on every action and one coin per identity root per day; neither rule is
+adopted, and both contradict D-0311 and D-0074. Unaudited, unreviewed
+composition, test credit only. Known open holes: one slot signed for many
+sellers is provable but not prevented, one stored copy earns on every lease of
+the same shard, there is no daily beacon, and a spammer can carry (and so be
+repaid for) its own actions through a second account.
+
 ## Shorts, Watch and in-app playback — 2026-09-15 (D-0525)
 
 Audio (MP3/FLAC/Ogg/WAV/AAC-in-MP4) plays in-app through pure-Rust

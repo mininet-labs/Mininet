@@ -19,6 +19,6 @@ mini-media = { path = "../mini-media" }
 # Only the price convention (micro-MINI per MB) and its Tier-0 quote.
 mini-resource-pricing = { path = "../mini-resource-pricing" }
 mini-privacy-policy = { path = "../mini-privacy-policy" }
-
-[dev-dependencies]
+# Hashing and signatures for the D-0795 prototype modules (`ticks`, `shelf`).
+# Already linked through did-mini; no value or governance code comes with it.
 mini-crypto = { path = "../mini-crypto" }

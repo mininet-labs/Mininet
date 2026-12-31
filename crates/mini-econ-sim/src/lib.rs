@@ -6,6 +6,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod coin;
+
 use mini_economy::{Amount, IssuancePolicy, MILLION};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
