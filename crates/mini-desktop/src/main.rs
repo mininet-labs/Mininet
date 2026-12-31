@@ -9,6 +9,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 #![forbid(unsafe_code)]
 
+mod animation_tags;
 mod app_service;
 mod attach;
 mod beta_wallet;

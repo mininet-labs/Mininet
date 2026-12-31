@@ -8,7 +8,7 @@
 //! but the MP4 boxes that hold descriptive metadata are blanked.
 //!
 //! Limits, stated plainly: HEIC/AVIF photos are refused with an explanation,
-//! animations are passed through unchanged, and blanking MP4 metadata boxes
+//! animations are kept as they are except for their tags, and blanking MP4 metadata boxes
 //! does not remove anything visible or audible in the recording itself.
 
 use eframe::egui;
@@ -248,6 +248,9 @@ fn prepare_bytes(name: String, bytes: Vec<u8>) -> Result<Attachment, String> {
                     crate::library::human_size(MAX_IMAGE_BYTES)
                 ));
             }
+            let bytes = crate::animation_tags::strip(&bytes).ok_or_else(|| {
+                format!("{name} looks damaged, so its hidden details (such as location) can't be removed. Save it again and retry.")
+            })?;
             let (image, _) = crate::decode_profile_image(&bytes)
                 .map_err(|_| format!("{name} could not be opened. It may be damaged."))?;
             Ok(Attachment {

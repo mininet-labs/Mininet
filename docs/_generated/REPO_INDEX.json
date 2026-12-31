@@ -1,9 +1,9 @@
 {
   "counts": {
     "crates": 111,
-    "files": 1587,
+    "files": 1588,
     "headings": 4842,
-    "rust_symbols": 20839
+    "rust_symbols": 20853
   },
   "crates": {
     "askama_derive": {
@@ -56769,6 +56769,113 @@
       "title": "mini-desktop"
     },
     {
+      "bytes": 8031,
+      "group": "crate:mini-desktop",
+      "headings": [],
+      "keywords": [
+        "bytes",
+        "get",
+        "out",
+        "some",
+        "end",
+        "size",
+        "data",
+        "webp",
+        "block",
+        "body",
+        "gif",
+        "len",
+        "none",
+        "usize",
+        "to_vec",
+        "extend_from_slice",
+        "kept",
+        "option",
+        "colour_table",
+        "webp_chunks",
+        "place",
+        "blocks",
+        "vec",
+        "packed"
+      ],
+      "lines": 224,
+      "path": "crates/mini-desktop/src/animation_tags.rs",
+      "sha256": "5384b7ab4b393f157e151323247cabc7276e810f410065eba10f692e4fb01490",
+      "symbols": [
+        {
+          "kind": "fn",
+          "line": 18,
+          "name": "colour_table"
+        },
+        {
+          "kind": "fn",
+          "line": 26,
+          "name": "gif"
+        },
+        {
+          "kind": "fn",
+          "line": 75,
+          "name": "webp"
+        },
+        {
+          "kind": "fn",
+          "line": 88,
+          "name": "webp_chunks"
+        },
+        {
+          "kind": "mod",
+          "line": 125,
+          "name": "tests"
+        },
+        {
+          "kind": "const",
+          "line": 131,
+          "name": "GIF"
+        },
+        {
+          "kind": "const",
+          "line": 132,
+          "name": "WEBP"
+        },
+        {
+          "kind": "const",
+          "line": 133,
+          "name": "PLACE"
+        },
+        {
+          "kind": "fn",
+          "line": 135,
+          "name": "has_place"
+        },
+        {
+          "kind": "fn",
+          "line": 139,
+          "name": "frames"
+        },
+        {
+          "kind": "fn",
+          "line": 158,
+          "name": "chunk"
+        },
+        {
+          "kind": "fn",
+          "line": 167,
+          "name": "gif_keeps_pictures_and_timing_but_no_tags"
+        },
+        {
+          "kind": "fn",
+          "line": 189,
+          "name": "webp_keeps_pictures_and_timing_but_no_tags"
+        },
+        {
+          "kind": "fn",
+          "line": 212,
+          "name": "cut_or_damaged_files_never_panic"
+        }
+      ],
+      "title": "pub(crate) fn strip(bytes: &[u8]) -> Option<Vec<u8>> {"
+    },
+    {
       "bytes": 27547,
       "group": "crate:mini-desktop",
       "headings": [],
@@ -57086,7 +57193,7 @@
       "title": "use mini_app_protocol::{"
     },
     {
-      "bytes": 24958,
+      "bytes": 25199,
       "group": "crate:mini-desktop",
       "headings": [],
       "keywords": [
@@ -57115,9 +57222,9 @@
         "command",
         "arg"
       ],
-      "lines": 662,
+      "lines": 665,
       "path": "crates/mini-desktop/src/attach.rs",
-      "sha256": "39049c79a063f77ae820820cd05df34bddc2c782084dc4d800a654787782bb1a",
+      "sha256": "78b619bfef11426c57b332697b1cc1986ea07413e16f5a6abebd92d9396fc597",
       "symbols": [
         {
           "kind": "const",
@@ -57196,132 +57303,132 @@
         },
         {
           "kind": "fn",
-          "line": 277,
+          "line": 280,
           "name": "preview"
         },
         {
           "kind": "fn",
-          "line": 285,
+          "line": 288,
           "name": "prepare_photo"
         },
         {
           "kind": "fn",
-          "line": 346,
+          "line": 349,
           "name": "prepare_video"
         },
         {
           "kind": "fn",
-          "line": 374,
+          "line": 377,
           "name": "blank_mp4_metadata"
         },
         {
           "kind": "fn",
-          "line": 380,
+          "line": 383,
           "name": "blank_inside"
         },
         {
           "kind": "struct",
-          "line": 396,
+          "line": 399,
           "name": "Mp4Box"
         },
         {
           "kind": "fn",
-          "line": 405,
+          "line": 408,
           "name": "boxes"
         },
         {
           "kind": "mod",
-          "line": 438,
+          "line": 441,
           "name": "tests"
         },
         {
           "kind": "fn",
-          "line": 441,
+          "line": 444,
           "name": "encode"
         },
         {
           "kind": "fn",
-          "line": 449,
+          "line": 452,
           "name": "phone_jpeg"
         },
         {
           "kind": "fn",
-          "line": 470,
+          "line": 473,
           "name": "contains"
         },
         {
           "kind": "fn",
-          "line": 475,
+          "line": 478,
           "name": "phone_photo_is_upright_smaller_and_carries_no_camera_metadata"
         },
         {
           "kind": "fn",
-          "line": 488,
+          "line": 491,
           "name": "content_decides_the_type_and_transparency_survives"
         },
         {
           "kind": "fn",
-          "line": 516,
+          "line": 519,
           "name": "unsupported_files_are_refused_in_plain_words"
         },
         {
           "kind": "fn",
-          "line": 525,
+          "line": 528,
           "name": "mp4_box"
         },
         {
           "kind": "fn",
-          "line": 533,
+          "line": 536,
           "name": "mp4_location_is_blanked_in_place_and_media_is_untouched"
         },
         {
           "kind": "fn",
-          "line": 564,
+          "line": 567,
           "name": "wide_box"
         },
         {
           "kind": "fn",
-          "line": 573,
+          "line": 576,
           "name": "location_in_boxes_with_wide_sizes_is_blanked_too"
         },
         {
           "kind": "fn",
-          "line": 593,
+          "line": 596,
           "name": "a_video_whose_metadata_cannot_be_checked_is_refused"
         },
         {
           "kind": "const",
-          "line": 614,
+          "line": 617,
           "name": "WITH_LOCATION"
         },
         {
           "kind": "const",
-          "line": 615,
+          "line": 618,
           "name": "QUICKTIME"
         },
         {
           "kind": "const",
-          "line": 616,
+          "line": 619,
           "name": "WITH_B_FRAMES"
         },
         {
           "kind": "fn",
-          "line": 619,
+          "line": 622,
           "name": "real_clip_loses_its_location_and_still_plays"
         },
         {
           "kind": "fn",
-          "line": 634,
+          "line": 637,
           "name": "quicktime_clip_loses_its_location_and_carries_a_warning"
         },
         {
           "kind": "fn",
-          "line": 643,
+          "line": 646,
           "name": "clip_the_player_cannot_show_carries_a_warning_and_a_preview"
         },
         {
           "kind": "fn",
-          "line": 654,
+          "line": 657,
           "name": "suggested_save_names_cannot_leave_the_chosen_folder"
         }
       ],
@@ -58357,7 +58464,7 @@
       "title": "use did_mini::{Controller, Did};"
     },
     {
-      "bytes": 469361,
+      "bytes": 469381,
       "group": "crate:mini-desktop",
       "headings": [],
       "keywords": [
@@ -58384,1014 +58491,1014 @@
         "duration",
         "createroot",
         "unlockidentity",
-        "lockidentity"
+        "editor"
       ],
-      "lines": 11198,
+      "lines": 11199,
       "path": "crates/mini-desktop/src/main.rs",
-      "sha256": "426b941d0a70782faa7a4584028c26ab68c578d252213ce5304fa890e2239326",
+      "sha256": "cf89d89864bd7af0be65ccb64f3330e38a5bd9b08721c57a4a6139986ffd23bb",
       "symbols": [
         {
           "kind": "mod",
           "line": 12,
-          "name": "app_service"
+          "name": "animation_tags"
         },
         {
           "kind": "mod",
           "line": 13,
-          "name": "attach"
+          "name": "app_service"
         },
         {
           "kind": "mod",
           "line": 14,
-          "name": "beta_wallet"
+          "name": "attach"
         },
         {
           "kind": "mod",
           "line": 15,
-          "name": "catalog"
+          "name": "beta_wallet"
         },
         {
           "kind": "mod",
           "line": 16,
-          "name": "connectivity"
+          "name": "catalog"
         },
         {
           "kind": "mod",
           "line": 17,
-          "name": "conversation_state"
+          "name": "connectivity"
         },
         {
           "kind": "mod",
           "line": 18,
-          "name": "discussion"
+          "name": "conversation_state"
         },
         {
           "kind": "mod",
           "line": 19,
-          "name": "install_check"
+          "name": "discussion"
         },
         {
           "kind": "mod",
           "line": 20,
-          "name": "library"
+          "name": "install_check"
         },
         {
           "kind": "mod",
           "line": 21,
-          "name": "media_share"
+          "name": "library"
         },
         {
           "kind": "mod",
           "line": 22,
-          "name": "mute_list"
+          "name": "media_share"
         },
         {
           "kind": "mod",
           "line": 23,
-          "name": "netsearch"
+          "name": "mute_list"
         },
         {
           "kind": "mod",
           "line": 24,
-          "name": "network_session"
+          "name": "netsearch"
         },
         {
           "kind": "mod",
           "line": 25,
-          "name": "peer_link"
+          "name": "network_session"
         },
         {
           "kind": "mod",
           "line": 26,
-          "name": "player"
+          "name": "peer_link"
         },
         {
           "kind": "mod",
           "line": 27,
-          "name": "profile_editor"
+          "name": "player"
         },
         {
           "kind": "mod",
           "line": 28,
-          "name": "profile_photo"
+          "name": "profile_editor"
         },
         {
           "kind": "mod",
           "line": 29,
-          "name": "public_delivery"
+          "name": "profile_photo"
         },
         {
           "kind": "mod",
           "line": 30,
-          "name": "resident"
+          "name": "public_delivery"
         },
         {
           "kind": "mod",
           "line": 31,
-          "name": "seed_panel"
+          "name": "resident"
         },
         {
           "kind": "mod",
           "line": 32,
+          "name": "seed_panel"
+        },
+        {
+          "kind": "mod",
+          "line": 33,
           "name": "seed_runtime"
         },
         {
           "kind": "mod",
-          "line": 34,
+          "line": 35,
           "name": "resident_patch"
         },
         {
           "kind": "mod",
-          "line": 36,
+          "line": 37,
           "name": "private_relationship"
         },
         {
           "kind": "mod",
-          "line": 37,
+          "line": 38,
           "name": "theme"
         },
         {
           "kind": "mod",
-          "line": 38,
+          "line": 39,
           "name": "timeline"
         },
         {
           "kind": "mod",
-          "line": 39,
+          "line": 40,
           "name": "video"
         },
         {
           "kind": "mod",
-          "line": 40,
+          "line": 41,
           "name": "wall_editor"
         },
         {
           "kind": "const",
-          "line": 73,
+          "line": 74,
           "name": "PEER_IO_TIMEOUT"
         },
         {
           "kind": "enum",
-          "line": 76,
+          "line": 77,
           "name": "View"
         },
         {
           "kind": "enum",
-          "line": 101,
+          "line": 102,
           "name": "UpdatePolicy"
         },
         {
           "kind": "enum",
-          "line": 107,
+          "line": 108,
           "name": "SyncContext"
         },
         {
           "kind": "enum",
-          "line": 112,
+          "line": 113,
           "name": "CoreAction"
         },
         {
           "kind": "impl",
-          "line": 182,
+          "line": 183,
           "name": "std::fmt::Debug"
         },
         {
           "kind": "fn",
-          "line": 183,
+          "line": 184,
           "name": "fmt"
         },
         {
           "kind": "enum",
-          "line": 215,
+          "line": 216,
           "name": "CommentDraft"
         },
         {
           "kind": "struct",
-          "line": 233,
+          "line": 234,
           "name": "ConversationPreview"
         },
         {
           "kind": "type",
-          "line": 244,
+          "line": 245,
           "name": "SearchAnswer"
         },
         {
           "kind": "struct",
-          "line": 248,
+          "line": 249,
           "name": "HostState"
         },
         {
           "kind": "impl",
-          "line": 259,
+          "line": 260,
           "name": "Drop"
         },
         {
           "kind": "fn",
-          "line": 260,
+          "line": 261,
           "name": "drop"
         },
         {
           "kind": "struct",
-          "line": 266,
+          "line": 267,
           "name": "PrivacyState"
         },
         {
           "kind": "impl",
-          "line": 279,
+          "line": 280,
           "name": "Default"
         },
         {
           "kind": "fn",
-          "line": 280,
+          "line": 281,
           "name": "default"
         },
         {
           "kind": "struct",
-          "line": 291,
+          "line": 292,
           "name": "MininetApp"
         },
         {
           "kind": "struct",
-          "line": 488,
+          "line": 489,
           "name": "Workspace"
         },
         {
           "kind": "enum",
-          "line": 497,
+          "line": 498,
           "name": "AfterUnlock"
         },
         {
           "kind": "enum",
-          "line": 505,
+          "line": 506,
           "name": "MediaJob"
         },
         {
           "kind": "enum",
-          "line": 512,
+          "line": 513,
           "name": "MediaJobDone"
         },
         {
           "kind": "struct",
-          "line": 524,
+          "line": 525,
           "name": "DesktopIdentity"
         },
         {
           "kind": "fn",
-          "line": 529,
+          "line": 530,
           "name": "desktop_identity_from_seeds"
         },
         {
           "kind": "fn",
-          "line": 546,
+          "line": 547,
           "name": "load_desktop_identity"
         },
         {
           "kind": "impl",
-          "line": 562,
+          "line": 563,
           "name": "Workspace"
         },
         {
           "kind": "fn",
-          "line": 563,
+          "line": 564,
           "name": "open"
         },
         {
           "kind": "fn",
-          "line": 595,
+          "line": 596,
           "name": "refresh"
         },
         {
           "kind": "fn",
-          "line": 605,
+          "line": 606,
           "name": "is_unlocked"
         },
         {
           "kind": "fn",
-          "line": 609,
+          "line": 610,
           "name": "root_created"
         },
         {
           "kind": "fn",
-          "line": 613,
+          "line": 614,
           "name": "has_public_account"
         },
         {
           "kind": "fn",
-          "line": 617,
+          "line": 618,
           "name": "human_did"
         },
         {
           "kind": "fn",
-          "line": 623,
+          "line": 624,
           "name": "lock"
         },
         {
           "kind": "fn",
-          "line": 627,
+          "line": 628,
           "name": "unlock"
         },
         {
           "kind": "fn",
-          "line": 639,
+          "line": 640,
           "name": "publish_custom_profile"
         },
         {
           "kind": "fn",
-          "line": 701,
+          "line": 702,
           "name": "publish_custom_profile_confirmed"
         },
         {
           "kind": "fn",
-          "line": 730,
+          "line": 731,
           "name": "known_profiles"
         },
         {
           "kind": "fn",
-          "line": 734,
+          "line": 735,
           "name": "current_profile"
         },
         {
           "kind": "fn",
-          "line": 740,
+          "line": 741,
           "name": "profile_needs_device_upgrade"
         },
         {
           "kind": "fn",
-          "line": 753,
+          "line": 754,
           "name": "upgrade_profile_for_sync"
         },
         {
           "kind": "fn",
-          "line": 769,
+          "line": 770,
           "name": "follows"
         },
         {
           "kind": "fn",
-          "line": 776,
+          "line": 777,
           "name": "is_friend"
         },
         {
           "kind": "fn",
-          "line": 786,
+          "line": 787,
           "name": "media_bytes"
         },
         {
           "kind": "fn",
-          "line": 805,
+          "line": 806,
           "name": "feed_image"
         },
         {
           "kind": "fn",
-          "line": 812,
+          "line": 813,
           "name": "media_content_type"
         },
         {
           "kind": "fn",
-          "line": 820,
+          "line": 821,
           "name": "profile_image"
         },
         {
           "kind": "fn",
-          "line": 831,
+          "line": 832,
           "name": "store_media"
         },
         {
           "kind": "fn",
-          "line": 867,
+          "line": 868,
           "name": "publish_file"
         },
         {
           "kind": "fn",
-          "line": 902,
+          "line": 903,
           "name": "build_redemption"
         },
         {
           "kind": "fn",
-          "line": 930,
+          "line": 931,
           "name": "build_redemption_confirmed"
         },
         {
           "kind": "fn",
-          "line": 948,
+          "line": 949,
           "name": "redemption_requests"
         },
         {
           "kind": "fn",
-          "line": 984,
+          "line": 985,
           "name": "export_bundle"
         },
         {
           "kind": "const",
-          "line": 985,
-          "name": "MAGIC"
-        },
-        {
-          "kind": "const",
           "line": 986,
-          "name": "MAX_OBJECTS"
+          "name": "MAGIC"
         },
         {
           "kind": "const",
           "line": 987,
-          "name": "MAX_OBJECT_BYTES"
-        },
-        {
-          "kind": "fn",
-          "line": 1011,
-          "name": "import_bundle"
-        },
-        {
-          "kind": "const",
-          "line": 1012,
-          "name": "MAGIC"
-        },
-        {
-          "kind": "const",
-          "line": 1013,
           "name": "MAX_OBJECTS"
         },
         {
           "kind": "const",
-          "line": 1014,
+          "line": 988,
           "name": "MAX_OBJECT_BYTES"
         },
         {
           "kind": "fn",
-          "line": 1042,
+          "line": 1012,
+          "name": "import_bundle"
+        },
+        {
+          "kind": "const",
+          "line": 1013,
+          "name": "MAGIC"
+        },
+        {
+          "kind": "const",
+          "line": 1014,
+          "name": "MAX_OBJECTS"
+        },
+        {
+          "kind": "const",
+          "line": 1015,
+          "name": "MAX_OBJECT_BYTES"
+        },
+        {
+          "kind": "fn",
+          "line": 1043,
           "name": "following_count"
         },
         {
           "kind": "fn",
-          "line": 1049,
+          "line": 1050,
           "name": "follower_count"
         },
         {
           "kind": "fn",
-          "line": 1056,
+          "line": 1057,
           "name": "mutual_follow_count"
         },
         {
           "kind": "fn",
-          "line": 1072,
+          "line": 1073,
           "name": "communities"
         },
         {
           "kind": "fn",
-          "line": 1088,
+          "line": 1089,
           "name": "create_beta_conversation"
         },
         {
           "kind": "fn",
-          "line": 1109,
+          "line": 1110,
           "name": "import_beta_conversation"
         },
         {
           "kind": "fn",
-          "line": 1131,
+          "line": 1132,
           "name": "pair_private"
         },
         {
           "kind": "fn",
-          "line": 1154,
+          "line": 1155,
           "name": "follow_privately"
         },
         {
           "kind": "fn",
-          "line": 1163,
+          "line": 1164,
           "name": "send_private_message"
         },
         {
           "kind": "fn",
-          "line": 1188,
+          "line": 1189,
           "name": "send_private_message_confirmed"
         },
         {
           "kind": "fn",
-          "line": 1200,
+          "line": 1201,
           "name": "private_messages"
         },
         {
           "kind": "fn",
-          "line": 1209,
+          "line": 1210,
           "name": "data_home"
         },
         {
           "kind": "fn",
-          "line": 1220,
+          "line": 1221,
           "name": "data_root"
         },
         {
           "kind": "fn",
-          "line": 1224,
+          "line": 1225,
           "name": "settings_path"
         },
         {
           "kind": "fn",
-          "line": 1228,
+          "line": 1229,
           "name": "encode_privacy_settings"
         },
         {
           "kind": "fn",
-          "line": 1241,
+          "line": 1242,
           "name": "decode_privacy_settings"
         },
         {
           "kind": "fn",
-          "line": 1258,
+          "line": 1259,
           "name": "load_privacy_settings"
         },
         {
           "kind": "fn",
-          "line": 1265,
+          "line": 1266,
           "name": "save_privacy_settings"
         },
         {
           "kind": "fn",
-          "line": 1270,
+          "line": 1271,
           "name": "now_ms"
         },
         {
           "kind": "fn",
-          "line": 1277,
+          "line": 1278,
           "name": "next_object_sequence"
         },
         {
           "kind": "fn",
-          "line": 1291,
+          "line": 1292,
           "name": "decode_profile_image"
         },
         {
           "kind": "const",
-          "line": 1292,
+          "line": 1293,
           "name": "MAX_DIMENSION"
         },
         {
           "kind": "const",
-          "line": 1293,
+          "line": 1294,
           "name": "MAX_DECODE_ALLOCATION"
         },
         {
           "kind": "fn",
-          "line": 1318,
+          "line": 1319,
           "name": "parse_profile_fields"
         },
         {
           "kind": "fn",
-          "line": 1358,
+          "line": 1359,
           "name": "atomic_write_file"
         },
         {
           "kind": "fn",
-          "line": 1377,
+          "line": 1378,
           "name": "read_u32"
         },
         {
           "kind": "fn",
-          "line": 1391,
+          "line": 1392,
           "name": "configure_peer_stream"
         },
         {
           "kind": "fn",
-          "line": 1401,
+          "line": 1402,
           "name": "nearby_endpoint_for"
         },
         {
           "kind": "fn",
-          "line": 1408,
+          "line": 1409,
           "name": "open_sync_state"
         },
         {
           "kind": "fn",
-          "line": 1428,
+          "line": 1429,
           "name": "accept_once"
         },
         {
           "kind": "fn",
-          "line": 1434,
+          "line": 1435,
           "name": "run_peer_sync"
         },
         {
           "kind": "fn",
-          "line": 1443,
+          "line": 1444,
           "name": "run_private_sync"
         },
         {
           "kind": "fn",
-          "line": 1465,
+          "line": 1466,
           "name": "scan_nearby_profiles"
         },
         {
           "kind": "fn",
-          "line": 1494,
+          "line": 1495,
           "name": "run_discoverable_profile_sync"
         },
         {
           "kind": "impl",
-          "line": 1560,
+          "line": 1561,
           "name": "Default"
         },
         {
           "kind": "fn",
-          "line": 1561,
+          "line": 1562,
           "name": "default"
         },
         {
           "kind": "fn",
-          "line": 1790,
+          "line": 1791,
           "name": "comment_request_id"
         },
         {
           "kind": "fn",
-          "line": 1805,
+          "line": 1806,
           "name": "community_request_id"
         },
         {
           "kind": "fn",
-          "line": 1822,
+          "line": 1823,
           "name": "community_draft_matches"
         },
         {
           "kind": "fn",
-          "line": 1831,
+          "line": 1832,
           "name": "comment_draft_matches"
         },
         {
           "kind": "fn",
-          "line": 1840,
+          "line": 1841,
           "name": "follow_request_id"
         },
         {
           "kind": "fn",
-          "line": 1848,
+          "line": 1849,
           "name": "social_toggle_request_id"
         },
         {
           "kind": "fn",
-          "line": 1866,
+          "line": 1867,
           "name": "fresh_follow_endpoint"
         },
         {
           "kind": "impl",
-          "line": 1876,
+          "line": 1877,
           "name": "eframe::App"
         },
         {
           "kind": "fn",
-          "line": 1877,
+          "line": 1878,
           "name": "update"
         },
         {
           "kind": "impl",
-          "line": 2068,
+          "line": 2069,
           "name": "MininetApp"
         },
         {
           "kind": "fn",
-          "line": 2071,
+          "line": 2072,
           "name": "log_activity"
         },
         {
           "kind": "const",
-          "line": 2072,
+          "line": 2073,
           "name": "MAX_ACTIVITY"
         },
         {
           "kind": "fn",
-          "line": 2080,
+          "line": 2081,
           "name": "core_unlocked"
         },
         {
           "kind": "fn",
-          "line": 2086,
+          "line": 2087,
           "name": "core_available"
         },
         {
           "kind": "fn",
-          "line": 2090,
+          "line": 2091,
           "name": "start_core_action"
         },
         {
           "kind": "fn",
-          "line": 2116,
+          "line": 2117,
           "name": "retry_application_core"
         },
         {
           "kind": "fn",
-          "line": 2141,
+          "line": 2142,
           "name": "poll_vote"
         },
         {
           "kind": "fn",
-          "line": 2166,
+          "line": 2167,
           "name": "request_vote"
         },
         {
           "kind": "fn",
-          "line": 2193,
+          "line": 2194,
           "name": "poll_storage"
         },
         {
           "kind": "fn",
-          "line": 2244,
+          "line": 2245,
           "name": "request_core_status"
         },
         {
           "kind": "fn",
-          "line": 2257,
+          "line": 2258,
           "name": "post_operation_id"
         },
         {
           "kind": "fn",
-          "line": 2268,
+          "line": 2269,
           "name": "profile_operation_id"
         },
         {
           "kind": "fn",
-          "line": 2283,
+          "line": 2284,
           "name": "poll_app_service"
         },
         {
           "kind": "fn",
-          "line": 2400,
+          "line": 2401,
           "name": "finish_core_action"
         },
         {
           "kind": "fn",
-          "line": 2864,
+          "line": 2865,
           "name": "reload_workspace"
         },
         {
           "kind": "fn",
-          "line": 2882,
+          "line": 2883,
           "name": "rebuild_conversation_previews"
         },
         {
           "kind": "fn",
-          "line": 2926,
+          "line": 2927,
           "name": "save_connections"
         },
         {
           "kind": "fn",
-          "line": 2934,
+          "line": 2935,
           "name": "apply_launch_policy"
         },
         {
           "kind": "fn",
-          "line": 2953,
+          "line": 2954,
           "name": "start_host"
         },
         {
           "kind": "fn",
-          "line": 2999,
+          "line": 3000,
           "name": "stop_host"
         },
         {
           "kind": "fn",
-          "line": 3007,
+          "line": 3008,
           "name": "start_router_mapping"
         },
         {
           "kind": "fn",
-          "line": 3022,
+          "line": 3023,
           "name": "poll_router"
         },
         {
           "kind": "fn",
-          "line": 3072,
+          "line": 3073,
           "name": "poll_host"
         },
         {
           "kind": "fn",
-          "line": 3134,
+          "line": 3135,
           "name": "start_session"
         },
         {
           "kind": "fn",
-          "line": 3165,
+          "line": 3166,
           "name": "stop_session"
         },
         {
           "kind": "fn",
-          "line": 3172,
+          "line": 3173,
           "name": "schedule_session"
         },
         {
           "kind": "fn",
-          "line": 3221,
+          "line": 3222,
           "name": "poll_session"
         },
         {
           "kind": "fn",
-          "line": 3260,
+          "line": 3261,
           "name": "drop_purpose"
         },
         {
           "kind": "fn",
-          "line": 3269,
+          "line": 3270,
           "name": "poll_dropped_files"
         },
         {
           "kind": "fn",
-          "line": 3312,
+          "line": 3313,
           "name": "use_file"
         },
         {
           "kind": "fn",
-          "line": 3340,
+          "line": 3341,
           "name": "open_requested_dialog"
         },
         {
           "kind": "fn",
-          "line": 3364,
+          "line": 3365,
           "name": "poll_dialog"
         },
         {
           "kind": "fn",
-          "line": 3387,
+          "line": 3388,
           "name": "compose_media"
         },
         {
           "kind": "fn",
-          "line": 3392,
+          "line": 3393,
           "name": "composer_busy"
         },
         {
           "kind": "fn",
-          "line": 3404,
+          "line": 3405,
           "name": "attach_file"
         },
         {
           "kind": "fn",
-          "line": 3417,
+          "line": 3418,
           "name": "poll_attachment"
         },
         {
           "kind": "fn",
-          "line": 3439,
+          "line": 3440,
           "name": "start_media_job"
         },
         {
           "kind": "fn",
-          "line": 3456,
+          "line": 3457,
           "name": "poll_media_job"
         },
         {
           "kind": "fn",
-          "line": 3508,
+          "line": 3509,
           "name": "add_library_file"
         },
         {
           "kind": "fn",
-          "line": 3522,
+          "line": 3523,
           "name": "posted_notice"
         },
         {
           "kind": "fn",
-          "line": 3531,
+          "line": 3532,
           "name": "unlock_then"
         },
         {
           "kind": "fn",
-          "line": 3538,
+          "line": 3539,
           "name": "signing_label"
         },
         {
           "kind": "fn",
-          "line": 3549,
+          "line": 3550,
           "name": "submit_composer"
         },
         {
           "kind": "fn",
-          "line": 3599,
+          "line": 3600,
           "name": "composer_body"
         },
         {
           "kind": "fn",
-          "line": 3709,
+          "line": 3710,
           "name": "has_poster"
         },
         {
           "kind": "fn",
-          "line": 3716,
+          "line": 3717,
           "name": "video_poster"
         },
         {
           "kind": "fn",
-          "line": 3754,
+          "line": 3755,
           "name": "poll_discovery"
         },
         {
           "kind": "fn",
-          "line": 3772,
+          "line": 3773,
           "name": "poll_one_shot_sync"
         },
         {
           "kind": "fn",
-          "line": 3805,
+          "line": 3806,
           "name": "poll_selftest"
         },
         {
           "kind": "fn",
-          "line": 3841,
+          "line": 3842,
           "name": "poll_visibility"
         },
         {
           "kind": "fn",
-          "line": 3873,
+          "line": 3874,
           "name": "connection_state"
         },
         {
           "kind": "fn",
-          "line": 3890,
+          "line": 3891,
           "name": "connection_summary"
         },
         {
           "kind": "fn",
-          "line": 3915,
+          "line": 3916,
           "name": "top_bar"
         },
         {
           "kind": "fn",
-          "line": 4003,
+          "line": 4004,
           "name": "navigation_rail"
         },
         {
           "kind": "fn",
-          "line": 4076,
+          "line": 4077,
           "name": "discovery_column"
         },
         {
           "kind": "fn",
-          "line": 4212,
+          "line": 4213,
           "name": "set_muted"
         },
         {
           "kind": "fn",
-          "line": 4230,
+          "line": 4231,
           "name": "peer_label"
         },
         {
           "kind": "fn",
-          "line": 4240,
+          "line": 4241,
           "name": "follow_suggestions"
         },
         {
           "kind": "fn",
-          "line": 4256,
+          "line": 4257,
           "name": "publish_comment_via_core"
         },
         {
           "kind": "fn",
-          "line": 4292,
+          "line": 4293,
           "name": "start_beta_wallet"
         },
         {
           "kind": "fn",
-          "line": 4412,
+          "line": 4413,
           "name": "set_like_via_core"
         },
         {
           "kind": "fn",
-          "line": 4433,
+          "line": 4434,
           "name": "set_downvote_via_core"
         },
         {
           "kind": "fn",
-          "line": 4454,
+          "line": 4455,
           "name": "follow_did"
         },
         {
           "kind": "fn",
-          "line": 4458,
+          "line": 4459,
           "name": "set_follow_via_core"
         },
         {
           "kind": "fn",
-          "line": 4494,
+          "line": 4495,
           "name": "poll_timeline"
         },
         {
           "kind": "fn",
-          "line": 4617,
+          "line": 4618,
           "name": "timeline_controls"
         },
         {
           "kind": "fn",
-          "line": 4663,
+          "line": 4664,
           "name": "render_timeline"
         },
         {
           "kind": "fn",
-          "line": 4731,
+          "line": 4732,
           "name": "discover"
-        },
-        {
-          "kind": "fn",
-          "line": 4765,
-          "name": "start_network_search"
         }
       ],
-      "title": "mod app_service;"
+      "title": "mod animation_tags;"
     },
     {
       "bytes": 2093,
@@ -62535,7 +62642,7 @@
       "title": "use mini_app_protocol::{PublicWallDraft, WallVisibility};"
     },
     {
-      "bytes": 636,
+      "bytes": 793,
       "group": "crate:mini-desktop",
       "headings": [
         {
@@ -62546,19 +62653,21 @@
       ],
       "keywords": [
         "ffmpeg",
+        "lavfi",
+        "testsrc2",
         "libx264",
         "pix_fmt",
-        "lavfi",
         "crf",
         "yuv420p",
         "aac",
         "mp4",
         "clips",
         "sine",
-        "testsrc2",
         "metadata",
         "location",
         "clip-location",
+        "x24",
+        "two-frames",
         "mini-desktop",
         "testdata",
         "generated",
@@ -62566,13 +62675,11 @@
         "tone",
         "recorded",
         "material",
-        "x48",
-        "mov",
-        "movflags"
+        "x48"
       ],
-      "lines": 12,
+      "lines": 14,
       "path": "crates/mini-desktop/testdata/README.md",
-      "sha256": "c62f4e23a437c2eeb4699f619f882817ec0295d03bf73bd05102ffb3a31e55ab",
+      "sha256": "1a1e0dc3d85bd39e9b6fcf66141f131567e4b6c1f2597300c8a23980a349460e",
       "symbols": [],
       "title": "Test clips"
     },
