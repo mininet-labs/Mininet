@@ -3,7 +3,7 @@
     "crates": 111,
     "files": 1584,
     "headings": 4834,
-    "rust_symbols": 20795
+    "rust_symbols": 20797
   },
   "crates": {
     "askama_derive": {
@@ -49570,7 +49570,7 @@
       "title": "use did_mini::{verify_delegation, Capabilities, Controller, Did, IndexedSig, Kel};"
     },
     {
-      "bytes": 39230,
+      "bytes": 41129,
       "group": "crate:mini-consensus",
       "headings": [],
       "keywords": [
@@ -49583,8 +49583,8 @@
         "controller",
         "did",
         "clone",
-        "unwrap",
         "oracle",
+        "unwrap",
         "bootstrap",
         "roots",
         "validators",
@@ -49599,9 +49599,9 @@
         "tcplistener",
         "meshlimits"
       ],
-      "lines": 1057,
+      "lines": 1101,
       "path": "crates/mini-consensus/tests/dynamic_mesh.rs",
-      "sha256": "672fb0423d1b7a6370a0914589fe5aa37de41a3e6b056c9a7bf58889f2367596",
+      "sha256": "12e4a71bf1ae9fa52f9f0a830b7ea6b8f56fb9c09d6290397bc4389dcecf2ff0",
       "symbols": [
         {
           "kind": "const",
@@ -49690,152 +49690,162 @@
         },
         {
           "kind": "fn",
-          "line": 166,
+          "line": 170,
+          "name": "keep_running_while"
+        },
+        {
+          "kind": "fn",
+          "line": 190,
+          "name": "block_at"
+        },
+        {
+          "kind": "fn",
+          "line": 201,
           "name": "an_authenticated_mesh_forms_from_one_bootstrap_address_and_pex"
         },
         {
           "kind": "const",
-          "line": 167,
+          "line": 202,
           "name": "N"
         },
         {
           "kind": "fn",
-          "line": 221,
+          "line": 256,
           "name": "consensus_runs_over_the_dynamic_mesh_and_every_node_converges"
         },
         {
           "kind": "const",
-          "line": 222,
+          "line": 257,
           "name": "N"
         },
         {
           "kind": "const",
-          "line": 223,
+          "line": 258,
           "name": "TARGET"
         },
         {
           "kind": "fn",
-          "line": 262,
+          "line": 297,
           "name": "a_late_node_catches_up_before_participating_then_joins_a_round"
         },
         {
           "kind": "const",
-          "line": 263,
+          "line": 298,
           "name": "N"
         },
         {
           "kind": "fn",
-          "line": 351,
+          "line": 395,
           "name": "a_node_that_starts_stale_repairs_itself_by_resyncing_when_it_sees_a_higher_height"
         },
         {
           "kind": "const",
-          "line": 357,
+          "line": 401,
           "name": "N"
         },
         {
           "kind": "fn",
-          "line": 449,
+          "line": 493,
           "name": "honest_history"
         },
         {
           "kind": "fn",
-          "line": 485,
+          "line": 529,
           "name": "catch_up_against_hostile_peer"
         },
         {
           "kind": "fn",
-          "line": 535,
+          "line": 579,
           "name": "catch_up_fails_closed_against_a_bad_qc_wrong_network_or_unavailable_peer"
         },
         {
           "kind": "fn",
-          "line": 609,
+          "line": 653,
           "name": "an_equivocating_validator_is_detected_and_its_proof_reaches_every_honest_node"
         },
         {
           "kind": "const",
-          "line": 610,
+          "line": 654,
           "name": "N"
         },
         {
           "kind": "const",
-          "line": 611,
+          "line": 655,
           "name": "HONEST"
         },
         {
           "kind": "type",
-          "line": 720,
+          "line": 764,
           "name": "Responder"
         },
         {
           "kind": "struct",
-          "line": 724,
+          "line": 768,
           "name": "ScriptedPeer"
         },
         {
           "kind": "fn",
-          "line": 730,
+          "line": 774,
           "name": "scripted_peer"
         },
         {
           "kind": "fn",
-          "line": 756,
+          "line": 800,
           "name": "finish"
         },
         {
           "kind": "fn",
-          "line": 765,
+          "line": 809,
           "name": "victim_catch_up"
         },
         {
           "kind": "fn",
-          "line": 776,
+          "line": 820,
           "name": "quick_cfg"
         },
         {
           "kind": "fn",
-          "line": 791,
+          "line": 835,
           "name": "degraded_cfg"
         },
         {
           "kind": "fn",
-          "line": 799,
+          "line": 843,
           "name": "blocks_after"
         },
         {
           "kind": "fn",
-          "line": 808,
+          "line": 852,
           "name": "one_root_answering_empty_forever_never_completes_catch_up"
         },
         {
           "kind": "fn",
-          "line": 826,
+          "line": 870,
           "name": "a_single_verified_peer_lets_catch_up_finish_degraded_and_the_outcome_says_so"
         },
         {
           "kind": "fn",
-          "line": 863,
+          "line": 907,
           "name": "degraded_mode_still_refuses_a_peer_that_serves_nothing_verified"
         },
         {
           "kind": "fn",
-          "line": 883,
+          "line": 927,
           "name": "distinct_roots_confirming_complete_catch_up"
         },
         {
           "kind": "fn",
-          "line": 894,
+          "line": 938,
           "name": "progress_resets_confirmations_and_a_rate_limited_follow_up_is_retried"
         },
         {
           "kind": "fn",
-          "line": 946,
+          "line": 990,
           "name": "a_retained_suffix_is_served_in_byte_bounded_pages"
         },
         {
           "kind": "fn",
-          "line": 993,
+          "line": 1037,
           "name": "a_peer_hammering_the_same_old_height_is_throttled_and_struck_without_cloning"
         }
       ],
