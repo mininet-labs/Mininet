@@ -124,10 +124,11 @@ have crossed.
   GIF) are turned upright, scaled to 2048 px, and lose camera details such as
   GPS position; location tags inside MP4/MOV files are blanked. HEIC photos
   are not supported yet. One photo or video per post.
-- Posting works offline. The other side sees **Home (1 new)** in the
+- Posting works offline. The other side sees a number beside **Home** in the
   rail.
 - **Following** shows you + people you follow; **Everyone** shows all
-  received posts. **Explore** searches the last 50 received posts.
+  received posts. The search field at the top covers people, communities,
+  videos and the last 50 received posts on this device.
 - **♥** likes, **💬** opens the thread (replies are threaded, nested), the
   **ℹ** menu shows the author DID, lets you copy it or **mute** the author on
   this device (hides them from timelines, suggestions and directory; publishes
@@ -140,7 +141,7 @@ have crossed.
    shows chunks present / total.
 2. **Share as post** with a caption. The first caption line is the title
    people search for; the rest is the description.
-3. The other side sees it in **Media** (grid with posters), **Shorts**, and
+3. The other side sees it in **Videos** (grid with posters), **Shorts**, and
    **Watch**. Seeding: everything complete on a hosting machine is served;
    a machine holding some parts seeds those parts.
 4. **Save a copy** writes a complete file wherever you choose.
@@ -155,15 +156,13 @@ have crossed.
   Extensions"; if it is missing, the app says so. Files added through Library
   are never converted.
 
-## 7. Find things (Media catalog, channels)
+## 7. Find things (Videos, profiles)
 
-**Media**: search box (words over title, description, author, DID, type),
-filters (Video / Music / Images / GIFs / Files), sort (Newest / Most liked /
+**Videos**: filters (Videos / Music / Photos / GIFs / Files), sort (Newest / Most liked /
 Most discussed), grid of poster cards. Click a card → **Watch** (big stage,
-comments, "Up next"). Click an author name or avatar → **Channel** (profile,
-follow, message, their media and posts). The search box covers what your
-device holds; **🌐 Search my peers** asks every saved peer for matches and
-lists them under "On your peers" with a **Fetch** button that retrieves
+comments, "Up next"). Click an author name or avatar → their profile (follow, message, their media and posts). Search covers what your
+device holds; **🌐 Search connected people** asks every saved peer for matches and
+lists them under "On connected devices" with a **Fetch** button that retrieves
 exactly that post (identity, manifest, chunks) verified on arrival, after
 which it plays like anything local. A hosting peer that allows it
 (**Connections → "answer searches with what my saved peers hold too"**, on
@@ -259,7 +258,7 @@ Please report each item as pass/fail with the two `Activity` texts:
    session connects, posts and profiles cross both ways, tickets appear.
 2. **Restart both apps**: with launch policies on, hosting/session resume;
    with them off, nothing connects until you press a button.
-3. Follow, like, reply, mute, unmute; Home (N new) appears on the other side.
+3. Follow, like, reply, mute, unmute; a number beside Home appears on the other side.
 4. Upload a 5–50 MB file; it appears on the other side with a poster and
    plays (no-B-frame H.264) or explains why not.
 5. A file **>256 MiB** (collection): progress across parts, export matches
@@ -271,7 +270,7 @@ Please report each item as pass/fail with the two `Activity` texts:
    media completed on the other side, redemption request verifies.
 9. Stop a session mid-exchange; the app stays responsive; the next exchange
    resumes chunks rather than starting over.
-10. Media → type a title word → **Search my peers** → **Fetch** a hit you do
+10. Search at the top → type a title word → **Search connected people** → **Fetch** a hit you do
     not hold; it should flip to "on this device" and play/export.
     With three testers (C only knows B, B knows A): C finds A's clip through
     B ("reachable through B") and the fetch completes after B pulls it.

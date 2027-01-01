@@ -3327,7 +3327,9 @@ chosen in the system file window (or dropped on Home) with one button, after
 showing it. Photo metadata and MP4/MOV location tags are removed first. Not
 done: HEIC photos, several photos per post, clipboard paste. Phone videos the
 player cannot show are converted on attach by `mini-windows-media` (D-0801),
-Windows only.
+Windows only. Since D-0802 the everyday screens are a feed, full-height
+Shorts, a video grid with a watch page, and community discussions, with
+search and Create always at the top; order is always the reader's choice.
 Not verified: two machines behind different NATs. Still missing: relay,
 rendezvous, NAT traversal, endpoint advertisements, durable outbox,
 whole-exchange deadlines, indexed timelines, video playback, maps, dating

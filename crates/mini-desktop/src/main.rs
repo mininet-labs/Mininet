@@ -31,6 +31,7 @@ mod public_delivery;
 mod resident;
 mod seed_panel;
 mod seed_runtime;
+mod shell;
 
 mod resident_patch;
 
@@ -72,6 +73,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const PEER_IO_TIMEOUT: Duration = Duration::from_secs(10);
+const COMPOSER_ID: &str = "composer";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum View {
@@ -358,6 +360,7 @@ struct MininetApp {
     /// Content type by media id, from manifests; ids are content-addressed,
     /// so an entry never goes stale.
     media_types: HashMap<String, String>,
+    shell: shell::ShellState,
     new_peer_label: String,
     new_peer_endpoint: String,
     card_input: String,
@@ -505,7 +508,8 @@ enum AfterUnlock {
     /// Finish "Create account" once the identity exists and is unlocked.
     Account,
     Composer,
-    Comment(Box<(CoreAction, AppCommand)>),
+    /// One signed act the person already asked for by name.
+    Signed(Box<(CoreAction, AppCommand)>),
 }
 
 /// Slow local file work done off the window's thread, one at a time.
@@ -1649,6 +1653,7 @@ impl Default for MininetApp {
             timeline_query: String::new(),
             media_textures: HashMap::new(),
             media_types: HashMap::new(),
+            shell: shell::ShellState::default(),
             new_peer_label: String::new(),
             new_peer_endpoint: String::new(),
             card_input: String::new(),
@@ -1934,7 +1939,7 @@ impl eframe::App for MininetApp {
         {
             ctx.request_repaint_after(Duration::from_millis(250));
         }
-        if self.video.as_ref().is_some_and(|video| !video.ended) {
+        if self.video.as_ref().is_some_and(player_is_moving) {
             ctx.request_repaint_after(Duration::from_millis(16));
         }
         if self.sync_rx.is_some()
@@ -1991,83 +1996,66 @@ impl eframe::App for MininetApp {
             self.onboarding(ctx);
             return;
         }
+        self.shell_tick();
         self.top_bar(ctx);
         self.navigation_rail(ctx);
-        if ctx.screen_rect().width() >= 1100.0 {
-            self.discovery_column(ctx);
-        }
+        self.discovery_column(ctx);
         self.now_playing_bar(ctx);
-        egui::TopBottomPanel::bottom("status_bar")
-            .frame(
-                egui::Frame::new()
-                    .fill(theme::BG)
-                    .stroke(egui::Stroke::new(1.0, theme::BORDER))
-                    .inner_margin(egui::Margin::symmetric(16, 6)),
-            )
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    let summary = self.connection_summary();
-                    let reserve = 360.0_f32.min(ui.available_width() * 0.45);
-                    ui.add_sized(
-                        [ui.available_width() - reserve, 18.0],
-                        egui::Label::new(
-                            egui::RichText::new(&self.notice)
-                                .small()
-                                .color(theme::TEXT_SECONDARY),
-                        )
-                        .truncate(),
-                    )
-                    .on_hover_text(&self.notice);
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        theme::muted(ui, &summary);
-                    });
-                });
-            });
+        if !shell::is_everyday(self.view) {
+            self.status_bar(ctx);
+        }
+        self.toast(ctx);
 
         egui::CentralPanel::default()
-            .frame(
-                egui::Frame::new()
-                    .fill(theme::BG)
-                    .inner_margin(egui::Margin::symmetric(24, 18)),
-            )
+            .frame(egui::Frame::new().fill(theme::BG).inner_margin(
+                if shell::is_everyday(self.view) {
+                    egui::Margin::symmetric(16, 4)
+                } else {
+                    egui::Margin::symmetric(24, 18)
+                },
+            ))
             .show(ctx, |ui| {
-                egui::ScrollArea::vertical()
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
+                if self.view == View::Shorts {
+                    self.shorts(ui);
+                    return;
+                }
+                self.scroll_area().show(ui, |ui| {
+                    if !shell::is_everyday(self.view) {
                         self.header(ui);
                         ui.add_space(12.0);
-                        match self.view {
-                            View::Onboarding => {
-                                unreachable!("onboarding returns before the main shell")
-                            }
-                            View::Home => self.home(ui),
-                            View::Discover => self.discover(ui),
-                            View::Media => self.media_timeline(ui),
-                            View::Shorts => self.shorts(ui),
-                            View::Watch => self.watch(ui),
-                            View::Channel => self.channel(ui),
-                            View::Inbox => self.inbox(ui),
-                            View::People => self.people(ui),
-                            View::Communities => self.communities(ui),
-                            View::Creator => self.creator(ui),
-                            View::Connections => self.connections(ui),
-                            View::Library => self.library(ui),
-                            View::Earnings => self.earnings(ui),
-                            View::System => self.system(ui),
-                            View::SeedNetwork => self.seed_panel.ui(ui),
-                            View::BetaWallet => {
-                                let busy = self.app_action.is_some();
-                                if let Some(request) = self.beta_wallet.ui(ui, busy) {
-                                    self.start_beta_wallet(request);
-                                }
-                            }
-                            View::ResidentAI => self.resident.ui(ui, &resident::config_home()),
-                            View::Diagnostics => self.diagnostics(ui),
-                            View::Updates => self.updates(ui),
-                            View::Privacy => self.privacy(ui),
+                    }
+                    match self.view {
+                        View::Onboarding => {
+                            unreachable!("onboarding returns before the main shell")
                         }
-                        ui.add_space(18.0);
-                    });
+                        View::Home => self.home(ui),
+                        View::Discover => self.discover(ui),
+                        View::Media => self.media_timeline(ui),
+                        View::Shorts => unreachable!("drawn above, without scrolling"),
+                        View::Watch => self.watch(ui),
+                        View::Channel => self.channel(ui),
+                        View::Inbox => self.inbox(ui),
+                        View::People => self.people(ui),
+                        View::Communities => self.communities(ui),
+                        View::Creator => self.creator(ui),
+                        View::Connections => self.connections(ui),
+                        View::Library => self.library(ui),
+                        View::Earnings => self.earnings(ui),
+                        View::System => self.system(ui),
+                        View::SeedNetwork => self.seed_panel.ui(ui),
+                        View::BetaWallet => {
+                            let busy = self.app_action.is_some();
+                            if let Some(request) = self.beta_wallet.ui(ui, busy) {
+                                self.start_beta_wallet(request);
+                            }
+                        }
+                        View::ResidentAI => self.resident.ui(ui, &resident::config_home()),
+                        View::Diagnostics => self.diagnostics(ui),
+                        View::Updates => self.updates(ui),
+                        View::Privacy => self.privacy(ui),
+                    }
+                    ui.add_space(18.0);
+                });
             });
     }
 }
@@ -2423,7 +2411,7 @@ impl MininetApp {
                 match after_unlock {
                     Some(AfterUnlock::Account) => self.create_account(),
                     Some(AfterUnlock::Composer) => self.submit_composer(),
-                    Some(AfterUnlock::Comment(queued)) => {
+                    Some(AfterUnlock::Signed(queued)) => {
                         let (action, command) = *queued;
                         self.start_core_action(action, command)
                     }
@@ -2576,7 +2564,7 @@ impl MininetApp {
                 self.signing_confirmation = false;
                 self.reload_workspace();
                 self.request_core_status();
-                self.notice = "Public profile saved through the application core. Exchange with peers to share it. Newer editor changes have been preserved.".into();
+                self.notice = "Public profile saved. Others see it after you next connect. Newer editor changes have been preserved.".into();
             }
             (CoreAction::PublishPost { text }, Ok(AppReply::Published(_))) => {
                 if self.composer.trim() == text {
@@ -2609,9 +2597,9 @@ impl MininetApp {
                 self.signing_confirmation = false;
                 self.reload_workspace();
                 self.notice = if following {
-                    format!("Following {name}. The signed change is saved locally; exchange with peers to share it.")
+                    format!("Following {name}. Their posts show in your Following tab.")
                 } else {
-                    format!("Unfollowed {name}. Exchange with peers to share the signed change.")
+                    format!("Unfollowed {name}.")
                 };
                 // Preserve the original nearby-send gesture only while it is
                 // fresh and no unrelated operation has taken the network slot.
@@ -2663,7 +2651,7 @@ impl MininetApp {
                 }
                 self.signing_confirmation = false;
                 self.reload_workspace();
-                self.notice = "Open community saved through the application core. Exchange with peers to share it.".into();
+                self.notice = "Community created. Others see it after you next connect.".into();
             }
             (
                 CoreAction::SetMembership { community, joined },
@@ -2680,11 +2668,13 @@ impl MininetApp {
                 }
                 self.reload_workspace();
                 self.discussion_dirty = true;
+                self.shell.communities_changed();
                 self.notice = if joined {
-                    "Membership saved through the application core. Exchange with peers to share it."
+                    "You joined. Others see it after you next connect."
                 } else {
-                    "Leave saved through the application core. Exchange with peers to share it."
-                }.into();
+                    "You left. Others see it after you next connect."
+                }
+                .into();
             }
             (CoreAction::SetLike { target, active }, Ok(AppReply::Published(published)))
                 if published.kind == mini_app_protocol::ObjectKind::Reaction =>
@@ -2700,9 +2690,9 @@ impl MininetApp {
                 }
                 self.reload_workspace();
                 self.notice = if active {
-                    "Like saved through the application core. Exchange with peers to share it."
+                    "Like saved. Others see it after you next connect."
                 } else {
-                    "Like removed through the application core. Exchange with peers to share it."
+                    "Like removed. Others see it after you next connect."
                 }
                 .into();
             }
@@ -2720,9 +2710,9 @@ impl MininetApp {
                 }
                 self.reload_workspace();
                 self.notice = if active {
-                    "Downvote saved through the application core. Exchange with peers to share it."
+                    "Downvote saved. Others see it after you next connect."
                 } else {
-                    "Downvote removed through the application core. Exchange with peers to share it."
+                    "Downvote removed. Others see it after you next connect."
                 }
                 .into();
             }
@@ -2784,9 +2774,7 @@ impl MininetApp {
                 }
                 self.signing_confirmation = false;
                 self.reload_workspace();
-                self.notice =
-                    "Comment saved through the application core. Exchange with peers to share it."
-                        .into();
+                self.notice = "Comment saved. Others see it after you next connect.".into();
             }
             (CoreAction::BetaRegisterAccount, Ok(AppReply::BetaAccount { account, .. })) => {
                 self.beta_wallet.on_account(&account);
@@ -2882,6 +2870,7 @@ impl MininetApp {
         self.timeline_refresh = Instant::now();
         self.previews_dirty = true;
         self.discussion_dirty = true;
+        self.shell.communities_changed();
         self.library_dirty = true;
         self.catalog_dirty = true;
     }
@@ -3609,6 +3598,7 @@ impl MininetApp {
         ui.add_enabled(
             !busy,
             egui::TextEdit::multiline(&mut self.composer)
+                .id(egui::Id::new(COMPOSER_ID))
                 .hint_text(theme::hint(if self.attachment.is_some() {
                     "Add a caption"
                 } else {
@@ -3698,9 +3688,6 @@ impl MininetApp {
             {
                 self.dialog_request = Some(attach::Purpose::Post);
             }
-            if ui.add(theme::secondary_button("🏢  Community")).clicked() {
-                self.view = View::Communities;
-            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let has_content = self.attachment.is_some() || !self.composer.trim().is_empty();
                 let ready = has_content
@@ -3734,21 +3721,8 @@ impl MininetApp {
 
     /// Draw a video's first picture with a play button; true when clicked.
     fn video_poster(&mut self, ui: &mut egui::Ui, media: &mini_objects::ObjectId) -> bool {
-        // Remembered once the manifest is here, rather than read every frame.
-        let content_type = match self.media_types.get(media.as_str()) {
-            Some(known) => known.clone(),
-            None => {
-                let Some(found) = self
-                    .workspace
-                    .as_ref()
-                    .and_then(|workspace| workspace.media_content_type(media).ok())
-                else {
-                    return false;
-                };
-                self.media_types
-                    .insert(media.as_str().to_owned(), found.clone());
-                found
-            }
+        let Some(content_type) = self.media_type(media) else {
+            return false;
         };
         // A photo has a thumbnail too, but must never get a play button.
         if !content_type.starts_with("video/") {
@@ -3932,303 +3906,6 @@ impl MininetApp {
 
     // ----- shell chrome ---------------------------------------------------
 
-    fn top_bar(&mut self, ctx: &egui::Context) {
-        egui::TopBottomPanel::top("top_bar")
-            .frame(
-                egui::Frame::new()
-                    .fill(theme::BG)
-                    .stroke(egui::Stroke::new(1.0, theme::BORDER))
-                    .inner_margin(egui::Margin::symmetric(20, 10)),
-            )
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    theme::avatar(ui, "Mininet", "mininet", 30.0);
-                    ui.add_space(6.0);
-                    ui.label(
-                        egui::RichText::new("Mininet")
-                            .strong()
-                            .size(19.0)
-                            .color(theme::TEXT_PRIMARY),
-                    );
-                    ui.add_space(4.0);
-                    theme::muted(ui, "Your people. Your world. Your internet.");
-                    ui.add_space(10.0);
-                    let (state, color) = self.connection_state();
-                    if ui
-                        .add(
-                            egui::Button::new(
-                                egui::RichText::new(format!("🌐  {state}"))
-                                    .small()
-                                    .strong()
-                                    .color(color),
-                            )
-                            .fill(color.linear_multiply(0.14))
-                            .stroke(egui::Stroke::new(1.0, color))
-                            .corner_radius(egui::CornerRadius::same(255)),
-                        )
-                        .on_hover_text(self.connection_summary())
-                        .clicked()
-                    {
-                        self.view = View::Connections;
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.add(theme::secondary_button("Privacy")).clicked() {
-                            self.view = View::Privacy;
-                        }
-                        ui.add_space(6.0);
-                        match self.app_status.as_ref() {
-                            Some(status) if status.identity_unlocked => {
-                                if ui
-                                    .add_enabled(
-                                        self.app_action.is_none(),
-                                        theme::secondary_button("🔒  Lock identity"),
-                                    )
-                                    .clicked()
-                                {
-                                    self.start_core_action(
-                                        CoreAction::LockIdentity,
-                                        AppCommand::LockIdentity,
-                                    );
-                                }
-                            }
-                            Some(status) if status.root_created => {
-                                if ui
-                                    .add_enabled(
-                                        self.app_action.is_none(),
-                                        theme::primary_button("🔓  Unlock identity"),
-                                    )
-                                    .clicked()
-                                {
-                                    self.start_core_action(
-                                        CoreAction::UnlockIdentity,
-                                        AppCommand::UnlockIdentity,
-                                    );
-                                }
-                            }
-                            Some(_) => {
-                                theme::muted(ui, "Create identity in onboarding");
-                            }
-                            None if self.core_available() => {
-                                theme::muted(ui, "Core starting…");
-                            }
-                            None => {
-                                ui.colored_label(theme::WARN_AMBER, "Core unavailable");
-                            }
-                        }
-                    });
-                });
-            });
-    }
-
-    fn navigation_rail(&mut self, ctx: &egui::Context) {
-        egui::SidePanel::left("navigation")
-            .resizable(false)
-            .default_width(236.0)
-            .frame(
-                egui::Frame::new()
-                    .fill(theme::BG)
-                    .inner_margin(egui::Margin::symmetric(12, 16)),
-            )
-            .show(ctx, |ui| {
-                let home_label = if self.unseen_posts.is_empty() {
-                    "Home".to_string()
-                } else {
-                    format!("Home  ({} new)", self.unseen_posts.len())
-                };
-                self.nav_button(ui, View::Home, "🏠", &home_label);
-                self.nav_button(ui, View::Discover, "🔍", "Explore");
-                self.nav_button(ui, View::Media, "🎬", "Media");
-                self.nav_button(ui, View::Shorts, "▶", "Shorts");
-                self.nav_button(ui, View::Inbox, "✉", "Messages");
-                self.nav_button(ui, View::People, "👥", "People");
-                self.nav_button(ui, View::Communities, "🏢", "Communities");
-                self.nav_button(ui, View::Creator, "✏", "Creator studio");
-                self.nav_button(ui, View::Connections, "🔗", "Connections");
-                self.nav_button(ui, View::Library, "📋", "Library");
-                self.nav_button(ui, View::Privacy, "🔒", "Privacy & safety");
-                ui.add_space(6.0);
-                egui::CollapsingHeader::new("More").show(ui, |ui| {
-                    self.nav_button(ui, View::Earnings, "💰", "Earnings");
-                    self.nav_button(ui, View::BetaWallet, "💳", "Test wallet");
-                    self.nav_button(ui, View::SeedNetwork, "🌐", "Seed network");
-                    self.nav_button(ui, View::ResidentAI, "💡", "Resident AI");
-                    self.nav_button(ui, View::System, "🖥", "System & storage");
-                    self.nav_button(ui, View::Diagnostics, "ℹ", "Diagnostics");
-                    self.nav_button(ui, View::Updates, "⬆", "Version & install");
-                });
-                ui.add_space(14.0);
-                if ui
-                    .add_sized([ui.available_width(), 40.0], theme::primary_button("Post"))
-                    .clicked()
-                {
-                    self.view = View::Home;
-                }
-                ui.add_space(14.0);
-                if let Some(name) = self
-                    .workspace
-                    .as_ref()
-                    .and_then(Workspace::current_profile)
-                    .map(|profile| profile.display_name)
-                {
-                    let did = self
-                        .workspace
-                        .as_ref()
-                        .and_then(|workspace| workspace.human.as_ref())
-                        .map(|did| did.as_str().to_owned())
-                        .unwrap_or_default();
-                    ui.horizontal(|ui| {
-                        theme::avatar(ui, &name, &did, 34.0);
-                        ui.vertical(|ui| {
-                            ui.label(egui::RichText::new(&name).strong());
-                            theme::muted(ui, &short_did(&did));
-                        });
-                    });
-                }
-                ui.add_space(8.0);
-                theme::muted(
-                    ui,
-                    "Your keys. Your choices.
-No tracking. No forced updates.",
-                );
-            });
-    }
-
-    fn discovery_column(&mut self, ctx: &egui::Context) {
-        let now = Instant::now();
-        egui::SidePanel::right("discovery_sidebar")
-            .resizable(false)
-            .default_width(300.0)
-            .frame(
-                egui::Frame::new()
-                    .fill(theme::BG)
-                    .inner_margin(egui::Margin::symmetric(16, 16)),
-            )
-            .show(ctx, |ui| {
-                let search = ui.add(
-                    egui::TextEdit::singleline(&mut self.timeline_query)
-                        .hint_text(theme::hint("🔍  Search Mininet"))
-                        .desired_width(f32::INFINITY),
-                );
-                if search.changed() && !self.timeline_query.trim().is_empty() {
-                    self.view = View::Discover;
-                }
-                ui.add_space(14.0);
-
-                theme::card_frame().show(ui, |ui| {
-                    theme::section_title(ui, "Your network");
-                    ui.add_space(4.0);
-                    match self.host.as_ref() {
-                        Some(host) if host.listening => {
-                            ui.horizontal(|ui| {
-                                theme::pill_badge(ui, "HOSTING", theme::ONLINE_GREEN);
-                                theme::muted(
-                                    ui,
-                                    &format!("port {} · {} served", host.port, host.served),
-                                );
-                            });
-                        }
-                        Some(_) => theme::muted(ui, "Starting host…"),
-                        None => theme::muted(ui, "Not accepting connections."),
-                    }
-                    match self.network_session.as_ref() {
-                        Some(session) => {
-                            for slot in session.peers() {
-                                ui.horizontal(|ui| {
-                                    let (glyph, color) = match slot.last_ok() {
-                                        Some(true) => ("✔", theme::ONLINE_GREEN),
-                                        Some(false) => ("✖", theme::WARN_AMBER),
-                                        None => ("•", theme::TEXT_SECONDARY),
-                                    };
-                                    ui.label(egui::RichText::new(glyph).color(color));
-                                    ui.label(
-                                        egui::RichText::new(self.peer_label(slot.endpoint()))
-                                            .small(),
-                                    );
-                                    theme::muted(ui, &format!("{}s", slot.due_in(now)));
-                                });
-                            }
-                            ui.horizontal(|ui| {
-                                if ui.add(theme::secondary_button("Sync now")).clicked() {
-                                    if let Some(session) = self.network_session.as_mut() {
-                                        session.sync_now(now);
-                                    }
-                                }
-                                if ui.add(theme::secondary_button("Stop")).clicked() {
-                                    self.stop_session();
-                                }
-                            });
-                        }
-                        None if self.connections.peers.is_empty() => {
-                            theme::muted(ui, "No saved peers yet.");
-                            if ui.add(theme::primary_button("Add a peer")).clicked() {
-                                self.view = View::Connections;
-                            }
-                        }
-                        None => {
-                            theme::muted(
-                                ui,
-                                &format!("{} saved peer(s), no session.", self.connections.peers.len()),
-                            );
-                            if ui.add(theme::primary_button("Start session")).clicked() {
-                                self.start_session();
-                            }
-                        }
-                    }
-                });
-                ui.add_space(14.0);
-
-                let suggestions = self.follow_suggestions(3);
-                if !suggestions.is_empty() {
-                    theme::card_frame().show(ui, |ui| {
-                        theme::section_title(ui, "Who to follow");
-                        ui.add_space(4.0);
-                        for (name, did) in suggestions {
-                            ui.horizontal(|ui| {
-                                theme::avatar(ui, &name, &did, 32.0);
-                                ui.vertical(|ui| {
-                                    ui.label(egui::RichText::new(&name).strong());
-                                    theme::muted(ui, &short_did(&did));
-                                });
-                                ui.with_layout(
-                                    egui::Layout::right_to_left(egui::Align::Center),
-                                    |ui| {
-                                        if ui.add(theme::secondary_button("Follow")).clicked() {
-                                            self.follow_did(&did, &name);
-                                        }
-                                    },
-                                );
-                            });
-                        }
-                    });
-                    ui.add_space(14.0);
-                }
-
-                theme::card_frame().show(ui, |ui| {
-                    theme::section_title(ui, "Make it your internet");
-                    theme::muted(
-                        ui,
-                        "Follow people, join a community, share what you create. Chronological by default; no hidden paid ranking.",
-                    );
-                    ui.add_space(6.0);
-                    if ui.add(theme::secondary_button("Find your people")).clicked() {
-                        self.view = View::People;
-                    }
-                    if ui.add(theme::secondary_button("Browse communities")).clicked() {
-                        self.view = View::Communities;
-                    }
-                });
-                ui.add_space(14.0);
-                if !self.activity.is_empty() {
-                    theme::card_frame().show(ui, |ui| {
-                        theme::section_title(ui, "Recent activity");
-                        for line in self.activity.iter().rev().take(4) {
-                            theme::muted(ui, line);
-                        }
-                    });
-                }
-            });
-    }
-
     fn set_muted(&mut self, did: &str, name: &str, mute: bool) {
         let result = if mute {
             self.muted.mute(did).map(|_| ())
@@ -4299,10 +3976,15 @@ No tracking. No forced updates.",
             parent_id: parent,
             text: text.into(),
         };
+        self.sign(action, command);
+    }
+
+    /// Sign what the pressed button named, unlocking first when needed.
+    fn sign(&mut self, action: CoreAction, command: AppCommand) {
         if self.core_unlocked() {
             self.start_core_action(action, command);
         } else {
-            self.unlock_then(AfterUnlock::Comment(Box::new((action, command))));
+            self.unlock_then(AfterUnlock::Signed(Box::new((action, command))));
         }
     }
 
@@ -4437,7 +4119,7 @@ No tracking. No forced updates.",
         let target = target.as_str().to_string();
         let operation_id =
             social_toggle_request_id(&mut self.like_operation, "like", &target, active);
-        self.start_core_action(
+        self.sign(
             CoreAction::SetLike {
                 target: target.clone(),
                 active,
@@ -4458,7 +4140,7 @@ No tracking. No forced updates.",
         let target = target.as_str().to_string();
         let operation_id =
             social_toggle_request_id(&mut self.downvote_operation, "downvote", &target, active);
-        self.start_core_action(
+        self.sign(
             CoreAction::SetDownvote {
                 target: target.clone(),
                 active,
@@ -4494,7 +4176,7 @@ No tracking. No forced updates.",
             }
         };
         let operation_id = follow_request_id(&mut self.follow_operation, &target, following);
-        self.start_core_action(
+        self.sign(
             CoreAction::SetFollow {
                 target: target.clone(),
                 following,
@@ -4634,52 +4316,6 @@ No tracking. No forced updates.",
         ctx.request_repaint_after(Duration::from_secs(5));
     }
 
-    fn timeline_controls(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal_wrapped(|ui| {
-            for (scope, label) in [
-                (timeline::Scope::Following, "Following"),
-                (timeline::Scope::Everyone, "Everyone"),
-            ] {
-                let selected = self.timeline_scope == scope;
-                let text = egui::RichText::new(label).strong();
-                let text = if selected {
-                    text.color(theme::TEXT_PRIMARY)
-                } else {
-                    text.color(theme::TEXT_SECONDARY)
-                };
-                if ui.selectable_label(selected, text).clicked() {
-                    self.timeline_scope = scope;
-                }
-            }
-            ui.separator();
-            egui::ComboBox::from_id_salt("feed_filter")
-                .selected_text(match self.feed_filter {
-                    FeedFilter::Chronological => "Newest first",
-                    FeedFilter::MostSupported => "Most supported",
-                    _ => "Custom",
-                })
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(
-                        &mut self.feed_filter,
-                        FeedFilter::Chronological,
-                        "Newest first",
-                    );
-                    ui.selectable_value(
-                        &mut self.feed_filter,
-                        FeedFilter::MostSupported,
-                        "Most supported",
-                    );
-                });
-            if ui
-                .add(theme::secondary_button("🔄"))
-                .on_hover_text("Refresh")
-                .clicked()
-            {
-                self.timeline_refresh = Instant::now();
-            }
-        });
-    }
-
     fn render_timeline(&mut self, ui: &mut egui::Ui, media_only: bool) {
         if self.timeline_rx.is_some() && self.timeline_cards.is_empty() {
             ui.horizontal(|ui| {
@@ -4715,7 +4351,7 @@ No tracking. No forced updates.",
             ui.add_space(24.0);
             theme::card_frame().show(ui, |ui| {
                 ui.heading(if !query.is_empty() {
-                    "No matching posts received yet"
+                    "No posts match"
                 } else if self.timeline_scope == timeline::Scope::Following {
                     "Your network starts with people"
                 } else {
@@ -4723,11 +4359,15 @@ No tracking. No forced updates.",
                 });
                 theme::muted(
                     ui,
-                    "Connect to a peer to exchange posts and profiles, then follow the people you find. Saved content stays available offline.",
+                    if query.is_empty() {
+"Connect with someone to get their posts, then follow the people you like. What you have received stays here when you are offline."
+} else {
+"Only posts this device has received are searched."
+},
                 );
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
-                    if ui.add(theme::primary_button("Connect a peer")).clicked() {
+                    if ui.add(theme::primary_button("Connect")).clicked() {
                         self.view = View::Connections;
                     }
                     if ui.add(theme::secondary_button("Find people")).clicked() {
@@ -4746,38 +4386,6 @@ No tracking. No forced updates.",
                 self.post_card(ui, &card);
             });
         }
-    }
-
-    fn discover(&mut self, ui: &mut egui::Ui) {
-        ui.add_sized(
-            [ui.available_width(), 40.0],
-            egui::TextEdit::singleline(&mut self.timeline_query)
-                .hint_text(theme::hint("🔍  Search posts, people or a DID")),
-        );
-        theme::muted(
-            ui,
-            "Search scope: the latest 50 posts in your received timeline. This is not internet-wide search.",
-        );
-        ui.add_space(6.0);
-        if self.timeline_scope != timeline::Scope::Everyone {
-            self.timeline_scope = timeline::Scope::Everyone;
-        }
-        ui.horizontal_wrapped(|ui| {
-            if ui
-                .add(theme::secondary_button("People directory"))
-                .clicked()
-            {
-                self.view = View::People;
-            }
-            if ui.add(theme::secondary_button("Communities")).clicked() {
-                self.view = View::Communities;
-            }
-            if ui.add(theme::secondary_button("🔄  Refresh")).clicked() {
-                self.timeline_refresh = Instant::now();
-            }
-        });
-        ui.add_space(8.0);
-        self.render_timeline(ui, false);
     }
 
     // ----- catalog, thumbnails, channels -------------------------------------
@@ -4925,7 +4533,7 @@ No tracking. No forced updates.",
         }
         if !matches!(
             self.view,
-            View::Media | View::Channel | View::Watch | View::Shorts
+            View::Media | View::Channel | View::Watch | View::Shorts | View::Discover
         ) {
             return;
         }
@@ -5012,56 +4620,11 @@ No tracking. No forced updates.",
 
     /// The YouTube-style media catalog: search, filters, sort, grid.
     fn media_timeline(&mut self, ui: &mut egui::Ui) {
-        ui.add(
-            egui::TextEdit::singleline(&mut self.catalog_query)
-                .hint_text(theme::hint("🔍  Search videos, music, images, people…"))
-                .desired_width(f32::INFINITY),
-        );
-        ui.horizontal_wrapped(|ui| {
-            for (kind, label) in [
-                (None, "All"),
-                (Some(catalog::Kind::Video), "Video"),
-                (Some(catalog::Kind::Music), "Music"),
-                (Some(catalog::Kind::Image), "Images"),
-                (Some(catalog::Kind::Animation), "GIFs"),
-                (Some(catalog::Kind::File), "Files"),
-            ] {
-                if ui
-                    .selectable_label(self.catalog_kind == kind, label)
-                    .clicked()
-                {
-                    self.catalog_kind = kind;
-                }
-            }
-            ui.separator();
-            for sort in [
-                catalog::Sort::Newest,
-                catalog::Sort::MostLiked,
-                catalog::Sort::MostDiscussed,
-            ] {
-                if ui
-                    .selectable_label(self.catalog_sort == sort, sort.label())
-                    .clicked()
-                {
-                    self.catalog_sort = sort;
-                }
-            }
-            ui.separator();
-            if ui
-                .add(theme::secondary_button("🔄"))
-                .on_hover_text("Rebuild")
-                .clicked()
-            {
-                self.catalog_dirty = true;
-            }
-            if ui.add(theme::secondary_button("📋  Upload")).clicked() {
-                self.view = View::Library;
-            }
-        });
+        self.media_filters(ui);
         ui.horizontal_wrapped(|ui| {
             let searching = self.netsearch_rx.is_some();
             if ui
-                .add_enabled(!searching, theme::primary_button("🌐  Search my peers"))
+                .add_enabled(!searching, theme::secondary_button("🌐  Search connected people"))
                 .on_hover_text("Asks every saved peer what it holds that matches. Results are that peer's claims until fetched and verified.")
                 .clicked()
             {
@@ -5087,7 +4650,7 @@ No tracking. No forced updates.",
         });
         if !self.netsearch_results.is_empty() {
             ui.add_space(4.0);
-            theme::section_title(ui, "On your peers");
+            theme::section_title(ui, "On connected devices");
             let local_posts: std::collections::HashSet<String> = self
                 .catalog
                 .iter()
@@ -5126,8 +4689,7 @@ No tracking. No forced updates.",
                                     if local_posts.contains(hit.post.as_str()) {
                                         theme::pill_badge(ui, "ON THIS DEVICE", theme::ONLINE_GREEN);
                                         if ui.add(theme::secondary_button("▶  Watch")).clicked() {
-                                            self.watch_target = Some(hit.post.clone());
-                                            self.view = View::Watch;
+                                            self.open_watch(&hit.post);
                                         }
                                     } else if self.fetching.as_ref() == Some(&hit.post) {
                                         ui.spinner();
@@ -5173,7 +4735,7 @@ No tracking. No forced updates.",
                 theme::muted(ui, "Media posts from everyone you exchange with are indexed here. Upload something to your Library and share it, or connect to more peers.");
             });
         } else {
-            theme::muted(ui, &format!("{} result(s)", entries.len()));
+            ui.add_space(4.0);
         }
         self.catalog_grid(ui, &entries);
     }
@@ -5188,6 +4750,7 @@ No tracking. No forced updates.",
         let mut open_channel: Option<String> = None;
         for row in entries.chunks(columns) {
             ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
                 for entry in row {
                     ui.push_id(entry.post.as_str(), |ui| {
                         ui.allocate_ui_with_layout(
@@ -5230,13 +4793,9 @@ No tracking. No forced updates.",
                                         );
                                     }
                                 }
-                                // Size/kind badge, bottom-right like a duration.
+                                // What it is, bottom-right like a duration.
                                 let badge = if entry.bytes > 0 {
-                                    format!(
-                                        "{} · {}",
-                                        entry.kind.label(),
-                                        library::human_size(entry.bytes)
-                                    )
+                                    entry.kind.label().to_string()
                                 } else {
                                     "not received yet".to_string()
                                 };
@@ -5268,6 +4827,7 @@ No tracking. No forced updates.",
                                 }
                                 ui.add_space(6.0);
                                 ui.horizontal_top(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 10.0;
                                     let avatar = theme::avatar(
                                         ui,
                                         &entry.author_name,
@@ -5322,9 +4882,7 @@ No tracking. No forced updates.",
             ui.add_space(14.0);
         }
         if let Some(post) = open_watch {
-            self.watch_target = Some(post);
-            self.reply_target = None;
-            self.view = View::Watch;
+            self.open_watch(&post);
         }
         if let Some(did) = open_channel {
             self.channel_did = Some(did);
@@ -5375,6 +4933,7 @@ No tracking. No forced updates.",
             .filter(|card| card.did == did_text)
             .count();
         theme::card_frame().show(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 match avatar
                     .as_ref()
@@ -5399,14 +4958,16 @@ No tracking. No forced updates.",
                     theme::muted(
                         ui,
                         &format!(
-                            "{} media · {} post(s) on this device",
+                            "{} with media · {} in total on this device",
                             media.len(),
                             post_count
                         ),
                     );
                     ui.horizontal(|ui| {
                         if own {
-                            theme::pill_badge(ui, "YOUR CHANNEL", theme::ACCENT);
+                            if ui.add(theme::secondary_button("✏  Edit profile")).clicked() {
+                                self.view = View::Creator;
+                            }
                         } else if follows {
                             theme::pill_badge(ui, "FOLLOWING", theme::ONLINE_GREEN);
                             if ui.add(theme::secondary_button("Unfollow")).clicked() {
@@ -5422,7 +4983,7 @@ No tracking. No forced updates.",
                             }
                             self.view = View::Inbox;
                         }
-                        if ui.add(theme::secondary_button("Copy DID")).clicked() {
+                        if ui.add(theme::secondary_button("Copy ID")).clicked() {
                             ui.ctx().copy_text(did_text.clone());
                         }
                     });
@@ -5430,9 +4991,9 @@ No tracking. No forced updates.",
             });
         });
         ui.add_space(10.0);
-        theme::section_title(ui, "Media");
+        theme::section_title(ui, "Videos and photos");
         if media.is_empty() {
-            theme::muted(ui, "No media from this channel on your device yet.");
+            theme::muted(ui, "No videos or photos here yet.");
         }
         let mut media = media;
         catalog::sort(&mut media, catalog::Sort::Newest);
@@ -5446,10 +5007,7 @@ No tracking. No forced updates.",
             .cloned()
             .collect();
         if posts.is_empty() {
-            theme::muted(
-                ui,
-                "No text posts from this channel in the last 50 received.",
-            );
+            theme::muted(ui, "No text posts here yet.");
         }
         for card in posts {
             ui.push_id(card.id.as_str(), |ui| self.post_card(ui, &card));
@@ -5718,11 +5276,10 @@ No tracking. No forced updates.",
                                 )
                                 .sense(egui::Sense::click()),
                             )
-                            .on_hover_text("Open channel")
+                            .on_hover_text("Open profile")
                             .clicked()
                         {
-                            self.channel_did = Some(card.did.clone());
-                            self.view = View::Channel;
+                            self.open_channel(&card.did);
                         }
                         theme::muted(ui, &short_did(&card.did));
                         theme::muted(
@@ -5731,8 +5288,6 @@ No tracking. No forced updates.",
                         );
                         if card.own {
                             theme::pill_badge(ui, "You", theme::ACCENT);
-                        } else if card.reason == "Received from a peer" {
-                            theme::pill_badge(ui, "Not followed", theme::TEXT_SECONDARY);
                         }
                     });
                     ui.add_space(2.0);
@@ -5742,23 +5297,15 @@ No tracking. No forced updates.",
                         match self.media_texture(ui.ctx(), manifest) {
                             Some(texture) => {
                                 let size = texture.size_vec2();
-                                let width = ui.available_width().min(size.x).min(520.0);
-                                let scale = width / size.x.max(1.0);
+                                let width = ui.available_width().min(size.x).min(560.0);
+                                let scale = (width / size.x.max(1.0)).min(560.0 / size.y.max(1.0));
                                 ui.add(
                                     egui::Image::new((texture.id(), size * scale))
                                         .corner_radius(12.0),
                                 );
                             }
                             None if self.video_poster(ui, manifest) => {
-                                if self.media_info(manifest).is_some_and(|(_, _, done)| done) {
-                                    self.start_video(
-                                        manifest,
-                                        card.body.clone(),
-                                        card.author.clone(),
-                                    );
-                                }
-                                self.watch_target = Some(card.id.clone());
-                                self.view = View::Watch;
+                                self.open_watch(&card.id);
                             }
                             None if self.has_poster(manifest) => {}
                             None => {
@@ -5801,8 +5348,7 @@ No tracking. No forced updates.",
                         if card.media.is_some()
                             && theme::icon_action(ui, "▶", "Watch", theme::ACCENT)
                         {
-                            self.watch_target = Some(card.id.clone());
-                            self.view = View::Watch;
+                            self.open_watch(&card.id);
                         }
                         if !card.own {
                             let follows = self
@@ -5850,6 +5396,7 @@ No tracking. No forced updates.",
             .iter()
             .any(|open| open == card.id.as_str())
         {
+            self.reply_box(ui, &card.id);
             self.thread(ui, &card.id);
         }
         ui.separator();
@@ -5894,7 +5441,8 @@ No tracking. No forced updates.",
             .collect();
         egui::Frame::new()
             .inner_margin(egui::Margin {
-                left: 56,
+                // Under a post in the feed, replies line up with its text.
+                left: if self.view == View::Home { 56 } else { 0 },
                 right: 16,
                 top: 0,
                 bottom: 8,
@@ -5932,28 +5480,16 @@ No tracking. No forced updates.",
             });
     }
 
-    fn nav_button(&mut self, ui: &mut egui::Ui, view: View, glyph: &str, label: &str) {
-        let selected = self.view == view;
-        let text = egui::RichText::new(format!("{glyph}  {label}"))
-            .size(15.5)
-            .color(if selected {
-                theme::TEXT_PRIMARY
-            } else {
-                theme::TEXT_SECONDARY
-            });
-        let text = if selected { text.strong() } else { text };
-        let response = ui.add_sized(
-            [ui.available_width(), 40.0],
-            egui::SelectableLabel::new(selected, text),
-        );
-        if response.clicked() {
-            self.view = view;
-        }
-        ui.add_space(2.0);
-    }
-
     fn header(&self, ui: &mut egui::Ui) {
         let (title, subtitle) = match self.view {
+            // These draw their own headings.
+            View::Home
+            | View::Discover
+            | View::Media
+            | View::Shorts
+            | View::Watch
+            | View::Channel
+            | View::Communities => return,
             View::SeedNetwork => ("Seed network", "Owner-controlled public collections, verified search and explicit peer hosting."),
             View::BetaWallet => ("BETA wallet", "Resettable Beta MINI test value: not production money, no conversion, no governance weight."),
             View::ResidentAI => ("Resident AI", "Owner-controlled local assistance. Preview the context you choose to share."),
@@ -5961,18 +5497,6 @@ No tracking. No forced updates.",
                 "Welcome to Mininet",
                 "Create your local root, then publish the public profile you choose to share.",
             ),
-            View::Home => (
-                "Home",
-                "People you follow. Conversations that matter. Your choice of order.",
-            ),
-            View::Discover => (
-                "Explore",
-                "Search everything your device has received. Connect peers to bring more into view.",
-            ),
-            View::Media => ("Media", "Videos, music, images and files from everyone you exchange with. Search by title, author or type."),
-            View::Channel => ("Channel", "One author: their profile, media and posts."),
-            View::Shorts => ("Shorts", "One at a time. GIFs and music play here; arrow keys to move."),
-            View::Watch => ("Watch", "Play, read the comments, and see what is up next."),
             View::Inbox => (
                 "Messages",
                 "Encrypted conversations. Delivered through your connection sessions when you allow it.",
@@ -5980,10 +5504,6 @@ No tracking. No forced updates.",
             View::People => (
                 "People",
                 "Signed profiles already on your device, plus opt-in nearby discovery.",
-            ),
-            View::Communities => (
-                "Communities",
-                "Threaded discussion in portable, signed spaces — not platform-owned silos.",
             ),
             View::Diagnostics => (
                 "Diagnostics",
@@ -6025,81 +5545,6 @@ No tracking. No forced updates.",
                 .color(theme::TEXT_PRIMARY),
         );
         theme::muted(ui, subtitle);
-    }
-
-    fn home(&mut self, ui: &mut egui::Ui) {
-        let (name, did) = self
-            .app_status
-            .as_ref()
-            .and_then(|status| {
-                status.profile.as_ref().map(|profile| {
-                    (
-                        profile.display_name.clone(),
-                        status.human_did.clone().unwrap_or_default(),
-                    )
-                })
-            })
-            .or_else(|| {
-                self.workspace.as_ref().and_then(|workspace| {
-                    workspace.current_profile().map(|profile| {
-                        (
-                            profile.display_name,
-                            workspace
-                                .human
-                                .as_ref()
-                                .map(|did| did.as_str().to_owned())
-                                .unwrap_or_default(),
-                        )
-                    })
-                })
-            })
-            .unwrap_or_else(|| ("You".to_string(), String::new()));
-        theme::card_frame().show(ui, |ui| {
-            ui.horizontal_top(|ui| {
-                theme::avatar(ui, &name, &did, 44.0);
-                ui.add_space(8.0);
-                ui.vertical(|ui| {
-                    ui.set_width(ui.available_width());
-                    self.composer_body(ui);
-                });
-            });
-        });
-        ui.add_space(10.0);
-        self.timeline_controls(ui);
-        ui.add_space(6.0);
-        if let Some(target) = self.reply_target.clone() {
-            theme::card_frame().show(ui, |ui| {
-                ui.label(egui::RichText::new("Reply to selected post").strong());
-                ui.add(
-                    egui::TextEdit::multiline(&mut self.reply_text)
-                        .desired_width(f32::INFINITY)
-                        .desired_rows(2),
-                );
-                if let Some(notice) =
-                    self.action_fee_notice(mini_ticket::action_fee::ActionKind::Comment)
-                {
-                    ui.colored_label(theme::WARN_AMBER, notice);
-                }
-                ui.horizontal(|ui| {
-                    if ui
-                        .add(theme::primary_button(&self.signing_label("Reply")))
-                        .clicked()
-                    {
-                        let text = self.reply_text.trim().to_string();
-                        let draft = CommentDraft::Reply {
-                            parent: target.as_str().into(),
-                            raw_text: self.reply_text.clone(),
-                        };
-                        self.publish_comment_via_core(&target, &text, draft);
-                    }
-                    if ui.add(theme::secondary_button("Cancel")).clicked() {
-                        self.reply_target = None;
-                    }
-                });
-            });
-            ui.add_space(6.0);
-        }
-        self.render_timeline(ui, false);
     }
 
     fn connections(&mut self, ui: &mut egui::Ui) {
@@ -8034,22 +7479,13 @@ No tracking. No forced updates.",
         if self.audio.is_none() {
             self.audio = player::AudioPlayer::open().ok();
         }
-        let audio_started = self
-            .audio
-            .as_mut()
-            .map(|audio| {
-                audio.play_container(bytes.clone(), media.clone(), title.clone(), author.clone())
-            })
-            .is_some_and(|result| result.is_ok());
+        if let Some(audio) = self.audio.as_mut() {
+            let _ = audio.play_container(bytes.clone(), media.clone(), title, author);
+        }
         match video::VideoPlayer::start(media.clone(), bytes) {
             Ok(mut video) => {
                 video.restart_clock();
                 self.video = Some(video);
-                self.notice = if audio_started {
-                    format!("Playing {title}.")
-                } else {
-                    format!("Playing {title} (no decodable audio track).")
-                };
             }
             Err(error) => self.notice = error,
         }
@@ -8100,7 +7536,39 @@ No tracking. No forced updates.",
         ui.ctx().request_repaint_after(Duration::from_millis(250));
     }
 
+    fn status_bar(&self, ctx: &egui::Context) {
+        egui::TopBottomPanel::bottom("status_bar")
+            .frame(
+                egui::Frame::new()
+                    .fill(theme::BG)
+                    .stroke(egui::Stroke::new(1.0, theme::BORDER))
+                    .inner_margin(egui::Margin::symmetric(16, 6)),
+            )
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    let summary = self.connection_summary();
+                    let reserve = 360.0_f32.min(ui.available_width() * 0.45);
+                    ui.add_sized(
+                        [ui.available_width() - reserve, 18.0],
+                        egui::Label::new(
+                            egui::RichText::new(&self.notice)
+                                .small()
+                                .color(theme::TEXT_SECONDARY),
+                        )
+                        .truncate(),
+                    )
+                    .on_hover_text(&self.notice);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        theme::muted(ui, &summary);
+                    });
+                });
+            });
+    }
+
     fn now_playing_bar(&mut self, ctx: &egui::Context) {
+        if self.sound_is_video() {
+            return;
+        }
         let Some(now) = self
             .audio
             .as_ref()
@@ -8160,369 +7628,6 @@ No tracking. No forced updates.",
             .filter(|card| card.media.is_some() && !self.muted.contains(&card.did))
             .cloned()
             .collect()
-    }
-
-    fn shorts(&mut self, ui: &mut egui::Ui) {
-        if self.timeline_scope != timeline::Scope::Everyone {
-            self.timeline_scope = timeline::Scope::Everyone;
-        }
-        let cards = self.media_cards();
-        if cards.is_empty() {
-            theme::card_frame().show(ui, |ui| {
-                ui.heading("No shorts yet");
-                theme::muted(ui, "Media posts from your network appear here one at a time. Add a clip, GIF or track in Library and share it as a post.");
-                if ui.add(theme::primary_button("Open Library")).clicked() {
-                    self.view = View::Library;
-                }
-            });
-            return;
-        }
-        let (up, down) = ui.input(|input| {
-            (
-                input.key_pressed(egui::Key::ArrowUp) || input.key_pressed(egui::Key::K),
-                input.key_pressed(egui::Key::ArrowDown)
-                    || input.key_pressed(egui::Key::J)
-                    || input.key_pressed(egui::Key::Space),
-            )
-        });
-        if down && self.shorts_index + 1 < cards.len() {
-            self.shorts_index += 1;
-        }
-        if up && self.shorts_index > 0 {
-            self.shorts_index -= 1;
-        }
-        self.shorts_index = self.shorts_index.min(cards.len() - 1);
-        let card = cards[self.shorts_index].clone();
-        let media = card.media.clone().expect("media cards only");
-        ui.horizontal(|ui| {
-            theme::muted(ui, &format!("{} / {}", self.shorts_index + 1, cards.len()));
-            theme::muted(ui, "· arrow keys or J/K to move");
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .add_enabled(
-                        self.shorts_index + 1 < cards.len(),
-                        theme::secondary_button("Next  ▶"),
-                    )
-                    .clicked()
-                {
-                    self.shorts_index += 1;
-                }
-                if ui
-                    .add_enabled(
-                        self.shorts_index > 0,
-                        theme::secondary_button("◀  Previous"),
-                    )
-                    .clicked()
-                {
-                    self.shorts_index -= 1;
-                }
-            });
-        });
-        ui.add_space(6.0);
-        ui.vertical_centered(|ui| {
-            let stage = egui::vec2(
-                ui.available_width().min(460.0),
-                (ui.available_height() - 150.0).clamp(240.0, 640.0),
-            );
-            self.media_stage(ui, &media, stage, &card.body, &card.author);
-        });
-        ui.add_space(8.0);
-        self.media_actions(ui, &card);
-    }
-
-    /// Author row + like / reply / follow / watch for one media card.
-    fn media_actions(&mut self, ui: &mut egui::Ui, card: &timeline::Card) {
-        ui.horizontal_wrapped(|ui| {
-            theme::avatar(ui, &card.author, &card.did, 32.0);
-            ui.label(egui::RichText::new(&card.author).strong());
-            theme::muted(ui, &short_did(&card.did));
-            theme::muted(
-                ui,
-                &format!("· {}", timeline::age(card.timestamp_ms, now_ms())),
-            );
-            if !card.own {
-                let follows = self
-                    .workspace
-                    .as_ref()
-                    .zip(Did::parse(&card.did).ok())
-                    .is_some_and(|(workspace, did)| workspace.follows(&did));
-                if !follows && ui.add(theme::secondary_button("Follow")).clicked() {
-                    let (did, name) = (card.did.clone(), card.author.clone());
-                    self.follow_did(&did, &name);
-                }
-            }
-        });
-        if !card.body.trim().is_empty() {
-            ui.label(egui::RichText::new(&card.body).color(theme::TEXT_PRIMARY));
-        }
-        ui.horizontal(|ui| {
-            if theme::icon_action(ui, "♥", &card.support_count.to_string(), theme::LIKE_PINK) {
-                self.set_like_via_core(&card.id, true);
-            }
-            if theme::icon_action(ui, "💬", &card.comment_count.to_string(), theme::ACCENT) {
-                self.watch_target = Some(card.id.clone());
-                self.reply_target = Some(card.id.clone());
-                self.view = View::Watch;
-            }
-            if self.view != View::Watch && theme::icon_action(ui, "▶", "Watch", theme::ACCENT) {
-                self.watch_target = Some(card.id.clone());
-                self.view = View::Watch;
-            }
-        });
-    }
-
-    fn watch(&mut self, ui: &mut egui::Ui) {
-        if self.timeline_scope != timeline::Scope::Everyone {
-            self.timeline_scope = timeline::Scope::Everyone;
-        }
-        let cards = self.media_cards();
-        let Some(card) = self
-            .watch_target
-            .as_ref()
-            .and_then(|target| cards.iter().find(|card| &card.id == target))
-            .cloned()
-            .or_else(|| cards.first().cloned())
-        else {
-            theme::card_frame().show(ui, |ui| {
-                ui.heading("Nothing to watch yet");
-                theme::muted(ui, "Media posts from your network play here, with comments below and more to watch on the side.");
-                if ui.add(theme::primary_button("Post a photo or video")).clicked() {
-                    self.compose_media();
-                }
-                if ui.add(theme::primary_button("Open Library")).clicked() {
-                    self.view = View::Library;
-                }
-            });
-            return;
-        };
-        self.watch_target = Some(card.id.clone());
-        let media = card.media.clone().expect("media cards only");
-        let stage = egui::vec2(ui.available_width(), 480.0);
-        self.media_stage(ui, &media, stage, &card.body, &card.author);
-        ui.add_space(6.0);
-        let (title, description) = discussion::split_title(&card.body);
-        ui.label(
-            egui::RichText::new(if title.is_empty() { "Untitled" } else { title })
-                .strong()
-                .size(20.0)
-                .color(theme::TEXT_PRIMARY),
-        );
-        if !description.is_empty() {
-            ui.label(egui::RichText::new(description).color(theme::TEXT_PRIMARY));
-        }
-        let card_no_body = timeline::Card {
-            body: String::new(),
-            ..card.clone()
-        };
-        self.media_actions(ui, &card_no_body);
-        ui.add_space(8.0);
-        theme::section_title(ui, "Comments");
-        if self.reply_target.as_ref() == Some(&card.id) {
-            theme::card_frame().show(ui, |ui| {
-                ui.add(
-                    egui::TextEdit::multiline(&mut self.reply_text)
-                        .hint_text(theme::hint("Add a comment"))
-                        .desired_rows(2)
-                        .desired_width(f32::INFINITY),
-                );
-                if let Some(notice) =
-                    self.action_fee_notice(mini_ticket::action_fee::ActionKind::Comment)
-                {
-                    ui.colored_label(theme::WARN_AMBER, notice);
-                }
-                ui.horizontal(|ui| {
-                    if ui
-                        .add(theme::primary_button(&self.signing_label("Comment")))
-                        .clicked()
-                    {
-                        let text = self.reply_text.trim().to_string();
-                        let draft = CommentDraft::Reply {
-                            parent: card.id.as_str().into(),
-                            raw_text: self.reply_text.clone(),
-                        };
-                        self.publish_comment_via_core(&card.id, &text, draft);
-                    }
-                    if ui.add(theme::secondary_button("Cancel")).clicked() {
-                        self.reply_target = None;
-                    }
-                });
-            });
-        } else if ui
-            .add(theme::secondary_button("💬  Add a comment"))
-            .clicked()
-        {
-            self.reply_target = Some(card.id.clone());
-        }
-        self.thread(ui, &card.id);
-        ui.add_space(10.0);
-        let others: Vec<timeline::Card> = cards
-            .into_iter()
-            .filter(|other| other.id != card.id)
-            .take(12)
-            .collect();
-        if !others.is_empty() {
-            theme::section_title(ui, "Up next");
-            for other in others {
-                ui.push_id(other.id.as_str(), |ui| {
-                    theme::card_frame().show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            let info = other
-                                .media
-                                .as_ref()
-                                .and_then(|media| self.media_info(media));
-                            let glyph =
-                                match info.as_ref().map(|(ct, _, _)| player::playback_for(ct)) {
-                                    Some(player::Playback::Audio) => "♫",
-                                    Some(player::Playback::Image) => "🖼",
-                                    _ => "🎬",
-                                };
-                            ui.label(egui::RichText::new(glyph).size(22.0));
-                            ui.vertical(|ui| {
-                                let (t, _) = discussion::split_title(&other.body);
-                                ui.label(
-                                    egui::RichText::new(if t.is_empty() { "Untitled" } else { t })
-                                        .strong(),
-                                );
-                                theme::muted(
-                                    ui,
-                                    &format!(
-                                        "{} · {}",
-                                        other.author,
-                                        timeline::age(other.timestamp_ms, now_ms())
-                                    ),
-                                );
-                            });
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    if ui.add(theme::secondary_button("▶  Watch")).clicked() {
-                                        self.watch_target = Some(other.id.clone());
-                                        self.reply_target = None;
-                                    }
-                                },
-                            );
-                        });
-                    });
-                });
-            }
-        }
-    }
-
-    fn communities(&mut self, ui: &mut egui::Ui) {
-        if let Some(community) = self.open_community.clone() {
-            self.community_discussion(ui, &community);
-            return;
-        }
-        let cards = self
-            .workspace
-            .as_ref()
-            .map(|workspace| workspace.communities())
-            .unwrap_or_default();
-        theme::muted(
-            ui,
-            "Communities are signed objects that replicate like posts. Discussions inside them are threaded comments; upvotes are reactions.",
-        );
-        ui.add_space(6.0);
-        if cards.is_empty() {
-            theme::card_frame().show(ui, |ui| {
-                ui.heading("No communities yet");
-                theme::muted(ui, "Create one below, or connect to a peer whose communities will arrive with the next exchange.");
-            });
-        }
-        for (id, name, charter, member_count, joined) in cards {
-            let can_join = self.membership_can_join(&id);
-            theme::card_frame().show(ui, |ui| {
-                ui.horizontal_top(|ui| {
-                    theme::avatar(ui, &name, id.as_str(), 44.0);
-                    ui.vertical(|ui| {
-                        ui.set_width(ui.available_width());
-                        ui.horizontal(|ui| {
-                            ui.label(egui::RichText::new(&name).strong().size(18.0));
-                            if joined {
-                                theme::pill_badge(ui, "JOINED", theme::ONLINE_GREEN);
-                            }
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    if ui.add(theme::primary_button("Open")).clicked() {
-                                        self.open_community = Some(id.clone());
-                                        self.discussion_dirty = true;
-                                    }
-                                    if ui
-                                        .add_enabled(
-                                            joined || can_join,
-                                            theme::secondary_button(if joined {
-                                                "Leave"
-                                            } else if can_join {
-                                                "Join"
-                                            } else {
-                                                "Approval required"
-                                            }),
-                                        )
-                                        .clicked()
-                                    {
-                                        self.set_membership(&id, !joined);
-                                    }
-                                },
-                            );
-                        });
-                        if !charter.is_empty() {
-                            ui.label(&charter);
-                        }
-                        theme::muted(ui, &format!("{member_count} locally known member(s)"));
-                    });
-                });
-            });
-        }
-        ui.add_space(10.0);
-        theme::card_frame().show(ui, |ui| {
-            theme::section_title(ui, "Create a community");
-            ui.add(
-                egui::TextEdit::singleline(&mut self.community_name)
-                    .hint_text(theme::hint("Name"))
-                    .desired_width(f32::INFINITY),
-            );
-            ui.add_sized(
-                [ui.available_width(), 48.0],
-                egui::TextEdit::multiline(&mut self.community_charter)
-                    .hint_text(theme::hint("Charter and norms")),
-            );
-            theme::muted(
-                ui,
-                "Creates an open community. Approval-based admission is not available yet.",
-            );
-            if ui
-                .add_enabled(
-                    self.app_action.is_none(),
-                    theme::primary_button("Create open community"),
-                )
-                .clicked()
-            {
-                if self.community_name.trim().is_empty() {
-                    self.notice = "A community name is required.".into();
-                } else {
-                    let name = self.community_name.trim().to_string();
-                    let charter = self.community_charter.trim().to_string();
-                    let operation_id =
-                        community_request_id(&mut self.community_operation, &name, &charter);
-                    self.start_core_action(
-                        CoreAction::PublishCommunity {
-                            name: name.clone(),
-                            charter: charter.clone(),
-                            raw_name: self.community_name.clone(),
-                            raw_charter: self.community_charter.clone(),
-                        },
-                        AppCommand::PublishCommunity {
-                            operation_id,
-                            name,
-                            charter,
-                        },
-                    );
-                }
-            }
-        });
-        ui.add_space(8.0);
-        theme::muted(ui, "Community content remains fetchable by object id. Labels and local filters change your view; they do not erase the author's copy.");
     }
 
     fn router_controls(&mut self, ui: &mut egui::Ui) {
@@ -8691,7 +7796,7 @@ No tracking. No forced updates.",
             &community,
             joined,
         );
-        self.start_core_action(
+        self.sign(
             CoreAction::SetMembership {
                 community: community.clone(),
                 joined,
@@ -8730,141 +7835,94 @@ No tracking. No forced updates.",
         }
     }
 
-    fn community_discussion(&mut self, ui: &mut egui::Ui, community: &mini_objects::ObjectId) {
-        let (name, charter, joined) = self
-            .workspace
-            .as_ref()
-            .and_then(|workspace| {
-                workspace
-                    .communities()
-                    .into_iter()
-                    .find(|(id, ..)| id == community)
-                    .map(|(_, name, charter, _, joined)| (name, charter, joined))
-            })
-            .unwrap_or_else(|| ("Community".into(), String::new(), false));
-        if self.discussion_dirty {
-            self.reload_discussion(community);
-        }
-        let can_join = self.membership_can_join(community);
-        ui.horizontal(|ui| {
-            if ui
-                .add(theme::secondary_button("◀  All communities"))
-                .clicked()
-            {
-                self.open_community = None;
-                self.discussion_reply_target = None;
-                return;
+    /// The form for a new community.
+    fn new_community(&mut self, ui: &mut egui::Ui) {
+        ui.add(
+            egui::TextEdit::singleline(&mut self.community_name)
+                .hint_text(theme::hint("Name"))
+                .desired_width(f32::INFINITY),
+        );
+        ui.add_sized(
+            [ui.available_width(), 48.0],
+            egui::TextEdit::multiline(&mut self.community_charter)
+                .hint_text(theme::hint("Charter and norms")),
+        );
+        theme::muted(
+            ui,
+            "Creates an open community. Approval-based admission is not available yet.",
+        );
+        if ui
+            .add_enabled(
+                self.app_action.is_none(),
+                theme::primary_button(&self.signing_label("Create community")),
+            )
+            .clicked()
+        {
+            if self.community_name.trim().is_empty() {
+                self.notice = "A community name is required.".into();
+            } else {
+                let name = self.community_name.trim().to_string();
+                let charter = self.community_charter.trim().to_string();
+                let operation_id =
+                    community_request_id(&mut self.community_operation, &name, &charter);
+                self.sign(
+                    CoreAction::PublishCommunity {
+                        name: name.clone(),
+                        charter: charter.clone(),
+                        raw_name: self.community_name.clone(),
+                        raw_charter: self.community_charter.clone(),
+                    },
+                    AppCommand::PublishCommunity {
+                        operation_id,
+                        name,
+                        charter,
+                    },
+                );
             }
-            theme::avatar(ui, &name, community.as_str(), 30.0);
-            ui.label(egui::RichText::new(&name).strong().size(18.0));
-            if joined {
-                theme::pill_badge(ui, "JOINED", theme::ONLINE_GREEN);
-            } else if ui
-                .add_enabled(
-                    can_join,
-                    theme::secondary_button(if can_join {
-                        "Join"
-                    } else {
-                        "Approval required"
-                    }),
-                )
-                .clicked()
-            {
-                self.set_membership(community, true);
-            }
-        });
-        if self.open_community.is_none() {
-            return;
         }
-        if !charter.is_empty() {
-            theme::muted(ui, &charter);
-        }
-        ui.add_space(8.0);
+    }
 
-        theme::card_frame().show(ui, |ui| {
-            theme::section_title(ui, "Start a discussion");
-            ui.add(
-                egui::TextEdit::singleline(&mut self.discussion_title)
-                    .hint_text(theme::hint("Title"))
-                    .desired_width(f32::INFINITY),
-            );
-            ui.add(
-                egui::TextEdit::multiline(&mut self.discussion_body)
-                    .hint_text(theme::hint("Say more (optional)"))
-                    .desired_rows(3)
-                    .desired_width(f32::INFINITY),
-            );
-            if let Some(notice) =
-                self.action_fee_notice(mini_ticket::action_fee::ActionKind::Comment)
-            {
-                ui.colored_label(theme::WARN_AMBER, notice);
-            }
-            if ui
-                .add(theme::primary_button(
-                    &self.signing_label("Post discussion"),
-                ))
-                .clicked()
-            {
-                let title = self.discussion_title.trim();
-                let body = self.discussion_body.trim();
-                if title.is_empty() {
-                    self.notice = "Give the discussion a title.".into();
+    /// The form for a new discussion in `community`.
+    fn new_topic(&mut self, ui: &mut egui::Ui, community: &mini_objects::ObjectId) {
+        ui.add(
+            egui::TextEdit::singleline(&mut self.discussion_title)
+                .margin(egui::Margin::symmetric(14, 8))
+                .hint_text(theme::hint("Title"))
+                .desired_width(f32::INFINITY),
+        );
+        ui.add(
+            egui::TextEdit::multiline(&mut self.discussion_body)
+                .margin(egui::Margin::symmetric(14, 8))
+                .hint_text(theme::hint("Say more (optional)"))
+                .desired_rows(3)
+                .desired_width(f32::INFINITY),
+        );
+        if let Some(notice) = self.action_fee_notice(mini_ticket::action_fee::ActionKind::Comment) {
+            ui.colored_label(theme::WARN_AMBER, notice);
+        }
+        if ui
+            .add(theme::primary_button(
+                &self.signing_label("Post discussion"),
+            ))
+            .clicked()
+        {
+            let title = self.discussion_title.trim();
+            let body = self.discussion_body.trim();
+            if title.is_empty() {
+                self.notice = "Give the discussion a title.".into();
+            } else {
+                let text = if body.is_empty() {
+                    title.into()
                 } else {
-                    let text = if body.is_empty() {
-                        title.into()
-                    } else {
-                        format!("{title}\n\n{body}")
-                    };
-                    let draft = CommentDraft::Topic {
-                        parent: community.as_str().into(),
-                        raw_title: self.discussion_title.clone(),
-                        raw_body: self.discussion_body.clone(),
-                    };
-                    self.publish_comment_via_core(community, &text, draft);
-                }
+                    format!("{title}\n\n{body}")
+                };
+                let draft = CommentDraft::Topic {
+                    parent: community.as_str().into(),
+                    raw_title: self.discussion_title.clone(),
+                    raw_body: self.discussion_body.clone(),
+                };
+                self.publish_comment_via_core(community, &text, draft);
             }
-        });
-        ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            for (order, label) in [
-                (discussion::Order::Top, "Top"),
-                (discussion::Order::New, "New"),
-            ] {
-                if ui
-                    .selectable_label(self.discussion_order == order, label)
-                    .clicked()
-                    && self.discussion_order != order
-                {
-                    self.discussion_order = order;
-                    self.discussion_dirty = true;
-                }
-            }
-            if ui
-                .add(theme::secondary_button("🔄"))
-                .on_hover_text("Reload")
-                .clicked()
-            {
-                self.discussion_dirty = true;
-            }
-            theme::muted(ui, &format!("{} discussion(s)", self.discussion.len()));
-        });
-        if let Some(error) = &self.discussion_error {
-            ui.colored_label(
-                theme::WARN_AMBER,
-                format!("Could not load discussions: {error}"),
-            );
-        }
-        if self.discussion.is_empty() {
-            theme::muted(ui, "Nothing here yet. Start the first discussion above.");
-        }
-        let threads = self.discussion.clone();
-        for thread in &threads {
-            ui.push_id(thread.id.as_str(), |ui| {
-                theme::card_frame().show(ui, |ui| {
-                    self.discussion_node(ui, thread, 0);
-                });
-            });
-            ui.add_space(6.0);
         }
     }
 
@@ -8872,21 +7930,7 @@ No tracking. No forced updates.",
         let collapsed = self.collapsed_nodes.iter().any(|id| id == node.id.as_str());
         let (title, body) = discussion::split_title(&node.text);
         ui.horizontal_top(|ui| {
-            // Upvote column, Reddit style.
-            ui.vertical(|ui| {
-                ui.set_width(40.0);
-                if theme::icon_action(ui, "⬆", "", theme::ACCENT) {
-                    self.set_like_via_core(&node.id, true);
-                }
-                ui.label(
-                    egui::RichText::new(node.upvotes.to_string())
-                        .strong()
-                        .color(theme::TEXT_PRIMARY),
-                );
-                if theme::icon_action(ui, "⬇", "", theme::WARN_AMBER) {
-                    self.set_downvote_via_core(&node.id, true);
-                }
-            });
+            self.vote_column(ui, node);
             ui.vertical(|ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal_wrapped(|ui| {
@@ -8943,24 +7987,38 @@ No tracking. No forced updates.",
                         let (did, name) = (node.did.clone(), node.author.clone());
                         self.set_muted(&did, &name, true);
                         self.discussion_dirty = true;
+                        self.shell.communities_changed();
                     }
                 });
                 if depth == 0 {
                     if let Some(community) = self.open_community.clone() {
-                        egui::ComboBox::from_id_salt(("vote-close", node.id.as_str()))
-                            .selected_text(match self.vote_close {
-                                1 => "Closes after 1 day",
-                                2 => "Closes after 7 days",
-                                _ => "Still open",
-                            })
-                            .show_ui(ui, |ui| {
-                                ui.selectable_value(&mut self.vote_close, 0, "Still open");
-                                ui.selectable_value(&mut self.vote_close, 1, "Closes after 1 day");
-                                ui.selectable_value(&mut self.vote_close, 2, "Closes after 7 days");
-                            });
-                        if theme::icon_action(ui, "📊", "Result", theme::ACCENT) {
-                            self.request_vote(&community, &node.id, node.timestamp_ms);
-                        }
+                        egui::CollapsingHeader::new(theme::hint("Count this as a vote")).show(
+                            ui,
+                            |ui| {
+                                egui::ComboBox::from_id_salt(("vote-close", node.id.as_str()))
+                                    .selected_text(match self.vote_close {
+                                        1 => "Closes after 1 day",
+                                        2 => "Closes after 7 days",
+                                        _ => "Still open",
+                                    })
+                                    .show_ui(ui, |ui| {
+                                        ui.selectable_value(&mut self.vote_close, 0, "Still open");
+                                        ui.selectable_value(
+                                            &mut self.vote_close,
+                                            1,
+                                            "Closes after 1 day",
+                                        );
+                                        ui.selectable_value(
+                                            &mut self.vote_close,
+                                            2,
+                                            "Closes after 7 days",
+                                        );
+                                    });
+                                if theme::icon_action(ui, "📊", "Result", theme::ACCENT) {
+                                    self.request_vote(&community, &node.id, node.timestamp_ms);
+                                }
+                            },
+                        );
                     }
                     if let Some((thread, yes, no, not_counted, checked)) = &self.vote_result {
                         if thread == node.id.as_str() {
@@ -8986,6 +8044,7 @@ No tracking. No forced updates.",
                 if self.discussion_reply_target.as_ref() == Some(&node.id) {
                     ui.add(
                         egui::TextEdit::multiline(&mut self.discussion_reply_text)
+                            .margin(egui::Margin::symmetric(14, 8))
                             .hint_text(theme::hint("Write a reply"))
                             .desired_rows(2)
                             .desired_width(f32::INFINITY),
@@ -9024,13 +8083,13 @@ No tracking. No forced updates.",
                                 })
                                 .stroke(egui::Stroke::NONE)
                                 .show(ui, |ui| {
-                                    let rect = ui.max_rect();
+                                    self.discussion_node(ui, reply, depth + 1);
+                                    let rect = ui.min_rect();
                                     ui.painter().vline(
-                                        rect.left() + 2.0,
+                                        rect.left() - 6.0,
                                         rect.y_range(),
                                         egui::Stroke::new(2.0, theme::BORDER),
                                     );
-                                    self.discussion_node(ui, reply, depth + 1);
                                 });
                         });
                     }
@@ -10169,6 +9228,10 @@ fn thumbnail_for(root: &std::path::Path, id: &str, content_type: &str) -> Option
 }
 
 /// The usual "this is a video" circle and triangle over a still picture.
+fn player_is_moving(video: &video::VideoPlayer) -> bool {
+    !video.ended && !video.is_paused()
+}
+
 fn play_badge(ui: &egui::Ui, rect: egui::Rect) {
     let center = rect.center();
     ui.painter()

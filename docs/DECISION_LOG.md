@@ -28043,3 +28043,21 @@ retirement; fuzz targets; a multiprocess partition test.
 **Required follow-up:** Real phone recordings on a physical PC; HDR tone mapping; conversion on Linux; HEIC photos.
 
 **Supersedes:** The "video that cannot play is only warned about" part of D-0800, on Windows.
+
+### D-0802 — Desktop client: one frame around four familiar ways of browsing (feed, shorts, videos, communities)  ·  *Accepted for implementation; Founder direction in chat; unaudited*
+
+**Date:** 2026-12-31 · **Refs:** D-0523, D-0800, D-0801, `crates/mini-desktop/src/shell.rs`.
+
+**Decision:** The Founder asked for a beta that ordinary people can use, bringing the interfaces of Twitter, Reddit, TikTok and YouTube into one. The everyday screens are rebuilt on that pattern. (1) **Home** is a centred feed with Following and Everyone tabs, the composer on top, and replies written directly under the post. (2) **Shorts** fills the window with one clip that plays by itself and repeats; wheel, arrow keys or buttons move on, and comments open beside it. (3) **Videos** is a thumbnail grid, with a watch page that shows what is next beside the player. (4) **Communities** opens on one list of titled discussions from the communities a person joined (from all known ones until they join any), with votes at the left; one discussion opens on its own page. Pressing like, vote, follow, join or create while the identity is locked unlocks it and carries on, as posting does since D-0800. A search field, a Create menu and an account menu are always in the top bar; technical screens move under "More"; the status line shows only on those. Layout ideas are borrowed; no name, logo or artwork of those services is used.
+
+**Reason:** People already know these four patterns, so nothing has to be learned. The former shell gave eleven equal entries, page subtitles about the protocol, and a status line in protocol words.
+
+**Constitutional impact:** No invariant, object type or wire format changes, and no dependency is added. What was deliberately **not** borrowed: order is only ever newest, most liked or most discussed, as chosen by the reader. There is no hidden ranking, no watch-time signal, and viewing is neither recorded nor sent. Votes remain the existing signed reactions, counted per identity root and not per verified human. P1 untouched.
+
+**Implementation status:** Built. Ordering and layout arithmetic are unit-tested. Home, replying, Shorts, Videos, the watch page, a discussion, search and a narrow window were tried by hand on the Windows build under Wine with sample content; sound was not, because that machine has none. Not yet tried on a physical PC.
+
+**Failure point:** Clips start by themselves in Shorts and on the watch page, with sound. The combined community list reads at most 20 communities and is re-read every 15 seconds on the window thread, which could stutter on a very large store. A like or vote cannot yet be taken back from these screens. Search covers what the device holds; asking connected people is a separate button.
+
+**Required follow-up:** A physical PC run; reading communities off the window thread; undoing a like; showing which posts the reader already liked; plain wording on Connections and Messages.
+
+**Supersedes:** The screen layout of D-0523; none of its networking or hosting rules.
